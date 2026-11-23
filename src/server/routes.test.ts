@@ -70,6 +70,14 @@ describe('api routes', () => {
     expect(Object.keys(view).sort()).toEqual(['fiveHour', 'generatedAt', 'weekly']);
   });
 
+  it('answers the widget from the stored data without running the collector', async () => {
+    // A run can outlast the widget's 10-second timeout; the server's own timer collects.
+    const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
+    await rm(statusFile, { force: true });
+    expect((await fetch(`${base}/widget`)).status).toBe(200);
+    await expect(readFile(statusFile)).rejects.toThrow();
+  });
+
   it('runs the collector for the Claude Code hook, answering no content', async () => {
     const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
     await rm(statusFile, { force: true });

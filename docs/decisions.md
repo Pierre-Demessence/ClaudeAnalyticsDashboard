@@ -621,9 +621,16 @@ browsers do), and Traefik routes on the `Host` header. It tries Traefik
 (`127.0.0.1:4747`, `localhost:4747`), the one that answered last first. HTTP/1.0
 means the answer is never chunked. Rejected: an HTTP client crate (`reqwest` is most of
 the build for one request); a hosts-file entry, which lives outside the repo.
-The widget polls a dedicated route that runs the collector rather than reading
-the data dir itself, so its answer is as fresh as its poll and the token stays in
-the collector.
+The widget polls a dedicated route rather than reading the data dir itself, so the
+token and the data stay with the dashboard. The route answers from the stored data
+without running the collector: the server's own timer collects every minute, and a
+run can outlast the widget's 10-second timeout (on Docker for Windows, listing the
+transcript folders through the bind mount takes several seconds), which showed the
+widget offline. Its transcript-based numbers lag by up to about two minutes (the timer
+plus the widget's own poll), and a fresh data dir shows no reading until the first
+timer run, a minute after the server starts. Rejected: collecting before answering
+(fresher, but offline whenever the run is slow); a longer timeout (hides the delay,
+which grows with the history).
 
 ## Plan ids `max5` and `max20` stay under the labels Max and Ultra
 

@@ -6,6 +6,10 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The taskbar widget no longer turns to offline while the Docker dashboard is running.
+
 ## [0.5.2]
 
 Fixes the release process only: the dashboard, the widget and the Docker image are

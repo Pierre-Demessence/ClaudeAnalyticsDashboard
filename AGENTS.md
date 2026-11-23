@@ -241,8 +241,9 @@ Run lint, test and build before considering work done.
   `GET /api/widget` (`widget/src/fetch.rs`: plain HTTP/1.0 to loopback with the real
   `Host`, since Windows does not resolve `*.localhost`: first Traefik on port 80, then
   the npm server on port 4747; the one that answered last is tried first, and a click
-  opens its URL). That route runs the collector like `/summary`, so the endpoint keeps
-  its throttle however many widgets poll. The dashboards' addresses and URLs live in
+  opens its URL). That route reads the stored data only (the server's timer collects),
+  so it answers within the widget's timeout and never touches the endpoint's rate
+  limit, however many widgets poll. The dashboards' addresses and URLs live in
   `widget/src/fetch.rs` alone.
   `resetsAtMs` is epoch milliseconds so Rust needs no date parser.
 - `widget.svg` has `{{placeholders}}` filled by `template.rs`; its background rect is

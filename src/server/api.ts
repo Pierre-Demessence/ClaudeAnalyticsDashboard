@@ -233,8 +233,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, lockWaitMs: num
     return send(res, 200, await ranged(store, timeZone, url.searchParams));
   }
   if (req.method === 'GET' && url.pathname === '/widget') {
-    // The taskbar widget polls this: collecting first makes its answer as fresh as its poll.
-    await collect({ claudeDir: claudeDir(), dataDir: store.dir }).catch(() => {});
+    // Stored data only: a collector run can outlast the widget's timeout (the Docker bind
+    // mount lists transcripts slowly), and `collectWhileOpen` runs one every minute anyway.
     return send(res, 200, widgetView(await summary(store, timeZone), Date.now()));
   }
   if (req.method === 'POST' && url.pathname === '/hook') {

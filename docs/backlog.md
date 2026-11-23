@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B51
+Next ID: B52
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -100,3 +100,4 @@ estimates of when the result becomes judgeable, not limits in the code.
 - B42 `GET /api/summary` has no Origin/Host check: it relies on Vite's default `allowedHosts` and localhost-only CORS. Add an explicit check before ever exposing the server beyond loopback.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`collect.ts:73`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
 - B44 A collector killed mid-write (container stop, Ctrl+C) leaves its `*.tmp` file in the data dir for good: `writeAtomic` (`src/collector/store.ts`) removes it only when the write throws. Readers ignore it, but each is a whole month file (one of 3.6 MB seen). Sweep temp files older than an hour when the store opens.
+- B51 A collector run in the Docker container on Windows takes about 9 s with 4,800 transcripts in 2,200 folders: `listTranscripts` (`src/collector/scan.ts`) walks all of `projects/` recursively through the bind mount (about 7 s), then stats every transcript (about 2 s), even when 4 files changed. `GET /api/summary` waits for it (15–22 s seen), the hook's run holds the lock as long, and the timer repeats it every minute. Skip folders that never hold transcripts (`tool-results`, `memory`, `scripts`) or descend only into `<project>/` and `<session>/subagents/…`, and measure in the container before and after.
