@@ -6,6 +6,10 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The taskbar widget records in `widget.log` why it shows offline.
+
 ### Fixed
 
 - The taskbar widget no longer turns to offline while the Docker dashboard is running.

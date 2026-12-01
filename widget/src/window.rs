@@ -121,7 +121,7 @@ fn show_menu(hwnd: HWND) {
             MENU_OPEN => open_dashboard(),
             MENU_AUTOSTART => {
                 if let Err(error) = autostart::set(!autostart) {
-                    eprintln!("cannot change the autostart: {error}");
+                    crate::log::line(&format!("cannot change the autostart: {error}"));
                 }
             }
             MENU_QUIT => PostQuitMessage(0),
@@ -227,11 +227,11 @@ fn draw(readout: &view::Readout, dark: bool, width: u32, height: u32) -> Result<
             let good = LAST_GOOD.lock().unwrap().clone();
             match good {
                 Some(good) if good != template => {
-                    eprintln!("widget.svg: {error}; keeping the last good one");
+                    crate::log::line(&format!("widget.svg: {error}; keeping the last good one"));
                     render::render(&template::svg(&good, readout, dark), width, height)
                 }
                 _ if template != source::EMBEDDED => {
-                    eprintln!("widget.svg: {error}; using the embedded one");
+                    crate::log::line(&format!("widget.svg: {error}; using the embedded one"));
                     render::render(&template::svg(source::EMBEDDED, readout, dark), width, height)
                 }
                 _ => Err(error),
@@ -251,7 +251,7 @@ pub fn redraw(hwnd: HWND, state: &State) {
     match draw(&readout, theme::is_dark(), width, height) {
         Ok(frame) => {
             if let Err(error) = present(hwnd, &frame) {
-                eprintln!("cannot show the widget: {error}");
+                crate::log::line(&format!("cannot show the widget: {error}"));
                 return;
             }
             let text: Vec<u16> = view::describe(&readout).encode_utf16().chain(Some(0)).collect();
@@ -260,6 +260,6 @@ pub fn redraw(hwnd: HWND, state: &State) {
                 let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             }
         }
-        Err(error) => eprintln!("cannot draw the widget: {error}"),
+        Err(error) => crate::log::line(&format!("cannot draw the widget: {error}")),
     }
 }

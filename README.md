@@ -157,6 +157,9 @@ put it somewhere it can stay, and run it. Windows SmartScreen asks once, since t
 exe is not signed: choose "More info", then "Run anyway". To update, quit it and
 replace the exe.
 
+When the widget keeps showing offline,
+`%LOCALAPPDATA%\Claude Analytics Dashboard Widget\widget.log` says why.
+
 ## Privacy
 
 Everything runs locally. The only network call is the usage endpoint, and only

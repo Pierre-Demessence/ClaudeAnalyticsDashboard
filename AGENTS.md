@@ -65,7 +65,8 @@ Run lint, test and build before considering work done.
 - `widget/` — the taskbar widget, one native Rust process (no webview): `widget.svg`
   is its look, `src/` the logic (`view` texts and flags, `template` fills the SVG,
   `render` draws it with resvg, `fetch`, `dock`, `window` with the click and menu
-  handling, `theme`, `autostart`); `core/widget.ts` builds the API's answer.
+  handling, `theme`, `autostart`, `log`, errors appended to `widget.log` in the
+  install folder); `core/widget.ts` builds the API's answer.
 - `docs/` — `backlog.md`, `decisions.md`, `roadmap.md`, `plans/` (see "Docs"); `screenshots/` holds the README's
   images: each tab in light and dark, anonymize mode on, 1280 px wide at 2× scale, cut
   below the last whole card.

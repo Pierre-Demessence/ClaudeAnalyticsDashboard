@@ -32,7 +32,7 @@ fn fonts() -> Arc<usvg::fontdb::Database> {
             let windows = std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
             for file in FONT_FILES {
                 if let Err(error) = database.load_font_file(windows.join("Fonts").join(file)) {
-                    eprintln!("cannot load the font {file}: {error}");
+                    crate::log::line(&format!("cannot load the font {file}: {error}"));
                 }
             }
             Arc::new(database)

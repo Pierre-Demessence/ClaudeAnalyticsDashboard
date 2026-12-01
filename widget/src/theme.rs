@@ -59,7 +59,7 @@ pub fn watch(thread_id: u32, message: u32) {
                 let _ = unsafe { PostThreadMessageW(thread_id, message, WPARAM(0), LPARAM(0)) };
             }
             Err(error) => {
-                eprintln!("theme: cannot watch the registry: {error}");
+                crate::log::line(&format!("theme: cannot watch the registry: {error}"));
                 thread::sleep(RETRY_AFTER);
             }
         }

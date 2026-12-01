@@ -4,6 +4,7 @@
 mod autostart;
 mod dock;
 mod fetch;
+mod log;
 mod render;
 mod source;
 mod template;
@@ -60,14 +61,14 @@ impl App {
         let alive = self.hwnd.is_some_and(dock::is_alive);
         if !alive {
             if let Some(hwnd) = self.hwnd.take() {
-                eprintln!("watch: the window is gone, recreating it");
+                log::line("watch: the window is gone, recreating it");
                 let _ = unsafe { DestroyWindow(hwnd) };
             }
             self.docked = false;
             match window::create() {
                 Ok(hwnd) => self.hwnd = Some(hwnd),
                 Err(error) => {
-                    eprintln!("watch: cannot create the window: {error}");
+                    log::line(&format!("watch: cannot create the window: {error}"));
                     return;
                 }
             }
@@ -87,16 +88,27 @@ impl App {
 
 /// Polls the dashboard; the result is shared through `STATE`.
 fn poll(thread_id: u32) {
+    // A dashboard down all weekend fails the same way every minute: logging only a new
+    // error keeps the first one from being rotated out by its repeats.
+    let mut last_error: Option<String> = None;
     thread::spawn(move || loop {
         match fetch::fetch() {
             Ok(view) => {
-                let mut state = STATE.lock().unwrap();
-                state.view = Some(view);
-                state.offline = false;
+                {
+                    let mut state = STATE.lock().unwrap();
+                    state.view = Some(view);
+                    state.offline = false;
+                }
+                if last_error.take().is_some() {
+                    log::line(&format!("fetch: online again, {}", fetch::dashboard_url()));
+                }
             }
             Err(error) => {
-                eprintln!("fetch: {error}");
                 STATE.lock().unwrap().offline = true;
+                if last_error.as_ref() != Some(&error) {
+                    log::line(&format!("fetch: {error}"));
+                    last_error = Some(error);
+                }
             }
         }
         let _ = unsafe { PostThreadMessageW(thread_id, WM_REFRESH, WPARAM(0), LPARAM(0)) };
@@ -110,8 +122,9 @@ fn main() {
     if single_instance.is_err() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         return;
     }
+    log::line(&format!("started, version {}", env!("CARGO_PKG_VERSION")));
     if let Err(error) = window::register() {
-        eprintln!("{error}");
+        log::line(&error);
         return;
     }
 
