@@ -47,7 +47,13 @@ export interface FitSession {
   estimated: boolean;
   /** The window's peak, on the current plan. */
   floor: number;
+  /** Hours from the limit to the window's end: the time it hid; 0 when the window was not capped. */
+  hiddenHours: number;
+  /** The plan the window ended on: its peak was read on it, before the conversion to the current plan. */
+  plan: Plan;
   shift: number;
+  /** ISO, the window's start. */
+  start: string;
 }
 
 /** What the plan comparison is computed from: the last weeks and 5-hour sessions, on the current plan. */
@@ -272,6 +278,7 @@ export function buildPlanFitInput({ calibrationK, plan, planHistory, sessionWind
         ? []
         : [{
             capPercent,
+            from,
             hidden: cappedAt === undefined ? 0 : hours(Date.parse(w.end) - cappedAt),
             observed: hours((cappedAt ?? Date.parse(w.end)) - Date.parse(w.start)),
             peak,
@@ -283,9 +290,9 @@ export function buildPlanFitInput({ calibrationK, plan, planHistory, sessionWind
     kept.reduce((sum, s) => sum + s.observed, 0),
     MIN_OBSERVED_SESSION_HOURS,
   );
-  const sessions = kept.map(({ capPercent, hidden, peak, w }): FitSession => {
+  const sessions = kept.map(({ capPercent, from, hidden, peak, w }): FitSession => {
     const demand = sessionPace === undefined || w.cappedAt === undefined ? peak : Math.max(peak, capPercent + hidden * sessionPace);
-    return { demand, estimated: w.peakEstimated === true || demand > peak, floor: peak, shift: w.shift ?? 0 };
+    return { demand, estimated: w.peakEstimated === true || demand > peak, floor: peak, hiddenHours: hidden, plan: from, shift: w.shift ?? 0, start: w.start };
   });
 
   return { plan, sessions, weeklyBudget: calibrationK ? LIMIT / calibrationK : undefined, weeks };

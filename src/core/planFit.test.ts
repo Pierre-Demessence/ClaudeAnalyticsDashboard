@@ -17,7 +17,7 @@ function week(i: number, demand: number, extra: Partial<FitWeek> = {}): FitWeek 
 }
 
 function session(demand: number, extra: Partial<FitSession> = {}): FitSession {
-  return { demand, estimated: false, floor: demand, shift: 0, ...extra };
+  return { demand, estimated: false, floor: demand, hiddenHours: 0, plan: 'max5', shift: 0, start: iso(START), ...extra };
 }
 
 /** The sample of the design: Max with one week and two sessions over the limit. */
@@ -359,7 +359,10 @@ describe('buildPlanFitInput', () => {
         window(START + 8 * DAY_MS),
       ],
     });
-    expect(input.sessions).toEqual([{ demand: 40, estimated: false, floor: 40, shift: 0.1 }, { demand: 40, estimated: true, floor: 40, shift: 0 }]);
+    expect(input.sessions).toEqual([
+      { demand: 40, estimated: false, floor: 40, hiddenHours: 0, plan: 'max5', shift: 0.1, start: iso(START + 2 * DAY_MS) },
+      { demand: 40, estimated: true, floor: 40, hiddenHours: 0, plan: 'max5', shift: 0, start: iso(START + 4 * DAY_MS) },
+    ]);
   });
 
   it('converts the peak of a window taken on another plan', () => {
@@ -398,6 +401,11 @@ describe('buildPlanFitInput', () => {
       expect(sessions([window(START + 3 * DAY_MS - 10 * 60_000, { peak: 50 })]).map(s => s.demand)).toEqual([50]);
     });
 
+    it('carries the window\'s start and the plan it ended on', () => {
+      const crossing = START + 3 * DAY_MS - 10 * 60_000;
+      expect(sessions([window(START + DAY_MS), window(crossing)]).map(s => [s.start, s.plan])).toEqual([[iso(START + DAY_MS), 'pro'], [iso(crossing), 'max5']]);
+    });
+
     it('converts the peak of an estimated window like a read one, from the plan it ran on', () => {
       // 50% of Pro is 10% of Max.
       expect(sessions([window(START + DAY_MS, { peak: 50, peakEstimated: true })]).map(s => s.demand)).toEqual([10]);
@@ -414,6 +422,12 @@ describe('buildPlanFitInput', () => {
       const [, , capped] = sessions([...calm, cap(START + 3 * DAY_MS)]);
       expect(capped!.demand).toBeCloseTo(100 + 3 * 140 / 12);
       expect(capped).toMatchObject({ estimated: true, floor: 100 });
+    });
+
+    it('carries the hours after the cap, 0 for a window that never capped', () => {
+      const [, , capped, uncapped] = sessions([...calm, cap(START + 3 * DAY_MS), window(START + 4 * DAY_MS, { peak: 30 })]);
+      expect(capped!.hiddenHours).toBe(3);
+      expect(uncapped!.hiddenHours).toBe(0);
     });
 
     it('starts at the cap\'s own % when a reading at the threshold capped it', () => {

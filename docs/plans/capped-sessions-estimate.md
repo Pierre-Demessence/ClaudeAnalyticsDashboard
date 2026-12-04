@@ -53,7 +53,7 @@ the Plans tab already counts.
 
 ### B22.1 `FitSession` carries its window
 
-- [ ] Add `start`, `plan`, `hiddenHours` to `FitSession` and fill them in
+- [x] Add `start`, `plan`, `hiddenHours` to `FitSession` and fill them in
       `buildPlanFitInput`; extend the "capped sessions" tests in `planFit.test.ts`
       (start and plan of a window that crossed an upgrade, hidden hours of a capped and
       an uncapped window). `npm test`, lint, build.

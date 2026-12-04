@@ -16,7 +16,7 @@ const percents = [41, 55, 63, 47, 118, 72, 58, 66, 49, 84, 62, 77];
 const peaks = [12, 35, 48, 22, 64, 71, 18, 55, 112, 41, 29, 66, 38, 52, 24, 77, 45, 33, 60, 19, 88, 43, 27, 104, 58, 36, 50, 31, 69, 40];
 const planFit: PlanFitInput = {
   plan: 'max5',
-  sessions: peaks.map(demand => ({ demand, estimated: false, floor: demand, shift: 0.3 })),
+  sessions: peaks.map((demand, i) => ({ demand, estimated: false, floor: demand, hiddenHours: 0, plan: 'max5' as const, shift: 0.3, start: new Date(Date.UTC(2026, 6, 10, 7 + i)).toISOString() })),
   weeklyBudget: 480,
   weeks: percents.map((demand, i) => ({
     cost: demand * 4.8,

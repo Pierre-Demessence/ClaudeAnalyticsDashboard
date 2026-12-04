@@ -8,7 +8,7 @@ import { bestVerdict, cardVerdict, chartBars, estimateText, heldBackText, shareT
 const week = (i: number, demand: number, extra = {}) => ({ cost: 100, demand, estimated: false, floor: demand, hiddenHours: 0, plans: ['max5' as const], shift: 0, start: new Date(Date.UTC(2026, 6, 10 + 7 * i, 7)).toISOString(), ...extra });
 const input: PlanFitInput = {
   plan: 'max5',
-  sessions: Array.from({ length: 20 }, (_, i) => ({ demand: i === 7 ? 112 : 20 + i, estimated: false, floor: i === 7 ? 112 : 20 + i, shift: 0 })),
+  sessions: Array.from({ length: 20 }, (_, i) => ({ demand: i === 7 ? 112 : 20 + i, estimated: false, floor: i === 7 ? 112 : 20 + i, hiddenHours: 0, plan: 'max5' as const, shift: 0, start: new Date(Date.UTC(2026, 6, 10, 7 + i)).toISOString() })),
   weeks: [41, 55, 118, 62].map((demand, i) => week(i, demand, demand > 100 ? { estimated: true } : {})),
 };
 const fits = Object.fromEntries(evaluatePlans(input).map(f => [f.plan, f])) as Record<PlanFit['plan'], PlanFit>;
