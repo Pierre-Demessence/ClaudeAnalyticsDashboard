@@ -1,4 +1,5 @@
 import type { FamilyActiveLeft } from './activePace.ts';
+import type { FamilyPace } from './activeTime.ts';
 import type { Activity } from './activity.ts';
 import type { UsageRow } from './aggregate.ts';
 import type { Breakdown } from './breakdown.ts';
@@ -11,17 +12,18 @@ import type { MultiplierCheck } from './multipliers.ts';
 import type { WeekPacing } from './pacing.ts';
 import type { PlanFitInput } from './planFit.ts';
 import type { LimitWindow } from './plans.ts';
+import type { RecordIndex } from './recordIndex.ts';
 import type { PartPercent } from './restarts.ts';
-import type { FiveHourWindow, Sessions } from './sessions.ts';
+import type { FiveHourSpan, Sessions } from './sessions.ts';
 import type { WeekShare } from './share.ts';
 import type { ApiEvent, Plan, PlanPeriod, SessionInfo, Snapshot, UsageRecord } from './types.ts';
 import type { ValueForMoney } from './valueForMoney.ts';
 import type { WeekHistory } from './weekHistory.ts';
 
 import { activeHourlyPace, activeLeftByFamily, activeTimeLeft } from './activePace.ts';
-import { familyPaces } from './activeTime.ts';
+import { activeByFamily, familyPaces } from './activeTime.ts';
 import { buildActivity } from './activity.ts';
-import { aggregate, createCostIndex, dailyCostSeries, dayKey } from './aggregate.ts';
+import { aggregateIndexed, dailyCostSeriesIndexed, dayKey, startOfDay } from './aggregate.ts';
 import { buildBreakdown } from './breakdown.ts';
 import { calibrationPoints, DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibrationPoints, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { dedupeHits, hitScope } from './events.ts';
@@ -34,12 +36,14 @@ import { weekPacing } from './pacing.ts';
 import { buildPlanFitInput } from './planFit.ts';
 import { convertPercent, planAt, planChanges, planFromSubscription } from './plans.ts';
 import { priceFor } from './pricing.ts';
+import { addDays } from './range.ts';
+import { createRecordIndex } from './recordIndex.ts';
 import { endedPartPercent, fiveHourRestartAt, partStartOf, windowParts } from './restarts.ts';
-import { buildSessions, DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourWindows, sessionTailCosts } from './sessions.ts';
+import { buildSessions, DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShift } from './sessions.ts';
 import { typicalWeek, weeklyShares } from './share.ts';
 import { subscriptionStartOf, valueForMoney } from './valueForMoney.ts';
 import { buildWeekHistory, DEFAULT_WEEK_LIMIT_THRESHOLD } from './weekHistory.ts';
-import { snapResets, weekBucketer, weekStarter, windowStartOf } from './weekWindows.ts';
+import { recordWeekStarts, snapResets, weekBucketer, weekStarter, weekValidUntil, windowStartOf } from './weekWindows.ts';
 
 /** Days of daily cost and 5-hour sessions used as "typical" for forecasts. */
 const TYPICAL_DAYS = 28;
@@ -200,14 +204,21 @@ export interface PreparedSummary {
   first: number;
   fiveHourCalibration?: Calibration;
   fiveHourSession?: FiveHourSession;
+  /** The records sorted and priced once: every step of the summary and of a range reads from it. */
+  index: RecordIndex;
   limitThreshold: number;
   /** Ultra without any 5-hour reading in the last week: verified accounts have no such limit. */
   noFiveHourLimit: boolean;
+  /** $ per active hour of each model family, over the typical days. */
+  paceByFamily: FamilyPace[];
   plan: Plan;
+  /** The start of the weekly window of every record. */
+  recordWeekStarts: Set<number>;
   /** Weekly reset times seen in readings, sorted. */
   resets: number[];
   sessionHits: ApiEvent[];
-  sessionWindows: FiveHourWindow[];
+  /** Every 5-hour window, without projects and shift (`withProjects`, `withShift`). */
+  sessionWindows: FiveHourSpan[];
   /** Readings oldest first. */
   snapshots: Snapshot[];
   weekHits: ApiEvent[];
@@ -245,13 +256,11 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
   const snapshots = snapResets([...input.snapshots].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)));
   const nowIso = new Date(now).toISOString();
   const plan = planAt(planHistory, nowIso);
-  const costBetween = createCostIndex(records);
+  const index = createRecordIndex(records);
+  const costBetween = index.costBetween;
   const latest = snapshots.at(-1);
 
-  // A loop, not Math.min(...): spreading a year of records overflows the call stack.
-  let first = now;
-  for (const record of records)
-    first = Math.min(first, Date.parse(record.ts));
+  const first = Math.min(now, index.times[0] ?? now);
   const firstDay = dayKey(first, timeZone);
 
   // Calibrate only on readings taken under the current plan. A reading's cost counts from the start of its part: a restart inside the window (an upgrade, a free reset) empties the % but not the cost since the window start.
@@ -267,26 +276,31 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
   const fiveHourCalibration = noFiveHourLimit ? undefined : fiveHourFitOn(plan) ?? borrowedFit(fiveHourFitOn, plan, planHistory, 'fiveHour');
   const yesterday = dayKey(now - DAY_MS, timeZone);
   const typicalFrom = [firstDay, dayKey(now - TYPICAL_DAYS * DAY_MS, timeZone)].sort().at(-1)!;
-  const dailyCostsFrom = (from: string) => from <= yesterday
-    ? dailyCostSeries(records, timeZone, from, yesterday).map(d => d.cost)
+  // A day is a span of local time: the records near it, a day wider each side for a clock change, are enough.
+  const seriesFrom = startOfDay(typicalFrom, timeZone) - DAY_MS;
+  const seriesTo = startOfDay(addDays(yesterday, 1), timeZone) + DAY_MS;
+  const typicalSeries = typicalFrom <= yesterday
+    ? dailyCostSeriesIndexed(index, seriesFrom, seriesTo, timeZone, typicalFrom, yesterday)
     : [];
   // The weekly pace comes from the days under the current plan: a plan change moves the usage with it.
   // Only a change counts: a period that keeps the plan (the collector's first detected one) starts nothing.
   const latestChange = planChanges(planHistory).findLast(change => change.at <= now);
   const planFrom = latestChange ? [typicalFrom, dayKey(latestChange.at, timeZone)].sort().at(-1)! : typicalFrom;
-  const planDays = dailyCostsFrom(planFrom);
-  const dailyCosts = planDays.length >= MIN_PLAN_DAYS ? planDays : dailyCostsFrom(typicalFrom);
+  const planDays = typicalSeries.filter(d => d.day >= planFrom).map(d => d.cost);
+  const dailyCosts = planDays.length >= MIN_PLAN_DAYS ? planDays : typicalSeries.map(d => d.cost);
   const limitThreshold = input.limitThreshold ?? DEFAULT_LIMIT_THRESHOLD;
   const weekLimitThreshold = input.weekLimitThreshold ?? DEFAULT_WEEK_LIMIT_THRESHOLD;
   const hits = dedupeHits(input.events ?? []).filter(event => event.kind === 'limit');
   const sessionHits = hits.filter(hit => hitScope(hit) === 'session');
   const weekHits = hits.filter(hit => hitScope(hit) === 'week');
-  const sessionWindows = fiveHourWindows({ hits: sessionHits, k: fiveHourCalibration?.k, limitThreshold, now, planHistory, records, snapshots });
+  const sessionWindows = fiveHourSpans({ hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, planHistory, records, snapshots });
   // The 5-hour forecast learns from the sessions under the current plan too: a smaller plan's limit cut its sessions short.
   const planSessions = finishedSessions(sessionWindows, Math.max(now - TYPICAL_DAYS * DAY_MS, latestChange?.at ?? -Infinity));
   const paceSessions = planSessions.length >= MIN_PLAN_SESSIONS ? planSessions : finishedSessions(sessionWindows, now - TYPICAL_DAYS * DAY_MS);
-  const activePace = activeHourlyPace(records, now - TYPICAL_DAYS * DAY_MS, now);
-  const paceByFamily = familyPaces(records, now - TYPICAL_DAYS * DAY_MS, now);
+  const typicalRecords = index.between(now - TYPICAL_DAYS * DAY_MS, now);
+  const typicalActivity = activeByFamily(typicalRecords, now - TYPICAL_DAYS * DAY_MS, now);
+  const activePace = activeHourlyPace(typicalRecords, now - TYPICAL_DAYS * DAY_MS, now, typicalActivity);
+  const paceByFamily = familyPaces(typicalRecords, now - TYPICAL_DAYS * DAY_MS, now, typicalActivity);
 
   const weeks = weeklyShares(snapshots, costBetween, calibration && { k: calibration.k, plan }, planHistory, now);
   const typicalBase = typicalWeek(weeks, plan);
@@ -424,9 +438,12 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
     first,
     fiveHourCalibration,
     fiveHourSession,
+    index,
     limitThreshold,
     noFiveHourLimit,
+    paceByFamily,
     plan,
+    recordWeekStarts: recordWeekStarts(index, resets, timeZone),
     resets,
     sessionHits,
     sessionWindows,
@@ -443,36 +460,34 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   const { now, planHistory, records, timeZone } = input;
   const nowIso = new Date(now).toISOString();
   const prepared = prepareSummary(input);
-  const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, limitThreshold, noFiveHourLimit, plan, resets, sessionHits, sessionWindows, snapshots, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
+  const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, index, limitThreshold, noFiveHourLimit, paceByFamily, plan, recordWeekStarts, resets, sessionHits, sessionWindows, snapshots, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
   const latest = snapshots.at(-1);
   const subscriptionStart = subscriptionStartOf(planHistory, input.subscriptionStart);
-  // A loop, not Math.max(...): spreading a year of records overflows the call stack.
-  let latestRecord: UsageRecord | undefined;
-  for (const record of records) {
-    if (!latestRecord || Date.parse(record.ts) > Date.parse(latestRecord.ts))
-      latestRecord = record;
-  }
+  const latestRecord = index.newest;
 
   const chartFrom = dayKey(now - (DAILY_CHART_DAYS - 1) * DAY_MS, timeZone);
-  const daily = aggregate(records.filter(r => dayKey(Date.parse(r.ts), timeZone) >= chartFrom), ms => dayKey(ms, timeZone));
-  const weekly = aggregate(records, weekBucketer(resets, timeZone));
+  // The chart's first day starts within a day of its local midnight, whatever the clock changes: the rows of the days before are dropped.
+  const daily = aggregateIndexed(index, startOfDay(chartFrom, timeZone) - DAY_MS, Infinity, ms => dayKey(ms, timeZone)).filter(row => row.bucket >= chartFrom);
+  const weekly = aggregateIndexed(index, -Infinity, Infinity, weekBucketer(resets, timeZone), ms => weekValidUntil(ms, resets));
 
   const weekStart = weekStartOf(now);
-  const breakdown = buildBreakdown(records, input.titles ?? {}, weekStart);
+  const breakdown = buildBreakdown(records, input.titles ?? {}, weekStart, Infinity, index);
 
   const detected = latest && planFromSubscription(latest.subscriptionType, latest.rateLimitTier);
-  const unknownModels = [...new Set(records.map(r => r.model))].filter(model => !priceFor(model)).sort();
+  const unknownModels = [...index.models].filter(model => !priceFor(model)).sort();
 
-  const activity = buildActivity({ chartFrom, events: input.events, now, records, timeZone, weekStart });
-  const sessions = buildSessions({ hits: sessionHits, k: fiveHourCalibration?.k, limitThreshold, now, planHistory, records, snapshots, timeZone });
+  const activity = buildActivity({ chartFrom, events: input.events, index, now, records, timeZone, weekStart });
+  const sessions = buildSessions({ hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, planHistory, records, snapshots, spans: sessionWindows, timeZone });
   const weekHistory = buildWeekHistory({
     calibrationK: calibration?.k,
     current,
     hits: weekHits,
+    index,
     now,
     plan,
     planHistory,
     records,
+    recordWeekStarts,
     sessionWindows,
     shares: weeks,
     snapshots,
@@ -481,6 +496,10 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   });
 
   const limitsInput = { costBetween, dataStart: first, now, plan, planHistory, snapshots };
+  // The plan fit reads the windows of the weeks shown, and only their Sonnet shift.
+  let oldestWeek = Infinity;
+  for (const week of weekHistory.weeks)
+    oldestWeek = Math.min(oldestWeek, Date.parse(week.start));
 
   return {
     activity,
@@ -497,11 +516,11 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     generatedAt: nowIso,
     limits: buildLimits(limitsInput),
     limitThreshold,
-    modelRatios: modelRatios(records, now - TYPICAL_DAYS * DAY_MS, now, timeZone),
+    modelRatios: modelRatios(index.between(now - TYPICAL_DAYS * DAY_MS, now), now - TYPICAL_DAYS * DAY_MS, now, timeZone, paceByFamily),
     multipliers: buildMultipliers(limitsInput),
     noFiveHourLimit,
     plan,
-    planFit: buildPlanFitInput({ calibrationK: calibration?.k, plan, planHistory, sessionWindows, subscriptionStart, weekHistory }),
+    planFit: buildPlanFitInput({ calibrationK: calibration?.k, plan, planHistory, sessionWindows: withShift(sessionWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
     planHistory,
     planSource: (planHistory.findLast(period => Date.parse(period.from) <= now) ?? planHistory[0])?.source,
     rangeBasis: { firstMessage: records.length > 0 ? first : undefined, resets },

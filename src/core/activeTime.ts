@@ -41,8 +41,10 @@ export interface FamilyPace {
 export function activeByFamily(records: readonly UsageRecord[], from: number, to: number): Map<Family, FamilyActivity> {
   const points = records
     .map(r => ({ ms: Date.parse(r.ts), record: r }))
-    .filter(p => p.ms >= from && p.ms < to)
-    .sort((a, b) => a.ms - b.ms);
+    .filter(p => p.ms >= from && p.ms < to);
+  // Records usually come in time order already.
+  if (points.some((point, i) => i > 0 && point.ms < points[i - 1]!.ms))
+    points.sort((a, b) => a.ms - b.ms);
 
   const byFamily = new Map<Family, FamilyActivity>();
   for (const [i, { ms, record }] of points.entries()) {
@@ -68,9 +70,9 @@ export function activeByFamily(records: readonly UsageRecord[], from: number, to
  * model against what they cost on their own (every kind of token: cache reads,
  * most of the cost, are priced at different shares of input across models). A
  * family without a price, and every family when there is no active time, is left out.
+ * `byFamily` is `activeByFamily` of the same records and span, when the caller has it.
  */
-export function familyPaces(records: readonly UsageRecord[], from: number, to: number): FamilyPace[] {
-  const byFamily = activeByFamily(records, from, to);
+export function familyPaces(records: readonly UsageRecord[], from: number, to: number, byFamily = activeByFamily(records, from, to)): FamilyPace[] {
   let cost = 0;
   let activeMs = 0;
   for (const activity of byFamily.values()) {

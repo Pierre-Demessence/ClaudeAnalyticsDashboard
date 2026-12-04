@@ -112,10 +112,11 @@ function ratioOf(days: readonly Map<Family, FamilyActivity>[], from: Family, to:
  * are compared when there are enough of them, since the work done on a day is
  * then the same for both. The range is the 10th-90th percentile of a seeded
  * bootstrap over those days. A family needs the active time `familyPaces`
- * measures (not an estimate) and `MIN_FAMILY_DAYS` days of use.
+ * measures (not an estimate) and `MIN_FAMILY_DAYS` days of use. `paces` is `familyPaces`
+ * of the same records and span, when the caller has it.
  */
-export function modelRatios(records: readonly UsageRecord[], from: number, to: number, timeZone: string): ModelRatio[] {
-  const measured = familyPaces(records, from, to)
+export function modelRatios(records: readonly UsageRecord[], from: number, to: number, timeZone: string, paces = familyPaces(records, from, to)): ModelRatio[] {
+  const measured = paces
     .filter(p => !p.lowConfidence)
     .sort((a, b) => b.pace - a.pace)
     .map(p => p.family);

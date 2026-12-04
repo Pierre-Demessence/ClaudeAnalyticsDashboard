@@ -94,20 +94,20 @@ Needs you: nothing.
 
 ### B51.2 Record index and shared work
 
-- [ ] `core/recordIndex.ts` with tests (sorting, `between` edges, `costBetween` equal
+- [x] `core/recordIndex.ts` with tests (sorting, `between` edges, `costBetween` equal
   to the old `createCostIndex` on the same records, `sessionsTouching`).
-- [ ] `prepareSummary`, `buildSummary` and `buildRanged` build it once; `sessionProjects`,
+- [x] `prepareSummary`, `buildSummary` and `buildRanged` build it once; `sessionProjects`,
   `sessionSkills` and `fiveHourWindows` run once per build.
-- [ ] AC1 holds; bench times recorded in the commit message.
+- [x] AC1 holds; bench times recorded in the commit message.
 
 Visible after: the dashboard opens faster (roughly a third of the build gone).
 Needs you: nothing.
 
 ### B51.3 Windowed steps
 
-- [ ] Each step listed under "Windowed steps" reads its slice; edge tests for a session
+- [x] Each step listed under "Windowed steps" reads its slice; edge tests for a session
   that starts before its window and a message exactly on a window bound.
-- [ ] AC1, AC2 and AC3 hold; bench times in the commit message. `CHANGELOG.md`
+- [x] AC1, AC2 and AC3 hold; bench times in the commit message. `CHANGELOG.md`
   Unreleased: the dashboard opens faster.
 
 Visible after: the dashboard's first numbers appear in about half a second.

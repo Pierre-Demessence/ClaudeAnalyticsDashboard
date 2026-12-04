@@ -1,11 +1,12 @@
 import type { Range } from './range.ts';
+import type { RecordIndex } from './recordIndex.ts';
 import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { dayKey, startOfDay } from './aggregate.ts';
 import { sessionProjects } from './breakdown.ts';
 import { DAY_MS, FIVE_HOURS_MS } from './calibration.ts';
 import { convertPercent, planAt } from './plans.ts';
-import { messageCost, sonnetSaving } from './pricing.ts';
+import { createRecordIndex } from './recordIndex.ts';
 import { median } from './stats.ts';
 
 /** 5-hour % from which a window counts as spent: a new agent run would stop almost at once. */
@@ -44,6 +45,9 @@ export interface FiveHourWindow {
   start: string;
 }
 
+/** A window's place and totals; `withProjects` adds the projects and the Sonnet shift, the costly part. */
+export type FiveHourSpan = Omit<FiveHourWindow, 'projects' | 'shift'>;
+
 export interface Sessions {
   /** The local days of the range, newest first (the last 7 without one), plus tomorrow while the window in progress runs into it. */
   days: string[];
@@ -76,18 +80,21 @@ interface Building {
   end: number;
   messages: number;
   peak?: number;
-  projects: Map<string, { name: string; path: string; cost: number }>;
-  saving: number;
   source: FiveHourWindow['source'];
   start: number;
 }
 
 function newWindow(start: number, end: number, source: Building['source']): Building {
-  return { cost: 0, end, messages: 0, projects: new Map(), saving: 0, source, start };
+  return { cost: 0, end, messages: 0, source, start };
 }
 
 /** `SessionsInput` without the time zone: `fiveHourWindows` is not cut to the last 7 local days. */
 export type FiveHourWindowsInput = Omit<SessionsInput, 'timeZone'>;
+
+/** An index of the same `records`, when the caller built one: the work is not repeated. */
+interface Indexed {
+  index?: RecordIndex;
+}
 
 /** The window a hit belongs to: the one ending at its reset time, else the one holding its time. */
 function windowOfHit(windows: readonly Building[], hit: ApiEvent): Building | undefined {
@@ -98,12 +105,13 @@ function windowOfHit(windows: readonly Building[], hit: ApiEvent): Building | un
 }
 
 /**
- * Every 5-hour window since the first reading or message, newest first.
- * Readings place their windows exactly (`fiveHourResetsAt` − 5 h); messages
+ * Every 5-hour window since the first reading or message, newest first, without their projects and
+ * Sonnet shift. Readings place their windows exactly (`fiveHourResetsAt` − 5 h); messages
  * outside them open estimated windows (the first message after the previous window), cut short where
- * a reading window starts.
+ * a reading window starts. A window holds the messages from its start up to its end.
  */
-export function fiveHourWindows({ hits = [], k, limitThreshold, now, planHistory = [], records, snapshots }: FiveHourWindowsInput): FiveHourWindow[] {
+export function fiveHourSpans({ hits = [], index, k, limitThreshold, now, planHistory = [], records, snapshots }: FiveHourWindowsInput & Indexed): FiveHourSpan[] {
+  const { costs, times } = index ?? createRecordIndex(records);
   const anchored = new Map<number, Building>();
   for (const snapshot of snapshots) {
     if (!snapshot.fiveHourResetsAt)
@@ -132,11 +140,10 @@ export function fiveHourWindows({ hits = [], k, limitThreshold, now, planHistory
   }
 
   const windows = [...readingWindows];
-  const projectOf = sessionProjects(records);
-  const sorted = records.map(record => ({ ms: Date.parse(record.ts), record })).sort((a, b) => a.ms - b.ms);
   let next = 0;
   let open: Building | undefined;
-  for (const { ms, record } of sorted) {
+  for (let i = 0; i < times.length; i++) {
+    const ms = times[i]!;
     while (next < readingWindows.length && readingWindows[next]!.end <= ms)
       next++;
     const reading = readingWindows[next];
@@ -152,13 +159,7 @@ export function fiveHourWindows({ hits = [], k, limitThreshold, now, planHistory
       windows.push(open);
       window = open;
     }
-    const cost = messageCost(record).cost;
-    const project = projectOf(record);
-    const entry = window.projects.get(project.path) ?? { ...project, cost: 0 };
-    entry.cost += cost;
-    window.projects.set(project.path, entry);
-    window.cost += cost;
-    window.saving += sonnetSaving(record);
+    window.cost += costs[i]!;
     window.messages++;
   }
 
@@ -186,7 +187,7 @@ export function fiveHourWindows({ hits = [], k, limitThreshold, now, planHistory
     return percent === undefined ? undefined : Math.min(100, percent);
   };
   return past
-    .map((w): FiveHourWindow => {
+    .map((w): FiveHourSpan => {
       const peak = w.source === 'reading' ? w.peak : estimate(w);
       return {
         capped: w.source === 'reading' && peak !== undefined && peak >= limitThreshold ? true : undefined,
@@ -199,19 +200,63 @@ export function fiveHourWindows({ hits = [], k, limitThreshold, now, planHistory
         messages: w.messages,
         peak,
         peakEstimated: w.source === 'estimated' && peak !== undefined ? true : undefined,
-        projects: [...w.projects.values()].sort((a, b) => b.cost - a.cost),
-        shift: w.cost > 0 ? w.saving / w.cost : undefined,
         source: w.source,
         start: new Date(w.start).toISOString(),
       };
     });
 }
 
+/** The share of each window's cost saved if all Opus ran on Sonnet; absent without cost. */
+export function withShift<T extends FiveHourSpan>(spans: readonly T[], index: RecordIndex): (T & { shift?: number })[] {
+  return spans.map((span) => {
+    let saving = 0;
+    for (let i = index.lowerBound(Date.parse(span.start)), end = index.lowerBound(Date.parse(span.end)); i < end; i++)
+      saving += index.saving(i);
+    return { ...span, shift: span.cost > 0 ? saving / span.cost : undefined };
+  });
+}
+
+/** The windows with their projects (by cost, highest first) and Sonnet shift. */
+export function withProjects(spans: readonly FiveHourSpan[], index: RecordIndex): FiveHourWindow[] {
+  const projectOf = sessionProjects(index);
+  return withShift(spans, index).map((span) => {
+    const projects = new Map<string, { name: string; path: string; cost: number }>();
+    for (let i = index.lowerBound(Date.parse(span.start)), end = index.lowerBound(Date.parse(span.end)); i < end; i++) {
+      const project = projectOf(index.records[i]!);
+      const entry = projects.get(project.path) ?? { ...project, cost: 0 };
+      entry.cost += index.costs[i]!;
+      projects.set(project.path, entry);
+    }
+    return {
+      capped: span.capped,
+      cappedAt: span.cappedAt,
+      capPercent: span.capPercent,
+      cost: span.cost,
+      end: span.end,
+      inProgress: span.inProgress,
+      limitHits: span.limitHits,
+      messages: span.messages,
+      peak: span.peak,
+      peakEstimated: span.peakEstimated,
+      projects: [...projects.values()].sort((a, b) => b.cost - a.cost),
+      shift: span.shift,
+      source: span.source,
+      start: span.start,
+    };
+  });
+}
+
+/** Every 5-hour window since the first reading or message, newest first (see `fiveHourSpans`). */
+export function fiveHourWindows(input: FiveHourWindowsInput & Indexed): FiveHourWindow[] {
+  const index = input.index ?? createRecordIndex(input.records);
+  return withProjects(fiveHourSpans({ ...input, index }), index);
+}
+
 /**
  * The finished windows that started at or after `from`, the sessions the forecast learns
  * from. Windows without Claude Code messages are claude.ai use that transcripts cannot price.
  */
-export function finishedSessions(windows: readonly FiveHourWindow[], from: number): FiveHourWindow[] {
+export function finishedSessions(windows: readonly FiveHourSpan[], from: number): FiveHourSpan[] {
   return windows.filter(w => !w.inProgress && w.messages > 0 && Date.parse(w.start) >= from);
 }
 
@@ -219,12 +264,13 @@ export function finishedSessions(windows: readonly FiveHourWindow[], from: numbe
  * What each session spent from `elapsedMs` after its start to its end: the cost a window
  * at that point of its run can still expect. A session cut short before that point spent nothing.
  */
-export function sessionTailCosts(sessions: readonly FiveHourWindow[], elapsedMs: number, costBetween: (from: number, to: number) => number): number[] {
+export function sessionTailCosts(sessions: readonly FiveHourSpan[], elapsedMs: number, costBetween: (from: number, to: number) => number): number[] {
   return sessions.map(w => costBetween(Date.parse(w.start) + elapsedMs, Date.parse(w.end)));
 }
 
 /** The 5-hour windows of a range, or of the last 7 local days. */
-export function buildSessions({ range, timeZone, ...input }: SessionsInput): Sessions {
+export function buildSessions(args: SessionsInput & Indexed & { spans?: readonly FiveHourSpan[] }): Sessions {
+  const { index = createRecordIndex(args.records), range, spans, timeZone, ...input } = args;
   // Step through calendar days at UTC noon so DST never skips or repeats a day.
   const today = Date.parse(`${dayKey(input.now, timeZone)}T12:00:00Z`);
   const last = range ? Date.parse(`${dayKey(Math.min(range.to - 1, input.now), timeZone)}T12:00:00Z`) : today;
@@ -234,9 +280,9 @@ export function buildSessions({ range, timeZone, ...input }: SessionsInput): Ses
   const from = range ? range.from : startOfDay(days.at(-1)!, timeZone);
   // Drop windows that are noise: no transcript message fell inside and the reading
   // shows little or no usage. A bigger reading without messages is claude.ai use.
-  const shown = fiveHourWindows(input)
+  const shown = withProjects((spans ?? fiveHourSpans({ ...input, index }))
     .filter(w => Date.parse(w.end) > from && (!range || Date.parse(w.start) < range.to))
-    .filter(w => w.messages > 0 || (w.peak ?? 0) >= MIN_UNTRACKED_PEAK);
+    .filter(w => w.messages > 0 || (w.peak ?? 0) >= MIN_UNTRACKED_PEAK), index);
 
   const tomorrow = new Date(today + DAY_MS).toISOString().slice(0, 10);
   const runsIntoTomorrow = last === today && shown.some(w => w.inProgress && Date.parse(w.end) > startOfDay(tomorrow, timeZone));

@@ -7,12 +7,13 @@ import { HOUR_MS } from './calibration.ts';
 
 /**
  * $ per hour of active use for records with `from <= ts < to`, all models
- * together (see `activeByFamily` for how active time is measured).
+ * together (see `activeByFamily` for how active time is measured, which the caller can pass
+ * as `byFamily` when it has it).
  */
-export function activeHourlyPace(records: readonly UsageRecord[], from: number, to: number): number | undefined {
+export function activeHourlyPace(records: readonly UsageRecord[], from: number, to: number, byFamily = activeByFamily(records, from, to)): number | undefined {
   let cost = 0;
   let activeMs = 0;
-  for (const activity of activeByFamily(records, from, to).values()) {
+  for (const activity of byFamily.values()) {
     cost += activity.cost;
     activeMs += activity.activeMs;
   }

@@ -1,3 +1,4 @@
+import type { RecordIndex } from './recordIndex.ts';
 import type { Snapshot } from './types.ts';
 
 import { dayKey, startOfDay } from './aggregate.ts';
@@ -58,4 +59,25 @@ export function weekStarter(resets: readonly number[], timeZone: string): (ms: n
 /** Label of the weekly window holding a time, as the usage chart's buckets: the start's ISO time, or the Monday's local day before any reading. */
 export function weekBucketer(resets: readonly number[], timeZone: string): (ms: number) => string {
   return ms => (resets.length === 0 ? isoWeekStart(ms, timeZone) : new Date(weekStartFor(ms, resets)).toISOString());
+}
+
+/**
+ * The first instant from which the window holding `ms` can differ, for `weekBucketer` and `weekStarter` over the same
+ * resets: later times up to it share the window, since no reset falls between them and the window's end. Windows
+ * before any reading follow the local Monday, which this does not bound: they are told apart one time at a time.
+ */
+export function weekValidUntil(ms: number, resets: readonly number[]): number {
+  return resets.length === 0 ? ms + 1 : weekStartFor(ms, resets) + WEEK_MS;
+}
+
+/** Every distinct start of the weekly window holding a record. */
+export function recordWeekStarts(index: RecordIndex, resets: readonly number[], timeZone: string): Set<number> {
+  const starts = new Set<number>();
+  const startOf = weekStarter(resets, timeZone);
+  for (let i = 0; i < index.records.length;) {
+    const ms = index.times[i]!;
+    starts.add(startOf(ms));
+    i = Math.max(i + 1, index.lowerBound(weekValidUntil(ms, resets)));
+  }
+  return starts;
 }

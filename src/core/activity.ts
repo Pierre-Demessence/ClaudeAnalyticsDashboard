@@ -1,13 +1,15 @@
 import type { Flush } from './cacheAnomalies.ts';
 import type { Range } from './range.ts';
+import type { RecordIndex } from './recordIndex.ts';
 import type { ApiEvent, UsageRecord } from './types.ts';
 
 import { startOfDay } from './aggregate.ts';
 import { sessionProjects } from './breakdown.ts';
 import { detectFlushes } from './cacheAnomalies.ts';
 import { DAY_MS, WEEK_MS } from './calibration.ts';
-import { costParts, messageCost, priceOf } from './pricing.ts';
+import { costParts, priceOf } from './pricing.ts';
 import { addDays, DAILY_RANGE_MAX_DAYS, rangeDays } from './range.ts';
+import { createRecordIndex } from './recordIndex.ts';
 import { compareVersions } from './versions.ts';
 import { weekStarter } from './weekWindows.ts';
 
@@ -92,6 +94,8 @@ export interface ActivityInput {
   events?: readonly ApiEvent[];
   /** Days averaged in the weekday × hour heatmap; the last 28 local days by default. */
   heatmap?: Range;
+  /** The records sorted and priced once, when the caller has them: `records` is then not read. */
+  index?: RecordIndex;
   /** Messages behind the cache stats and the cost bins; those from `weekStart` on by default. */
   messages?: Range;
   now: number;
@@ -133,21 +137,12 @@ function daysBetween(from: string, to: string): string[] {
   }
 }
 
-/** Records more than a day outside `range` are skipped before the costlier local-time lookup; the day is the time zone margin. */
-function isNear(record: Pick<UsageRecord, 'ts'>, range: Range): boolean {
-  const ms = Date.parse(record.ts);
-  return ms >= range.from - DAY_MS && ms < range.to + DAY_MS;
-}
-
 const inputTokens = (r: UsageRecord) => r.input + r.cacheRead + r.cacheWrite5m + r.cacheWrite1h;
 
-function heatmapOf(records: readonly UsageRecord[], localTime: ReturnType<typeof localTimeOf>, range: Range, now: number): Activity['heatmap'] {
+function heatmapOf(index: RecordIndex, localTime: ReturnType<typeof localTimeOf>, range: Range, now: number): Activity['heatmap'] {
   // Days after today have no usage yet and must not dilute the averages.
   const to = localTime(Math.min(range.to - 1, now)).day;
-  // A loop, not Math.min(...): spreading a year of records overflows the call stack.
-  let first = now;
-  for (const record of records)
-    first = Math.min(first, Date.parse(record.ts));
+  const first = Math.min(now, index.times[0] ?? now);
   const firstDay = localTime(first).day;
   const earliest = localTime(range.from).day;
   const from = firstDay > earliest ? firstDay : earliest;
@@ -157,17 +152,17 @@ function heatmapOf(records: readonly UsageRecord[], localTime: ReturnType<typeof
     dayCounts[(new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7]!++;
 
   const cells = Array.from({ length: 7 }, () => Array.from<number>({ length: 24 }).fill(0));
-  for (const record of records) {
-    if (!isNear(record, range))
-      continue;
-    const local = localTime(Date.parse(record.ts));
+  // Records more than a day outside the range are skipped before the costlier local-time lookup; the day is the time zone margin.
+  const near = index.lowerBound(range.from - DAY_MS);
+  for (let i = near, end = index.lowerBound(range.to + DAY_MS); i < end; i++) {
+    const local = localTime(index.times[i]!);
     if (local.day >= from && local.day <= to)
-      cells[local.weekday]![local.hour]! += messageCost(record).cost;
+      cells[local.weekday]![local.hour]! += index.costs[i]!;
   }
   return { cells: cells.map((row, weekday) => row.map(total => (dayCounts[weekday] ? total / dayCounts[weekday] : 0))), from, to };
 }
 
-function cacheOf(week: readonly UsageRecord[], records: readonly UsageRecord[], flushes: readonly Flush[], localTime: ReturnType<typeof localTimeOf>, range: Range, now: number, weekStartOf: (ms: number) => number): Activity['cache'] {
+function cacheOf(week: readonly UsageRecord[], index: RecordIndex, flushes: readonly Flush[], localTime: ReturnType<typeof localTimeOf>, range: Range, now: number, weekStartOf: (ms: number) => number): Activity['cache'] {
   let read = 0;
   let input = 0;
   let saved = 0;
@@ -179,7 +174,7 @@ function cacheOf(week: readonly UsageRecord[], records: readonly UsageRecord[], 
     const price = priceOf(record);
     const parts = costParts(record, price);
     // The same tokens as plain input, at the price the message was billed at: no cache read, no cache write.
-    const uncached = costParts({ ...record, cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, input: inputTokens(record) }, price);
+    const uncached = costParts({ cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, input: inputTokens(record), model: record.model, output: record.output, speed: record.speed }, price);
     if (!parts || !uncached)
       continue;
     saved += uncached.input - (parts.input + parts.cacheRead + parts.cacheWrite5m + parts.cacheWrite1h);
@@ -204,10 +199,9 @@ function cacheOf(week: readonly UsageRecord[], records: readonly UsageRecord[], 
   }
 
   const perBucket = new Map<string, { input: number; read: number }>();
-  for (const record of records) {
-    const ms = Date.parse(record.ts);
-    if (ms < shown.from || ms >= shown.to)
-      continue;
+  for (let i = index.lowerBound(shown.from), end = shown.to <= shown.from ? 0 : index.lowerBound(shown.to); i < end; i++) {
+    const record = index.records[i]!;
+    const ms = index.times[i]!;
     const key = bucketOf(ms);
     const totals = perBucket.get(key) ?? { input: 0, read: 0 };
     totals.read += record.cacheRead;
@@ -238,19 +232,20 @@ function cacheOf(week: readonly UsageRecord[], records: readonly UsageRecord[], 
   };
 }
 
-function messageCostOf(week: readonly UsageRecord[], records: readonly UsageRecord[]): Activity['messageCost'] {
+function messageCostOf(week: readonly UsageRecord[], first: number, index: RecordIndex): Activity['messageCost'] {
   const bins = Array.from<number>({ length: COST_BIN_EDGES.length + 1 }).fill(0);
-  const expensive: { cost: number; record: UsageRecord }[] = [];
-  for (const record of week) {
-    const { cost } = messageCost(record);
+  const expensive: { cost: number; origin: number; record: UsageRecord }[] = [];
+  for (const [i, record] of week.entries()) {
+    const cost = index.costs[first + i]!;
     const bin = COST_BIN_EDGES.findIndex(edge => cost < edge);
     bins[bin === -1 ? COST_BIN_EDGES.length : bin]!++;
     if (cost >= OUTLIER_USD)
-      expensive.push({ cost, record });
+      expensive.push({ cost, origin: index.origin(first + i), record });
   }
-  expensive.sort((a, b) => b.cost - a.cost);
+  // Equal costs keep the order the records came in.
+  expensive.sort((a, b) => b.cost - a.cost || a.origin - b.origin);
 
-  const projectFor = sessionProjects(records);
+  const projectFor = sessionProjects(index);
   const outliers = expensive.slice(0, MAX_OUTLIERS).map(({ cost, record }): Outlier => {
     const parts = costParts(record)!;
     const cause = (Object.keys(parts) as CostCause[]).reduce((a, b) => (parts[b] > parts[a] ? b : a));
@@ -259,9 +254,9 @@ function messageCostOf(week: readonly UsageRecord[], records: readonly UsageReco
       const ms = Date.parse(record.ts);
       // The main conversation and each subagent have their own cache: another one at work does not keep it alive.
       let previous = -Infinity;
-      for (const other of records) {
+      for (const other of index.sessionRecords(record.sessionId)) {
         const otherMs = Date.parse(other.ts);
-        if (other.sessionId === record.sessionId && Boolean(other.sidechain) === Boolean(record.sidechain) && other.agentId === record.agentId && otherMs < ms && otherMs > previous)
+        if (Boolean(other.sidechain) === Boolean(record.sidechain) && other.agentId === record.agentId && otherMs < ms && otherMs > previous)
           previous = otherMs;
       }
       if (ms - previous > CACHE_LIFETIME_MS[cause] && previous > -Infinity)
@@ -273,35 +268,48 @@ function messageCostOf(week: readonly UsageRecord[], records: readonly UsageReco
   return { bins, outlierCount: expensive.length, outliers };
 }
 
-function upgradesOf(records: readonly UsageRecord[], localTime: ReturnType<typeof localTimeOf>, chartFrom: string, chartTo: string): Activity['upgrades'] {
-  const versioned = records.filter(r => r.version).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+function upgradesOf(index: RecordIndex, localTime: ReturnType<typeof localTimeOf>, chartFrom: string, chartTo: string): Activity['upgrades'] {
   const byDay = new Map<string, string>();
   let highest: string | undefined;
-  for (const record of versioned) {
-    if (highest && compareVersions(record.version!, highest) > 0)
-      byDay.set(localTime(Date.parse(record.ts)).day, record.version!);
-    if (!highest || compareVersions(record.version!, highest) > 0)
-      highest = record.version;
+  // Versions known to be below the highest so far, so a message of an older install is not compared again.
+  const lower = new Set<string>();
+  for (const record of index.records) {
+    const version = record.version;
+    // Most messages carry the version already highest: nothing to compare.
+    if (!version || version === highest || lower.has(version))
+      continue;
+    const against = highest ? compareVersions(version, highest) : Infinity;
+    // A version that is no higher stays out, also one that does not compare (not numeric); only a lower one is remembered.
+    if (!(against > 0)) {
+      if (against <= 0)
+        lower.add(version);
+      continue;
+    }
+    if (highest) {
+      byDay.set(localTime(Date.parse(record.ts)).day, version);
+      lower.add(highest);
+    }
+    highest = version;
   }
   return [...byDay].filter(([day]) => day >= chartFrom && day <= chartTo).map(([day, version]) => ({ day, version }));
 }
 
 /** Heatmap, cache use, message costs and Claude Code upgrades. */
-export function buildActivity({ cache, chartFrom, chartTo = '9999-12-31', events = [], heatmap, messages, now, records, timeZone, weekStart = -Infinity, weekStartOf }: ActivityInput): Activity {
+export function buildActivity({ cache, chartFrom, chartTo = '9999-12-31', events = [], heatmap, index: given, messages, now, records, timeZone, weekStart = -Infinity, weekStartOf }: ActivityInput): Activity {
+  const index = given ?? createRecordIndex(records);
   const localTime = localTimeOf(timeZone);
   const today = localTime(now).day;
   const endOfToday = startOfDay(addDays(today, 1), timeZone);
   const heatmapRange = heatmap ?? { from: startOfDay(addDays(today, -(HEATMAP_DAYS - 1)), timeZone), to: endOfToday };
   const cacheRange = cache ?? { from: startOfDay(addDays(today, -(CACHE_DAYS - 1)), timeZone), to: endOfToday };
   const messagesRange = messages ?? { from: weekStart, to: Infinity };
-  const week = records.filter((record) => {
-    const ms = Date.parse(record.ts);
-    return ms >= messagesRange.from && ms < messagesRange.to;
-  });
+  const week = index.between(messagesRange.from, messagesRange.to);
+  // A conversation's cache state runs from its start: the flushes of the range need its sessions whole.
+  const flushes = detectFlushes(index.sessionsTouching(cacheRange.from, cacheRange.to), events);
   return {
-    cache: cacheOf(week, records, detectFlushes(records, events), localTime, cacheRange, now, weekStartOf ?? weekStarter([], timeZone)),
-    heatmap: heatmapOf(records, localTime, heatmapRange, now),
-    messageCost: messageCostOf(week, records),
-    upgrades: upgradesOf(records, localTime, chartFrom, chartTo),
+    cache: cacheOf(week, index, flushes, localTime, cacheRange, now, weekStartOf ?? weekStarter([], timeZone)),
+    heatmap: heatmapOf(index, localTime, heatmapRange, now),
+    messageCost: messageCostOf(week, index.lowerBound(messagesRange.from), index),
+    upgrades: upgradesOf(index, localTime, chartFrom, chartTo),
   };
 }

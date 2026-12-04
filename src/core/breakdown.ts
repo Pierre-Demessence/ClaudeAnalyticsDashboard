@@ -1,8 +1,9 @@
+import type { RecordIndex } from './recordIndex.ts';
 import type { SessionInfo, UsageRecord } from './types.ts';
 
 import { contextTokens } from './contextAdded.ts';
 import { splitOutput, toolLabel } from './outputSplit.ts';
-import { messageCost } from './pricing.ts';
+import { createRecordIndex } from './recordIndex.ts';
 
 /** Conversations listed per period. */
 const TOP_CONVERSATIONS = 10;
@@ -137,22 +138,26 @@ export function projectOf(cwd: string | undefined, folder: string): { name: stri
   return project;
 }
 
+const projectLookups = new WeakMap<RecordIndex, (record: UsageRecord) => { name: string; path: string }>();
+
 /**
  * Returns each record's project: the directory its conversation started in.
  * Claude Code moves into subfolders mid-conversation, and each message's own
- * directory would scatter a project.
+ * directory would scatter a project. One lookup per index, filled a session at a time.
  */
-export function sessionProjects(records: readonly UsageRecord[]): (record: UsageRecord) => { name: string; path: string } {
-  const startCwd = new Map<string, { cwd: string; ms: number }>();
-  for (const record of records) {
-    if (!record.sessionId || !record.cwd)
-      continue;
-    const ms = Date.parse(record.ts);
-    const known = startCwd.get(record.sessionId);
-    if (!known || ms < known.ms)
-      startCwd.set(record.sessionId, { cwd: record.cwd, ms });
+export function sessionProjects(index: RecordIndex): (record: UsageRecord) => { name: string; path: string } {
+  let lookup = projectLookups.get(index);
+  if (!lookup) {
+    const startCwd = new Map<string, string | undefined>();
+    lookup = (record) => {
+      const id = record.sessionId;
+      if (id && !startCwd.has(id))
+        startCwd.set(id, index.sessionRecords(id).find(other => other.cwd)?.cwd);
+      return projectOf((id && startCwd.get(id)) || record.cwd, record.project);
+    };
+    projectLookups.set(index, lookup);
   }
-  return record => projectOf((record.sessionId && startCwd.get(record.sessionId)?.cwd) || record.cwd, record.project);
+  return lookup;
 }
 
 /**
@@ -164,42 +169,47 @@ const SKILL_NAME = /^[\p{L}\p{N}_./:@-]+$/u;
 
 const validSkill = (skill: string | undefined) => (skill && SKILL_NAME.test(skill) ? skill : undefined);
 
+const skillLookups = new WeakMap<RecordIndex, (record: UsageRecord) => string | undefined>();
+
 /**
  * Returns each record's skill or slash command. A subagent's own transcript
  * knows none, so its messages take the one its conversation was under at the
  * time: that of the latest main-agent message before it.
  */
-export function sessionSkills(records: readonly UsageRecord[]): (record: UsageRecord) => string | undefined {
-  const mainBySession = new Map<string, { ms: number; skill?: string }[]>();
-  for (const record of records) {
-    if (record.sidechain || !record.sessionId)
-      continue;
-    const messages = mainBySession.get(record.sessionId) ?? [];
-    messages.push({ ms: Date.parse(record.ts), skill: validSkill(record.skill) });
-    mainBySession.set(record.sessionId, messages);
+export function sessionSkills(index: RecordIndex): (record: UsageRecord) => string | undefined {
+  let lookup = skillLookups.get(index);
+  if (!lookup) {
+    const mainBySession = new Map<string, { ms: number; skill?: string }[]>();
+    const mainsOf = (sessionId: string) => {
+      let messages = mainBySession.get(sessionId);
+      if (!messages) {
+        messages = index.sessionRecords(sessionId).filter(record => !record.sidechain).map(record => ({ ms: Date.parse(record.ts), skill: validSkill(record.skill) }));
+        mainBySession.set(sessionId, messages);
+      }
+      return messages;
+    };
+    lookup = (record) => {
+      if (!record.sidechain)
+        return validSkill(record.skill);
+      const messages = record.sessionId && mainsOf(record.sessionId);
+      if (!messages || messages.length === 0)
+        return undefined;
+      const ms = Date.parse(record.ts);
+      // Binary search for the last main-agent message at or before `ms`.
+      let low = 0;
+      let high = messages.length;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (messages[middle]!.ms <= ms)
+          low = middle + 1;
+        else
+          high = middle;
+      }
+      return low > 0 ? messages[low - 1]!.skill : undefined;
+    };
+    skillLookups.set(index, lookup);
   }
-  for (const messages of mainBySession.values())
-    messages.sort((a, b) => a.ms - b.ms);
-
-  return (record) => {
-    if (!record.sidechain)
-      return validSkill(record.skill);
-    const messages = record.sessionId && mainBySession.get(record.sessionId);
-    if (!messages)
-      return undefined;
-    const ms = Date.parse(record.ts);
-    // Binary search for the last main-agent message at or before `ms`.
-    let low = 0;
-    let high = messages.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (messages[middle]!.ms <= ms)
-        low = middle + 1;
-      else
-        high = middle;
-    }
-    return low > 0 ? messages[low - 1]!.skill : undefined;
-  };
+  return lookup;
 }
 
 function addTo(split: CostSplit, model: string, cost: number): void {
@@ -214,9 +224,9 @@ const byCost = <T extends { cost: number }>(a: T, b: T) => b.cost - a.cost;
  * project, conversation, agent, effort and surface. A conversation counts
  * under the directory it started in, even when it started before `from`.
  */
-export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly<Record<string, SessionInfo>>, from = -Infinity, to = Infinity): Breakdown {
-  const projectFor = sessionProjects(records);
-  const skillFor = sessionSkills(records);
+export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly<Record<string, SessionInfo>>, from = -Infinity, to = Infinity, index = createRecordIndex(records)): Breakdown {
+  const projectFor = sessionProjects(index);
+  const skillFor = sessionSkills(index);
 
   const total = { cost: 0, messages: 0 };
   const agents = { main: 0, subagents: 0 };
@@ -233,11 +243,10 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
   const noSkill = { cost: 0, output: 0 };
   const skills = new Map<string, SkillUsage>();
 
-  for (const record of records) {
-    const ms = Date.parse(record.ts);
-    if (ms < from || ms >= to)
-      continue;
-    const { cost } = messageCost(record);
+  const first = index.lowerBound(from);
+  for (const [offset, record] of index.between(from, to).entries()) {
+    const ms = index.times[first + offset]!;
+    const cost = index.costs[first + offset]!;
     const project = projectFor(record);
 
     total.cost += cost;

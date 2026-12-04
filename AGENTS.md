@@ -57,7 +57,8 @@ Run lint, test and build before considering work done.
   aggregation, calibration, forecast, active pace, weekly share, week history,
   cache anomalies, plans, restarts (a weekly window split where its usage restarted), plan fit, value for money, multipliers, breakdown, `buildSummary`,
   history ranges (`range.ts` resolves the picker's choice, `ranged.ts` builds the history
-  tabs' views over one; both go through `prepareSummary` like `buildSummary`).
+  tabs' views over one; both go through `prepareSummary` like `buildSummary`);
+  `recordIndex.ts` sorts the records and prices them once per build.
 - `src/collector/` — Node: transcript scan, usage endpoint client, data-dir
   store, lock, hook installer; entry `cli.ts`.
 - `src/server/api.ts` — Vite plugin serving `/api/*` in dev and preview (`/api/range` is the
@@ -102,6 +103,10 @@ Run lint, test and build before considering work done.
   `lint:fix`. Tests must not depend on object key order.
 - `import-x/no-unresolved` checks every import, including the `@/` alias.
 - Console output and top-level `await` are only allowed in `cli.ts` files.
+- A step of the summary bounded to a time span reads `RecordIndex` slices (`between`,
+  `sessionsTouching` for a conversation followed from its start), never every record; the
+  costly per-record parts (projects, Sonnet shift) are computed for the windows shown only.
+  A refactor of these is checked with `npm run bench -- --out`, files compared byte for byte.
 - Tabs are `#/<id>` hash links (`dashboard/tabs.ts`); a new tab is one entry
   in `TABS` plus its branch in `App.tsx`. Usage, Breakdown, Sessions and Weeks share a
   history range kept in the hash's query (`?range=<preset>[&back=<n>]` or

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { UsageRecord } from './types.ts';
 
 import { buildBreakdown, projectOf } from './breakdown.ts';
+import { createRecordIndex } from './recordIndex.ts';
 
 /** $20 of Opus 5.5 output per record by default. */
 function rec(ts: string, extra: Partial<UsageRecord> = {}): UsageRecord {
@@ -333,5 +334,32 @@ describe('buildBreakdown over a range', () => {
     ];
     const { projects } = buildBreakdown(records, {}, Date.parse('2026-09-01T00:00:00Z'), Date.parse('2026-11-01T00:00:00Z'));
     expect(projects.map(p => p.path)).toEqual(['s:\Dev\app']);
+  });
+
+  it('takes a subagent skill from the conversation message before the range', () => {
+    const records = [
+      rec('2026-08-31T10:00:00Z', { skill: '/commit' }),
+      rec('2026-10-01T10:00:00Z', { sidechain: true }),
+    ];
+    const { skills } = buildBreakdown(records, {}, Date.parse('2026-09-01T00:00:00Z'), Date.parse('2026-11-01T00:00:00Z'));
+    expect(skills).toEqual([{ name: '/commit', cost: 20, output: 1_000_000 }]);
+  });
+
+  it('counts a message on the first instant of the range, and its conversation once', () => {
+    const records = [
+      rec('2026-08-31T23:59:59Z'),
+      rec('2026-09-01T00:00:00Z'),
+      rec('2026-10-01T00:00:00Z'),
+    ];
+    const { conversations, total } = buildBreakdown(records, {}, Date.parse('2026-09-01T00:00:00Z'), Date.parse('2026-10-01T00:00:00Z'));
+    expect(total.messages).toBe(1);
+    expect(conversations).toHaveLength(1);
+    expect(conversations[0]!.start).toBe('2026-09-01T00:00:00Z');
+  });
+
+  it('gives the same numbers from an index built once as from the records', () => {
+    const records = [rec('2026-08-01T10:00:00Z', { cwd: 'S:\Dev\app' }), rec('2026-10-01T10:00:00Z', { cwd: 'S:\Dev\app\docs', skill: '/x' }), rec('2026-10-01T10:01:00Z', { sidechain: true })];
+    const range = [Date.parse('2026-09-01T00:00:00Z'), Date.parse('2026-11-01T00:00:00Z')] as const;
+    expect(buildBreakdown(records, {}, ...range, createRecordIndex(records))).toEqual(buildBreakdown(records, {}, ...range));
   });
 });

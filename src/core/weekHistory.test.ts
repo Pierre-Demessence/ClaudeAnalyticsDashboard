@@ -5,6 +5,7 @@ import type { ApiEvent, Snapshot, UsageRecord } from './types.ts';
 import type { WeekHistoryInput } from './weekHistory.ts';
 
 import { DAY_MS, WEEK_MS } from './calibration.ts';
+import { createRecordIndex } from './recordIndex.ts';
 import { buildWeekHistory } from './weekHistory.ts';
 
 /** Thursday 1 Oct 2026, 07:00 UTC: the start of the running window. */
@@ -65,6 +66,30 @@ describe('windows', () => {
 
   it('is empty without data', () => {
     expect(weeks()).toEqual({ stats: { blocked: 0, hit: 0 }, weeks: [] });
+  });
+});
+
+describe('overlapping windows', () => {
+  // A reset moved by readings leaves a time in the overlap of two windows to the one the start function names.
+  const first = START;
+  const second = START + 3 * DAY_MS;
+  const weekStartOf = (ms: number) => (ms < START + 5 * DAY_MS ? first : second);
+
+  it('counts a message only in the window its time belongs to', () => {
+    const { weeks: rows } = weeks({ records: [rec(START + 4 * DAY_MS), rec(START + 6 * DAY_MS)], weekStartOf });
+    expect(rows.map(w => [w.start, w.messages])).toEqual([[iso(second), 1], [iso(first), 1]]);
+  });
+
+  it('counts the same from a start list and an index given by the caller', () => {
+    const records = [rec(START + 4 * DAY_MS), rec(START + 6 * DAY_MS)];
+    const index = createRecordIndex(records);
+    expect(weeks({ index, records, recordWeekStarts: new Set([first, second]), weekStartOf })).toEqual(weeks({ records, weekStartOf }));
+  });
+
+  it('keeps the messages of a window a clock change made 2 hours longer than 7 days', () => {
+    const long = START + WEEK_MS + 3_600_000;
+    const { weeks: rows } = weeks({ records: [rec(long)], weekStartOf: () => START });
+    expect(rows[0]).toMatchObject({ messages: 1, start: iso(START) });
   });
 });
 

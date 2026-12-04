@@ -7,13 +7,13 @@ import type { SummaryInput } from './summary.ts';
 import type { WeekHistory } from './weekHistory.ts';
 
 import { buildActivity } from './activity.ts';
-import { aggregate, dayKey } from './aggregate.ts';
+import { aggregateIndexed, dayKey } from './aggregate.ts';
 import { buildBreakdown } from './breakdown.ts';
 import { DAILY_RANGE_MAX_DAYS, rangeDays } from './range.ts';
 import { buildSessions } from './sessions.ts';
 import { prepareSummary } from './summary.ts';
 import { buildWeekHistory } from './weekHistory.ts';
-import { weekBucketer } from './weekWindows.ts';
+import { weekBucketer, weekValidUntil } from './weekWindows.ts';
 
 /** The views of the history tabs over one range. The tabs' default windows hold the same sections in `DashboardSummary`. */
 export interface RangedSummary {
@@ -30,21 +30,17 @@ export interface RangedSummary {
 /** What the history tabs show for a range, computed by the builders of the default summary. */
 export function buildRanged(input: SummaryInput, range: Range): RangedSummary {
   const { now, records, timeZone } = input;
-  const { calibration, current, fiveHourCalibration, limitThreshold, plan, resets, sessionHits, sessionWindows, snapshots, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepareSummary(input);
+  const { calibration, current, fiveHourCalibration, index, limitThreshold, plan, recordWeekStarts, resets, sessionHits, sessionWindows, snapshots, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepareSummary(input);
 
-  const inRange = records.filter((record) => {
-    const ms = Date.parse(record.ts);
-    return ms >= range.from && ms < range.to;
-  });
   const usage = {
-    day: rangeDays(range) <= DAILY_RANGE_MAX_DAYS ? aggregate(inRange, ms => dayKey(ms, timeZone)) : undefined,
-    week: aggregate(inRange, weekBucketer(resets, timeZone)),
+    day: rangeDays(range) <= DAILY_RANGE_MAX_DAYS ? aggregateIndexed(index, range.from, range.to, ms => dayKey(ms, timeZone)) : undefined,
+    week: aggregateIndexed(index, range.from, range.to, weekBucketer(resets, timeZone), ms => weekValidUntil(ms, resets)),
   };
 
   return {
-    breakdown: buildBreakdown(records, input.titles ?? {}, range.from, range.to),
+    breakdown: buildBreakdown(records, input.titles ?? {}, range.from, range.to, index),
     range,
-    sessions: buildSessions({ hits: sessionHits, k: fiveHourCalibration?.k, limitThreshold, now, planHistory: input.planHistory, range, records, snapshots, timeZone }),
+    sessions: buildSessions({ hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, planHistory: input.planHistory, range, records, snapshots, spans: sessionWindows, timeZone }),
     usage,
     activity: buildActivity({
       cache: range,
@@ -52,6 +48,7 @@ export function buildRanged(input: SummaryInput, range: Range): RangedSummary {
       chartTo: dayKey(range.to - 1, timeZone),
       events: input.events,
       heatmap: range,
+      index,
       messages: range,
       now,
       records,
@@ -62,11 +59,13 @@ export function buildRanged(input: SummaryInput, range: Range): RangedSummary {
       calibrationK: calibration?.k,
       current,
       hits: weekHits,
+      index,
       now,
       plan,
       planHistory: input.planHistory,
       range,
       records,
+      recordWeekStarts,
       sessionWindows,
       shares: weeks,
       snapshots,

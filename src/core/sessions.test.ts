@@ -4,7 +4,8 @@ import type { SessionsInput } from './sessions.ts';
 import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { createCostIndex } from './aggregate.ts';
-import { buildSessions, finishedSessions, fiveHourWindows, sessionTailCosts } from './sessions.ts';
+import { createRecordIndex } from './recordIndex.ts';
+import { buildSessions, finishedSessions, fiveHourSpans, fiveHourWindows, sessionTailCosts, withProjects, withShift } from './sessions.ts';
 
 /** $20 of Opus 5.5 output by default. */
 function rec(ts: string, extra: Partial<UsageRecord> = {}): UsageRecord {
@@ -352,5 +353,43 @@ describe('over a range', () => {
     expect(days).toHaveLength(3);
     expect(windows).toEqual([]);
     expect(stats.count).toBe(0);
+  });
+});
+
+describe('spans and details', () => {
+  const records = [
+    rec('2026-10-02T08:00:00Z', { cwd: '/home/me/a' }),
+    rec('2026-10-02T09:30:00Z', { cwd: '/home/me/b', sessionId: 's2' }),
+    // Exactly on the end of the first window, so the first message of the next one.
+    rec('2026-10-02T13:00:00Z', { cwd: '/home/me/a' }),
+    rec('2026-10-02T14:00:00Z', { cwd: '/home/me/a', model: 'claude-sonnet-5-5' }),
+  ];
+  const input = { limitThreshold: 95, now: Date.parse('2026-10-03T12:00:00Z'), records, snapshots: [] };
+
+  it('puts the message on the end of a window in the next one', () => {
+    const spans = fiveHourSpans(input);
+    expect(spans.map(w => [w.start, w.messages])).toEqual([['2026-10-02T13:00:00.000Z', 2], ['2026-10-02T08:00:00.000Z', 2]]);
+  });
+
+  it('holds the totals without the projects and the shift', () => {
+    const [span] = fiveHourSpans(input);
+    expect(span).not.toHaveProperty('projects');
+    expect(span).not.toHaveProperty('shift');
+    expect(span).toMatchObject({ cost: 30, messages: 2 });
+  });
+
+  it('adds the projects by cost and the Sonnet shift of the windows given, as the whole build does', () => {
+    const index = createRecordIndex(records);
+    const spans = fiveHourSpans({ ...input, index });
+    expect(withProjects(spans, index)).toEqual(fiveHourWindows(input));
+    expect(withProjects(spans, index)[1]!.projects.map(p => [p.name, p.cost])).toEqual([['a', 20], ['b', 20]]);
+    expect(withProjects(spans, index)[0]!.projects.map(p => [p.name, p.cost])).toEqual([['a', 30]]);
+    expect(withShift(spans, index).map(w => w.shift)).toEqual(fiveHourWindows(input).map(w => w.shift));
+  });
+
+  it('builds the same sessions from spans and an index built beforehand', () => {
+    const index = createRecordIndex(records);
+    const given = buildSessions({ ...input, index, spans: fiveHourSpans({ ...input, index }), timeZone: 'Europe/Paris' });
+    expect(given).toEqual(buildSessions({ ...input, timeZone: 'Europe/Paris' }));
   });
 });

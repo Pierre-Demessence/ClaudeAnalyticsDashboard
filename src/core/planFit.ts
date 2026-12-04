@@ -1,4 +1,4 @@
-import type { FiveHourWindow } from './sessions.ts';
+import type { FiveHourSpan } from './sessions.ts';
 import type { Plan, PlanPeriod } from './types.ts';
 import type { WeekHistory, WeekRow } from './weekHistory.ts';
 
@@ -148,8 +148,8 @@ export interface PlanFitSource {
   calibrationK?: number;
   plan: Plan;
   planHistory: readonly PlanPeriod[];
-  /** Every 5-hour window, as `fiveHourWindows` builds them. */
-  sessionWindows: readonly FiveHourWindow[];
+  /** The 5-hour windows, as `fiveHourSpans` builds them, with their Sonnet shift (`withShift`). */
+  sessionWindows: readonly (FiveHourSpan & { shift?: number })[];
   /** Epoch ms of the subscription's start: what happened before it is not the user's demand. */
   subscriptionStart?: number;
   weekHistory: WeekHistory;
@@ -191,7 +191,7 @@ interface SpanPart {
  * sessions after they were capped. A week whose usage restarted is split per
  * part, each with its own cutoff, and the spans are added up.
  */
-function weekSpan(week: WeekRow, sessionWindows: readonly FiveHourWindow[], subscriptionStart: number | undefined): WeekSpan {
+function weekSpan(week: WeekRow, sessionWindows: readonly FiveHourSpan[], subscriptionStart: number | undefined): WeekSpan {
   const parts: SpanPart[] = week.parts
     ? week.parts.map(part => ({
         end: Date.parse(part.end),

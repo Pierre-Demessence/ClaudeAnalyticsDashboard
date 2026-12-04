@@ -39,17 +39,28 @@ const FAST_MODE = 2;
 // Runs per record many times per summary, on a handful of distinct models;
 // unknown models are cached too (`undefined`).
 const prefixCache = new Map<string, string | undefined>();
+let lastModel: string | undefined;
+let lastPrefix: string | undefined;
 
 /** The longest prefix of a model id in the price table. */
 function prefixOf(model: string): string | undefined {
-  if (prefixCache.has(model))
-    return prefixCache.get(model);
+  // Neighbouring messages mostly share a model.
+  if (model === lastModel)
+    return lastPrefix;
+  const known = prefixCache.get(model);
+  if (known !== undefined || prefixCache.has(model)) {
+    lastModel = model;
+    lastPrefix = known;
+    return known;
+  }
   let best: string | undefined;
   for (const prefix of Object.keys(PRICES)) {
     if (model.startsWith(prefix) && (!best || prefix.length > best.length))
       best = prefix;
   }
   prefixCache.set(model, best);
+  lastModel = model;
+  lastPrefix = best;
   return best;
 }
 
@@ -77,7 +88,10 @@ export interface CostParts {
   output: number;
 }
 
-function partsAt(record: UsageRecord, price: ModelPrice, fast: boolean): CostParts {
+/** What a message's price depends on. */
+type Priced = Pick<UsageRecord, 'cacheRead' | 'cacheWrite1h' | 'cacheWrite5m' | 'input' | 'model' | 'output' | 'speed'>;
+
+function partsAt(record: Priced, price: ModelPrice, fast: boolean): CostParts {
   const usd = (tokens: number, perMillion: number) => tokens * perMillion / 1_000_000 * (fast ? FAST_MODE : 1);
   return {
     cacheRead: usd(record.cacheRead, price.cacheRead),
@@ -91,7 +105,7 @@ function partsAt(record: UsageRecord, price: ModelPrice, fast: boolean): CostPar
 const totalOf = (parts: CostParts) => parts.input + parts.output + parts.cacheWrite5m + parts.cacheWrite1h + parts.cacheRead;
 
 /** Cost per token kind at `price`, by default the one the message was billed at; undefined when the model has no price. */
-export function costParts(record: UsageRecord, price = priceOf(record)): CostParts | undefined {
+export function costParts(record: Priced, price = priceOf(record)): CostParts | undefined {
   return price && partsAt(record, price, record.speed === 'fast');
 }
 
@@ -108,7 +122,7 @@ export function messageCost(record: UsageRecord): { cost: number; known: boolean
  * that model has no price. The prompt's length picks that model's price, as it would on its own.
  */
 export function costAt(record: UsageRecord, model: string): number | undefined {
-  const price = priceOf({ ...record, model });
+  const price = priceOf({ cacheRead: record.cacheRead, cacheWrite1h: record.cacheWrite1h, cacheWrite5m: record.cacheWrite5m, input: record.input, model });
   return price && totalOf(partsAt(record, price, false));
 }
 

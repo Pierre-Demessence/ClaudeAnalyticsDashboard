@@ -229,6 +229,37 @@ describe('over a past range', () => {
     expect(cache.daily.length).toBeGreaterThan(12);
   });
 
+  it('detects the flush of a range in a conversation that started before it', () => {
+    // Ten steady turns end 4.5 minutes before the range; the turn that comes 10 minutes after the last rewrites the cache inside it.
+    const before = Array.from({ length: 10 }, (_, i) => rec(new Date(Date.parse('2026-08-31T21:55:00Z') - (9 - i) * 30_000).toISOString(), { cacheRead: 20_000, cacheWrite5m: 200 }));
+    const flush = rec('2026-08-31T22:05:00Z', { cacheWrite5m: 50_000 });
+    const { cache } = activity([...before, flush], { cache: september });
+    expect(cache.daily.find(d => d.day === '2026-09-01')!.flushes).toMatchObject({ idleGap: 1 });
+  });
+
+  it('counts a message on the first instant of the range, not one on its end, in the heatmap, cache and costs', () => {
+    const records = [
+      rec('2026-08-31T21:59:59Z', { cacheRead: 100, input: 100, output: 1_000_000 }),
+      rec('2026-08-31T22:00:00Z', { cacheRead: 300, input: 100, output: 1_000_000 }),
+      rec('2026-09-30T22:00:00Z', { cacheRead: 900, input: 100, output: 1_000_000 }),
+    ];
+    const { cache, heatmap, messageCost } = activity(records, { cache: september, heatmap: september, messages: september });
+    expect(cache.week!.readShare).toBeCloseTo(300 / 400);
+    expect(cache.daily[0]).toMatchObject({ day: '2026-09-01' });
+    expect(cache.daily[0]!.readShare).toBeCloseTo(0.75);
+    expect(messageCost.bins.reduce((a, b) => a + b)).toBe(1);
+    expect(heatmap.cells.flat().reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+  });
+
+  it('ignores a version that does not compare with the highest', () => {
+    const { upgrades } = activity([
+      rec('2026-10-01T10:00:00Z', { version: '2.1.0' }),
+      rec('2026-10-02T10:00:00Z', { version: '2.1.0-beta' }),
+      rec('2026-10-03T10:00:00Z', { version: '2.1.1' }),
+    ]);
+    expect(upgrades).toEqual([{ day: '2026-10-03', version: '2.1.1' }]);
+  });
+
   it('keeps the upgrades within the chart days', () => {
     const { upgrades } = activity([
       rec('2026-08-20T10:00:00Z', { version: '2.0.1' }),

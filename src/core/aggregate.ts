@@ -1,6 +1,8 @@
+import type { RecordIndex } from './recordIndex.ts';
 import type { UsageRecord } from './types.ts';
 
 import { messageCost } from './pricing.ts';
+import { createRecordIndex } from './recordIndex.ts';
 
 export interface UsageRow {
   bucket: string;
@@ -74,29 +76,55 @@ export function aggregate(records: readonly UsageRecord[], bucketOf: (ms: number
   return [...rows.values()].sort((a, b) => a.bucket.localeCompare(b.bucket) || a.model.localeCompare(b.model));
 }
 
+/**
+ * `aggregate` over the records of an index with `from <= ts < to`, reading their costs from it. A bucket
+ * known to hold every record until `validUntil(ms)` is looked up once for the run, not per record.
+ */
+export function aggregateIndexed(index: RecordIndex, from: number, to: number, bucketOf: (ms: number) => string, validUntil: (ms: number) => number = ms => ms + 1): UsageRow[] {
+  const rows = new Map<string, UsageRow>();
+  let runEnd = -Infinity;
+  let runBucket = '';
+  let lastModel: string | undefined;
+  let lastRow: UsageRow | undefined;
+  let run = new Map<string, UsageRow>();
+  for (let i = index.lowerBound(from), end = to <= from ? 0 : index.lowerBound(to); i < end; i++) {
+    const ms = index.times[i]!;
+    if (ms >= runEnd) {
+      const bucket = bucketOf(ms);
+      runEnd = validUntil(ms);
+      if (bucket !== runBucket) {
+        runBucket = bucket;
+        run = new Map();
+        lastModel = undefined;
+      }
+    }
+    const record = index.records[i]!;
+    // Neighbours mostly share a model.
+    let row = record.model === lastModel ? lastRow : run.get(record.model);
+    if (!row) {
+      const id = `${runBucket}\u0000${record.model}`;
+      row = rows.get(id);
+      if (!row) {
+        row = { bucket: runBucket, cacheRead: 0, cacheWrite: 0, cost: 0, input: 0, messages: 0, model: record.model, output: 0 };
+        rows.set(id, row);
+      }
+      run.set(record.model, row);
+    }
+    lastModel = record.model;
+    lastRow = row;
+    row.cost += index.costs[i]!;
+    row.input += record.input;
+    row.output += record.output;
+    row.cacheWrite += record.cacheWrite5m + record.cacheWrite1h;
+    row.cacheRead += record.cacheRead;
+    row.messages++;
+  }
+  return [...rows.values()].sort((a, b) => a.bucket.localeCompare(b.bucket) || a.model.localeCompare(b.model));
+}
+
 /** Returns a function giving the total cost of records with `from <= ts < to`. */
 export function createCostIndex(records: readonly UsageRecord[]): (from: number, to: number) => number {
-  const points = records.map(r => ({ cost: messageCost(r).cost, ms: Date.parse(r.ts) })).sort((a, b) => a.ms - b.ms);
-  const times = points.map(p => p.ms);
-  const cumulative = [0];
-  for (const point of points)
-    cumulative.push(cumulative.at(-1)! + point.cost);
-
-  // Index of the first time >= ms.
-  const lowerBound = (ms: number) => {
-    let lo = 0;
-    let hi = times.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (times[mid]! < ms)
-        lo = mid + 1;
-      else
-        hi = mid;
-    }
-    return lo;
-  };
-
-  return (from, to) => (to <= from ? 0 : cumulative[lowerBound(to)]! - cumulative[lowerBound(from)]!);
+  return createRecordIndex(records).costBetween;
 }
 
 /** Cost per local day from `fromDay` to `toDay` inclusive, zero-filled. */
@@ -106,6 +134,23 @@ export function dailyCostSeries(records: readonly UsageRecord[], timeZone: strin
     const day = dayKey(Date.parse(record.ts), timeZone);
     totals.set(day, (totals.get(day) ?? 0) + messageCost(record).cost);
   }
+  return zeroFilled(totals, fromDay, toDay);
+}
+
+/**
+ * `dailyCostSeries` over the records of an index with `from <= ts < to`; the days `fromDay` to
+ * `toDay` count whichever records are in that span.
+ */
+export function dailyCostSeriesIndexed(index: RecordIndex, from: number, to: number, timeZone: string, fromDay: string, toDay: string): { day: string; cost: number }[] {
+  const totals = new Map<string, number>();
+  for (let i = index.lowerBound(from), end = to <= from ? 0 : index.lowerBound(to); i < end; i++) {
+    const day = dayKey(index.times[i]!, timeZone);
+    totals.set(day, (totals.get(day) ?? 0) + index.costs[i]!);
+  }
+  return zeroFilled(totals, fromDay, toDay);
+}
+
+function zeroFilled(totals: ReadonlyMap<string, number>, fromDay: string, toDay: string): { day: string; cost: number }[] {
   const series: { day: string; cost: number }[] = [];
   // Step through calendar days at UTC noon so DST never skips or repeats a day.
   for (let ms = Date.parse(`${fromDay}T12:00:00Z`); ; ms += 86_400_000) {

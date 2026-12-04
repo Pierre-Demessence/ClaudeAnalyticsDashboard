@@ -1,13 +1,14 @@
 import type { Range } from './range.ts';
+import type { RecordIndex } from './recordIndex.ts';
 import type { PartPercent } from './restarts.ts';
-import type { FiveHourWindow } from './sessions.ts';
+import type { FiveHourSpan } from './sessions.ts';
 import type { WeekShare } from './share.ts';
 import type { ApiEvent, Plan, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { sessionProjects } from './breakdown.ts';
-import { DAY_MS, WEEK_MS } from './calibration.ts';
+import { DAY_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { convertWeekly, planAt, planChangeWithin } from './plans.ts';
-import { messageCost, sonnetSaving } from './pricing.ts';
+import { createRecordIndex } from './recordIndex.ts';
 import { median } from './stats.ts';
 
 /** Weekly % from which a week counts as having hit the limit: at 5 % of the week left, a run is not stopped at once, but the week is as good as spent. */
@@ -99,6 +100,10 @@ export interface WeekHistoryInput {
   hits?: readonly ApiEvent[];
   /** % of the weekly limit per dollar, when calibrated. */
   calibrationK?: number;
+  /** The records sorted and priced once, when the caller has them: `records` is then not read. */
+  index?: RecordIndex;
+  /** The start of the weekly window of every record, when the caller has them: `index` must be given too. */
+  recordWeekStarts?: ReadonlySet<number>;
   /** The weekly window now, as in `CurrentWeek`. */
   current?: { estimatedNow?: number; parts?: readonly PartPercent[]; resetsAt: string; weekly: number; withoutReading?: true };
   now: number;
@@ -109,8 +114,8 @@ export interface WeekHistoryInput {
   /** Lists the windows that start in it, without a cap; without one, the last 12. */
   range?: Range;
   records: readonly UsageRecord[];
-  /** Every 5-hour window, as `fiveHourWindows` builds them. */
-  sessionWindows: readonly FiveHourWindow[];
+  /** Every 5-hour window, as `fiveHourSpans` builds them. */
+  sessionWindows: readonly FiveHourSpan[];
   /** Final % of every completed window with readings. */
   shares: readonly WeekShare[];
   snapshots: readonly Snapshot[];
@@ -156,18 +161,15 @@ function hitOf(parts: readonly WeekPart[] | undefined, planPercent: number | und
 /** The weekly windows starting in a range, or the last 12: final %, cost per day, sessions and projects. */
 export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
   const { calibrationK, current, hits = [], now, plan, planHistory, range, records, sessionWindows, shares, snapshots, weekLimitThreshold, weekStartOf } = input;
+  const index = input.index ?? createRecordIndex(records);
 
   const starts = new Set<number>(snapshots.map(s => Date.parse(s.weeklyResetsAt) - WEEK_MS));
   if (current)
     starts.add(Date.parse(current.resetsAt) - WEEK_MS);
-  const recordStarts = records.map(record => ({ record, start: weekStartOf(Date.parse(record.ts)) }));
-  for (const { start } of recordStarts)
+  for (const start of input.recordWeekStarts ?? Array.from(index.times, weekStartOf))
     starts.add(start);
   // Claude Code deletes old transcripts: a week estimated from them is unseen before the oldest one.
-  // A loop, not Math.min(...): spreading a year of records overflows the call stack.
-  let firstMessage = Infinity;
-  for (const record of records)
-    firstMessage = Math.min(firstMessage, Date.parse(record.ts));
+  const firstMessage = index.times[0] ?? Infinity;
   const ordered = [...starts].sort((a, b) => b - a);
   const shown = range ? ordered.filter(start => start >= range.from && start < range.to) : ordered.slice(0, HISTORY_WEEKS);
 
@@ -176,22 +178,24 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
   const readingPlan = (reading: Snapshot, fallback: Plan) => (planHistory.length > 0 ? planAt(planHistory, reading.ts) : fallback);
 
   const building = new Map<number, Building>(shown.map(start => [start, { cost: 0, days: Array.from<number>({ length: 7 }).fill(0), messages: 0, projects: new Map(), saving: 0, spend: [] }]));
-  const projectOf = sessionProjects(records);
-  for (const { record, start } of recordStarts) {
-    const week = building.get(start);
-    if (!week)
-      continue;
-    const cost = messageCost(record).cost;
-    week.cost += cost;
-    week.saving += sonnetSaving(record);
-    week.messages++;
-    week.spend.push({ cost, ms: Date.parse(record.ts) });
-    const day = Math.min(6, Math.floor((Date.parse(record.ts) - start) / DAY_MS));
-    week.days[day]! += cost;
-    const project = projectOf(record);
-    const entry = week.projects.get(project.path) ?? { ...project, cost: 0 };
-    entry.cost += cost;
-    week.projects.set(project.path, entry);
+  const projectOf = sessionProjects(index);
+  for (const [start, week] of building) {
+    // A window holds the messages from its start on; the margin covers a week a clock change made longer or shifted.
+    for (let i = index.lowerBound(start - 2 * HOUR_MS), end = index.lowerBound(start + WEEK_MS + 2 * HOUR_MS); i < end; i++) {
+      const ms = index.times[i]!;
+      if (weekStartOf(ms) !== start)
+        continue;
+      const cost = index.costs[i]!;
+      week.cost += cost;
+      week.saving += index.saving(i);
+      week.messages++;
+      week.spend.push({ cost, ms });
+      week.days[Math.min(6, Math.floor((ms - start) / DAY_MS))]! += cost;
+      const project = projectOf(index.records[i]!);
+      const entry = week.projects.get(project.path) ?? { ...project, cost: 0 };
+      entry.cost += cost;
+      week.projects.set(project.path, entry);
+    }
   }
 
   const rows = shown.map((start): WeekRow => {

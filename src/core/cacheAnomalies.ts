@@ -55,16 +55,17 @@ function extraCost(record: UsageRecord, previous: UsageRecord): number {
  * (imported before it was kept, its transcript gone) is left out.
  */
 export function detectFlushes(records: readonly UsageRecord[], events: readonly ApiEvent[]): Flush[] {
-  const groups = new Map<string, UsageRecord[]>();
+  const groups = new Map<string, { ms: number; record: UsageRecord }[]>();
   for (const record of records) {
     if (!record.sessionId || (record.sidechain && !record.agentId))
       continue;
     const chain = record.sidechain ? `${record.sessionId}|${record.agentId}` : record.sessionId;
+    const turn = { ms: Date.parse(record.ts), record };
     const group = groups.get(chain);
     if (group)
-      group.push(record);
+      group.push(turn);
     else
-      groups.set(chain, [record]);
+      groups.set(chain, [turn]);
   }
 
   const compactions = new Map<string, number[]>();
@@ -76,18 +77,19 @@ export function detectFlushes(records: readonly UsageRecord[], events: readonly 
 
   const flushes: Flush[] = [];
   for (const group of groups.values()) {
-    group.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
-    const sessionId = group[0]!.sessionId!;
-    let writesOneHour = group[0]!.cacheWrite1h > 0;
+    // Records usually come in time order already.
+    if (group.some((turn, i) => i > 0 && turn.ms < group[i - 1]!.ms))
+      group.sort((a, b) => a.ms - b.ms);
+    const sessionId = group[0]!.record.sessionId!;
+    let writesOneHour = group[0]!.record.cacheWrite1h > 0;
     for (let i = 1; i < group.length; i++) {
-      const record = group[i]!;
-      const previous = group[i - 1]!;
-      const ms = Date.parse(record.ts);
+      const { ms, record } = group[i]!;
+      const previous = group[i - 1]!.record;
       const lifetime = writesOneHour ? CACHE_LIFETIME_MS.oneHour : CACHE_LIFETIME_MS.fiveMinutes;
       const tokens = writtenBy(record);
       let kind: Flush['kind'] | undefined;
-      if (ms - Date.parse(previous.ts) > lifetime) {
-        const usual = median(group.slice(Math.max(0, i - MEDIAN_TURNS), i).map(writtenBy)) ?? 0;
+      if (ms - group[i - 1]!.ms > lifetime) {
+        const usual = median(group.slice(Math.max(0, i - MEDIAN_TURNS), i).map(turn => writtenBy(turn.record))) ?? 0;
         if (tokens > Math.max(FLUSH_FACTOR * usual, MIN_FLUSH_TOKENS))
           kind = 'idleGap';
       }
