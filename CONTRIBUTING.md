@@ -37,6 +37,7 @@ copy; it asks the Docker dashboard, which runs the version it was built from.
 | `npm run dashboard` | Build and open the dashboard (`vite preview`). |
 | `npm run collect` | Run the collector once (`-- --force` skips the endpoint throttle). |
 | `npm run backtest` | Replay the forecasts on your data and score them. |
+| `npm run bench` | Time building the summary on your data (`-- --extra-months 12` adds history; `-- --now <iso> --out <file>` saves the results to compare two versions). |
 | `npm run hook:install` | Print the hook for the Docker dashboard (`-- --apply` adds it). |
 | `npm run docker:up` | Build and (re)start the always-on Docker dashboard. |
 | `npm run image:check` | Build the Docker image and run it from `docker/compose.yaml` on temp dirs. |

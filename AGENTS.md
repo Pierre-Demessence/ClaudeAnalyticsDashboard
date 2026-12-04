@@ -30,6 +30,10 @@ that setup isn't yours.
 - Collector: `npm run collect` (`-- --force` ignores the endpoint throttle)
 - Backtest: `npm run backtest` (`-- --weeks 8 --step-hours 6`) replays the
   forecasts on the data dir, read-only, and scores them against the final %
+- Bench: `npm run bench` times `buildSummary`, the widget view and a 4-week range on the
+  data dir, read-only. `-- --now <iso> --out <file>` saves the results as JSON (time zone
+  UTC, or `--tz`), so a refactor is checked by comparing two files byte for byte;
+  `-- --extra-months <n>` adds copied older history
 - Hook: `npm run hook:install` prints it; `-- --apply` edits `~/.claude/settings.json`
   (the Docker dashboard's hook; the npm package's is `claude-analytics-dashboard setup`)
 - npm package CLI (`src/server/cli.ts`, bin `claude-analytics-dashboard`): `start`,

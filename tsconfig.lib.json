@@ -8,5 +8,5 @@
     "rewriteRelativeImportExtensions": true
   },
   "include": ["src/core", "src/collector", "src/server"],
-  "exclude": ["src/**/*.test.ts", "src/collector/backtest"]
+  "exclude": ["src/**/*.test.ts", "src/collector/backtest", "src/collector/bench"]
 }

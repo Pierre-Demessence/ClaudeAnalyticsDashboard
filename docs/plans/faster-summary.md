@@ -85,7 +85,7 @@ this plan.
 
 ### B51.1 Bench
 
-- [ ] `npm run bench` as designed; `AGENTS.md` Commands and `CONTRIBUTING.md` scripts
+- [x] `npm run bench` as designed; `AGENTS.md` Commands and `CONTRIBUTING.md` scripts
   table list it. Run it on today's code and keep its `--out` file (scratchpad) as the
   AC1 reference, with the `--now` used.
 
