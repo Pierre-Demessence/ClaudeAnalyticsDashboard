@@ -6,7 +6,8 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-Nothing scheduled.
+- **B22**: capped 5-hour sessions' estimate without the limit on the Sessions tab.
+- **B52**: unused value per week on the Weeks tab.
 
 ## Waiting for data
 
