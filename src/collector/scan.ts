@@ -21,15 +21,24 @@ export interface ScanResult {
   sessionsChanged: boolean;
 }
 
-async function listTranscripts(dir: string): Promise<string[]> {
+/**
+ * Every `.jsonl` under `dir`, in the order of `readdir`'s `recursive` option: a
+ * folder's own files, then its subfolders' last first. The order decides which
+ * file's copy of a message `mergeRecord` meets first. Subfolders are read in
+ * parallel: the `recursive` option reads them one after another, which takes
+ * seconds on a Docker bind mount, where each read is a round trip to the host.
+ */
+export async function listTranscripts(dir: string): Promise<string[]> {
   let entries;
   try {
-    entries = await readdir(dir, { recursive: true, withFileTypes: true });
+    entries = await readdir(dir, { withFileTypes: true });
   }
   catch {
     return [];
   }
-  return entries.filter(e => e.isFile() && e.name.endsWith('.jsonl')).map(e => join(e.parentPath, e.name));
+  const files = entries.filter(e => e.isFile() && e.name.endsWith('.jsonl')).map(e => join(dir, e.name));
+  const nested = await Promise.all(entries.filter(e => e.isDirectory()).map(e => listTranscripts(join(dir, e.name))));
+  return [files, ...nested.reverse()].flat();
 }
 
 function isJson(line: string): boolean {

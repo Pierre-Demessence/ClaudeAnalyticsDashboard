@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ApiEvent, SessionInfo, UsageRecord } from '../core/types.ts';
 import type { ScanState } from './store.ts';
 
-import { malformedLineCount, scanTranscripts } from './scan.ts';
+import { listTranscripts, malformedLineCount, scanTranscripts } from './scan.ts';
 
 function line(id: string, output = 10) {
   return `${JSON.stringify({
@@ -60,6 +60,31 @@ describe('scanTranscripts', () => {
     expect(result.filesRead).toBe(1);
     expect([...records.keys()]).toEqual(['a|req_a']);
     expect(state[id]!.offset).toBe(entry.offset);
+  });
+
+  it('lists the transcripts of nested folders in the order of a recursive readdir', async () => {
+    const projects = join(claudeDir, 'projects');
+    for (const session of ['s1', 's2']) {
+      const subagents = join(projects, 'proj', session, 'subagents');
+      await mkdir(join(subagents, 'workflows', 'wf_1'), { recursive: true });
+      await writeFile(join(projects, 'proj', `${session}.jsonl`), line(session));
+      await writeFile(join(subagents, 'agent-1.jsonl'), line(`${session}-agent`));
+      await writeFile(join(subagents, 'agent-1.meta.json'), '{}');
+      await writeFile(join(subagents, 'workflows', 'wf_1', 'agent-2.jsonl'), line(`${session}-wf`));
+    }
+    await mkdir(join(projects, 'other'));
+    await writeFile(join(projects, 'other', 'session.jsonl'), line('c'));
+
+    const listed = await listTranscripts(projects);
+    const expected = (await readdir(projects, { recursive: true, withFileTypes: true }))
+      .filter(e => e.isFile() && e.name.endsWith('.jsonl'))
+      .map(e => join(e.parentPath, e.name));
+    expect(listed).toHaveLength(7);
+    expect(listed).toEqual(expected);
+  });
+
+  it('lists nothing without a projects folder', async () => {
+    expect(await listTranscripts(join(claudeDir, 'missing'))).toEqual([]);
   });
 
   it('skips unchanged files', async () => {

@@ -13,6 +13,7 @@ Noteworthy changes for users. The format follows
 ### Fixed
 
 - The taskbar widget no longer turns to offline while the Docker dashboard is running.
+- Refresh is about twice as fast with the Docker dashboard.
 
 ## [0.5.2]
 
