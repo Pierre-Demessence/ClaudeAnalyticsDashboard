@@ -15,14 +15,18 @@ folders, 138,000 messages): `GET /api/summary` takes 5.0 s with a collector run 
 the listing and stats: the bind mount serializes them.
 
 On the host's real transcripts, 8 of 6,527 had a pause longer than 24 hours between two
-messages (a conversation picked up again a day or more later).
+messages (28 h to 35 days; 3 of them over 3 days). A partial listing and stat that
+skips transcripts idle longer than a window took, in the container: 1 day 0.34 s,
+2 days 0.35 s, 3 days 0.40 s, 7 days 0.87 s, 14 days 1.48 s. The window is 3 days: it
+covers a weekend away for 60 ms more than one day; past that the cost grows with
+every conversation of the week.
 
 ## Acceptance criteria
 
 - AC1 WHEN a run is not a full scan, THE SYSTEM SHALL list `projects/` and every
   project folder, list a session folder only when its `<session>.jsonl` is recent, and
   stat only the transcripts that are recent. Recent: no scan-state entry, or a stored
-  `mtimeMs` within the last 24 hours. Check: unit test (fs spy or a counted fixture).
+  `mtimeMs` within the last 3 days. Check: unit test (fs spy or a counted fixture).
 - AC2 WHEN every transcript that changed since the last run is recent, THE SYSTEM SHALL
   leave the records, sessions, events and scan state exactly as a full scan would.
   Check: unit test running both on the same fixture (a message copied in two files, a
@@ -53,7 +57,7 @@ messages (a conversation picked up again a day or more later).
   `projects/<project>/<session>/` only when `<project>/<session>.jsonl` is recent or
   absent from the state, and stats only recent files. A session folder gains files only
   while its main transcript is written, so this misses nothing but transcripts idle for
-  over a day. Stats tolerate `ENOENT` (AC5). `RECENT_MS = 24 h` lives in `scan.ts`.
+  over 3 days. Stats tolerate `ENOENT` (AC5). `RECENT_MS = 3 days` lives in `scan.ts`.
 - **Schedule** (`server/api.ts`): one "last full scan" time per data dir in the server
   process. `collect` gets `fullScan?: boolean` (default true); the server passes true
   when the last full scan is over an hour old or absent, and records the time when the
@@ -82,7 +86,7 @@ messages (a conversation picked up again a day or more later).
   the time; the hook's payload would need every user to reinstall the hook).
 
 Visible after: Refresh and opening the dashboard in Docker take about a second instead
-of about 5 s. A conversation picked up again after more than a day shows its new
+of about 5 s. A conversation picked up again after more than 3 days shows its new
 messages within the hour.
 Needs you: nothing.
 
