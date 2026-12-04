@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B53
+Next ID: B54
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -102,3 +102,4 @@ estimates of when the result becomes judgeable, not limits in the code.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`collect.ts:73`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
 - B44 A collector killed mid-write (container stop, Ctrl+C) leaves its `*.tmp` file in the data dir for good: `writeAtomic` (`src/collector/store.ts`) removes it only when the write throws. Readers ignore it, but each is a whole month file (one of 3.6 MB seen). Sweep temp files older than an hour when the store opens.
 - B51 Refresh in the Docker container on Windows takes about 7 s with 6,500 transcripts in 2,700 folders, even when 4 files changed. Measured in the container: listing `projects/` through the bind mount about 1.6 s (`listTranscripts`, `src/collector/scan.ts`), stating every transcript about 2.3 s, then the summary reloads every month file from disk (about 0.7 s) and rebuilds (`buildSummary`, about 1.8 s), which `GET /api/widget` and every `GET /api/range` also repeat. Leads: keep the loaded records and the last summary in memory between requests while the store's files are unchanged; stat only transcripts whose session can still grow. Measure in the container before and after.
+- B53 Refresh fails at once with "A collector run is already in progress" when another run holds the lock (`POST /collect`, `src/server/api.ts`): the timer starts one every minute and the hook one after each response, each holding it for seconds, so a press often lands on one. A container stopped mid-run (`docker:up`) also leaves its lock, refusing every Refresh for 2 minutes (`STALE_MS`, `src/collector/lock.ts`). Wait for the running run to finish, then force the endpoint call, instead of answering 409.
