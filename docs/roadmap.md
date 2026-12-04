@@ -6,6 +6,7 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
+- **B54**: faster Refresh in Docker (`docs/plans/faster-refresh.md`).
 - **B22**: capped 5-hour sessions' estimate without the limit on the Sessions tab.
 - **B52**: unused value per week on the Weeks tab (`docs/plans/unused-value.md`).
 
