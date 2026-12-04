@@ -27,6 +27,7 @@ function sample(extra: Partial<PlanFitInput> = {}): PlanFitInput {
   return {
     plan: 'max5',
     sessions: peaks.map(peak => session(peak, { shift: 0.3 })),
+    thisWeekSessions: [],
     weeks: percents.map((percent, i) => week(i, percent, { estimated: percent > 100, shift: 0.3 })),
     ...extra,
   };
@@ -43,7 +44,7 @@ describe('evaluatePlans', () => {
   });
 
   it('reports the minimums next to the estimates, converted and shifted the same way', () => {
-    const input: PlanFitInput = { plan: 'max5', sessions: [], weeks: [week(0, 30), week(1, 80, { floor: 60, shift: 0.5 }), week(2, 200, { floor: 100 })] };
+    const input: PlanFitInput = { plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [week(0, 30), week(1, 80, { floor: 60, shift: 0.5 }), week(2, 200, { floor: 100 })] };
     expect(byPlan(input).max5).toMatchObject({ busiest: 200, busiestFloor: 100, typical: 80, typicalFloor: 60 });
     expect(byPlan(input).pro).toMatchObject({ busiest: 1000, busiestFloor: 500, typical: 400, typicalFloor: 300 });
     // All Opus on Sonnet: the 60 floor of the second week loses half, like its estimate.
@@ -72,12 +73,12 @@ describe('evaluatePlans', () => {
   });
 
   it('counts a week or session exactly at 100% as over the limit', () => {
-    expect(byPlan({ plan: 'max5', sessions: [], weeks: [week(0, 100)] }).max5!.weeksOver).toBe(1);
-    expect(byPlan({ plan: 'max5', sessions: [session(100)], weeks: [week(0, 60)] }).max5!.sessionsOver).toBe(1);
+    expect(byPlan({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [week(0, 100)] }).max5!.weeksOver).toBe(1);
+    expect(byPlan({ plan: 'max5', sessions: [session(100)], thisWeekSessions: [], weeks: [week(0, 60)] }).max5!.sessionsOver).toBe(1);
   });
 
   describe('verdicts', () => {
-    const verdictOf = (weeks: number[], sessions: number[] = []) => byPlan({ plan: 'max5', sessions: sessions.map(s => session(s)), weeks: weeks.map((w, i) => week(i, w)) }).max5!.verdict;
+    const verdictOf = (weeks: number[], sessions: number[] = []) => byPlan({ plan: 'max5', sessions: sessions.map(s => session(s)), thisWeekSessions: [], weeks: weeks.map((w, i) => week(i, w)) }).max5!.verdict;
 
     it('fits when never over and the busiest week reaches half the limit', () => {
       expect(verdictOf([30, 50, 40])).toBe('fits');
@@ -95,12 +96,12 @@ describe('evaluatePlans', () => {
 
     it('is too big next to a cheaper plan that is close, or itself too big', () => {
       // On Pro: 2 of 5 weeks over, close; on Ultra the busiest week is 12%.
-      const { max20, max5, pro } = byPlan({ plan: 'max5', sessions: [], weeks: [24, 22, 10, 12, 15].map((w, i) => week(i, w)) });
+      const { max20, max5, pro } = byPlan({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [24, 22, 10, 12, 15].map((w, i) => week(i, w)) });
       expect([pro!.verdict, max5!.verdict, max20!.verdict]).toEqual(['close', 'tooBig', 'tooBig']);
     });
 
     it('never calls Pro too big: nothing is cheaper', () => {
-      expect(byPlan({ plan: 'max5', sessions: [], weeks: [1, 2, 1].map((w, i) => week(i, w)) }).pro!.verdict).toBe('fits');
+      expect(byPlan({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [1, 2, 1].map((w, i) => week(i, w)) }).pro!.verdict).toBe('fits');
     });
 
     it('is close with 1 or 2 weeks over, too small from 3', () => {
@@ -116,7 +117,7 @@ describe('evaluatePlans', () => {
   });
 
   describe('aPI value per dollar paid', () => {
-    const costs = (extra: Partial<PlanFitInput> = {}): PlanFitInput => ({ plan: 'max5', sessions: [], weeklyBudget: 480, weeks: [0, 1, 2].map(i => week(i, 60, { cost: 300 })), ...extra });
+    const costs = (extra: Partial<PlanFitInput> = {}): PlanFitInput => ({ plan: 'max5', sessions: [], thisWeekSessions: [], weeklyBudget: 480, weeks: [0, 1, 2].map(i => week(i, 60, { cost: 300 })), ...extra });
 
     it('counts only the usage that fits under each plan', () => {
       const { max20, max5, pro } = byPlan(costs());
@@ -164,17 +165,17 @@ describe('bestPlan', () => {
 
   it('picks the smallest plan that holds the weeks, however roomy', () => {
     // Pro is over in 3 weeks, so Max fits with room to grow and Ultra is too big.
-    const roomy: PlanFitInput = { plan: 'max5', sessions: [], weeks: [week(0, 20), week(1, 30), week(2, 10), week(3, 25)] };
+    const roomy: PlanFitInput = { plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [week(0, 20), week(1, 30), week(2, 10), week(3, 25)] };
     expect(evaluatePlans(roomy).map(f => f.verdict)).toEqual(['tooSmall', 'fits', 'tooBig']);
     expect(best(roomy)).toBe('max5');
-    expect(evaluatePlans({ plan: 'max5', sessions: [], weeks: [week(0, 150), week(1, 150), week(2, 150), week(3, 150), week(4, 30)] }).map(f => f.verdict)).toEqual(['tooSmall', 'tooSmall', 'fits']);
-    expect(best({ plan: 'max5', sessions: [], weeks: [week(0, 150), week(1, 150), week(2, 150), week(3, 150), week(4, 30)] })).toBe('max20');
+    expect(evaluatePlans({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [week(0, 150), week(1, 150), week(2, 150), week(3, 150), week(4, 30)] }).map(f => f.verdict)).toEqual(['tooSmall', 'tooSmall', 'fits']);
+    expect(best({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [week(0, 150), week(1, 150), week(2, 150), week(3, 150), week(4, 30)] })).toBe('max20');
   });
 
   it('settles a tie on fewer weeks over, then on price', () => {
     // On Ultra 200 is exactly 100%, but 100 is only 50%: fewer weeks over than the plans below.
-    expect(best({ plan: 'max5', sessions: [], weeks: [200, 200, 200, 200, 100, 100].map((d, i) => week(i, d)) })).toBe('max20');
-    expect(best({ plan: 'max5', sessions: [], weeks: [400, 400, 400, 400].map((d, i) => week(i, d)) })).toBe('pro');
+    expect(best({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [200, 200, 200, 200, 100, 100].map((d, i) => week(i, d)) })).toBe('max20');
+    expect(best({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [400, 400, 400, 400].map((d, i) => week(i, d)) })).toBe('pro');
   });
 });
 
@@ -428,6 +429,35 @@ describe('buildPlanFitInput', () => {
       const [, , capped, uncapped] = sessions([...calm, cap(START + 3 * DAY_MS), window(START + 4 * DAY_MS, { peak: 30 })]);
       expect(capped!.hiddenHours).toBe(3);
       expect(uncapped!.hiddenHours).toBe(0);
+    });
+
+    it('estimates the finished windows of the week in progress at the same pace, without comparing them', () => {
+      const thisWeek = START + WEEK_MS;
+      const input = buildPlanFitInput({
+        ...base,
+        sessionWindows: [...calm, cap(START + 3 * DAY_MS), cap(thisWeek + DAY_MS), window(thisWeek + 2 * DAY_MS, { inProgress: true })],
+        weekHistory: history([row(1, { inProgress: true }), row(0)]),
+      });
+      // The pace stays (20 + 20 + 100) % over (5 + 5 + 2) h: this week's window has no say in it.
+      expect(input.sessions.map(s => s.start)).toEqual([iso(START + DAY_MS), iso(START + 2 * DAY_MS), iso(START + 3 * DAY_MS)]);
+      expect(input.thisWeekSessions).toHaveLength(1);
+      expect(input.thisWeekSessions[0]).toMatchObject({ estimated: true, floor: 100, hiddenHours: 3, start: iso(thisWeek + DAY_MS) });
+      expect(input.thisWeekSessions[0]!.demand).toBeCloseTo(100 + 3 * 140 / 12);
+    });
+
+    it('gives a window to the week it started in, at the reset included, and skips one without a peak', () => {
+      const thisWeek = START + WEEK_MS;
+      const input = buildPlanFitInput({
+        ...base,
+        sessionWindows: [...calm, cap(thisWeek - HOUR), cap(thisWeek), window(thisWeek + DAY_MS, { peak: undefined })],
+        weekHistory: history([row(1, { inProgress: true }), row(0)]),
+      });
+      expect(input.sessions.map(s => s.start)).toContain(iso(thisWeek - HOUR));
+      expect(input.thisWeekSessions.map(s => s.start)).toEqual([iso(thisWeek)]);
+    });
+
+    it('has no windows of the week in progress without one', () => {
+      expect(buildPlanFitInput({ ...base, sessionWindows: [...calm, cap(START + WEEK_MS + DAY_MS)], weekHistory: history([row(0)]) }).thisWeekSessions).toEqual([]);
     });
 
     it('starts at the cap\'s own % when a reading at the threshold capped it', () => {

@@ -9,6 +9,7 @@ const week = (i: number, demand: number, extra = {}) => ({ cost: 100, demand, es
 const input: PlanFitInput = {
   plan: 'max5',
   sessions: Array.from({ length: 20 }, (_, i) => ({ demand: i === 7 ? 112 : 20 + i, estimated: false, floor: i === 7 ? 112 : 20 + i, hiddenHours: 0, plan: 'max5' as const, shift: 0, start: new Date(Date.UTC(2026, 6, 10, 7 + i)).toISOString() })),
+  thisWeekSessions: [],
   weeks: [41, 55, 118, 62].map((demand, i) => week(i, demand, demand > 100 ? { estimated: true } : {})),
 };
 const fits = Object.fromEntries(evaluatePlans(input).map(f => [f.plan, f])) as Record<PlanFit['plan'], PlanFit>;
@@ -97,14 +98,14 @@ describe('chartBars', () => {
   it('marks an estimated week unless it is over the limit, and follows the share', () => {
     expect(chartBars(input, 'max5', 0, 'UTC')[2]).toMatchObject({ estimated: false, over: true });
     const weeks = [week(0, 60, { estimated: true, shift: 0.5 }), week(1, 60), week(2, 60)];
-    const moved = chartBars({ plan: 'max5', sessions: [], weeks }, 'max5', 1, 'UTC');
+    const moved = chartBars({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks }, 'max5', 1, 'UTC');
     expect(moved[0]).toMatchObject({ estimated: true, label: '30%' });
     expect(moved[0]!.tip).toContain('Estimated');
   });
 
   it('splits a bar with hidden time into its minimum and the estimate, and says so in the tooltip', () => {
     const weeks = [week(0, 190, { estimated: true, floor: 71.5, hiddenHours: 120 }), week(1, 60), week(2, 60)];
-    const [capped, plain] = chartBars({ plan: 'pro', sessions: [], weeks }, 'pro', 0, 'UTC');
+    const [capped, plain] = chartBars({ plan: 'pro', sessions: [], thisWeekSessions: [], weeks }, 'pro', 0, 'UTC');
     expect(capped).toMatchObject({ label: '≈190%', over: true });
     expect(capped!.height).toBe(100);
     expect(capped!.floorHeight).toBeCloseTo(71.5 / 150 * 100);
@@ -115,7 +116,7 @@ describe('chartBars', () => {
 
   it('converts the minimum with the estimate when the chart shows another plan', () => {
     const weeks = [week(0, 40, { estimated: true, floor: 20, hiddenHours: 36 }), week(1, 60), week(2, 60)];
-    const [bar] = chartBars({ plan: 'max5', sessions: [], weeks }, 'max20', 0, 'UTC');
+    const [bar] = chartBars({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks }, 'max20', 0, 'UTC');
     expect(bar).toMatchObject({ label: '≈20%' });
     expect(bar!.floorHeight).toBeCloseTo(10 / 150 * 100);
     expect(bar!.tip).toContain('At least 10%: 1.5 days');

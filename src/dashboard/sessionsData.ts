@@ -104,13 +104,13 @@ export function projectsText(window: FiveHourWindow): string {
 }
 
 /**
- * The Plans tab's estimate for a finished window, when it exceeds the peak at the displayed precision. On the plan
- * the window ran on like its peak, whatever the current plan is.
+ * The Plans tab's estimate for a finished window of the compared weeks or of the week in progress, when it exceeds
+ * the peak at the displayed precision. On the plan the window ran on like its peak, whatever the current plan is.
  */
 export function uncappedSessionOf(planFit: PlanFitInput, window: FiveHourWindow): FitSession | undefined {
   if (window.inProgress || window.peak === undefined)
     return undefined;
-  const fit = planFit.sessions.find(s => s.start === window.start);
+  const fit = [...planFit.sessions, ...planFit.thisWeekSessions].find(s => s.start === window.start);
   if (!fit)
     return undefined;
   const demand = convertPercent(fit.demand, planFit.plan, fit.plan, 'fiveHour');

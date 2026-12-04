@@ -173,6 +173,18 @@ describe('uncappedSessionOf', () => {
     expect(uncappedSessionOf(planFit, window(at(2), { cappedAt: iso(at(2) + HOUR_MS), capPercent: 100, peak: 100 }))).toBeUndefined();
   });
 
+  it('gives a finished window of the week in progress its estimate', () => {
+    const later = window(at(8), { cappedAt: iso(at(8) + 2 * HOUR_MS), capPercent: 100, peak: 100 });
+    const planFit = buildPlanFitInput({
+      plan: 'max5',
+      planHistory,
+      sessionWindows: [...windows, later],
+      weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [{ ...week, end: iso(START + 2 * WEEK_MS), inProgress: true, start: iso(START + WEEK_MS) }, week] },
+    });
+    // 100% of Max + 3 h at 5 %/h.
+    expect(uncappedSessionOf(planFit, later)!.demand).toBeCloseTo(115);
+  });
+
   it('is empty for a window that ran on a plan without a 5-hour limit', () => {
     const history: PlanPeriod[] = [{ from: iso(START - WEEK_MS), plan: 'max20', source: 'manual' }, { from: iso(at(3)), plan: 'max5', source: 'manual' }];
     const planFit = buildPlanFitInput({ plan: 'max5', planHistory: history, sessionWindows: windows, weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [week] } });

@@ -369,7 +369,10 @@ they predict or compare against the real wall, not the user's behaviour near it.
 
 A capped window's estimate without the limit (the Plans tab's, as on the Weeks tab) is
 shown in the Session list only, never on the timeline: the blocks are narrow and cut at
-midnight, so a second number crowds their label, and the list carries it in full.
+midnight, so a second number crowds their label, and the list carries it in full. A
+finished window of the week in progress gets it too, at the same pace, in a list of its
+own (`thisWeekSessions`): it neither sets the pace nor counts in a plan's verdict, which
+compare finished weeks only.
 
 ## Calibration tab: drift against the median, not the fit
 

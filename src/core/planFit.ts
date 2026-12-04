@@ -60,7 +60,10 @@ export interface FitSession {
 export interface PlanFitInput {
   /** The plan the demands are expressed on. */
   plan: Plan;
+  /** Finished 5-hour windows of the compared weeks, oldest first. */
   sessions: FitSession[];
+  /** Finished 5-hour windows of the week in progress, estimated at the same pace: shown on the Sessions tab, never compared. */
+  thisWeekSessions: FitSession[];
   /** API-equivalent dollars at 100% of the current plan's weekly limit; from the calibration. */
   weeklyBudget?: number;
   /** Completed weeks, oldest first. */
@@ -238,12 +241,43 @@ function weekSpan(week: WeekRow, sessionWindows: readonly FiveHourSpan[], subscr
   return span;
 }
 
+/** A finished window's peak and cap on the current plan, with its observed and hidden hours. */
+interface MeasuredWindow {
+  capPercent: number;
+  /** The plan the window ended on. */
+  from: Plan;
+  hidden: number;
+  observed: number;
+  peak: number;
+  w: FiveHourSpan & { shift?: number };
+}
+
+/** Undefined when the window ran on a plan without a 5-hour limit, or `plan` has none: it has no % on the other. */
+function measureWindow(w: FiveHourSpan & { shift?: number }, plan: Plan, planHistory: readonly PlanPeriod[]): MeasuredWindow | undefined {
+  // A window can start just before an upgrade, so its plan is the one it ended on.
+  const from = planAt(planHistory, new Date(Date.parse(w.end) - 1).toISOString());
+  const cappedAt = w.cappedAt === undefined ? undefined : Date.parse(w.cappedAt);
+  const peak = convertPercent(w.peak!, from, plan, 'fiveHour');
+  const capPercent = cappedAt === undefined ? peak : convertPercent(w.capPercent ?? LIMIT, from, plan, 'fiveHour');
+  if (peak === undefined || capPercent === undefined)
+    return undefined;
+  return {
+    capPercent,
+    from,
+    hidden: cappedAt === undefined ? 0 : hours(Date.parse(w.end) - cappedAt),
+    observed: hours((cappedAt ?? Date.parse(w.end)) - Date.parse(w.start)),
+    peak,
+    w,
+  };
+}
+
 /**
  * The finished weeks with a percent and the finished 5-hour windows with a
  * peak since the oldest of those weeks, on the current plan. A week whose usage
  * restarted counts its parts added up. A reading stops
  * where a limit stopped the user, so each demand is the reading plus the time
  * the limit hid, at the user's typical pace (the weeks' and the sessions' own).
+ * The finished windows of the week in progress get the same estimate, apart.
  */
 export function buildPlanFitInput({ calibrationK, plan, planHistory, sessionWindows, subscriptionStart, weekHistory }: PlanFitSource): PlanFitInput {
   const spans = weekHistory.weeks
@@ -262,38 +296,25 @@ export function buildPlanFitInput({ calibrationK, plan, planHistory, sessionWind
     return { cost: week.cost, demand, estimated: week.percentEstimated === true || demand > floor, floor, hiddenHours, plans, shift: week.shift ?? 0, start: week.start };
   });
 
-  // Only the windows that started inside a kept week: the one in progress and weeks without a percent have no say.
-  const inKeptWeek = (ms: number) => weeks.some(week => ms >= Date.parse(week.start) && ms < Date.parse(week.start) + WEEK_MS);
-  const kept = sessionWindows
-    .filter(w => !w.inProgress && w.peak !== undefined && inKeptWeek(Date.parse(w.start)))
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
-    .flatMap((w) => {
-      // A window can start just before an upgrade, so its plan is the one it ended on.
-      const from = planAt(planHistory, new Date(Date.parse(w.end) - 1).toISOString());
-      const cappedAt = w.cappedAt === undefined ? undefined : Date.parse(w.cappedAt);
-      const peak = convertPercent(w.peak!, from, plan, 'fiveHour');
-      const capPercent = cappedAt === undefined ? peak : convertPercent(w.capPercent ?? LIMIT, from, plan, 'fiveHour');
-      // A window that ran on a plan without a 5-hour limit, or is read on one, has no % on the other.
-      return peak === undefined || capPercent === undefined
-        ? []
-        : [{
-            capPercent,
-            from,
-            hidden: cappedAt === undefined ? 0 : hours(Date.parse(w.end) - cappedAt),
-            observed: hours((cappedAt ?? Date.parse(w.end)) - Date.parse(w.start)),
-            peak,
-            w,
-          }];
-    });
+  const inWeek = (w: FiveHourSpan, start: string) => Date.parse(w.start) >= Date.parse(start) && Date.parse(w.start) < Date.parse(start) + WEEK_MS;
+  const finished = sessionWindows
+    .filter(w => !w.inProgress && w.peak !== undefined)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  // Only the windows that started inside a kept week set the pace and are compared: weeks without a percent have no say.
+  const kept = finished.filter(w => weeks.some(week => inWeek(w, week.start))).flatMap(w => measureWindow(w, plan, planHistory) ?? []);
   const sessionPace = pooledPace(
     kept.reduce((sum, s) => sum + s.capPercent, 0),
     kept.reduce((sum, s) => sum + s.observed, 0),
     MIN_OBSERVED_SESSION_HOURS,
   );
-  const sessions = kept.map(({ capPercent, from, hidden, peak, w }): FitSession => {
+  const toFit = ({ capPercent, from, hidden, peak, w }: MeasuredWindow): FitSession => {
     const demand = sessionPace === undefined || w.cappedAt === undefined ? peak : Math.max(peak, capPercent + hidden * sessionPace);
     return { demand, estimated: w.peakEstimated === true || demand > peak, floor: peak, hiddenHours: hidden, plan: from, shift: w.shift ?? 0, start: w.start };
-  });
+  };
+  const thisWeek = weekHistory.weeks.find(week => week.inProgress);
+  const thisWeekSessions = thisWeek
+    ? finished.filter(w => inWeek(w, thisWeek.start)).flatMap(w => measureWindow(w, plan, planHistory) ?? []).map(toFit)
+    : [];
 
-  return { plan, sessions, weeklyBudget: calibrationK ? LIMIT / calibrationK : undefined, weeks };
+  return { plan, sessions: kept.map(toFit), thisWeekSessions, weeklyBudget: calibrationK ? LIMIT / calibrationK : undefined, weeks };
 }
