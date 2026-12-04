@@ -20,8 +20,8 @@ the Plans tab already counts.
   the value saying the minimum (the peak), how long the limit hid and since when, filled
   at the typical pace, naming the plan when it is not the current one. Check:
   `Sessions.test.tsx`, screenshot.
-- AC4 WHEN a timeline block's session has an estimate, its block tooltip SHALL add a line
-  `≈ <n>% without the limit`; the block's label is unchanged. Check: `Sessions.test.tsx`.
+- AC4 The timeline (its blocks, labels and tooltips) and the stats cards SHALL not change:
+  the estimate is in the Session list only. Check: `Sessions.test.tsx`.
 - AC5 The numbers match the Plans tab's: a session's value is its `FitSession.demand`
   converted to the session's plan with `convertPercent(…, 'fiveHour')`. Check:
   `sessionsData.test.ts` builds its input with `buildPlanFitInput`.
@@ -42,8 +42,8 @@ the Plans tab already counts.
   100% of Pro: 2 h 40 min after the limit at 14:05 were filled at your typical pace."
   (`formatDuration`, `formatTime` of `cappedAt`; the plan named only when it is not the
   current one). Reuse `uncappedText` and `differs` rather than copies.
-- `Sessions.tsx`: the column in `List`, the tooltip line in `windowTip`. No stats-card
-  median: the Plans tab has no typical session, and the tab's default 7 days are not the
+- `Sessions.tsx`: the column in `List` only. The timeline shows nothing of it (the
+  user's choice: the list carries the number). No stats-card median: the Plans tab has no typical session, and the tab's default 7 days are not the
   compared weeks.
 - No new stored field, no `SCAN_FORMAT` bump, nothing to anonymize.
 - Data on the current setup: 16 of the 179 compared sessions read above their peak
@@ -65,13 +65,12 @@ Needs you: nothing.
 
 - [ ] `uncappedSessionOf` and `uncappedSessionTip` in `sessionsData.ts`, tested on input
       from `buildPlanFitInput` (AC1, AC2, AC5), including a Pro session read on Max5.
-- [ ] Column and block tooltip in `Sessions.tsx`; `Sessions.test.tsx` covers AC3, AC4,
+- [ ] Column in `Sessions.tsx`'s `List`; `Sessions.test.tsx` covers AC3, AC4,
       AC6.
 - [ ] CHANGELOG line under Unreleased / Added.
 - [ ] Screenshots of the Sessions tab at 1280 × 720 and phone width, light and dark, with
       a capped session in view, looked at before reporting.
 
-Visible after: the Sessions tab's list shows "Without the limit" for capped sessions,
-and the timeline's block tooltip adds the line.
+Visible after: the Sessions tab's list shows "Without the limit" for capped sessions.
 Needs you: look at the Sessions tab on the Docker dashboard after `npm run docker:up`
 (at the end).
