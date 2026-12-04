@@ -1,8 +1,12 @@
+import type { FitSession, PlanFitInput } from '@/core/planFit';
 import type { FiveHourWindow } from '@/core/sessions';
+import type { Plan } from '@/core/types';
 
 import { dayKey, startOfDay } from '@/core/aggregate';
-import { DAY_MS } from '@/core/calibration';
-import { formatPercent } from '@/dashboard/format';
+import { DAY_MS, HOUR_MS } from '@/core/calibration';
+import { convertPercent, PLAN_LABELS } from '@/core/plans';
+import { formatDuration, formatPercent } from '@/dashboard/format';
+import { differs } from '@/dashboard/plansData';
 
 /** One window's piece on a day row, in % of the day. */
 export interface TimelinePart {
@@ -97,4 +101,27 @@ export function projectsText(window: FiveHourWindow): string {
   if (names.length === 0)
     return '–';
   return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ');
+}
+
+/**
+ * The Plans tab's estimate for a finished window, when it exceeds the peak at the displayed precision. On the plan
+ * the window ran on like its peak, whatever the current plan is.
+ */
+export function uncappedSessionOf(planFit: PlanFitInput, window: FiveHourWindow): FitSession | undefined {
+  if (window.inProgress || window.peak === undefined)
+    return undefined;
+  const fit = planFit.sessions.find(s => s.start === window.start);
+  if (!fit)
+    return undefined;
+  const demand = convertPercent(fit.demand, planFit.plan, fit.plan, 'fiveHour');
+  const floor = convertPercent(fit.floor, planFit.plan, fit.plan, 'fiveHour');
+  if (demand === undefined || floor === undefined)
+    return undefined;
+  return differs(demand, window.peak) ? { ...fit, demand, floor } : undefined;
+}
+
+/** Why a window's estimate (from `uncappedSessionOf`) is above its peak: how long the limit hid and since when. */
+export function uncappedSessionTip(window: FiveHourWindow, fit: FitSession, plan: Plan, timeZone: string): string {
+  const since = window.cappedAt === undefined ? '' : ` at ${formatTime(window.cappedAt, timeZone)}`;
+  return `At least ${formatPercent(fit.floor)}${fit.plan === plan ? '' : ` of ${PLAN_LABELS[fit.plan]}`}: ${formatDuration(Math.round(fit.hiddenHours * HOUR_MS))} after the limit${since} were filled at your typical pace.`;
 }

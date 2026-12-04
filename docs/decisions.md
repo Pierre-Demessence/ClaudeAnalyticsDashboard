@@ -367,6 +367,10 @@ is as good as spent. Only the Weeks tab's "hit" uses it (`weekHistory.ts`). The
 forecast, the "Limit reached" verdict and a plan's "weeks over" stay at 100%:
 they predict or compare against the real wall, not the user's behaviour near it.
 
+A capped window's estimate without the limit (the Plans tab's, as on the Weeks tab) is
+shown in the Session list only, never on the timeline: the blocks are narrow and cut at
+midnight, so a second number crowds their label, and the list carries it in full.
+
 ## Calibration tab: drift against the median, not the fit
 
 The drift chart compares each weekly window's ratio (% of the limit per $100 of

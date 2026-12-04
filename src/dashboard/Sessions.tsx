@@ -13,11 +13,12 @@ import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
 import { defaultView, rangeText } from '@/dashboard/history';
 import { Pager } from '@/dashboard/Pager';
 import { RangeFrame } from '@/dashboard/RangePicker';
-import { formatSessionDay, formatSpan, formatTime, nowMark, peakText, projectsText, timelineRows } from '@/dashboard/sessionsData';
+import { formatSessionDay, formatSpan, formatTime, nowMark, peakText, projectsText, timelineRows, uncappedSessionOf, uncappedSessionTip } from '@/dashboard/sessionsData';
 import { InfoTip } from '@/dashboard/Tip';
 import { useNow } from '@/dashboard/useNow';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
+import { uncappedText } from '@/dashboard/weeksData';
 
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 
@@ -215,7 +216,7 @@ function Timeline({ summary, view }: { summary: Summary; view: HistoryView }) {
 }
 
 function List({ summary, view }: { summary: Summary; view: HistoryView }) {
-  const { limitThreshold, timeZone } = summary;
+  const { limitThreshold, planFit, timeZone } = summary;
   const { windows } = view.history.sessions;
   const tip = useTip();
   const { end, page, pages, setPage, start } = usePage(windows.length, LIST_ROWS, keyOf(view));
@@ -248,41 +249,49 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                         </InfoTip>
                       </th>
                       <th scope="col">
+                        Without the limit
+                        <InfoTip label="About without the limit">The peak % plus the time the limit hid, filled at your typical pace. The same estimate as the Plans tab, on the plan of the session like its peak.</InfoTip>
+                      </th>
+                      <th scope="col">
                         Source
                         <InfoTip label="About source">Whether the window's start comes from a reading or is estimated from transcript times.</InfoTip>
                       </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {windows.slice(start, end).map(window => (
-                      <tr key={window.start}>
-                        <th scope="row">
-                          {windowText(window, timeZone)}
-                          {window.inProgress && <span className="session-now">in progress</span>}
-                        </th>
-                        <td {...(window.projects.length > 0 ? tip(window.projects.map(p => p.path).join('\n')) : {})}>{projectsText(window)}</td>
-                        <td>{window.messages}</td>
-                        <td><strong>{formatUsd(window.cost)}</strong></td>
-                        <td className="session-peak-cell">
-                          <div className="session-peak">
-                            <span className="session-peak-track">
-                              {window.peak !== undefined && <span className={`session-peak-bar${window.capped ? ' capped' : ''}${window.peakEstimated ? ' estimated' : ''}`} style={{ width: `${Math.min(window.peak, 100)}%` }} />}
-                            </span>
-                            {/* A fixed slot right of the bar, so the icon lines up whatever the % width. */}
-                            <span className="session-peak-icon">{window.capped && <CappedIcon />}</span>
-                            <span className="session-peak-icon">
-                              {window.limitHits && (
-                                <span className="session-peak-blocked" {...tip(window.limitHits.map(hit => `Rate limit hit at ${formatTime(hit, timeZone)}`).join('\n'))}>
-                                  <BlockedIcon />
-                                </span>
-                              )}
-                            </span>
-                            <span className="session-peak-text">{peakText(window)}</span>
-                          </div>
-                        </td>
-                        <td className="secondary">{SOURCE_TEXT[window.source]}</td>
-                      </tr>
-                    ))}
+                    {windows.slice(start, end).map((window) => {
+                      const uncapped = uncappedSessionOf(planFit, window);
+                      return (
+                        <tr key={window.start}>
+                          <th scope="row">
+                            {windowText(window, timeZone)}
+                            {window.inProgress && <span className="session-now">in progress</span>}
+                          </th>
+                          <td {...(window.projects.length > 0 ? tip(window.projects.map(p => p.path).join('\n')) : {})}>{projectsText(window)}</td>
+                          <td>{window.messages}</td>
+                          <td><strong>{formatUsd(window.cost)}</strong></td>
+                          <td className="session-peak-cell">
+                            <div className="session-peak">
+                              <span className="session-peak-track">
+                                {window.peak !== undefined && <span className={`session-peak-bar${window.capped ? ' capped' : ''}${window.peakEstimated ? ' estimated' : ''}`} style={{ width: `${Math.min(window.peak, 100)}%` }} />}
+                              </span>
+                              {/* A fixed slot right of the bar, so the icon lines up whatever the % width. */}
+                              <span className="session-peak-icon">{window.capped && <CappedIcon />}</span>
+                              <span className="session-peak-icon">
+                                {window.limitHits && (
+                                  <span className="session-peak-blocked" {...tip(window.limitHits.map(hit => `Rate limit hit at ${formatTime(hit, timeZone)}`).join('\n'))}>
+                                    <BlockedIcon />
+                                  </span>
+                                )}
+                              </span>
+                              <span className="session-peak-text">{peakText(window)}</span>
+                            </div>
+                          </td>
+                          <td {...(uncapped ? tip(uncappedSessionTip(window, uncapped, planFit.plan, timeZone)) : {})}>{uncapped ? uncappedText(uncapped.demand) : ''}</td>
+                          <td className="secondary">{SOURCE_TEXT[window.source]}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

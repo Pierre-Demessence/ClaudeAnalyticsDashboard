@@ -9,6 +9,7 @@ Noteworthy changes for users. The format follows
 ### Added
 
 - The taskbar widget records in `widget.log` why it shows offline.
+- The Sessions tab's list shows how high a session that hit its 5-hour limit would have gone without it.
 
 ### Fixed
 

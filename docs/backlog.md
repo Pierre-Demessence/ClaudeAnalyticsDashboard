@@ -49,7 +49,6 @@ Improvements to something that exists.
 - B19 The what-if only moves Opus work to Sonnet; other shifts (Sonnet to Haiku, a lower effort) would reuse the same linear `shift` per week and session.
 - B20 An upper bound for capped weeks: fill the hidden time at the week's own pace before the cutoff, next to the typical-pace estimate (`src/core/planFit.ts`).
 - B21 The current week's pace without the limit on the Overview, next to the forecast (which predicts the real, capped % at reset).
-- B22 Capped 5-hour sessions' estimate without the limit on the Sessions tab, as the Weeks tab does for weeks. `FitSession` (`src/core/planFit.ts`) needs a `start` to join on.
 
 ### Taskbar widget
 

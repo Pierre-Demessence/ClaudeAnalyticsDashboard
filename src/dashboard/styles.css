@@ -2032,7 +2032,7 @@ button.info-tip:hover {
 }
 
 /* Text columns read from the left; numbers stay right-aligned. */
-.session-table :is(th, td):is(:nth-child(2), :nth-child(5), :nth-child(6)) {
+.session-table :is(th, td):is(:nth-child(2), :nth-child(5), :nth-child(7)) {
   text-align: left;
 }
 
@@ -2763,7 +2763,7 @@ button.primary:hover:not(:disabled) {
 }
 
 /* Text columns read from the left; numbers stay right-aligned. */
-.week-table :is(th, td):is(:nth-child(2), :nth-child(7)) {
+.week-table :is(th, td):is(:nth-child(2), :nth-child(8)) {
   text-align: left;
 }
 

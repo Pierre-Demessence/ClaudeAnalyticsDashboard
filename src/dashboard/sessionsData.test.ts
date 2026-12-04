@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import type { PlanFitInput } from '@/core/planFit';
 import type { FiveHourWindow } from '@/core/sessions';
+import type { PlanPeriod } from '@/core/types';
+import type { WeekRow } from '@/core/weekHistory';
 
-import { formatSessionDay, formatSpan, nowMark, peakText, projectsText, timelineRows } from '@/dashboard/sessionsData';
+import { HOUR_MS, WEEK_MS } from '@/core/calibration';
+import { buildPlanFitInput } from '@/core/planFit';
+import { formatSessionDay, formatSpan, nowMark, peakText, projectsText, timelineRows, uncappedSessionOf, uncappedSessionTip } from '@/dashboard/sessionsData';
 
 function win(start: string, end: string, extra: Partial<FiveHourWindow> = {}): FiveHourWindow {
   return { cost: 0, end, messages: 0, projects: [], source: 'reading', start, ...extra };
@@ -90,5 +95,101 @@ describe('labels', () => {
     expect(projectsText(win('', '', { projects: ['a', 'b'].map(project) }))).toBe('a, b');
     expect(projectsText(win('', '', { projects: ['a', 'b', 'c', 'd'].map(project) }))).toBe('a, b +2');
     expect(projectsText(win('', ''))).toBe('–');
+  });
+});
+
+describe('uncappedSessionOf', () => {
+  const START = Date.parse('2026-07-10T07:00:00Z');
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const week: WeekRow = {
+    blockedSessions: 0,
+    cappedSessions: 0,
+    cost: 100,
+    days: [],
+    end: iso(START + WEEK_MS),
+    messages: 10,
+    percent: 50,
+    projectCount: 0,
+    projects: [],
+    sessions: 0,
+    source: 'reading',
+    start: iso(START),
+  };
+  const planHistory: PlanPeriod[] = [{ from: iso(START - WEEK_MS), plan: 'pro', source: 'manual' }, { from: iso(START + 3 * 24 * HOUR_MS), plan: 'max5', source: 'manual' }];
+  const at = (day: number) => START + day * 24 * HOUR_MS;
+  const window = (startMs: number, extra: Partial<FiveHourWindow> = {}): FiveHourWindow => ({
+    cost: 10,
+    end: iso(startMs + 5 * HOUR_MS),
+    messages: 5,
+    peak: 20,
+    projects: [],
+    source: 'reading',
+    start: iso(startMs),
+    ...extra,
+  });
+  // A Pro window that hit its limit 2 h in (100% of Pro is 20% of Max), then two calm windows on Max: 5 %/h of Max.
+  const capped = window(at(1), { capped: true, cappedAt: iso(at(1) + 2 * HOUR_MS), capPercent: 100, peak: 100 });
+  const calm = [window(at(4)), window(at(5))];
+  const windows = [capped, ...calm];
+  const planFitOf = (plan: 'max5' | 'pro', sessionWindows = windows): PlanFitInput => buildPlanFitInput({
+    plan,
+    planHistory: plan === 'pro' ? [{ from: iso(START - WEEK_MS), plan: 'pro', source: 'manual' }] : planHistory,
+    sessionWindows,
+    weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [week] },
+  });
+
+  it('gives a capped session its estimate on the plan it ran on, from the Plans tab demand', () => {
+    const planFit = planFitOf('max5');
+    const fit = planFit.sessions.find(s => s.start === capped.start)!;
+    // 20% of Max + 3 h at 5 %/h = 35% of Max, 175% of Pro.
+    expect(fit.demand).toBeCloseTo(35);
+    const shown = uncappedSessionOf(planFit, capped)!;
+    expect(shown.demand).toBeCloseTo(fit.demand * 5);
+    expect(shown.demand).toBeCloseTo(175);
+    expect(shown.floor).toBeCloseTo(100);
+    expect(shown.plan).toBe('pro');
+  });
+
+  it('reads a session of the current plan as the Plans tab does', () => {
+    const own = [window(at(1)), window(at(2)), window(at(4), { cappedAt: iso(at(4) + 2 * HOUR_MS), capPercent: 100, peak: 100 })];
+    const planFit = buildPlanFitInput({ plan: 'max5', planHistory: [{ from: iso(START - WEEK_MS), plan: 'max5', source: 'manual' }], sessionWindows: own, weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [week] } });
+    const shown = uncappedSessionOf(planFit, own[2]!)!;
+    expect(shown.demand).toBe(planFit.sessions[2]!.demand);
+    expect(shown.demand).toBeGreaterThan(100);
+  });
+
+  it('is empty when the estimate equals the peak at the displayed precision', () => {
+    const planFit = planFitOf('max5');
+    expect(uncappedSessionOf(planFit, calm[0]!)).toBeUndefined();
+    // A cap with nothing hidden.
+    const flush = window(at(6), { cappedAt: iso(at(6) + 5 * HOUR_MS), capPercent: 100, peak: 100 });
+    expect(uncappedSessionOf(planFitOf('max5', [...calm, flush]), flush)).toBeUndefined();
+  });
+
+  it('is empty for a window in progress, without a peak, or outside the compared sessions', () => {
+    const planFit = planFitOf('max5');
+    expect(uncappedSessionOf(planFit, { ...capped, inProgress: true })).toBeUndefined();
+    expect(uncappedSessionOf(planFit, { ...capped, peak: undefined })).toBeUndefined();
+    expect(uncappedSessionOf(planFit, window(at(2), { cappedAt: iso(at(2) + HOUR_MS), capPercent: 100, peak: 100 }))).toBeUndefined();
+  });
+
+  it('is empty for a window that ran on a plan without a 5-hour limit', () => {
+    const history: PlanPeriod[] = [{ from: iso(START - WEEK_MS), plan: 'max20', source: 'manual' }, { from: iso(at(3)), plan: 'max5', source: 'manual' }];
+    const planFit = buildPlanFitInput({ plan: 'max5', planHistory: history, sessionWindows: windows, weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [week] } });
+    expect(uncappedSessionOf(planFit, capped)).toBeUndefined();
+  });
+
+  describe('uncappedSessionTip', () => {
+    it('says the minimum, the hidden time and since when, naming a plan that is not the current one', () => {
+      const planFit = planFitOf('max5');
+      expect(uncappedSessionTip(capped, uncappedSessionOf(planFit, capped)!, planFit.plan, 'UTC')).toBe('At least 100% of Pro: 3 h 0 min after the limit at 09:00 were filled at your typical pace.');
+    });
+
+    it('leaves the plan out when it is the current one, and the time without a cap time', () => {
+      const planFit = planFitOf('pro');
+      const fit = planFit.sessions.find(s => s.start === capped.start)!;
+      expect(uncappedSessionTip(capped, fit, 'pro', 'UTC')).toBe('At least 100%: 3 h 0 min after the limit at 09:00 were filled at your typical pace.');
+      expect(uncappedSessionTip({ ...capped, cappedAt: undefined }, fit, 'pro', 'UTC')).toBe('At least 100%: 3 h 0 min after the limit were filled at your typical pace.');
+    });
   });
 });

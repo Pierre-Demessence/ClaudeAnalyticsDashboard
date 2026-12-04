@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { FitSession } from '@/core/planFit';
+import type { FiveHourWindow } from '@/core/sessions';
 import type { ApiEvent, Snapshot, UsageRecord } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
 
@@ -212,5 +214,65 @@ describe('sessions tab over a range', () => {
     const { summary: data, view } = viewOver(input, { from: '2025-01-01', kind: 'custom', to: '2025-01-31' });
     render(<TipProvider><Sessions summary={data} view={view} /></TipProvider>);
     expect(within(card('Session list')).getByText('No 5-hour session in this range.')).toBeTruthy();
+  });
+});
+
+describe('sessions tab estimate without the limit', () => {
+  afterEach(cleanup);
+
+  // A finished window 30 h ago read 100% (capped), and a calm one 10 h ago read 40%.
+  const records = [rec(30 * HOUR_MS), rec(10 * HOUR_MS, { sessionId: 's2' })];
+  const snapshots = [reading(29 * HOUR_MS, 100, -26 * HOUR_MS), reading(9 * HOUR_MS, 40, -6 * HOUR_MS)];
+  const fitOf = (start: string, extra: Partial<FitSession> = {}): FitSession => ({ demand: 160, estimated: true, floor: 100, hiddenHours: 2.5, plan: 'pro', shift: 0, start, ...extra });
+  const withFits = (data: Summary, fits: (windows: FiveHourWindow[]) => FitSession[]): Summary => ({ ...data, planFit: { ...data.planFit, sessions: fits(data.sessions.windows) } });
+  const cappedOf = (windows: FiveHourWindow[]) => windows.find(w => w.peak === 100)!;
+  const rows = () => within(card('Session list')).getAllByRole('row').slice(1);
+  /** The "Without the limit" cell of each row, newest first. */
+  const cells = () => rows().map(row => row.querySelectorAll('td')[4]!);
+
+  it('writes the estimate of a capped session after its peak, with a tooltip', () => {
+    renderTab(withFits(summary(records, snapshots), windows => [fitOf(cappedOf(windows).start)]));
+    const headers = within(card('Session list')).getAllByRole('columnheader').map(th => th.textContent);
+    expect(headers.slice(4)).toEqual(['Peak', 'Without the limit', 'Source']);
+    expect(screen.getByRole('button', { name: 'About without the limit' })).toBeTruthy();
+    expect(cells().map(cell => cell.textContent)).toEqual(['', '≈ 160%']);
+    expect(tipOf(cells()[1]!)).toBe('At least 100%: 2 h 30 min after the limit at 07:00 were filled at your typical pace.');
+  });
+
+  it('shows a session on the plan it ran on and names it in the tooltip', () => {
+    const planHistory = [{ from: '2026-01-01T00:00:00.000Z', plan: 'max5' as const, source: 'manual' as const }];
+    const data: Summary = { ...buildSummary({ endpointEnabled: true, events: [], now: NOW, planHistory, records, snapshots, timeZone: 'UTC' }), status: {} };
+    expect(data.planFit.plan).toBe('max5');
+    // The Plans tab holds the Pro session on Max: 32% of Max is 160% of Pro.
+    renderTab(withFits(data, windows => [fitOf(cappedOf(windows).start, { demand: 32, floor: 20 })]));
+    expect(cells()[1]!.textContent).toBe('≈ 160%');
+    expect(tipOf(cells()[1]!)).toBe('At least 100% of Pro: 2 h 30 min after the limit at 07:00 were filled at your typical pace.');
+  });
+
+  it('leaves the cell empty when the estimate equals the peak', () => {
+    renderTab(withFits(summary(records, snapshots), windows => [fitOf(cappedOf(windows).start, { demand: 100, hiddenHours: 0 })]));
+    expect(cells().map(cell => cell.textContent)).toEqual(['', '']);
+  });
+
+  it('leaves the timeline and the stats as they are', () => {
+    const data = summary(records, snapshots);
+    renderTab(data);
+    const before = [card('5-hour sessions, last 7 days').innerHTML, screen.getByRole('region', { name: 'Sessions summary' }).innerHTML];
+    cleanup();
+    renderTab(withFits(data, windows => [fitOf(cappedOf(windows).start)]));
+    expect([card('5-hour sessions, last 7 days').innerHTML, screen.getByRole('region', { name: 'Sessions summary' }).innerHTML]).toEqual(before);
+    expect(card('5-hour sessions, last 7 days').textContent).not.toContain('160');
+  });
+
+  it('shows the estimate over a range only for the sessions the Plans tab compares', () => {
+    const input = { endpointEnabled: true, events: [], now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' };
+    const { summary: data, view } = viewOver(input, { from: '2026-10-01', kind: 'custom', to: '2026-10-03' });
+    const capped = cappedOf(view.history.sessions.windows);
+    const other = view.history.sessions.windows.find(w => w !== capped)!;
+    // Both sessions read above their peak, but only the capped one is in the fit.
+    const shown: Summary = { ...data, planFit: { ...data.planFit, sessions: [fitOf(capped.start)] } };
+    render(<TipProvider><Sessions summary={shown} view={view} /></TipProvider>);
+    expect(other.peak).toBe(40);
+    expect(cells().map(cell => cell.textContent)).toEqual(['', '≈ 160%']);
   });
 });
