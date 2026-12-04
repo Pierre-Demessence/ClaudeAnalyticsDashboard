@@ -646,3 +646,13 @@ the data dir `~/.claude-code-analytics` (it holds users' history, and moving it
 needs a migration for no visible gain), the `CCA_*` variables, the `cca-theme` key,
 the widget's mutex and window class (an old and a new build still exclude each
 other), the Docker network and `analytics.claudecode.localhost`.
+
+## The server keeps the parsed month files in memory between requests
+
+Reading and parsing the month files (80 MB, 137,500 messages) took 0.35 s on the host and
+0.7 s in the container, on every request. The server now keeps each file's records while its
+size and modification time are the same: about 105 MB for that history, about 35 MB more per
+month. Rejected: caching the built summary (the widget, the history ranges and each time zone
+ask for different views, and a new message every minute invalidates it), a database or binary
+format (a stored-format change and a new dependency for a saving the cache gives already),
+and reading per request as before.

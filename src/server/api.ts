@@ -8,6 +8,7 @@ import type { Plan, PlanPeriod, Settings, Snapshot } from '../core/types.ts';
 
 import { collect } from '../collector/collect.ts';
 import { waitForLock } from '../collector/lock.ts';
+import { recordCacheOf } from '../collector/recordCache.ts';
 import { claudeDir, dataDir, Store } from '../collector/store.ts';
 import { PLANS } from '../core/plans.ts';
 import { MAX_RANGE_MS } from '../core/range.ts';
@@ -165,9 +166,11 @@ async function underLock(store: Store, waitMs: number, write: () => Promise<void
   }
 }
 
-async function loadInput(store: Store, timeZone: string) {
+/** `fresh`: the caller has just run the collector, so the records must be read after that. */
+async function loadInput(store: Store, timeZone: string, fresh = false) {
   const [records, events, snapshots, settings, status, titles] = await Promise.all([
-    store.loadRecords(),
+    // Kept between requests: only the month files that changed are read again.
+    recordCacheOf(store).load(fresh),
     store.loadEvents(),
     store.loadSnapshots(),
     store.loadSettings(),
@@ -180,7 +183,7 @@ async function loadInput(store: Store, timeZone: string) {
     limitThreshold: settings.limitThreshold,
     now: Date.now(),
     planHistory: settings.planHistory,
-    records: [...records.values()],
+    records,
     snapshots,
     subscriptionStart: status.subscriptionStartedAt ? Date.parse(status.subscriptionStartedAt) : undefined,
     throttleMinutes: settings.throttleMinutes,
@@ -191,8 +194,8 @@ async function loadInput(store: Store, timeZone: string) {
   return { input, status };
 }
 
-async function summary(store: Store, timeZone: string) {
-  const { input, status } = await loadInput(store, timeZone);
+async function summary(store: Store, timeZone: string, fresh = false) {
+  const { input, status } = await loadInput(store, timeZone, fresh);
   return { ...buildSummary(input), status };
 }
 
@@ -224,9 +227,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, lockWaitMs: num
     // Opening the dashboard imports new transcripts; the endpoint keeps its throttle.
     // A failed run is recorded in the status, which the summary shows.
     // `collect=0` answers from the stored data at once: the dashboard's first paint.
-    if (url.searchParams.get('collect') !== '0')
+    const collected = url.searchParams.get('collect') !== '0';
+    if (collected)
       await collect({ claudeDir: claudeDir(), dataDir: store.dir }).catch(() => {});
-    return send(res, 200, await summary(store, timeZone));
+    return send(res, 200, await summary(store, timeZone, collected));
   }
   if (req.method === 'GET' && url.pathname === '/range') {
     // Stored data only: the collector runs with `/summary`, which the dashboard reloads every few minutes.
@@ -251,7 +255,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, lockWaitMs: num
     const result = await collect({ claudeDir: claudeDir(), dataDir: store.dir, force: true });
     if (result.skipped)
       throw new HttpError(409, 'A collector run is already in progress');
-    return send(res, 200, await summary(store, timeZone));
+    return send(res, 200, await summary(store, timeZone, true));
   }
   if (req.method === 'POST' && url.pathname === '/settings') {
     const body = await readBody(req);

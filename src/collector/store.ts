@@ -108,17 +108,40 @@ export class Store {
   // Messages are split into one file per month (`messages-YYYY-MM.jsonl`) so a
   // run only rewrites the months it changed.
 
+  /** Oldest month first, whatever order the file system lists them in. */
   private async messageFiles(): Promise<string[]> {
-    return (await readdir(this.dir).catch(() => [])).filter(name => /^messages-\d{4}-\d{2}\.jsonl$/.test(name));
+    return (await readdir(this.dir).catch(() => [])).filter(name => /^messages-\d{4}-\d{2}\.jsonl$/.test(name)).sort();
   }
 
   async loadRecords(): Promise<Map<string, UsageRecord>> {
     const records = new Map<string, UsageRecord>();
     for (const name of await this.messageFiles()) {
-      for (const record of await readJsonLines<UsageRecord>(this.path(name)))
+      for (const record of await this.loadMessageFile(name))
         records.set(record.key, record);
     }
     return records;
+  }
+
+  /** The records of one month file, as listed by `messageFileStats`. */
+  async loadMessageFile(name: string): Promise<UsageRecord[]> {
+    return readJsonLines<UsageRecord>(this.path(name));
+  }
+
+  /** The month files, oldest first, with the size and modification time that tell whether one changed. */
+  async messageFileStats(): Promise<{ mtimeMs: number; name: string; size: number }[]> {
+    const stats = await Promise.all((await this.messageFiles()).map(async (name) => {
+      try {
+        const file = await stat(this.path(name));
+        return { name, mtimeMs: file.mtimeMs, size: file.size };
+      }
+      catch (error) {
+        // Removed since the listing: it is not there for this call.
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+          return undefined;
+        throw error;
+      }
+    }));
+    return stats.filter(file => file !== undefined);
   }
 
   async saveRecords(records: Map<string, UsageRecord>, months: Iterable<string>): Promise<void> {

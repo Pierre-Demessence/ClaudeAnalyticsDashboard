@@ -60,7 +60,9 @@ Run lint, test and build before considering work done.
   tabs' views over one; both go through `prepareSummary` like `buildSummary`);
   `recordIndex.ts` sorts the records and prices them once per build.
 - `src/collector/` — Node: transcript scan, usage endpoint client, data-dir
-  store, lock, hook installer; entry `cli.ts`.
+  store, lock, hook installer; entry `cli.ts`. `recordCache.ts` keeps the parsed month
+  files between the server's requests (a file is read again only when its size or
+  modification time changed); the collector itself still reads them whole.
 - `src/server/api.ts` — Vite plugin serving `/api/*` in dev and preview (`/api/range` is the
   history tabs' view of a range, from the stored data only), and running the throttled
   collector every minute while the server is up. `serve.ts` is the production server

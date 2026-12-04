@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { acquireLock } from '../collector/lock.ts';
 import { Store } from '../collector/store.ts';
@@ -209,5 +209,26 @@ describe('api routes', () => {
       expect((await range(0, day)).status).toBe(200);
       await expect(readFile(statusFile)).rejects.toThrow();
     });
+  });
+
+  it('reads a month file again only when it changed between two requests', async () => {
+    const store = new Store(process.env.CCA_DATA_DIR!);
+    const reads = vi.spyOn(Store.prototype, 'loadMessageFile');
+    const view = async () => (await (await fetch(`${base}/range?from=${Date.parse('2026-02-01T00:00:00Z')}&to=${Date.parse('2026-03-01T00:00:00Z')}`)).json() as { breakdown: { total: { messages: number } } }).breakdown.total.messages;
+    const record = (key: string, ts: string) => ({ cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, input: 0, key, model: 'claude-opus-5-5', output: 1000, project: 'p', ts });
+    try {
+      await store.saveRecords(new Map([['feb1', record('feb1', '2026-02-10T10:00:00Z')]]), ['2026-02']);
+      expect(await view()).toBe(1);
+      reads.mockClear();
+      expect(await view()).toBe(1);
+      expect(reads).not.toHaveBeenCalled();
+      await store.saveRecords(new Map([['feb1', record('feb1', '2026-02-10T10:00:00Z')], ['feb2', record('feb2', '2026-02-11T10:00:00Z')]]), ['2026-02']);
+      expect(await view()).toBe(2);
+      expect(reads.mock.calls.map(([name]) => name)).toEqual(['messages-2026-02.jsonl']);
+    }
+    finally {
+      reads.mockRestore();
+      await rm(join(process.env.CCA_DATA_DIR!, 'messages-2026-02.jsonl'), { force: true });
+    }
   });
 });
