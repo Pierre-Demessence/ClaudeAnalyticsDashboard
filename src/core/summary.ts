@@ -520,7 +520,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     multipliers: buildMultipliers(limitsInput),
     noFiveHourLimit,
     plan,
-    planFit: buildPlanFitInput({ calibrationK: calibration?.k, plan, planHistory, sessionWindows: withShift(sessionWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
+    planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, plan, planHistory, sessionWindows: withShift(sessionWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
     planHistory,
     planSource: (planHistory.findLast(period => Date.parse(period.from) <= now) ?? planHistory[0])?.source,
     rangeBasis: { firstMessage: records.length > 0 ? first : undefined, resets },

@@ -370,8 +370,8 @@ they predict or compare against the real wall, not the user's behaviour near it.
 A capped window's estimate without the limit (the Plans tab's, as on the Weeks tab) is
 shown in the Session list only, never on the timeline: the blocks are narrow and cut at
 midnight, so a second number crowds their label, and the list carries it in full. A
-finished window of the week in progress gets it too, at the same pace, in a list of its
-own (`thisWeekSessions`): it neither sets the pace nor counts in a plan's verdict, which
+finished window of the week in progress gets it too, by the same method, in a list of its
+own (`thisWeekSessions`): it neither sets a pace nor counts in a plan's verdict, which
 compare finished weeks only.
 
 ## Calibration tab: drift against the median, not the fit
@@ -466,7 +466,8 @@ browser recomputes it without a server round trip. It assumes limits scale with
 API price across models, the least certain for Opus versus Sonnet.
 
 A week or session that hit its limit only shows what fit under it, so a plan's
-demand is `max(reading, % at the cutoff + hidden hours × typical pace)`. The
+demand is `max(reading, % at the cutoff + hidden hours × pace)`. A week's pace is the
+typical one; a session's is its own (see below). The
 hidden time is what the limit, or a missing subscription, kept out of the
 readings: a week's tail after its pressure point (the first reading at 90%, or a
 weekly hit) and the rest of each capped 5-hour session inside its observed
@@ -483,6 +484,21 @@ replaces. Rejected: raising a capped week with `k × cost` (that cost stopped at
 the same limit and only repeats the reading, without the claude.ai use); the week's
 own pre-cap pace (assumes full speed through holidays: an upper bound, in the
 backlog); a setting for the 90% (no data to tune it with).
+
+A capped 5-hour session is filled at its own pace, not the typical one: `c %` after
+`T` hours gives `c / T` %/hour, slowed by `s`, the way the busiest uncapped sessions
+slow down after their first `T` hours (their cost per hour after `T` over their cost
+per hour before, pooled). The demand is `max(peak, c + (c / T) × hidden hours × s)`.
+Busy means a cost in the first `T` hours above 0 and at or above the 75th percentile
+of the compared weeks' uncapped sessions longer than `T`; `s` is computed per capped
+session, since `T` differs, from the sessions' dollars (`costBetween`). With fewer
+than 5 busy sessions the typical session pace (above) fills the time instead, and the
+Session list's tooltip says which one was used (`FitSession.pace`). A session capped
+within minutes gets no floor on `T`: its `s` comes from the busy sessions' same first
+minutes, which slow down the most. The weeks keep the typical pace. Rejected: the typical pace for sessions (a session that capped in
+38 minutes read 125%, while the busiest uncapped starts ended at 4.5× their first 40
+minutes, not 1.3×); the plain own pace without a slowdown (1.6× too high on average);
+a low–high range (too wide to read).
 
 ## Accepted risks: append-only transcripts, non-atomic lock on Docker
 

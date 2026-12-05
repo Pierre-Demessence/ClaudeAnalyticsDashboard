@@ -4,7 +4,7 @@ import type { WeekHistory, WeekRow } from './weekHistory.ts';
 
 import { HOUR_MS, WEEK_MS } from './calibration.ts';
 import { convertPercent, convertWeekly, PLAN_PRICES, planAt, PLANS } from './plans.ts';
-import { median } from './stats.ts';
+import { median, quantile } from './stats.ts';
 
 /** Completed weeks needed before a plan comparison says anything. */
 export const MIN_FIT_WEEKS = 3;
@@ -18,6 +18,10 @@ export const CLOSE_MAX_SESSION_SHARE = 0.1;
 export const MIN_OBSERVED_WEEK_HOURS = 72;
 /** Observed hours the sessions need together before their pace fills the hidden time. */
 export const MIN_OBSERVED_SESSION_HOURS = 10;
+/** Share of the uncapped sessions, ranked by their cost in a capped session's first hours, whose slowdown sets the capped one's pace. */
+export const BUSY_START_QUANTILE = 0.75;
+/** Busy uncapped sessions needed before their slowdown sets a capped session's pace. */
+export const MIN_BUSY_SESSIONS = 5;
 /** A week or session at this % of a limit has hit it. */
 const LIMIT = 100;
 const WEEKS_PER_MONTH = 52 / 12;
@@ -42,13 +46,15 @@ export interface FitWeek {
 }
 
 export interface FitSession {
-  /** Estimated peak % of a finished 5-hour window on the current plan, as `FitWeek.demand`. */
+  /** Estimated peak % of a finished 5-hour window on the current plan: the peak plus the time a cap hid, filled at `pace`. */
   demand: number;
   estimated: boolean;
   /** The window's peak, on the current plan. */
   floor: number;
   /** Hours from the limit to the window's end: the time it hid; 0 when the window was not capped. */
   hiddenHours: number;
+  /** What filled the hidden time: the session's own pace, slowed as the busy sessions slow, or the typical pace of all sessions. */
+  pace: 'own' | 'typical';
   /** The plan the window ended on: its peak was read on it, before the conversion to the current plan. */
   plan: Plan;
   shift: number;
@@ -62,7 +68,7 @@ export interface PlanFitInput {
   plan: Plan;
   /** Finished 5-hour windows of the compared weeks, oldest first. */
   sessions: FitSession[];
-  /** Finished 5-hour windows of the week in progress, estimated at the same pace: shown on the Sessions tab, never compared. */
+  /** Finished 5-hour windows of the week in progress, estimated the same way: shown on the Sessions tab, never compared. */
   thisWeekSessions: FitSession[];
   /** API-equivalent dollars at 100% of the current plan's weekly limit; from the calibration. */
   weeklyBudget?: number;
@@ -162,6 +168,8 @@ export interface PlanFitSource {
   /** Epoch ms of the subscription's start: what happened before it is not the user's demand. */
   subscriptionStart?: number;
   weekHistory: WeekHistory;
+  /** API-equivalent dollars between two epoch ms. */
+  costBetween: (from: number, to: number) => number;
 }
 
 const hours = (ms: number) => Math.max(0, ms) / HOUR_MS;
@@ -272,14 +280,40 @@ function measureWindow(w: FiveHourSpan & { shift?: number }, plan: Plan, planHis
 }
 
 /**
+ * The ratio of the later pace to the early pace of the busiest uncapped
+ * sessions of `pool` (cost in their first `observedMs` at or above the
+ * `BUSY_START_QUANTILE`, and above 0), both in dollars per hour. Undefined
+ * with fewer than `MIN_BUSY_SESSIONS` of them.
+ */
+function slowdownAfter(observedMs: number, pool: readonly MeasuredWindow[], costBetween: PlanFitSource['costBetween']): number | undefined {
+  const rows = pool
+    .filter(({ w }) => Date.parse(w.end) - Date.parse(w.start) > observedMs)
+    .map(({ w }) => {
+      const start = Date.parse(w.start);
+      return { early: costBetween(start, start + observedMs), late: costBetween(start + observedMs, Date.parse(w.end)), lateMs: Date.parse(w.end) - start - observedMs };
+    });
+  const threshold = quantile(rows.map(row => row.early), BUSY_START_QUANTILE);
+  const busy = rows.filter(row => row.early > 0 && row.early >= threshold!);
+  if (busy.length < MIN_BUSY_SESSIONS)
+    return undefined;
+  const early = busy.length * observedMs;
+  const late = busy.reduce((sum, row) => sum + row.lateMs, 0);
+  const slowdown = (busy.reduce((sum, row) => sum + row.late, 0) / late) / (busy.reduce((sum, row) => sum + row.early, 0) / early);
+  return Number.isFinite(slowdown) ? slowdown : undefined;
+}
+
+/**
  * The finished weeks with a percent and the finished 5-hour windows with a
  * peak since the oldest of those weeks, on the current plan. A week whose usage
  * restarted counts its parts added up. A reading stops
  * where a limit stopped the user, so each demand is the reading plus the time
- * the limit hid, at the user's typical pace (the weeks' and the sessions' own).
+ * the limit hid. A week's hidden time is filled at the user's typical weekly
+ * pace. A capped session's is filled at its own pace before the cap, slowed
+ * as the busiest uncapped sessions slow down after the same hours; without
+ * enough of those, at the typical pace of all sessions.
  * The finished windows of the week in progress get the same estimate, apart.
  */
-export function buildPlanFitInput({ calibrationK, plan, planHistory, sessionWindows, subscriptionStart, weekHistory }: PlanFitSource): PlanFitInput {
+export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory, sessionWindows, subscriptionStart, weekHistory }: PlanFitSource): PlanFitInput {
   const spans = weekHistory.weeks
     .filter(week => !week.inProgress && week.percent !== undefined)
     .reverse()
@@ -307,9 +341,12 @@ export function buildPlanFitInput({ calibrationK, plan, planHistory, sessionWind
     kept.reduce((sum, s) => sum + s.observed, 0),
     MIN_OBSERVED_SESSION_HOURS,
   );
-  const toFit = ({ capPercent, from, hidden, peak, w }: MeasuredWindow): FitSession => {
-    const demand = sessionPace === undefined || w.cappedAt === undefined ? peak : Math.max(peak, capPercent + hidden * sessionPace);
-    return { demand, estimated: w.peakEstimated === true || demand > peak, floor: peak, hiddenHours: hidden, plan: from, shift: w.shift ?? 0, start: w.start };
+  const uncapped = kept.filter(({ w }) => w.cappedAt === undefined);
+  const toFit = ({ capPercent, from, hidden, observed, peak, w }: MeasuredWindow): FitSession => {
+    const slowdown = w.cappedAt === undefined || observed <= 0 ? undefined : slowdownAfter(observed * HOUR_MS, uncapped, costBetween);
+    const pace = slowdown === undefined ? sessionPace : (capPercent / observed) * slowdown;
+    const demand = pace === undefined || w.cappedAt === undefined ? peak : Math.max(peak, capPercent + hidden * pace);
+    return { demand, estimated: w.peakEstimated === true || demand > peak, floor: peak, hiddenHours: hidden, pace: slowdown === undefined ? 'typical' : 'own', plan: from, shift: w.shift ?? 0, start: w.start };
   };
   const thisWeek = weekHistory.weeks.find(week => week.inProgress);
   const thisWeekSessions = thisWeek

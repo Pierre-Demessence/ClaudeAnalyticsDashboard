@@ -17,7 +17,7 @@ function week(i: number, demand: number, extra: Partial<FitWeek> = {}): FitWeek 
 }
 
 function session(demand: number, extra: Partial<FitSession> = {}): FitSession {
-  return { demand, estimated: false, floor: demand, hiddenHours: 0, plan: 'max5', shift: 0, start: iso(START), ...extra };
+  return { demand, estimated: false, floor: demand, hiddenHours: 0, pace: 'typical', plan: 'max5', shift: 0, start: iso(START), ...extra };
 }
 
 /** The sample of the design: Max with one week and two sessions over the limit. */
@@ -209,7 +209,7 @@ describe('buildPlanFitInput', () => {
   });
   // Newest first, as weekHistory has them.
   const history = (rows: WeekRow[]) => ({ stats: { blocked: 0, hit: 0 }, weeks: rows });
-  const base = { plan: 'max5', planHistory: [{ from: iso(START - WEEK_MS), plan: 'max5', source: 'manual' }], sessionWindows: [] } as const;
+  const base = { plan: 'max5', planHistory: [{ from: iso(START - WEEK_MS), plan: 'max5', source: 'manual' }], sessionWindows: [], costBetween: () => 0 } as const;
   /** Three weeks that reached 90% after `hours` and stopped at 100%. */
   const capped = (hours: number, extra: Partial<WeekRow> = {}) => [2, 1, 0].map(i => row(i, { percent: 100, pressureAt: iso(START + i * WEEK_MS + hours * HOUR), pressurePercent: 90, ...extra }));
 
@@ -361,8 +361,8 @@ describe('buildPlanFitInput', () => {
       ],
     });
     expect(input.sessions).toEqual([
-      { demand: 40, estimated: false, floor: 40, hiddenHours: 0, plan: 'max5', shift: 0.1, start: iso(START + 2 * DAY_MS) },
-      { demand: 40, estimated: true, floor: 40, hiddenHours: 0, plan: 'max5', shift: 0, start: iso(START + 4 * DAY_MS) },
+      { demand: 40, estimated: false, floor: 40, hiddenHours: 0, pace: 'typical', plan: 'max5', shift: 0.1, start: iso(START + 2 * DAY_MS) },
+      { demand: 40, estimated: true, floor: 40, hiddenHours: 0, pace: 'typical', plan: 'max5', shift: 0, start: iso(START + 4 * DAY_MS) },
     ]);
   });
 
@@ -475,6 +475,83 @@ describe('buildPlanFitInput', () => {
     it('keeps the peak when the windows hold too little observed time, and for a window that never capped', () => {
       expect(sessions([cap(START + DAY_MS)]).map(s => s.demand)).toEqual([100]);
       expect(sessions([...calm, window(START + 3 * DAY_MS, { peak: 30 })]).map(s => s.demand)).toEqual([20, 20, 30]);
+    });
+
+    describe('at its own pace', () => {
+      // A capped window: 100% after 2 h, 3 h hidden. Its pool: uncapped windows whose first 2 h cost `early` dollars and their last 3 h `late`.
+      const pool = (starts: number[], early: number, late: number) => starts.map(start => ({ early, late, start }));
+      const spend = (rows: { early: number; late: number; start: number }[]) => (from: number, to: number) => rows.reduce((sum, { early, late, start }) => {
+        const overlap = (a: number, b: number) => Math.max(0, Math.min(to, b) - Math.max(from, a)) / HOUR;
+        return sum + overlap(start, start + 2 * HOUR) * early / 2 + overlap(start + 2 * HOUR, start + 5 * HOUR) * late / 3;
+      }, 0);
+      // Inside the week, after the pool.
+      const capStart = START + 6 * DAY_MS + 12 * HOUR;
+      const days = (n: number) => Array.from({ length: n }, (_, i) => START + (i + 1) * DAY_MS);
+      const run = (rows: { early: number; late: number; start: number }[], windows: FiveHourWindow[]) => buildPlanFitInput({
+        ...base,
+        costBetween: spend(rows),
+        sessionWindows: windows,
+        weekHistory: history([row(0)]),
+      });
+      // Five busy windows (20 $ in their first 2 h, 15 $ in the last 3 h) and a quiet one (2 $, 3 $): the busy ones slow to (75 / 15) / (100 / 10) = 0.5.
+      const busy = [...pool(days(5), 20, 15), ...pool([START + 6 * DAY_MS], 2, 3)];
+      const windows = busy.map(({ start }) => window(start, { peak: 30 }));
+
+      it('slows the pace before the cap as the busiest uncapped sessions slow', () => {
+        const input = run(busy, [...windows, cap(capStart)]);
+        const capped = input.sessions.at(-1)!;
+        // 100% in 2 h is 50 %/h, slowed to 25 %/h over 3 h hidden.
+        expect(capped.demand).toBeCloseTo(100 + 3 * 25);
+        expect(capped).toMatchObject({ estimated: true, floor: 100, pace: 'own' });
+        expect(input.sessions.slice(0, -1).every(s => s.pace === 'typical' && s.demand === 30)).toBe(true);
+      });
+
+      it('never goes under the peak', () => {
+        const input = run(busy, [...windows, cap(capStart, { capPercent: 90, peak: 200 })]);
+        expect(input.sessions.at(-1)!.demand).toBe(200);
+      });
+
+      it('falls back to the typical pace with fewer than 5 busy sessions', () => {
+        const few = busy.slice(1);
+        const input = run(few, [...windows.slice(1), cap(capStart)]);
+        const capped = input.sessions.at(-1)!;
+        expect(capped.pace).toBe('typical');
+        // (30 × 5 + 100) % over (5 × 5 + 2) h; 3 h hidden.
+        expect(capped.demand).toBeCloseTo(100 + 3 * 250 / 27);
+      });
+
+      it('never counts a window without cost in the first hours as busy', () => {
+        // 7 of the 9 windows spend nothing in their first 2 h, so the 75th percentile is 0: counting them would make 9 busy.
+        const idle = [...pool([...days(5), START + 6 * DAY_MS, START + 6 * DAY_MS + 6 * HOUR], 0, 15), ...pool([START + DAY_MS + 6 * HOUR, START + 2 * DAY_MS + 6 * HOUR], 20, 15)];
+        const input = run(idle, [...idle.map(({ start }) => window(start, { peak: 30 })), cap(capStart + 6 * HOUR)]);
+        expect(input.sessions.at(-1)!.pace).toBe('typical');
+      });
+
+      it('leaves out the windows shorter than the observed time', () => {
+        const short = windows.map((w, i) => i === 0 ? { ...w, end: iso(Date.parse(w.start) + HOUR) } : w);
+        expect(run(busy, [...short, cap(capStart)]).sessions.at(-1)!.pace).toBe('typical');
+      });
+
+      it('ignores the capped windows of the pool', () => {
+        const input = run(busy, [...windows.slice(0, 4), cap(days(5)[4]!), windows[5]!, cap(capStart)]);
+        expect(input.sessions.at(-1)!.pace).toBe('typical');
+      });
+
+      it('falls back to the typical pace for a window capped at its start', () => {
+        expect(run(busy, [...windows, cap(capStart, { cappedAt: iso(capStart) })]).sessions.at(-1)!.pace).toBe('typical');
+      });
+
+      it('gives the week in progress the same estimate from the compared weeks', () => {
+        const thisWeek = START + WEEK_MS + DAY_MS;
+        const input = buildPlanFitInput({
+          ...base,
+          costBetween: spend(busy),
+          sessionWindows: [...windows, cap(thisWeek)],
+          weekHistory: history([row(1, { inProgress: true }), row(0)]),
+        });
+        expect(input.thisWeekSessions[0]).toMatchObject({ pace: 'own' });
+        expect(input.thisWeekSessions[0]!.demand).toBeCloseTo(175);
+      });
     });
 
     it('uses the real end of a window cut short', () => {

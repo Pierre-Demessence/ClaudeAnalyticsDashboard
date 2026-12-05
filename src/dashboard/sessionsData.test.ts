@@ -136,6 +136,7 @@ describe('uncappedSessionOf', () => {
     planHistory: plan === 'pro' ? [{ from: iso(START - WEEK_MS), plan: 'pro', source: 'manual' }] : planHistory,
     sessionWindows,
     weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [week] },
+    costBetween: () => 0,
   });
 
   it('gives a capped session its estimate on the plan it ran on, from the Plans tab demand', () => {
@@ -152,7 +153,7 @@ describe('uncappedSessionOf', () => {
 
   it('reads a session of the current plan as the Plans tab does', () => {
     const own = [window(at(1)), window(at(2)), window(at(4), { cappedAt: iso(at(4) + 2 * HOUR_MS), capPercent: 100, peak: 100 })];
-    const planFit = buildPlanFitInput({ plan: 'max5', planHistory: [{ from: iso(START - WEEK_MS), plan: 'max5', source: 'manual' }], sessionWindows: own, weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [week] } });
+    const planFit = buildPlanFitInput({ plan: 'max5', planHistory: [{ from: iso(START - WEEK_MS), plan: 'max5', source: 'manual' }], sessionWindows: own, weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [week] }, costBetween: () => 0 });
     const shown = uncappedSessionOf(planFit, own[2]!)!;
     expect(shown.demand).toBe(planFit.sessions[2]!.demand);
     expect(shown.demand).toBeGreaterThan(100);
@@ -180,6 +181,7 @@ describe('uncappedSessionOf', () => {
       planHistory,
       sessionWindows: [...windows, later],
       weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [{ ...week, end: iso(START + 2 * WEEK_MS), inProgress: true, start: iso(START + WEEK_MS) }, week] },
+      costBetween: () => 0,
     });
     // 100% of Max + 3 h at 5 %/h.
     expect(uncappedSessionOf(planFit, later)!.demand).toBeCloseTo(115);
@@ -187,7 +189,7 @@ describe('uncappedSessionOf', () => {
 
   it('is empty for a window that ran on a plan without a 5-hour limit', () => {
     const history: PlanPeriod[] = [{ from: iso(START - WEEK_MS), plan: 'max20', source: 'manual' }, { from: iso(at(3)), plan: 'max5', source: 'manual' }];
-    const planFit = buildPlanFitInput({ plan: 'max5', planHistory: history, sessionWindows: windows, weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [week] } });
+    const planFit = buildPlanFitInput({ plan: 'max5', planHistory: history, sessionWindows: windows, weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [week] }, costBetween: () => 0 });
     expect(uncappedSessionOf(planFit, capped)).toBeUndefined();
   });
 
@@ -195,6 +197,12 @@ describe('uncappedSessionOf', () => {
     it('says the minimum, the hidden time and since when, naming a plan that is not the current one', () => {
       const planFit = planFitOf('max5');
       expect(uncappedSessionTip(capped, uncappedSessionOf(planFit, capped)!, planFit.plan, 'UTC')).toBe('At least 100% of Pro: 3 h 0 min after the limit at 09:00 were filled at your typical pace.');
+    });
+
+    it('names the own pace of the session when it filled the time', () => {
+      const planFit = planFitOf('pro');
+      const fit = { ...planFit.sessions.find(s => s.start === capped.start)!, pace: 'own' as const };
+      expect(uncappedSessionTip(capped, fit, 'pro', 'UTC')).toBe('At least 100%: 3 h 0 min after the limit at 09:00 were filled at this session\'s pace, slowed as your busiest sessions slow.');
     });
 
     it('leaves the plan out when it is the current one, and the time without a cap time', () => {

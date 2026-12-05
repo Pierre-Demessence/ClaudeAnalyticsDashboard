@@ -123,5 +123,5 @@ export function uncappedSessionOf(planFit: PlanFitInput, window: FiveHourWindow)
 /** Why a window's estimate (from `uncappedSessionOf`) is above its peak: how long the limit hid and since when. */
 export function uncappedSessionTip(window: FiveHourWindow, fit: FitSession, plan: Plan, timeZone: string): string {
   const since = window.cappedAt === undefined ? '' : ` at ${formatTime(window.cappedAt, timeZone)}`;
-  return `At least ${formatPercent(fit.floor)}${fit.plan === plan ? '' : ` of ${PLAN_LABELS[fit.plan]}`}: ${formatDuration(Math.round(fit.hiddenHours * HOUR_MS))} after the limit${since} were filled at your typical pace.`;
+  return `At least ${formatPercent(fit.floor)}${fit.plan === plan ? '' : ` of ${PLAN_LABELS[fit.plan]}`}: ${formatDuration(Math.round(fit.hiddenHours * HOUR_MS))} after the limit${since} were filled at ${fit.pace === 'own' ? 'this session\'s pace, slowed as your busiest sessions slow.' : 'your typical pace.'}`;
 }

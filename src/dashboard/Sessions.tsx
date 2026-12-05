@@ -250,7 +250,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                       </th>
                       <th scope="col">
                         Without the limit
-                        <InfoTip label="About without the limit">The peak % plus the time the limit hid, filled at your typical pace. The same estimate as the Plans tab, on the plan of the session like its peak.</InfoTip>
+                        <InfoTip label="About without the limit">The peak % plus the time the limit hid, filled at the session's own pace, slowed the way your busiest sessions slow down. On the plan of the session like its peak.</InfoTip>
                       </th>
                       <th scope="col">
                         Source

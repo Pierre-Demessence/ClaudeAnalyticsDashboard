@@ -223,7 +223,7 @@ describe('sessions tab estimate without the limit', () => {
   // A finished window 30 h ago read 100% (capped), and a calm one 10 h ago read 40%.
   const records = [rec(30 * HOUR_MS), rec(10 * HOUR_MS, { sessionId: 's2' })];
   const snapshots = [reading(29 * HOUR_MS, 100, -26 * HOUR_MS), reading(9 * HOUR_MS, 40, -6 * HOUR_MS)];
-  const fitOf = (start: string, extra: Partial<FitSession> = {}): FitSession => ({ demand: 160, estimated: true, floor: 100, hiddenHours: 2.5, plan: 'pro', shift: 0, start, ...extra });
+  const fitOf = (start: string, extra: Partial<FitSession> = {}): FitSession => ({ demand: 160, estimated: true, floor: 100, hiddenHours: 2.5, pace: 'typical', plan: 'pro', shift: 0, start, ...extra });
   const withFits = (data: Summary, fits: (windows: FiveHourWindow[]) => FitSession[]): Summary => ({ ...data, planFit: { ...data.planFit, sessions: fits(data.sessions.windows) } });
   const cappedOf = (windows: FiveHourWindow[]) => windows.find(w => w.peak === 100)!;
   const rows = () => within(card('Session list')).getAllByRole('row').slice(1);
@@ -237,6 +237,12 @@ describe('sessions tab estimate without the limit', () => {
     expect(screen.getByRole('button', { name: 'About without the limit' })).toBeTruthy();
     expect(cells().map(cell => cell.textContent)).toEqual(['', '≈ 160%']);
     expect(tipOf(cells()[1]!)).toBe('At least 100%: 2 h 30 min after the limit at 07:00 were filled at your typical pace.');
+  });
+
+  it('names the own pace of the session in the tooltip when it filled the time, and describes it in the header', () => {
+    renderTab(withFits(summary(records, snapshots), windows => [fitOf(cappedOf(windows).start, { pace: 'own' })]));
+    expect(tipOf(cells()[1]!)).toBe('At least 100%: 2 h 30 min after the limit at 07:00 were filled at this session\'s pace, slowed as your busiest sessions slow.');
+    expect(tipOf(screen.getByRole('button', { name: 'About without the limit' }))).toBe('The peak % plus the time the limit hid, filled at the session\'s own pace, slowed the way your busiest sessions slow down. On the plan of the session like its peak.');
   });
 
   it('shows a session on the plan it ran on and names it in the tooltip', () => {
