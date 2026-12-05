@@ -1,0 +1,327 @@
+# B56 Dashboard redesign: side menu, status bar and the Tiles look
+
+## Goal
+
+Every tab takes the layout and look decided on the canvas: a side menu with a user menu, a
+limit status bar, pages up to 1760 px wide, a phone layout with a bottom bar, and the
+"Tiles, revised" look in light and dark. The tabs become Overview, Activity, Costs, Tokens,
+Weeks, Plans and Calibration. Nothing shown today is lost unless this plan names it as dropped.
+
+## Design source
+
+Canvas <https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV> (maintainer only), drawn and chosen
+before this plan: page "Layout redesign" (boards "Chosen", "Chosen phone", note `layout-brief`),
+page "Look round 2" (board "Chosen: Tiles, revised", note `look2-brief`), page "Chosen look: every
+tab" (note `screens-brief`; one board per tab; "Tokens: A chosen (top)"; "Weeks, chosen"; "User
+menu and Settings dialog"; "Phone"). Boards titled Rejected are not built.
+
+A local copy for agents, git-ignored because the screenshots hold the maintainer's figures:
+`.design/dashboard-redesign/boards/` (`Screen<Tab>-0.jpg` light, `-1.jpg` dark, 1920 px wide;
+`ScreenMenus-0/1` user menu, `-2/3` Settings; `ScreenPhone-0..4` Overview, Costs, More sheet,
+My dashboard sheet, Range sheet, `-5..9` the same dark) and `.design/dashboard-redesign/source/`
+(the boards' code: `kit.js` `tk()` holds every color of both themes, `ui()` every size and weight;
+`<tab>.js`/`.html` each card's content; `meter-logic.js` the meter and its labels).
+
+Binding: which cards a tab holds, their order, what each card holds, the shell, the tokens.
+Sample: every number, name and date. Where the app's wording changed after a board was drawn,
+the app wins: the room left reads in % of the weekly limit a day (decisions.md, "API-equivalent
+cost as the usage unit"), never the boards' "$104/day".
+
+"Board compare": screenshots at 1920 × 1080, 1280 × 720 and 390 × 844, light and dark, looked
+at in the main session beside the board's screenshot, on a copy of the data dir (`CCA_DATA_DIR`)
+with the usage endpoint off in the copy's settings. At 390 px it also asserts in the page that
+`document.documentElement.scrollWidth <= 390`.
+
+## Acceptance criteria
+
+Look and kit
+
+- AC1 THE SYSTEM SHALL use the colors of `kit.js` `tk()` for both themes, written as CSS
+  variables in both dark blocks of `styles.css`, with the ink color as the accent, and Figtree
+  from the app's own bundle. Check: board compare; the network log shows no request leaving the
+  loopback host.
+- AC2 Sizes follow `kit.js` `ui()`: 14 px body, 15 px/600 card titles, 11 px/700 uppercase tile
+  and table-head labels, 22 px/600 tile values, 10 px card radius with a 1 px border, 8 px tiles
+  on the inner color, buttons 32 px high with a 1 px border and a 2 px bottom shadow. Check:
+  board compare.
+- AC3 Model colors and patterns stay as `models.ts` and `Patterns.tsx` define them; estimates
+  stay hatched blue; red means over or failing, green fits or OK, amber a warning; each verdict
+  has its own icon (check circle, triangle, info circle) and a bold title. Check:
+  `models.test.ts` unchanged; board compare; the `color-pairs` check on any color that differs
+  from `tk()`.
+
+Shell
+
+- AC4 WHEN the window is 768 px wide or more, THE SYSTEM SHALL show a sticky side menu with a
+  border on its right, the brand name from `brand.json`, the seven tabs in order with Lucide
+  icons and the open one highlighted, and the user menu button ("My dashboard", plan) at its
+  bottom without a border of its own; content is at most 1760 px wide. Check: App test (order,
+  `aria-current`); board compare "Overview".
+- AC5 WHEN the user menu opens, THE SYSTEM SHALL show the plan and the collector status ("Collector
+  OK · ran (time) ago" with a green dot when `status.lastError` is absent, else "Last run failed"
+  with a red dot and the error behind an `InfoTip`), then Settings, Hide names (a switch) and Theme
+  (Light / Dark). Enter or Space opens it, arrow keys move, Escape closes it and returns focus.
+  Hide names masks what the eye button masks today. Check: component test; `anonymize.test.ts`
+  unchanged; board compare "User menu and Settings dialog".
+- AC6 WHEN a tab other than Overview is open at 768 px or more, THE SYSTEM SHALL show the status
+  bar: weekly mini bar with used % and projection, the status pill with the cap time, the room
+  left a day as the Overview words it, the 5-hour mini bar with % and reset time, the last reading
+  and Refresh. Without a reading the weekly part shows the estimate with "≈" or "No reading yet";
+  without a forecast the projection and pill are absent; without a 5-hour session the 5-hour part
+  is absent; a stale reading adds "≈" and the warning icon. Overview shows the last reading and
+  Refresh in its title row instead; the phone has no status bar. Check: App test for each state;
+  board compare "Costs".
+- AC7 WHILE a refresh or save runs, THE SYSTEM SHALL disable Refresh and spin its icon; Refresh
+  keeps today's tooltip about the endpoint's rate limit; a failed request shows today's error
+  text as an alert under the title row. Check: App test.
+- AC8 WHEN Settings is picked, THE SYSTEM SHALL open a dialog holding what `SettingsCard` holds
+  today (plan, the callout when Claude Code reports another plan, the usage endpoint switch with
+  its confirmation, the check interval, the advanced limit-hit thresholds). Cancel discards;
+  Save saves, closes the dialog and confirms with a toast that leaves on its own; a failed save
+  keeps the dialog open with the error. Check: component test; board compare.
+- AC9 Tabs are `#/overview`, `#/activity`, `#/costs`, `#/tokens`, `#/weeks`, `#/plans`,
+  `#/calibration`; any other hash, the old `#/usage`, `#/breakdown` and `#/sessions` included,
+  opens Overview. Check: `tabs.test.ts`.
+- AC10 WHEN a history tab (Activity, Costs, Tokens, Weeks) opens without a range in the hash,
+  THE SYSTEM SHALL use its own preset, highlighted in the title row's picker: Activity "Last 4
+  weeks", Costs and Tokens "This week", Weeks "Last 3 months". A range the user picked is carried
+  to the other history tabs by their links, as today. The picker holds the presets, Custom (with
+  its date fields), arrows that step one period and the dates; no "Default" choice. On the first
+  open of a range the content area shows "Loading…"; later loads dim the previous data as today.
+  Check: `RangePicker.test.tsx`, `history.test.tsx`, `tabs.test.ts`.
+- AC11 WHEN the window is under 768 px, THE SYSTEM SHALL show the phone shell: a large title with
+  Refresh and My dashboard, a range button on history tabs opening a range sheet (presets and
+  Custom, a check on the current one), and a bottom bar (Overview, Activity, Costs, Weeks, More)
+  whose More sheet lists Tokens, Plans and Calibration, with More highlighted on those. My
+  dashboard opens a sheet with the plan and status, Hide names, Theme and Settings. A sheet closes
+  on a scrim tap, Escape or a swipe down. Check: component test; board compare "Phone".
+- AC12 WHEN the window is 390 px wide, THE SYSTEM SHALL fit every tab without a horizontal page
+  scroll; table rows stack as on `ScreenPhone-1` (Costs). Check: board compare's `scrollWidth`
+  assertion on each tab.
+- AC13 WHEN every row of a table holds the same value in a column (source, surface, effort,
+  Claude Code share), THE SYSTEM SHALL hide that column; a card whose only row would say so is
+  hidden. Check: unit test of the helper; tab tests.
+- AC14 A card's explanation sits behind its `InfoTip`; visible text under a title stays only for
+  a limit, cost or consequence the user acts on. Text pointing to a place moves with it (the
+  endpoint and plan now in Settings, model ratios on Tokens). Check: review against the boards;
+  `grep -nE '<[a-z]+[^>]* title=' src/dashboard` finds nothing; `grep -nE "Calibration tab|in
+  Calibration|Breakdown|#/(usage|breakdown|sessions)" src/dashboard` finds no link or text.
+
+Tabs
+
+- AC15 Overview: the weekly and 5-hour cards share one structure so their parts line up, as
+  board "Overview": head; the status tile beside the Resets tile; the Use left tile with the "If
+  you only use" grid of the four models, the current one outlined and a model flagged `lasts`
+  reading "lasts"; the meter with its inline labels as `look2-brief` describes; the advice line
+  only when there is something to do. Status tile titles by verdict: "Cap likely" or "Limit
+  reached" (red, triangle), "Tight" (amber, info circle), "On track" (green, check circle), "Not
+  enough history" (neutral, info circle), with the cap time or "lasts the window" under it.
+  Under 768 px the meter names its parts in a legend row under the bar. Empty and estimate
+  states keep today's texts and warning icon. Check: `Overview.test.tsx` (tile tops of both cards
+  aligned is a board-compare point), `Meter.test.tsx`; board compare "Overview", "Phone".
+- AC16 Overview's This week card reads the in-progress row of `summary.weekHistory`: API value,
+  sessions with the blocked count, messages, active time (`CurrentWeek.activeMs`) and the top
+  projects (up to 4). Without that row it shows "No messages this week yet." At a window under
+  1440 px it takes a full row under the two limit cards. The model ratio line leaves Overview.
+  Budget pacing keeps its series and legend. Check: Overview test, with Hide names masking the
+  projects; board compare.
+- AC17 Costs: four tiles (API value, with the weekly % under it for "This week" and the cost a
+  day otherwise; "(plan) for these days" with "n days"; value for the price; conversations with
+  messages); By project (cost-by-model bar, cost, share, cache); By skill or command (bar, output,
+  cost, share, then "Other skills (n)" and "No skill" muted last); Most expensive conversations
+  (title with project and branch, started, duration, messages, models bar, subagents %, cost),
+  20 of them, 10 a page. Check: tab test; board compare "Costs".
+- AC18 Activity: Daily usage by model (Dollars/Tokens, Day/Week, Claude Code upgrades marked; a
+  version label that would overlap the previous one moves to a second row), When you work
+  (heatmap, busiest hour, scale), 5-hour sessions (four tiles and a 7-day timeline with its own
+  arrows, starting on the range's last 7 days), and the Session list of those 7 days, 10 a page.
+  The tiles and the list follow the 7 days shown. Check: unit tests of the label rows and the
+  7-day stats; tab test; board compare.
+- AC19 Tokens: four sections in order: Output (Where output goes with the thinking share in its
+  head, By effort level), Context and cache (Where context grows; Cache efficiency as dots on a
+  scale zoomed around the fixed 90% reference, with its tiles and flushes), Cost (Cost per message
+  with its outliers; Who spends it: main vs subagents, subagents by type, by surface), Models
+  (Model ratios). Check: board compare "Tokens: A chosen (top)".
+- AC20 Weeks: four tiles (weeks, hit the limit with blocked, median peak with the without-the-
+  limit median, median cost); Peak per week (estimated weeks hatched, limit hits red, a dashed
+  outline to how far a capped week would have gone, this week's projection outlined, typical and
+  limit lines); the Week list: week with its plan-change and usage-reset pills, each day as a heat
+  cell on one blue ramp with its legend, peak bar, without the limit, cost, sessions with the
+  hit/blocked pill, messages, projects, source. The without-the-limit figures cover every week of the range. Check: tab test; board compare
+  "Weeks, chosen".
+- AC21 Plans: best plan beside What-if; three plan cards (typical and busiest week meters with
+  the limit mark, facts, verdict; the current plan outlined); "Each past week on (plan)" with its
+  plan toggle; How far to trust the conversions as dots on a scale with the likely range and the
+  advertised mark. Check: tab test; board compare "Plans".
+- AC22 Calibration: Limit drift as dots on a scale zoomed around the usual ratio (±15% band,
+  points outside it square and red, the drift sentence when there is one), the fit tiles and
+  facts, Readings with Show more and the add form, Collection, Plan history with its add form; no
+  settings card. Check: tab test; board compare "Calibration".
+
+Data and build
+
+- AC23 `CurrentWeek.activeMs` is the active time so far in the current window, pauses over
+  15 minutes excluded as in active pace; `FamilyActiveLeft.lasts` is set when `ms` reached the
+  time to the reset. Check: unit tests.
+- AC24 `RangedSummary.planCost` counts the days from the latest of the range's start, the first
+  message and the subscription start (the first message alone without a subscription start) to
+  the range's end or now, each day at the plan active then × 12 / 52 / 7 of its monthly list
+  price (a week's list price, a day at a time); `ratio` is the range's API value over that cost,
+  absent at 0; `plan` is the plan when one covers those days, else absent ("Plans for these
+  days"). Check: unit tests for a plan change inside the range, a range longer than the data, a
+  range before the subscription and no subscription start.
+- AC25 `Breakdown.total.conversations` counts the conversations with a message in the period;
+  `Breakdown.conversations` holds the 20 costliest. `RangedSummary.planFit` is built from the
+  range's weeks, so without-the-limit figures exist for every listed week. Check: unit tests.
+- AC26 `package.json` keeps no `dependencies`; lint, tests, build, `npm run pack:check` and
+  `npm audit --audit-level=moderate` pass. Check: those commands.
+
+## Design
+
+- **Libraries.** `@base-ui/react` 1.9.0 (unstyled, accessible, one tree-shaken package; Menu,
+  Dialog, AlertDialog for `ConfirmDialog` and the endpoint confirmation, Drawer with swipe to
+  close, Toast, Switch) and `@fontsource-variable/figtree` 5.3.0 (OFL). Both pass the 7-day age
+  gate, go in devDependencies and are bundled into `dist/` like React; approving this plan approves
+  them. Base UI gives behavior only, so the look is the project's own CSS from `kit.js`. Rejected:
+  shadcn/ui, which needs Tailwind v4 and copies Tailwind-styled code the chosen look would restyle
+  anyway, a second styling system for parts Base UI already gives (shadcn's own default since
+  July 2026); Radix, Base UI's predecessor by the same team; a styled kit (MUI, Mantine), whose
+  look fights the chosen one. `useTip` stays: it already opens on hover, focus and tap, as the tooltip rule asks.
+- **Charts.** Recharts (already bundled, `UsageChart`) draws Peak per week, Cache efficiency and
+  Limit drift, with the `Patterns.tsx` fills; `UsageChart`, `PacingChart`, `FitChart` and the
+  Plans scales are restyled, not rewritten; the Weeks heat cells and the tiles are HTML.
+- **Styles.** Tokens and base rules stay in `styles.css` (dark values in both blocks); a redone
+  component's rules go in a CSS file beside it; replaced rules are deleted in the same item.
+- **Shell.** `Header.tsx` gives way to `SideMenu`, `UserMenu`, `StatusBar`, `TitleRow`,
+  `PhoneShell`; `RangeFrame` moves the picker into the title row. `CardGrid` gains span 8 (the
+  Activity row is 8/4) and keeps stretching a row to its tallest cell, so the Costs skills card
+  stretches beside projects, a small difference from the board.
+- **Ranges.** `useHistoryView(summary, anonymous, tab)` resolves the tab's default preset when the
+  hash has none and fetches it through `/api/range` like a picked one. The 5-hour card's 7 days
+  and their stats are cut from the range's `sessions` on the client (`sessionsData.ts`).
+- **New data.** AC23–AC25. The subscription start is computed once in `prepareSummary` (it is in
+  `buildSummary` only today) so `ranged.ts` reads it; `subscriptionStartOf` moves out of
+  `valueForMoney.ts` into the plan-cost helper's file before B56.6 deletes the former.
+  Everything else on the boards exists: `activeLeftByFamily` on both windows, `WeekRow.days`,
+  cache flushes, `subagentTypes`, `surfaces`, `thinkingShare`, `otherSkills`.
+- **Dropped on purpose.** The billing-cycle value card (`ValueCard`, `valueForMoney.ts`): "this
+  cycle" and "all time" at billing-date charges with upgrade credits give way to the range's
+  prorated plan cost, which the picker's "All time" covers. The Activity session list of the
+  whole range (25 a page): it lists the 7 days shown.
+- **Edge cases.** No reading, no calibration, no 5-hour limit, an empty range, a failed range
+  load and a stale reading keep today's behavior and texts in the new frames.
+- **Not in scope.** The taskbar widget; metrics beyond the boards; B53 (Refresh refused while a
+  collector run holds the lock, which the status bar's Refresh still shows); B55.
+
+## Checklist
+
+Every item: lint, tests, build; board compare for what it changed; review; one commit. A
+user-visible item adds or updates its `CHANGELOG.md` Unreleased line (load `user-docs`) and
+updates `AGENTS.md` when it changes a convention it states. Tests of replaced components are
+rewritten for the new ones, never weakened.
+
+### B56.1 Look foundation
+
+- [ ] Add both packages. `styles.css`: `tk()` tokens in `:root` and both dark blocks, Figtree,
+  base type; card, tile, button, table, pill and toggle rules from `ui()`. Restyle `Toggle`,
+  `Pager`, `VerdictBox`, `InfoTip`, `Tip`; `CardGrid` span 8. `AGENTS.md`: Base UI, styles beside
+  components, span 8.
+
+Visible after: every tab in the new colors, font, cards and buttons, still in today's layout.
+Needs you: nothing.
+
+### B56.2 New data
+
+- [ ] AC23 in `activeTime.ts`/`activePace.ts`/`summary.ts`; AC24 in `ranged.ts` (helper in its
+  own core file); AC25 in `breakdown.ts` and `ranged.ts` (`buildPlanFitInput` on the range's
+  `weekHistory`). Tests for each.
+
+Visible after: nothing: the tabs read it from B56.5 on.
+Needs you: nothing.
+
+### B56.3 Desktop shell
+
+- [ ] `SideMenu`, `UserMenu`, `StatusBar`, `TitleRow`, Settings dialog with the toast (AC4–AC10);
+  `SettingsCard` leaves Calibration; `Header.tsx` deleted; `tabs.ts` ids and `HISTORY_TABS`;
+  `useHistoryView` default presets. Today's cards regrouped: Activity (`UsageChart`, `Heatmap`,
+  `Sessions`), Costs (`ValueCard`, projects, skills, conversations), Tokens (cache, cost per
+  message, output, context, effort, agents, surface, model ratios). Under 768 px the side menu
+  shows as a scrolling row of tabs until B56.4. `AGENTS.md`: tab list, history tabs, Hide names.
+
+Visible after: the side menu, user menu, status bar and Settings dialog; the new tabs.
+Needs you: nothing.
+
+### B56.4 Phone shell
+
+- [ ] `PhoneShell` with the Drawer sheets (AC11); stacked table rows (AC12).
+
+Visible after: the phone layout with the bottom bar and sheets.
+Needs you: nothing.
+
+### B56.5 Overview
+
+- [ ] AC15, AC16 in `Overview.tsx`, `Meter.tsx`, `meterLayout.ts` (legend row), `FamilyHours.tsx`
+  (the grid), a `ThisWeekCard`; `ModelRatioLine` leaves Overview.
+
+Visible after: Overview as on the board, desktop and phone.
+Needs you: open the dashboard and judge the look, the shell and Overview on your data, desktop
+and phone, before the other tabs follow it (stops the run).
+
+Items B56.6–B56.11 each build one tab to its criterion, apply AC13 and AC14 to its tables and
+cards, and delete the components and CSS it replaces. Each card's content and data are in
+`.design/dashboard-redesign/source/<tab>.js`.
+
+### B56.6 Costs
+
+- [ ] AC17 from `breakdown` and `planCost`; `ValueCard`, `valueForMoney.ts` and their tests removed.
+
+Visible after: Costs as on its board.
+Needs you: nothing.
+
+### B56.7 Activity
+
+- [ ] AC18 from `usage`, `activity.heatmap`, `activity.upgrades`, `sessions`.
+
+Visible after: Activity as on its board.
+Needs you: nothing.
+
+### B56.8 Tokens
+
+- [ ] AC19 from `breakdown`, `activity.cache`, `activity.messageCost`, `modelRatios`.
+
+Visible after: Tokens as on its board.
+Needs you: nothing.
+
+### B56.9 Weeks
+
+- [ ] AC20 from `weekHistory`, the range's `planFit`, `current.forecast`.
+
+Visible after: Weeks as on its board.
+Needs you: nothing.
+
+### B56.10 Plans
+
+- [ ] AC21 from `planFit`, `multipliers`.
+
+Visible after: Plans as on its board.
+Needs you: nothing.
+
+### B56.11 Calibration
+
+- [ ] AC22 from `limits`, `calibration`, `status`, `planHistory`.
+
+Visible after: Calibration as on its board.
+Needs you: nothing.
+
+### B56.12 Finish
+
+- [ ] Remove summary fields nothing reads any more (`src/dashboard`, `core/widget.ts`,
+  `src/server`); `weekHistory` stays for Overview.
+- [ ] `README.md` (load `user-docs`); `docs/decisions.md`: replace "Limit card status" and
+  "Subscription cost from the billing date", add the phone legend row to "Meter labels measured", add the library choice and the bundled font, new
+  tab names in headings and text; backlog headings and items naming old tabs (B1, B2, B4, B5,
+  B9, B13, B18). Delete B56 from the backlog and roadmap, and this plan.
+
+Visible after: the docs match the app.
+Needs you: retake `docs/screenshots/` with Hide names on, or let me take them, since they
+publish your figures (at the end).

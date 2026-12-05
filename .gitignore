@@ -31,5 +31,8 @@ coverage
 # Claude Code worktrees
 .claude/worktrees/
 
+# Local design references (board screenshots hold the maintainer's own figures)
+.design/
+
 # Taskbar widget
 widget/target
