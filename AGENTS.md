@@ -118,8 +118,16 @@ Run lint, test and build before considering work done.
 - Theme: `data-theme` on `<html>`. Dark variables exist twice in `styles.css`
   (OS media query and `[data-theme='dark']`): change both. The storage key
   `cca-theme` is also read by the inline script in `index.html`.
+- Look: colors, type and sizes are the CSS variables of `dashboard/styles.css`
+  (the "Tiles, revised" look; the font, Figtree, comes from the bundled
+  `@fontsource-variable/figtree`, never a CDN). Base rules and tokens stay there; a
+  component's own rules go in a CSS file beside it. The ink color is `--accent` (buttons,
+  the open tab, a pressed toggle); data is drawn in the `--series-*` colors, never
+  `--accent`. Behavior-heavy parts (menu, dialog, drawer, toast, switch) use Base UI
+  (`@base-ui/react`, unstyled; devDependency, bundled into `dist/` like React), styled
+  with our own CSS.
 - Cards side by side go in `CardGrid`/`Cell` (`dashboard/CardGrid.tsx`, 12
-  columns, spans 4/6/12), never a bespoke grid: a row is as tall as its tallest
+  columns, spans 4/6/8/12), never a bespoke grid: a row is as tall as its tallest
   cell, so pair cards of similar height or the shorter one leaves a gap.
 - Icons: Lucide (`lucide-react`), `aria-hidden` next to their text; never
   text symbols (✓ ! ▲ ⓘ) or emoji.

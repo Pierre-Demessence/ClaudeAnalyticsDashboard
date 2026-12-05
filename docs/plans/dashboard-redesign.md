@@ -1,5 +1,7 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
+Status: B56.1 done; next open item B56.2 New data.
+
 ## Goal
 
 Every tab takes the layout and look decided on the canvas: a side menu with a user menu, a
@@ -222,13 +224,15 @@ rewritten for the new ones, never weakened.
 
 ### B56.1 Look foundation
 
-- [ ] Add both packages. `styles.css`: `tk()` tokens in `:root` and both dark blocks, Figtree,
+- [x] Add both packages. `styles.css`: `tk()` tokens in `:root` and both dark blocks, Figtree,
   base type; card, tile, button, table, pill and toggle rules from `ui()`. Restyle `Toggle`,
   `Pager`, `VerdictBox`, `InfoTip`, `Tip`; `CardGrid` span 8. `AGENTS.md`: Base UI, styles beside
   components, span 8.
 
 Visible after: every tab in the new colors, font, cards and buttons, still in today's layout.
 Needs you: nothing.
+Decided during the run: `--accent` is now the ink color (AC1), so every rule that drew data in `--accent` (meter fill, pacing line, week and plan bars, estimate hatches, `Patterns.tsx` stripe) reads `--series-1`, the same blue; the alternative, a new `--data` token, adds a name for a value that already exists. Change by renaming in `styles.css`. `--good-bg` and `--warning-bg` became `--good-soft` and `--warning-soft` (the tiles' tints); `--critical-bg` stays the light hatch stripe and `--critical-soft` is the tint.
+Decided during the run: the tile rules of `ui()` (8px inner-color block, 11px/700 uppercase label above a 22px/600 value) are not added here: no tab uses a tile yet, so the rule would sit unused, and the 11px uppercase label reaches table heads only. Each tab build (B56.5 to B56.11) adds its tiles with the shared rule on first use; the alternative, a `.tile` rule now restyling today's `.card` stat blocks, would change layouts this item keeps. Change by adding the rule to `styles.css` and using it in the stat blocks.
 
 ### B56.2 New data
 

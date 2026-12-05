@@ -1,16 +1,30 @@
 :root {
   scrollbar-gutter: stable;
   color-scheme: light;
-  --surface-0: #f4f3f0;
-  --surface-1: #fcfcfb;
+  --font: 'Figtree Variable', system-ui, sans-serif;
+  /* Page ground, card, tile and inner areas. */
+  --surface-0: #eff0f2;
+  --surface-1: #f4f5f7;
   --surface-2: #ffffff;
-  --border: #dddcd7;
-  --grid: #e8e7e3;
+  --border: #dcdee3;
+  --grid: #ebedf0;
+  --track: #e4e6ea;
+  /* The 2px lower edge of a button. */
+  --edge: #cdd0d6;
+  --nav-border: #d3d6dc;
+  --nav-active: #ffffff;
+  --row-bar: #eceef1;
+  --overlay: rgb(20 22 28 / 35%);
+  --shadow: 0 12px 32px rgb(20 22 28 / 18%);
   --hover: rgb(0 0 0 / 5%);
-  --text-primary: #0b0b0b;
-  --text-secondary: #52514e;
-  --accent: #2a78d6;
+  --text-primary: #1d1f24;
+  --text-secondary: #5b5f67;
+  --text-tertiary: #868a92;
+  /* The ink color: buttons, the open tab, a pressed toggle. Data is drawn in the series colors. */
+  --accent: #1d1f24;
+  --accent-text: #ffffff;
   --accent-soft: #b7d3f6;
+  --link: #1d5fae;
   --estimate-fill: #cde2fb;
   --pattern-ink: rgb(0 0 0 / 38%);
   --series-1: #2a78d6;
@@ -24,8 +38,10 @@
   --warning-text: #8a5a00;
   --critical: #d03b3b;
   --critical-text: #b02a2a;
-  --good-bg: #dcf1dc;
-  --warning-bg: #fbecc9;
+  /* Tinted backgrounds of tiles, pills and verdicts; --critical-bg is the light stripe of a hatched bar. */
+  --good-soft: #e3f4e3;
+  --warning-soft: #fbf0d9;
+  --critical-soft: #fbe4e4;
   --critical-bg: #f3c9c9;
   /* Label background over a filled bar. */
   --chip: rgb(255 255 255 / 88%);
@@ -46,16 +62,26 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --surface-0: #111110;
-    --surface-1: #1a1a19;
-    --surface-2: #232322;
-    --border: #3a3a37;
-    --grid: #2e2e2c;
+    --surface-0: #17181c;
+    --surface-1: #26282e;
+    --surface-2: #202127;
+    --border: #2e3037;
+    --grid: #2a2c33;
+    --track: #33363e;
+    --edge: #0b0c0e;
+    --nav-border: #33353d;
+    --nav-active: #26282e;
+    --row-bar: #2e3038;
+    --overlay: rgb(0 0 0 / 55%);
+    --shadow: 0 12px 32px rgb(0 0 0 / 50%);
     --hover: rgb(255 255 255 / 6%);
-    --text-primary: #ffffff;
-    --text-secondary: #c3c2b7;
-    --accent: #3987e5;
+    --text-primary: #eeeff1;
+    --text-secondary: #a7aab1;
+    --text-tertiary: #7d8088;
+    --accent: #eeeff1;
+    --accent-text: #17181c;
     --accent-soft: #184f95;
+    --link: #8db8ee;
     --estimate-fill: #104281;
     --pattern-ink: rgb(0 0 0 / 45%);
     --series-1: #3987e5;
@@ -64,12 +90,13 @@
     --series-4: #c98500;
     --series-5: #d55181;
     --good-text: #4cc74c;
-    --warning-text: #fab219;
+    --warning-text: #e5b45a;
     --critical-text: #f08080;
-    --good-bg: #173d17;
-    --warning-bg: #3d2e0c;
+    --good-soft: #173d17;
+    --warning-soft: #3a2c12;
+    --critical-soft: #3d1c1c;
     --critical-bg: #3d1c1c;
-    --chip: rgb(17 17 16 / 85%);
+    --chip: rgb(32 33 39 / 85%);
     /* Lighter = more, so the busiest hours stand out from the dark page. */
     --heat-1: #103a6e;
     --heat-2: #1d5fae;
@@ -87,16 +114,26 @@
 /* Same values as above: a theme chosen in the header overrides the OS scheme. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --surface-0: #111110;
-  --surface-1: #1a1a19;
-  --surface-2: #232322;
-  --border: #3a3a37;
-  --grid: #2e2e2c;
+  --surface-0: #17181c;
+  --surface-1: #26282e;
+  --surface-2: #202127;
+  --border: #2e3037;
+  --grid: #2a2c33;
+  --track: #33363e;
+  --edge: #0b0c0e;
+  --nav-border: #33353d;
+  --nav-active: #26282e;
+  --row-bar: #2e3038;
+  --overlay: rgb(0 0 0 / 55%);
+  --shadow: 0 12px 32px rgb(0 0 0 / 50%);
   --hover: rgb(255 255 255 / 6%);
-  --text-primary: #ffffff;
-  --text-secondary: #c3c2b7;
-  --accent: #3987e5;
+  --text-primary: #eeeff1;
+  --text-secondary: #a7aab1;
+  --text-tertiary: #7d8088;
+  --accent: #eeeff1;
+  --accent-text: #17181c;
   --accent-soft: #184f95;
+  --link: #8db8ee;
   --estimate-fill: #104281;
   --pattern-ink: rgb(0 0 0 / 45%);
   --series-1: #3987e5;
@@ -105,12 +142,13 @@
   --series-4: #c98500;
   --series-5: #d55181;
   --good-text: #4cc74c;
-  --warning-text: #fab219;
+  --warning-text: #e5b45a;
   --critical-text: #f08080;
-  --good-bg: #173d17;
-  --warning-bg: #3d2e0c;
+  --good-soft: #173d17;
+  --warning-soft: #3a2c12;
+  --critical-soft: #3d1c1c;
   --critical-bg: #3d1c1c;
-  --chip: rgb(17 17 16 / 85%);
+  --chip: rgb(32 33 39 / 85%);
   --heat-1: #103a6e;
   --heat-2: #1d5fae;
   --heat-3: #3987e5;
@@ -131,11 +169,7 @@ body {
   margin: 0;
   background: var(--surface-0);
   color: var(--text-primary);
-  font:
-    15px/1.5 system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
+  font: 14px/1.5 var(--font);
 }
 
 main {
@@ -155,15 +189,19 @@ h3 {
 
 h1 {
   font-size: 1.6rem;
+  font-weight: 600;
 }
 
 h2 {
-  font-size: 1.2rem;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
   margin-bottom: 12px;
 }
 
 h3 {
-  font-size: 1rem;
+  font-size: 14px;
+  font-weight: 600;
   margin-bottom: 8px;
 }
 
@@ -181,16 +219,31 @@ select {
   color: inherit;
 }
 
+/* A button: 32px high, a 1px border and a 2px lower edge. */
 button {
-  cursor: pointer;
-  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface-2);
+  box-shadow: 0 2px 0 var(--edge);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 button:hover:not(:disabled) {
-  border-color: var(--accent);
+  border-color: var(--text-tertiary);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--edge);
 }
 
 button:disabled {
@@ -198,17 +251,34 @@ button:disabled {
   opacity: 0.55;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Buttons inside a table row are smaller than the rest. */
+td button {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+input:not([type='checkbox'], [type='radio'], .switch),
+select {
+  min-height: 32px;
+}
+
 input,
 select {
   padding: 4px 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface-2);
 }
 
 .app-header {
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-1);
+  border-bottom: 1px solid var(--nav-border);
+  background: var(--surface-0);
 }
 
 .app-header-inner {
@@ -234,10 +304,11 @@ select {
 
 .plan-badge {
   padding: 1px 10px;
-  border: 1px solid var(--border);
   border-radius: 999px;
+  background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .last-reading {
@@ -246,10 +317,7 @@ select {
 }
 
 .icon-button {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
   padding: 0;
 }
 
@@ -297,7 +365,7 @@ small {
 }
 
 .card {
-  padding: 20px;
+  padding: 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface-2);
@@ -308,8 +376,8 @@ small {
   margin: 0;
   padding: 12px 16px;
   border-left: 6px solid var(--critical);
-  border-radius: 6px;
-  background: var(--surface-1);
+  border-radius: 8px;
+  background: var(--critical-soft);
   color: var(--critical-text);
 }
 
@@ -335,7 +403,7 @@ small {
 
 /* Underlined in the bar's color: ties a label above the bar to its segment. */
 .meter-outside {
-  border-bottom: 2px solid var(--accent);
+  border-bottom: 2px solid var(--series-1);
 }
 
 .meter-outside-over {
@@ -362,7 +430,7 @@ small {
 
 .meter-fill {
   border-radius: 6px 0 0 6px;
-  background: var(--accent);
+  background: var(--series-1);
   color: #fff;
 }
 
@@ -647,7 +715,7 @@ small {
   margin: 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--surface-0);
+  background: var(--surface-1);
   font-size: 0.95rem;
 }
 
@@ -657,16 +725,16 @@ small {
 }
 
 .verdict-good {
-  background: var(--good-bg);
+  background: var(--good-soft);
 }
 
 .verdict-tight {
-  background: var(--warning-bg);
+  background: var(--warning-soft);
 }
 
 .verdict-cap,
 .verdict-big {
-  background: var(--critical-bg);
+  background: var(--critical-soft);
 }
 
 .estimate-warning {
@@ -688,7 +756,7 @@ small {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-2);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+  box-shadow: var(--shadow);
   font-size: 0.85rem;
   line-height: 1.45;
 }
@@ -737,7 +805,7 @@ small {
 
 .pacing-actual {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--series-1);
   stroke-width: 3.5;
   stroke-linejoin: round;
 }
@@ -757,7 +825,7 @@ small {
 }
 
 .pacing-projection {
-  stroke: var(--accent);
+  stroke: var(--series-1);
   stroke-width: 2.5;
   stroke-dasharray: 2 5;
   stroke-linecap: round;
@@ -768,7 +836,7 @@ small {
 }
 
 .pacing-dot {
-  fill: var(--accent);
+  fill: var(--series-1);
 }
 
 .pacing-label {
@@ -782,7 +850,7 @@ small {
 }
 
 .pacing-value {
-  fill: var(--accent);
+  fill: var(--link);
   font-size: 12px;
   font-weight: 600;
 }
@@ -790,7 +858,7 @@ small {
 .legend-line {
   display: inline-block;
   width: 22px;
-  border-top: 3px solid var(--accent);
+  border-top: 3px solid var(--series-1);
 }
 
 .legend-earlier {
@@ -815,7 +883,7 @@ small {
 }
 
 .legend-swatch {
-  background: var(--accent);
+  background: var(--series-1);
 }
 
 .legend-typical {
@@ -838,7 +906,7 @@ small {
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 4px;
-  background: var(--accent);
+  background: var(--series-1);
 }
 
 .week-bar.hit,
@@ -850,7 +918,7 @@ small {
 .week-bar.estimated,
 .plan-bar.estimated,
 .legend-swatch.estimated {
-  background: repeating-linear-gradient(45deg, var(--accent) 0 2px, var(--estimate-fill) 2px 7px);
+  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
 }
 
 .week-typical {
@@ -888,26 +956,43 @@ small {
   margin-bottom: 8px;
 }
 
+/* Segmented control: the pressed button lifts off the track, with a border and a bold label. */
 .toggle {
   display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--track);
 }
 
 .toggle button {
-  border-radius: 0;
+  height: 28px;
+  padding: 0 11px;
+  border-color: transparent;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-weight: 500;
 }
 
-.toggle button:first-child {
-  border-radius: 6px 0 0 6px;
-}
-
-.toggle button:last-child {
-  border-radius: 0 6px 6px 0;
+.toggle button:hover:not(:disabled, [aria-pressed='true']) {
+  border-color: transparent;
+  color: var(--text-primary);
 }
 
 .toggle button[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  border-color: var(--border);
+  background: var(--surface-2);
+  box-shadow: 0 1px 0 var(--edge);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.card-head .toggle button {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
 }
 
 .legend {
@@ -964,9 +1049,16 @@ summary {
   text-align: left;
 }
 
-.table thead th {
+/* Column heads: small uppercase labels, shared by every table. */
+.table thead th,
+.project-table thead th,
+.output-table thead th {
   color: var(--text-secondary);
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 
@@ -1102,7 +1194,7 @@ details .table {
 .pager {
   margin-top: 12px;
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 13px;
 }
 
 .card-head .pager {
@@ -1148,6 +1240,10 @@ details .table {
     grid-column: span 6;
   }
 
+  .span-8 {
+    grid-column: span 8;
+  }
+
 
   .span-12 {
     grid-column: span 12;
@@ -1186,12 +1282,6 @@ details .table {
 .project-table td {
   padding: 5px 6px;
   text-align: right;
-}
-
-.project-table thead th {
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-  font-weight: 500;
 }
 
 .project-table th:first-child {
@@ -1266,7 +1356,7 @@ details .table {
   display: block;
   height: 100%;
   border-radius: 3px;
-  background: var(--accent);
+  background: var(--series-1);
 }
 
 .agent-bar {
@@ -1326,7 +1416,7 @@ details .table {
 }
 
 .output-tool {
-  background: repeating-linear-gradient(45deg, var(--accent) 0 2px, var(--estimate-fill) 2px 6px);
+  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 6px);
 }
 
 .output-untracked,
@@ -1358,12 +1448,6 @@ details .table {
 .output-table td {
   padding: 5px 6px;
   text-align: right;
-}
-
-.output-table thead th {
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-  font-weight: 500;
 }
 
 .output-table th:first-child {
@@ -1432,9 +1516,9 @@ details .table {
 .tip {
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface-2);
-  font-size: 0.85rem;
+  font-size: 13px;
 }
 
 /* The shared tooltip bubble (Tip.tsx), placed by script against the viewport. */
@@ -1446,7 +1530,7 @@ details .table {
   left: 0;
   z-index: 10;
   max-width: min(320px, calc(100vw - 16px));
-  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+  box-shadow: var(--shadow);
   color: var(--text-primary);
   line-height: 1.4;
   pointer-events: none;
@@ -1596,17 +1680,20 @@ details .table {
 }
 
 .stats strong {
-  font-size: 2rem;
-  line-height: 1.1;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 .stats span {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 13px;
 }
 
 .stats .value-saved strong {
-  color: var(--accent);
+  color: var(--link);
 }
 
 .value-card .stats {
@@ -1774,17 +1861,24 @@ details .table {
 button.info-tip {
   display: inline-grid;
   place-items: center;
+  height: auto;
   margin-left: 4px;
   padding: 2px;
   border: 0;
   border-radius: 50%;
   background: none;
-  color: var(--text-secondary);
+  box-shadow: none;
+  color: var(--text-tertiary);
   vertical-align: -2px;
 }
 
-button.info-tip:hover {
+button.info-tip:hover:not(:disabled) {
+  border-color: transparent;
   color: var(--text-primary);
+}
+
+button.info-tip:active:not(:disabled) {
+  transform: none;
 }
 
 /* Sessions tab: a dashed border marks an estimated window, hatching a hit limit. */
@@ -1810,13 +1904,16 @@ button.info-tip:hover {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  font-size: 2rem;
-  line-height: 1.1;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 .session-stats span {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 13px;
 }
 
 .session-timeline {
@@ -2218,7 +2315,7 @@ input.switch:checked {
 }
 
 input.switch:checked::before {
-  background: #fff;
+  background: var(--accent-text);
   transform: translateX(16px);
 }
 
@@ -2372,11 +2469,12 @@ details.settings-advanced[open] .settings-chevron {
 button.primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-text);
 }
 
 button.primary:hover:not(:disabled) {
-  filter: brightness(1.1);
+  border-color: var(--accent);
+  filter: brightness(1.15);
 }
 
 .cal-form {
@@ -2423,7 +2521,7 @@ button.primary:hover:not(:disabled) {
   margin: 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--surface-0);
+  background: var(--surface-1);
   font-size: 0.9rem;
 }
 
@@ -2439,16 +2537,17 @@ button.primary:hover:not(:disabled) {
 
 .callout.critical,
 .alert {
-  background: var(--critical-bg);
+  background: var(--critical-soft);
 }
 
+/* A pill: a small label on the inner color. */
 .badge {
   padding: 1px 8px;
-  border: 1px solid var(--border);
   border-radius: 999px;
+  background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 0.75rem;
-  font-weight: 400;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .visually-hidden {
@@ -2502,6 +2601,7 @@ button.primary:hover:not(:disabled) {
 
 .fit-figure strong {
   font-size: 2.25rem;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -2837,7 +2937,7 @@ button.primary:hover:not(:disabled) {
     min-height: 2px;
     margin-top: 2px;
     border-radius: 3px 3px 0 0;
-    background: var(--accent);
+    background: var(--series-1);
     opacity: 0.85;
   }
 }
@@ -2891,17 +2991,17 @@ button.primary:hover:not(:disabled) {
 
 .fit-tag {
   padding: 0 8px;
-  border: 1px solid var(--border);
   border-radius: 999px;
+  background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .fit-scenario {
-  border-color: var(--text-primary);
-  color: var(--text-primary);
-  font-weight: 600;
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 .fit-cards {
@@ -2947,7 +3047,7 @@ button.primary:hover:not(:disabled) {
 
 /* The minimum of an estimate is drawn solid over its hatched bar. */
 .plan-bar.plan-bar-floor {
-  background: var(--accent);
+  background: var(--series-1);
 }
 
 .plan-bar.plan-bar-floor.over {
@@ -3033,7 +3133,7 @@ button.primary:hover:not(:disabled) {
   position: absolute;
   inset: auto 0 0 0;
   border-radius: 3px 3px 0 0;
-  background: var(--accent);
+  background: var(--series-1);
 }
 
 .fit-bar.over {
@@ -3041,11 +3141,11 @@ button.primary:hover:not(:disabled) {
 }
 
 .fit-bar.estimated {
-  background: repeating-linear-gradient(45deg, var(--accent) 0 2px, var(--estimate-fill) 2px 7px);
+  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
 }
 
 .fit-bar.fit-bar-floor {
-  background: var(--accent);
+  background: var(--series-1);
 }
 
 .fit-bar.fit-bar-floor.over {
@@ -3134,7 +3234,7 @@ button.primary:hover:not(:disabled) {
 .mult-measured,
 .mult-dot {
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--series-1);
   outline: 1px solid var(--text-primary);
 }
 
@@ -3182,12 +3282,12 @@ button.primary:hover:not(:disabled) {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface-2);
-  box-shadow: 0 16px 40px rgb(0 0 0 / 25%);
+  box-shadow: var(--shadow);
   color: var(--text-primary);
 }
 
 .confirm-dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
+  background: var(--overlay);
 }
 
 /* Doubled class: a dialog opened from a card must not take the card's heading margins. */

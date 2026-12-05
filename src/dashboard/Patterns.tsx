@@ -33,7 +33,7 @@ export function PatternDefs() {
         ))}
         <pattern height="6" id="pattern-estimate" patternTransform="rotate(45)" patternUnits="userSpaceOnUse" width="6">
           <rect height="6" style={{ fill: 'var(--estimate-fill)' }} width="6" />
-          <line stroke="var(--accent)" strokeWidth="2" x1="0" x2="0" y1="0" y2="6" />
+          <line stroke="var(--series-1)" strokeWidth="2" x1="0" x2="0" y1="0" y2="6" />
         </pattern>
       </defs>
     </svg>
