@@ -26,7 +26,7 @@ limits, and shows where the usage goes. Nothing leaves your machine.
 - **Limit forecasts**\
   Your weekly and 5-hour %, where they'll land at reset, and the active work time left.
 - **Budget pacing**\
-  This week against an even pace, and the daily spend left.
+  This week against an even pace, and the room left per day.
 - **Subscription vs API prices**\
   What your plan saved you this billing cycle.
 - **Breakdowns**\

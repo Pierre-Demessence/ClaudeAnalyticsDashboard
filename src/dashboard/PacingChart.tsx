@@ -3,9 +3,8 @@ import type { WeekPacing } from '@/core/pacing';
 
 import { DAY_MS } from '@/core/calibration';
 import { PLAN_LABELS } from '@/core/plans';
-import { formatDateTime, formatDollars, formatPercent, formatWeekday, formatWeekdayTime } from '@/dashboard/format';
+import { floorPercentPerDay, formatDateTime, formatPercent, formatPercentPerDay, formatWeekday, formatWeekdayTime } from '@/dashboard/format';
 import { scaleMax } from '@/dashboard/scale';
-import { InfoTip } from '@/dashboard/Tip';
 
 // Plot area inside the 1000 × 240 view box; labels use the margins.
 const LEFT = 44;
@@ -29,7 +28,7 @@ interface Props {
  * on its own plan's %, and the actual line, the even pace and the projection start at 0 there.
  */
 export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
-  const { earlier, from, points, restart, roomPerDay, spentPerDay, to } = pacing;
+  const { earlier, from, points, restart, roomPerDay, to, usedPerDay } = pacing;
   const top = scaleMax([100, usedNow, forecast?.high ?? 0, ...(earlier ?? []).flatMap(part => part.points.map(p => p.percent))]);
   const x = (at: number) => LEFT + (Math.min(Math.max(at, from), to) - from) / (to - from) * (RIGHT - LEFT);
   const y = (percent: number) => BOTTOM - Math.min(percent, top) / top * (BOTTOM - TOP);
@@ -55,7 +54,7 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
   const restartLabel = restart && (restart.plan === restart.previousPlan
     ? `usage reset ${formatWeekdayTime(restart.at)}`
     : `${PLAN_LABELS[restart.plan]} from ${formatWeekdayTime(restart.at)}`);
-  const spentSince = restart ? `Since the ${restart.plan === restart.previousPlan ? 'reset' : 'plan change'}` : 'So far this week';
+  const usedSince = restart ? `since the ${restart.plan === restart.previousPlan ? 'reset' : 'plan change'}` : 'so far';
   const earlierLegend = restart?.plan === restart?.previousPlan ? 'before the reset' : 'before the plan change';
 
   return (
@@ -68,12 +67,15 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
           <span className="pacing-room">
             Room left:
             {' '}
-            <strong>{`≈ ${formatDollars(roomPerDay)}/day`}</strong>
+            <strong>{formatPercentPerDay(floorPercentPerDay(roomPerDay))}</strong>
             {' '}
-            to reach 100% at reset
-            <InfoTip label="About room left">
-              {`API-equivalent dollars per day you can use from now on and still end the week at 100%.${spentPerDay === undefined ? '' : ` ${spentSince} you used ${formatDollars(spentPerDay)}/day.`}`}
-            </InfoTip>
+            until the reset
+            {usedPerDay !== undefined && (
+              <>
+                {` · ${usedSince} `}
+                <strong>{formatPercentPerDay(usedPerDay)}</strong>
+              </>
+            )}
           </span>
         )}
       </div>

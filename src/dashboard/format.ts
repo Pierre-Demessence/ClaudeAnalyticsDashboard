@@ -3,6 +3,7 @@
 const LOCALE = 'en-GB';
 
 const percent = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+const percentFine = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 // narrowSymbol: en-GB writes "US$" otherwise.
 const integer = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
 const usd = new Intl.NumberFormat(LOCALE, { currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2, style: 'currency' });
@@ -17,6 +18,10 @@ const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
 const relative = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
 
 export const formatPercent = (value: number) => `${percent.format(value)}%`;
+/** A daily share of a limit in running text: "12% a day", with one decimal under 10 ("3.4% a day"). */
+export const formatPercentPerDay = (value: number) => `${(value < 10 ? percentFine : percent).format(value)}% a day`;
+/** A room left per day rounded down to what `formatPercentPerDay` shows, so the advice errs on the safe side. */
+export const floorPercentPerDay = (value: number) => (value < 10 ? Math.floor(value * 10) / 10 : Math.floor(value));
 export const formatInteger = (value: number) => integer.format(value);
 export const formatUsd = (value: number) => usd.format(value);
 /** Whole dollars in running text: "$46". */

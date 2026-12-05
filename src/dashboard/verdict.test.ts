@@ -22,12 +22,32 @@ describe('limitVerdict', () => {
     });
   });
 
-  it('gives the cap time and the daily budget when the cap is expected', () => {
+  it('gives the cap time and the daily room when the cap is expected', () => {
     const capAt = new Date(2026, 9, 6, 14, 0).getTime();
     expect(limitVerdict({ ...base, forecast: { capAt, high: 140, low: 110, median: 120, method: 'calibrated' }, roomPerDay: 22 })).toEqual({
-      detail: 'Spend under $22/day to last until the reset.',
+      detail: 'Use under 22% a day to last until the reset.',
       kind: 'cap',
       title: 'Likely to hit the limit around Tue 6 Oct, 14:00.',
+    });
+  });
+
+  describe('when the cap is expected', () => {
+    const forecast = { high: 140, low: 110, median: 120, method: 'calibrated' as const };
+    const detailFor = (extra: { roomPerDay?: number; usedPerDay?: number; window?: 'fiveHour' | 'week' }) => limitVerdict({ ...base, forecast, ...extra }).detail;
+
+    it('adds the pace so far when it is known', () => {
+      expect(detailFor({ roomPerDay: 12.7, usedPerDay: 19 })).toBe('Use under 12% a day to last until the reset. So far: 19% a day.');
+    });
+
+    it('rounds the room down, to one decimal under 10', () => {
+      expect(detailFor({ roomPerDay: 12.7 })).toBe('Use under 12% a day to last until the reset.');
+      expect(detailFor({ roomPerDay: 3.47 })).toBe('Use under 3.4% a day to last until the reset.');
+    });
+
+    it('gives no detail when the room rounds down to 0, is unknown, or the window is not the week', () => {
+      expect(detailFor({ roomPerDay: 0.04, usedPerDay: 19 })).toBeUndefined();
+      expect(detailFor({ usedPerDay: 19 })).toBeUndefined();
+      expect(detailFor({ roomPerDay: 22, window: 'fiveHour' })).toBeUndefined();
     });
   });
 

@@ -11,6 +11,10 @@ Noteworthy changes for users. The format follows
 - The taskbar widget records in `widget.log` why it shows offline.
 - The Sessions tab's list shows how high a session that hit its 5-hour limit would have gone without it.
 
+### Changed
+
+- The Overview gives the week's room left in % of the limit a day, with your pace so far, instead of dollars.
+
 ### Fixed
 
 - The taskbar widget no longer turns to offline while the Docker dashboard is running.

@@ -1,7 +1,7 @@
 import type { WindowForecast } from '@/core/forecast';
 
 import { TIGHT_FROM } from '@/core/forecast';
-import { formatDollars, formatDuration, formatPercent, formatResets } from '@/dashboard/format';
+import { floorPercentPerDay, formatDuration, formatPercent, formatPercentPerDay, formatResets } from '@/dashboard/format';
 
 /** Drives the verdict icon, the card's color band and the verdict box's tint. */
 export type VerdictKind = 'cap' | 'good' | 'info' | 'tight';
@@ -17,14 +17,26 @@ interface VerdictInput {
   now: number;
   /** ISO time or ms. */
   resetsAt: number | string;
-  /** Dollars per day left to reach 100 % at reset (weekly window, calibrated). */
+  /** % of the weekly limit per day left to reach 100 % at reset (weekly window). */
   roomPerDay?: number;
   used: number;
+  /** % of the weekly limit used per day so far (weekly window). */
+  usedPerDay?: number;
   window: 'fiveHour' | 'week';
 }
 
+function capAdvice(roomPerDay: number | undefined, usedPerDay: number | undefined): string | undefined {
+  if (roomPerDay === undefined)
+    return undefined;
+  const room = floorPercentPerDay(roomPerDay);
+  if (room <= 0)
+    return undefined;
+  const advice = `Use under ${formatPercentPerDay(room)} to last until the reset.`;
+  return usedPerDay === undefined ? advice : `${advice} So far: ${formatPercentPerDay(usedPerDay)}.`;
+}
+
 /** One-line verdict of a limit card: will the window last until its reset? */
-export function limitVerdict({ forecast, now, resetsAt, roomPerDay, used, window }: VerdictInput): Verdict {
+export function limitVerdict({ forecast, now, resetsAt, roomPerDay, used, usedPerDay, window }: VerdictInput): Verdict {
   const week = window === 'week';
   if (!forecast)
     return { detail: 'The first projection comes after a few readings.', kind: 'info', title: 'Not enough history to project yet.' };
@@ -35,8 +47,7 @@ export function limitVerdict({ forecast, now, resetsAt, roomPerDay, used, window
     const title = forecast.capAt === undefined
       ? 'Likely to hit the limit before the reset.'
       : `Likely to hit the limit around ${formatResets(forecast.capAt, now)}.`;
-    const detail = week && roomPerDay !== undefined ? `Spend under ${formatDollars(Math.floor(roomPerDay))}/day to last until the reset.` : undefined;
-    return { detail, kind: 'cap', title };
+    return { detail: week ? capAdvice(roomPerDay, usedPerDay) : undefined, kind: 'cap', title };
   }
 
   const busy = forecast.high >= 100 ? `A busy pace could reach ${formatPercent(forecast.high)}.` : `Even a busy pace ends around ${formatPercent(forecast.high)}.`;

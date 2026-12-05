@@ -234,8 +234,8 @@ describe('buildSummary', () => {
       expect(current.estimatedNow).toBeCloseTo(50);
       // 5⅔ days into the week, the forecast follows its own pace: 50 % over 5⅔ days, for the 1⅓ days left.
       expect(current.forecast?.median).toBeCloseTo(50 + 50 / (17 / 3) * 4 / 3);
-      // 50 points left at 0.5 %/$ over 1⅓ days.
-      expect(current.pacing.roomPerDay).toBeCloseTo(75);
+      // 50 points left over 1⅓ days.
+      expect(current.pacing.roomPerDay).toBeCloseTo(37.5);
     });
 
     it('keeps the pooled ratio with fewer readings of 5 % or more', () => {
@@ -359,6 +359,16 @@ describe('buildSummary', () => {
     expect(current.forecast!.median).toBeLessThanOrEqual(current.forecast!.high);
   });
 
+  it('gives the pace so far up to an old reading, without a calibration', () => {
+    const windowStart = Date.parse(RESET) - 7 * DAY_MS;
+    const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots: [snap(windowStart + 3 * DAY_MS, 30, RESET)], timeZone: 'UTC' });
+    expect(summary.calibration).toBeUndefined();
+    const current = summary.current!;
+    expect(current.estimatedNow).toBeUndefined();
+    // 30 % over the 3 days to the reading, not over the 5⅔ days to now.
+    expect(current.pacing.usedPerDay).toBeCloseTo(30 / 3);
+  });
+
   it('projects from the usage since a reading too recent to show as an estimate', () => {
     const windowStart = Date.parse(RESET) - 7 * DAY_MS;
     // As above, $100 a day at 0.1 %/$, and a reading 10 minutes ago: 50 % for $500.
@@ -371,7 +381,7 @@ describe('buildSummary', () => {
     expect(busy).toMatchObject({ estimatedNow: undefined, weekly: 50 });
     // The week's own pace carries the 2 % on over the 1⅓ days left, as it does the 50 % over 5⅔ days.
     expect(busy.forecast!.median - quiet.forecast!.median).toBeCloseTo(2 * (1 + (4 / 3) / (17 / 3)));
-    expect(quiet.pacing.roomPerDay! - busy.pacing.roomPerDay!).toBeCloseTo(20 / (4 / 3));
+    expect(quiet.pacing.roomPerDay! - busy.pacing.roomPerDay!).toBeCloseTo(2 / (4 / 3));
     expect(busy.activeLeftMs!).toBeLessThan(quiet.activeLeftMs!);
   });
 

@@ -24,23 +24,22 @@ export interface WeekPacing {
   points: PacingPoint[];
   /** The running part started at a restart: when, its plan and the one before. */
   restart?: { at: number; plan: Plan; previousPlan: Plan };
-  /** Dollars per day left to reach 100 % at reset, when calibrated. */
+  /** % of the weekly limit per day left to reach 100 % at reset, never more than the % left; undefined once the reset has passed. */
   roomPerDay?: number;
-  /** Dollars per day spent so far in the running part; undefined in its first hour. */
-  spentPerDay?: number;
   to: number;
+  /** % of the weekly limit used per day so far in the running part, over at least one day; undefined in its first hour. */
+  usedPerDay?: number;
 }
 
 export interface PacingInput {
-  costBetween: (from: number, to: number) => number;
-  /** Calibrated % per dollar. */
-  k?: number;
   now: number;
   /** The window's parts, oldest first; the last one is running. */
   parts: readonly WindowPart[];
   resetsAt: number;
   /** Weekly % the room left counts from, when the usage since a reading too recent to show adds to it; `usedNow` by default. */
   roomFrom?: number;
+  /** When `usedNow` was measured, ms: the last reading's time when the % is shown as read; `now` by default (an estimate for now, or a week without a reading). */
+  usedAt?: number;
   /** Weekly % now: the last reading, or the estimate since it. */
   usedNow: number;
   windowMs: number;
@@ -57,8 +56,8 @@ function pointsOf(readings: readonly Snapshot[], start: number, until: number, i
   return points;
 }
 
-/** How the weekly % builds up over the current window since its last restart, and the daily budget left. */
-export function weekPacing({ costBetween, k, now, parts, resetsAt, roomFrom, usedNow, windowMs }: PacingInput): WeekPacing {
+/** How the weekly % builds up over the current window since its last restart, and the daily room left. */
+export function weekPacing({ now, parts, resetsAt, roomFrom, usedAt, usedNow, windowMs }: PacingInput): WeekPacing {
   const from = resetsAt - windowMs;
   const running = parts.at(-1) ?? { end: resetsAt, plan: 'pro' as const, readings: [], start: from };
   const restarted = parts.length > 1;
@@ -75,11 +74,12 @@ export function weekPacing({ costBetween, k, now, parts, resetsAt, roomFrom, use
       .map(part => ({ plan: part.plan, points: pointsOf(part.readings, part.start, part.end, part.start !== from) }));
     pacing.restart = { at: running.start, plan: running.plan, previousPlan: ended.at(-1)!.plan };
   }
-  const elapsed = now - running.start;
+  const elapsed = (usedAt ?? now) - running.start;
+  // A rate per day over less than a day is not meaningful: it counts as one day, so the numbers stay within the %.
   if (elapsed >= HOUR_MS)
-    pacing.spentPerDay = costBetween(running.start, now) / (elapsed / DAY_MS);
+    pacing.usedPerDay = usedNow / Math.max(elapsed / DAY_MS, 1);
   const daysLeft = (resetsAt - now) / DAY_MS;
-  if (k !== undefined && k > 0 && daysLeft > 0)
-    pacing.roomPerDay = Math.max(0, 100 - (roomFrom ?? usedNow)) / k / daysLeft;
+  if (daysLeft > 0)
+    pacing.roomPerDay = Math.max(0, 100 - (roomFrom ?? usedNow)) / Math.max(daysLeft, 1);
   return pacing;
 }

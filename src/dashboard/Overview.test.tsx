@@ -12,14 +12,6 @@ import { TipProvider } from '@/dashboard/Tip';
 const NOW = Date.now();
 const RESETS = new Date(NOW + 3 * DAY_MS).toISOString();
 
-/** The tooltip text `el` shows when focused. */
-function tipOf(el: Element): string {
-  fireEvent.focus(el);
-  const text = screen.getByRole('tooltip').textContent ?? '';
-  fireEvent.blur(el);
-  return text;
-}
-
 /** A summary with a current week built from `current`; `null` for none. */
 function summary(current: Partial<CurrentWeek> | null = {}, extra: Partial<Summary> = {}): Summary {
   const base = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [], snapshots: [], timeZone: 'UTC' });
@@ -58,9 +50,9 @@ describe('overview', () => {
     render(<Overview summary={summary({ forecast: { high: 99, low: 80, median: 90, method: 'calibrated' } })} />);
     expect(weeklyCard().className).toContain('card-tight');
     cleanup();
-    render(<Overview summary={summary({ forecast: { capAt: NOW + DAY_MS, high: 140, low: 110, median: 120, method: 'calibrated' }, pacing: { from: NOW - 4 * DAY_MS, points: [], roomPerDay: 22, to: NOW + 3 * DAY_MS } })} />);
+    render(<Overview summary={summary({ forecast: { capAt: NOW + DAY_MS, high: 140, low: 110, median: 120, method: 'calibrated' }, pacing: { from: NOW - 4 * DAY_MS, points: [], roomPerDay: 22, to: NOW + 3 * DAY_MS, usedPerDay: 31 } })} />);
     expect(weeklyCard().className).toContain('card-cap');
-    expect(screen.getByText(/Spend under \$22\/day/)).toBeTruthy();
+    expect(screen.getByText(/Use under 22% a day/).textContent).toContain('So far: 31% a day.');
   });
 
   it('dims a stale estimate and explains it on demand', () => {
@@ -150,10 +142,12 @@ describe('overview', () => {
     expect(screen.getByRole('heading', { name: '5-hour session' }).closest('section')!.textContent).toContain('30%');
   });
 
-  it('shows the daily room left in the pacing chart when calibrated', () => {
-    render(<Overview summary={summary({ pacing: { from: NOW - 4 * DAY_MS, points: [], roomPerDay: 46, spentPerDay: 31, to: NOW + 3 * DAY_MS } })} />, { wrapper: TipProvider });
-    expect(screen.getByText('≈ $46/day')).toBeTruthy();
-    expect(tipOf(screen.getByRole('button', { name: 'About room left' }))).toContain('$31/day');
+  it('shows the daily room left and the pace so far in the pacing chart', () => {
+    render(<Overview summary={summary({ pacing: { from: NOW - 4 * DAY_MS, points: [], roomPerDay: 46.8, to: NOW + 3 * DAY_MS, usedPerDay: 31 } })} />);
+    const room = screen.getByText(/Room left:/);
+    expect(room.textContent).toContain('46% a day');
+    expect(room.textContent).toContain('so far 31% a day');
+    expect(screen.queryByRole('button', { name: 'About room left' })).toBeNull();
   });
 
   it('moves the actual label above the limit line when that line would cross it', () => {
@@ -165,9 +159,12 @@ describe('overview', () => {
     expect(Number(screen.getByText('actual 40%').getAttribute('y'))).toBeLessThan(Number(document.querySelector('.pacing-dot')!.getAttribute('cy')));
   });
 
-  it('hides the room left without a calibration', () => {
+  it('hides the room left without a room per day, and at 100% or more', () => {
     render(<Overview summary={summary()} />);
     expect(screen.queryByText(/Room left/)).toBeNull();
     expect(screen.getByRole('img', { name: /Weekly usage so far/ })).toBeTruthy();
+    cleanup();
+    render(<Overview summary={summary({ pacing: { from: NOW - 4 * DAY_MS, points: [], roomPerDay: 10, to: NOW + 3 * DAY_MS }, weekly: 100 })} />);
+    expect(screen.queryByText(/Room left/)).toBeNull();
   });
 });

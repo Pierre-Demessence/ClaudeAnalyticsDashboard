@@ -67,13 +67,14 @@ interface LimitCardProps {
   roomPerDay?: number;
   title: string;
   used: number;
+  usedPerDay?: number;
   warning?: ReactNode;
   window: 'fiveHour' | 'week';
 }
 
-function LimitCard({ activeLeftByFamily, activeLeftMs, currentFamily, estimated, forecast, now, resetsAt, roomPerDay, title, used, warning, window }: LimitCardProps) {
+function LimitCard({ activeLeftByFamily, activeLeftMs, currentFamily, estimated, forecast, now, resetsAt, roomPerDay, title, used, usedPerDay, warning, window }: LimitCardProps) {
   const tip = useTip();
-  const verdict = limitVerdict({ forecast, now, resetsAt, roomPerDay, used, window });
+  const verdict = limitVerdict({ forecast, now, resetsAt, roomPerDay, used, usedPerDay, window });
   return (
     <section className={`card limit-card card-${verdict.kind}`}>
       <div className="limit-head">
@@ -160,6 +161,7 @@ export function Overview({ summary }: { summary: Summary }) {
                 roomPerDay={current.pacing.roomPerDay}
                 title="Weekly limit"
                 used={current.estimatedNow ?? current.weekly}
+                usedPerDay={current.pacing.usedPerDay}
                 warning={weeklyWarning(summary, now)}
                 window="week"
               />

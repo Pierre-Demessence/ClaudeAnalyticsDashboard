@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { WindowPart } from './restarts.ts';
 import type { Snapshot } from './types.ts';
 
-import { DAY_MS, WEEK_MS } from './calibration.ts';
+import { DAY_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { weekPacing } from './pacing.ts';
 
 const resetsAt = Date.parse('2026-10-07T20:00:00Z');
@@ -18,7 +18,7 @@ function reading(days: number, weekly: number): Snapshot {
 }
 /** One part for the whole window. */
 const whole = (readings: Snapshot[]): WindowPart[] => [{ end: resetsAt, plan: 'pro', readings, start: from }];
-const base = { resetsAt, windowMs: WEEK_MS, costBetween: () => 0 };
+const base = { resetsAt, windowMs: WEEK_MS };
 
 describe('weekPacing', () => {
   it('starts at 0 and follows the readings', () => {
@@ -44,23 +44,44 @@ describe('weekPacing', () => {
     expect(pacing.points).toEqual([{ at: from, percent: 0 }, { at: now, percent: 5 }]);
   });
 
-  it('gives the daily budget left and the daily spend so far', () => {
+  it('gives the daily room left and the daily use so far', () => {
     const now = from + 2 * DAY_MS;
-    const pacing = weekPacing({ k: 0.5, now, parts: whole([reading(2, 20)]), resetsAt, usedNow: 20, windowMs: WEEK_MS, costBetween: () => 40 });
-    // 80 points left ÷ 0.5 %/$ ÷ 5 days = $32/day; $40 over 2 days = $20/day.
-    expect(pacing.roomPerDay).toBeCloseTo(32);
-    expect(pacing.spentPerDay).toBeCloseTo(20);
+    const pacing = weekPacing({ now, parts: whole([reading(2, 20)]), resetsAt, usedNow: 20, windowMs: WEEK_MS });
+    // 80 points left ÷ 5 days = 16 % a day; 20 % over 2 days = 10 % a day.
+    expect(pacing.roomPerDay).toBeCloseTo(16);
+    expect(pacing.usedPerDay).toBeCloseTo(10);
   });
 
-  it('leaves no budget past the limit', () => {
-    const pacing = weekPacing({ ...base, k: 1, now: from + 5 * DAY_MS, parts: whole([reading(5, 110)]), usedNow: 110 });
+  it('counts the use so far up to the last reading when the % is old', () => {
+    const now = from + 6 * DAY_MS;
+    const usedAt = from + 3 * DAY_MS;
+    // 30 % read at day 3 is 10 % a day, not 5 % over the 6 days to now.
+    expect(weekPacing({ ...base, now, parts: whole([reading(3, 30)]), usedAt, usedNow: 30 }).usedPerDay).toBeCloseTo(10);
+    // A reading from the part's first hour gives no pace.
+    expect(weekPacing({ ...base, now, parts: whole([reading(0.02, 1)]), usedAt: from + 0.02 * DAY_MS, usedNow: 1 }).usedPerDay).toBeUndefined();
+  });
+
+  it('never shows a rate over a span shorter than a day', () => {
+    // 6 hours left with 70 % used: the room is the 30 % left, not 120 % a day.
+    expect(weekPacing({ ...base, now: resetsAt - 6 * HOUR_MS, parts: whole([reading(6.75, 70)]), usedNow: 70 }).roomPerDay).toBeCloseTo(30);
+    // 2 hours in with 10 % used: the use so far is the 10 %, not 120 % a day.
+    expect(weekPacing({ ...base, now: from + 2 * HOUR_MS, parts: whole([reading(0.08, 10)]), usedNow: 10 }).usedPerDay).toBeCloseTo(10);
+  });
+
+  it('leaves no room past the limit', () => {
+    const pacing = weekPacing({ ...base, now: from + 5 * DAY_MS, parts: whole([reading(5, 110)]), usedNow: 110 });
     expect(pacing.roomPerDay).toBe(0);
   });
 
-  it('has no budget without a calibration, and no spend in the first hour', () => {
+  it('gives the room without a calibration, and no use in the first hour', () => {
     const pacing = weekPacing({ ...base, now: from + 60_000, parts: whole([]), usedNow: 0 });
+    expect(pacing.roomPerDay).toBeGreaterThan(0);
+    expect(pacing.usedPerDay).toBeUndefined();
+  });
+
+  it('has no room once the window has reset', () => {
+    const pacing = weekPacing({ ...base, now: resetsAt, parts: whole([]), usedNow: 10 });
     expect(pacing.roomPerDay).toBeUndefined();
-    expect(pacing.spentPerDay).toBeUndefined();
   });
 
   it('has no earlier part nor restart for a window that never restarted', () => {
@@ -90,11 +111,11 @@ describe('weekPacing', () => {
       expect(pacing.restart).toEqual({ at: restartAt, plan: 'max5', previousPlan: 'pro' });
     });
 
-    it('counts the spend from the restart, and none in its first hour', () => {
+    it('counts the use from the restart, and none in its first hour', () => {
       const now = from + 3 * DAY_MS;
-      const pacing = weekPacing({ ...base, now, parts, usedNow: 6, costBetween: (a, b) => (a === restartAt ? (b - a) / DAY_MS * 10 : 999) });
-      expect(pacing.spentPerDay).toBeCloseTo(10);
-      expect(weekPacing({ ...base, now: restartAt + 60_000, parts, usedNow: 0 }).spentPerDay).toBeUndefined();
+      const pacing = weekPacing({ ...base, now, parts, usedNow: 6 });
+      expect(pacing.usedPerDay).toBeCloseTo(6);
+      expect(weekPacing({ ...base, now: restartAt + 60_000, parts, usedNow: 0 }).usedPerDay).toBeUndefined();
     });
 
     it('leaves out an earlier part without readings, but keeps the restart', () => {

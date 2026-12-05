@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCountdown, formatDuration, formatResets, formatTokens, formatUsd, formatUsdShort } from '@/dashboard/format';
+import { floorPercentPerDay, formatCountdown, formatDuration, formatPercentPerDay, formatResets, formatTokens, formatUsd, formatUsdShort } from '@/dashboard/format';
 
 describe('formatCountdown', () => {
   const now = Date.parse('2026-10-02T12:00:00Z');
@@ -63,5 +63,21 @@ describe('formatUsd', () => {
   it('writes "$", not "US$"', () => {
     expect(formatUsd(1234.5)).toBe('$1,234.50');
     expect(formatUsdShort(40.4)).toBe('$40');
+  });
+});
+
+describe('formatPercentPerDay', () => {
+  it('rounds to a whole number from 10, and to one decimal under 10', () => {
+    expect(formatPercentPerDay(12.4)).toBe('12% a day');
+    expect(formatPercentPerDay(3.44)).toBe('3.4% a day');
+    expect(formatPercentPerDay(0)).toBe('0% a day');
+  });
+});
+
+describe('floorPercentPerDay', () => {
+  it('rounds down to what formatPercentPerDay shows', () => {
+    expect(floorPercentPerDay(12.7)).toBe(12);
+    expect(floorPercentPerDay(3.47)).toBe(3.4);
+    expect(floorPercentPerDay(0.04)).toBe(0);
   });
 });

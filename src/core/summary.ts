@@ -109,7 +109,7 @@ export interface CurrentWeek {
   /** Weekly % now, estimated from usage since a stale reading. */
   estimatedNow?: number;
   forecast?: WindowForecast;
-  /** How the weekly % built up this week, and the daily budget left. */
+  /** How the weekly % built up this week, and the daily room left. */
   pacing: WeekPacing;
   /** When the usage restarted inside the window: each part's % on its own plan, the running one last. */
   parts?: PartPercent[];
@@ -411,12 +411,11 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
         weekly: used,
         withoutReading: withoutReading || undefined,
         pacing: weekPacing({
-          costBetween,
-          k: weekK,
           now,
           parts: weekParts,
           resetsAt,
           roomFrom: from,
+          usedAt: estimatedNow !== undefined || withoutReading ? now : readAt,
           usedNow: estimatedNow ?? used,
           windowMs: WEEK_MS,
         }),

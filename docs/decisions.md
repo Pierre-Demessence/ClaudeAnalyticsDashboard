@@ -62,6 +62,14 @@ fresh input, so each message is priced at public API rates. Raw token counts
 were rejected: cache reads dominate them. Assumption: limits scale with API
 price across models.
 
+A budget against a limit is the exception: the Overview gives the week's room
+left and the pace so far in % of the weekly limit a day. A subscriber has no feel
+for "$104 a day", and the % is the reading divided by the days: turning it into
+dollars only adds the calibration's error and hides it without a calibration.
+Dollars stay wherever usage is compared or attributed (projects, sessions,
+models, past weeks), since a % depends on the plan and does not compare across a
+plan change.
+
 ## Calibrate on Claude Code's share of the weekly %
 
 The endpoint's `seven_day_breakdown` gives Claude Code's share of weekly usage;
@@ -251,7 +259,7 @@ plan can burn the limit at very different rates per dollar (two weeks measured
 0.028 and 0.099 % per $, likely the model mix), and the pooled ratio then
 understates a heavy week. So the current week uses its own fit (`weekCalibration`)
 once it has 3 readings of 5% or more, for its estimate since a stale reading, its
-forecast, its pacing and its active time; everything else (past weeks, Plans,
+forecast and its active time; everything else (past weeks, Plans,
 value, the 5-hour side) keeps the pooled fit. A restarted week counts from its
 restart: its own fit takes the running part's readings on the current plan, the pace
 and the 3-day blend run from the restart, and the typical week is scaled to the
