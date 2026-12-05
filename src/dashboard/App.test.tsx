@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SummaryInput } from '@/core/summary';
@@ -8,6 +8,8 @@ import { DAY_MS } from '@/core/calibration';
 import { buildRanged } from '@/core/ranged';
 import { buildSummary } from '@/core/summary';
 import { App } from '@/dashboard/App';
+
+import brand from '../../brand.json';
 
 const NOW = Date.now();
 const RESET = new Date(NOW + 3 * DAY_MS).toISOString();
@@ -41,6 +43,21 @@ function summary(): Summary {
   };
 }
 
+/** Answers `/api/range` like the server and everything else with the summary. */
+function serve(extra: (url: string) => Response | undefined = () => undefined) {
+  const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
+    const custom = extra(url);
+    if (custom)
+      return custom;
+    if (!url.startsWith('/api/range'))
+      return Response.json(summary());
+    const params = new URL(url, 'http://localhost').searchParams;
+    return Response.json(buildRanged(input(), { from: Number(params.get('from')), to: Number(params.get('to')) }));
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
 describe('app', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -52,52 +69,90 @@ describe('app', () => {
     location.hash = '';
   });
 
-  it('opens on the overview tab', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json(summary())));
+  it('opens on the overview tab, with the side menu and no status bar', async () => {
+    serve();
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Weekly limit' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Past weeks' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Budget pacing this week' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Daily usage by model' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview');
+    const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
+    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Activity', 'Costs', 'Tokens', 'Weeks', 'Plans', 'Calibration']);
+    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', null, null, null, null, null, null]);
+    expect(document.querySelector('.brand')!.textContent).toBe(brand.name);
+    expect(document.querySelector('.status-bar')).toBeNull();
     // 95 % after 4 days: the trend fallback crosses the cap before reset.
     expect(screen.getByText(/^Likely to hit the limit/)).toBeTruthy();
-    expect(document.querySelector('.plan-badge')!.textContent).toBe('Pro');
+    expect(screen.getByRole('button', { name: /My dashboard/ }).textContent).toContain('Pro plan');
   });
 
   it('switches tabs with the URL hash', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json(summary())));
+    serve();
     render(<App />);
     await screen.findByRole('heading', { name: 'Weekly limit' });
     act(() => {
-      location.hash = '#/usage';
+      location.hash = '#/activity';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(screen.getByRole('heading', { name: 'Daily usage by model' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Daily usage by model' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Activity');
     expect(screen.queryByRole('heading', { name: 'Weekly limit' })).toBeNull();
     act(() => {
       location.hash = '#/weeks';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(screen.getByRole('heading', { name: 'Weekly usage, last 12 weeks' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^Weekly usage, \d/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Weeks' }).getAttribute('aria-current')).toBe('page');
     act(() => {
       location.hash = '#/calibration';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(screen.getByRole('heading', { name: 'Limit drift' })).toBeTruthy();
-    expect((screen.getByLabelText('Plan', { selector: '#plan-select' }) as HTMLSelectElement).value).toBe('pro');
+    expect(screen.queryByRole('heading', { name: 'Settings' })).toBeNull();
+  });
+
+  it('opens Overview for the former tab hashes', async () => {
+    location.hash = '#/breakdown';
+    serve();
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Weekly limit' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('opens each history tab on its own preset, and shows the status bar', async () => {
+    location.hash = '#/costs';
+    const fetch = serve();
+    render(<App />);
+    expect((await screen.findByRole('button', { name: 'This week' })).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Default' })).toBeNull();
+    expect(document.querySelector('.status-bar')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'By project' })).toBeTruthy();
+    act(() => {
+      location.hash = '#/weeks';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(screen.getByRole('button', { name: 'Last 3 months' }).getAttribute('aria-pressed')).toBe('true');
+    expect(fetch.mock.calls.filter(([url]) => url.startsWith('/api/range')).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('shows "Loading…" in the content until the first range arrives', async () => {
+    location.hash = '#/tokens';
+    let finish!: (response: Response) => void;
+    vi.stubGlobal('fetch', vi.fn((url: string) => url.startsWith('/api/range')
+      ? new Promise<Response>((resolve) => { finish = resolve; })
+      : Promise.resolve(Response.json(summary()))));
+    render(<App />);
+    expect((await screen.findByRole('button', { name: 'This week' })).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('status').textContent).toBe('Loading…');
+    expect(screen.queryByRole('heading', { name: 'Cache efficiency' })).toBeNull();
+    await act(async () => finish(Response.json(buildRanged(input(), { from: NOW - 7 * DAY_MS, to: NOW }))));
+    expect(await screen.findByRole('heading', { name: 'Cache efficiency' })).toBeTruthy();
   });
 
   it('opens a tab on the range in the hash, and carries it to the other history tabs', async () => {
-    location.hash = '#/breakdown?range=3months';
-    const fetch = vi.fn(async (url: string) => {
-      if (!url.startsWith('/api/range'))
-        return Response.json(summary());
-      const params = new URL(url, 'http://localhost').searchParams;
-      return Response.json(buildRanged(input(), { from: Number(params.get('from')), to: Number(params.get('to')) }));
-    });
-    vi.stubGlobal('fetch', fetch);
+    location.hash = '#/costs?range=3months';
+    const fetch = serve();
     render(<App />);
     await screen.findByRole('button', { name: 'Last 3 months' });
     expect(screen.getByRole('button', { name: 'Last 3 months' }).getAttribute('aria-pressed')).toBe('true');
@@ -111,30 +166,17 @@ describe('app', () => {
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(screen.getByRole('button', { name: 'Last 3 months' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('heading', { name: /^Weekly usage, \d/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^Weekly usage, \d/ })).toBeTruthy();
+
+    // The picked range stays in the links while a tab without one is open.
+    act(() => {
+      location.hash = '#/plans';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(screen.getByRole('link', { name: 'Costs' }).getAttribute('href')).toBe('#/costs?range=3months');
   });
 
-  it('shows the default windows without a range, and fetches no range', async () => {
-    location.hash = '#/sessions';
-    const fetch = vi.fn(async (_url: string) => Response.json(summary()));
-    vi.stubGlobal('fetch', fetch);
-    render(<App />);
-    expect(await screen.findByRole('heading', { name: '5-hour sessions, last 7 days' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Default' }).getAttribute('aria-pressed')).toBe('true');
-    expect(fetch.mock.calls.some(([url]) => url.startsWith('/api/range'))).toBe(false);
-  });
-
-  it('toggles the theme from the header', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json(summary())));
-    render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Switch to dark theme' }));
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeTruthy();
-    localStorage.clear();
-    delete document.documentElement.dataset.theme;
-  });
-
-  it('refreshes from the header', async () => {
+  it('refreshes from the title row', async () => {
     const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(summary()));
     vi.stubGlobal('fetch', fetch);
     render(<App />);
@@ -157,9 +199,9 @@ describe('app', () => {
     // The auto-reload fires while the refresh is still running and finishes first.
     plan = 'max5';
     await act(async () => vi.advanceTimersByTime(5 * 60_000));
-    await waitFor(() => expect(document.querySelector('.plan-badge')?.textContent).toBe('Max'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /My dashboard/ }).textContent).toContain('Max plan'));
     await act(async () => finishRefresh(Response.json({ ...summary(), plan: 'pro' })));
-    expect(document.querySelector('.plan-badge')!.textContent).toBe('Max');
+    expect(screen.getByRole('button', { name: /My dashboard/ }).textContent).toContain('Max plan');
     vi.useRealTimers();
   });
 
@@ -190,16 +232,18 @@ describe('app', () => {
     vi.stubGlobal('fetch', fetch);
     render(<App />);
     await screen.findByRole('heading', { name: 'Weekly limit' });
-    expect(document.querySelector('.plan-badge')!.textContent).toBe('Pro');
+    expect(screen.getByRole('button', { name: /My dashboard/ }).textContent).toContain('Pro plan');
     // While the full request runs, the page stays and shows the busy state.
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     expect(screen.queryByText('Loading…')).toBeNull();
-    expect(screen.getByText('Updating…')).toBeTruthy();
+    const refresh = screen.getByRole('button', { name: 'Refresh' }) as HTMLButtonElement;
+    expect(refresh.disabled).toBe(true);
+    expect(refresh.getAttribute('aria-busy')).toBe('true');
     expect(new URL(fetch.mock.calls[0]![0], 'http://x').searchParams.get('collect')).toBe('0');
     expect(new URL(fetch.mock.calls[1]![0], 'http://x').searchParams.has('collect')).toBe(false);
     await act(async () => finishFull(Response.json({ ...summary(), plan: 'max5' })));
-    expect(document.querySelector('.plan-badge')!.textContent).toBe('Max');
-    expect(screen.queryByText('Updating…')).toBeNull();
+    expect(screen.getByRole('button', { name: /My dashboard/ }).textContent).toContain('Max plan');
+    expect((screen.getByRole('button', { name: 'Refresh' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('shows no error when the stored summary fails but the full one succeeds', async () => {

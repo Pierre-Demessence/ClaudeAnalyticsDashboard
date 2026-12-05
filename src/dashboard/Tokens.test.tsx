@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SummaryInput } from '@/core/summary';
 import type { UsageRecord } from '@/core/types';
@@ -7,10 +7,10 @@ import type { Summary } from '@/dashboard/api';
 
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
 import { buildSummary } from '@/core/summary';
-import { Breakdown } from '@/dashboard/Breakdown';
 import { formatTokens } from '@/dashboard/format';
 import { viewOver } from '@/dashboard/rangeTesting';
 import { TipProvider } from '@/dashboard/Tip';
+import { Tokens } from '@/dashboard/Tokens';
 
 const NOW = Date.now();
 
@@ -45,7 +45,7 @@ const summary = (records: UsageRecord[]): Summary => ({ ...buildSummary(inputOf(
 
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!;
 
-describe('breakdown', () => {
+describe('tokens tab', () => {
   afterEach(cleanup);
 
   const records = [
@@ -55,34 +55,8 @@ describe('breakdown', () => {
     rec(10 * DAY_MS, { cwd: 'S:\\Dev\\old', sessionId: 's3' }),
   ];
 
-  it('shows this week by default, with its share of the weekly limit', () => {
-    render(<Breakdown summary={summary(records)} />, { wrapper: TipProvider });
-    expect(screen.getByRole('button', { name: 'Default' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText(/^Total/).textContent).toBe('Total $45 · 42% of the weekly limit');
-    const projects = within(card('By project')).getAllByRole('row').slice(1);
-    expect(projects.map(row => row.querySelector('th')!.textContent)).toEqual(['app', 'other']);
-    expect(tipOf(projects[0]!.querySelector('th')!)).toBe('s:\\Dev\\app');
-  });
-
-  it('follows the range picked, without the weekly limit beyond the current week', () => {
-    const onChoose = vi.fn();
-    const { summary: data, view } = viewOver(inputOf(records), { back: 0, kind: 'preset', preset: 'all' }, onChoose);
-    render(<Breakdown summary={data} view={view} />);
-    expect(screen.getByRole('button', { name: 'All time' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText(/^Total/).textContent).toBe('Total $65');
-    expect(within(card('By project')).getByText('old')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Last 4 weeks' }));
-    expect(onChoose).toHaveBeenCalledWith({ back: 0, kind: 'preset', preset: '4weeks' });
-  });
-
-  it('keeps the weekly limit for the current week picked as a preset', () => {
-    const { summary: data, view } = viewOver(inputOf(records), { back: 0, kind: 'preset', preset: 'week' });
-    render(<Breakdown summary={data} view={view} />);
-    expect(screen.getByText(/^Total/).textContent).toBe('Total $45 · 42% of the weekly limit');
-  });
-
   it('splits agents, effort and surfaces with labels', () => {
-    render(<Breakdown summary={summary(records)} />);
+    render(<Tokens summary={summary(records)} />);
     expect(card('Main agent vs subagents').textContent).toContain('Subagents 44%');
     expect(within(card('Main agent vs subagents')).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Explore100%']);
     const effort = card('By effort level');
@@ -94,7 +68,7 @@ describe('breakdown', () => {
     expect(surface.textContent).toContain('Terminal');
   });
 
-  describe('output cards', () => {
+  describe('output card', () => {
     const outputRecords = [
       rec(HOUR_MS, { skill: '/commit', thinking: 400_000, tools: { Bash: 1, Read: 1 } }),
       rec(2 * HOUR_MS, { tools: {} }),
@@ -103,7 +77,7 @@ describe('breakdown', () => {
     const rowsOf = (name: string) => within(card(name)).getAllByRole('row').slice(1).map(row => row.textContent);
 
     it('splits the output by thinking, reply text and tool, whose rows sum to the total', () => {
-      render(<Breakdown summary={summary(outputRecords)} />, { wrapper: TipProvider });
+      render(<Tokens summary={summary(outputRecords)} />, { wrapper: TipProvider });
       const output = card('Where output goes');
       // Token counts as the formatter writes them: "3m" or "3M", depending on the ICU data.
       expect(output.textContent).toContain(`${formatTokens(3_000_000)} output tokens`);
@@ -119,27 +93,15 @@ describe('breakdown', () => {
       expect(output.textContent).toContain('Untracked: messages recorded before tool calls were kept.');
     });
 
-    it('splits cost and output tokens by skill, with the rest under No skill', () => {
-      render(<Breakdown summary={summary(outputRecords)} />, { wrapper: TipProvider });
-      expect(rowsOf('By skill or command')).toEqual([
-        'No skill' + 'no skill active' + `${formatTokens(1_000_000)}$2033%`,
-        '/commit' + 'slash command' + `${formatTokens(1_000_000)}$2033%`,
-        'superpowers:brainstorming' + 'skill' + `${formatTokens(1_000_000)}$2033%`,
-        `All messages${formatTokens(3_000_000)}$60100%`,
-      ]);
-      expect(tipOf(screen.getByRole('button', { name: 'About tokens and cost' }))).toBe('Cost includes input and cache; tokens are output only.');
-    });
-
-    it('says so when no skill or command ran in the period', () => {
-      render(<Breakdown summary={summary([rec(HOUR_MS, { tools: {} })])} />, { wrapper: TipProvider });
-      expect(card('By skill or command').textContent).toContain('No skill or slash command in this period.');
+    it('leaves out the untracked row when every message kept its tool calls', () => {
+      render(<Tokens summary={summary([rec(HOUR_MS, { tools: {} })])} />, { wrapper: TipProvider });
       expect(card('Where output goes').textContent).not.toContain('Untracked');
     });
   });
 
   it('shows the context each tool added, with its screenshots', () => {
     render(
-      <Breakdown summary={summary([
+      <Tokens summary={summary([
         rec(HOUR_MS, { context: { Read: { chars: 8_000_000, images: 0, results: 4 } } }),
         rec(2 * HOUR_MS, { context: { mcp__plugin_playwright_playwright__browser_take_screenshot: { chars: 0, images: 625, results: 625 } } }),
       ])}
@@ -156,21 +118,69 @@ describe('breakdown', () => {
   });
 
   it('says so when no tool result was sized in the period', () => {
-    render(<Breakdown summary={summary([rec(HOUR_MS)])} />, { wrapper: TipProvider });
+    render(<Tokens summary={summary([rec(HOUR_MS)])} />, { wrapper: TipProvider });
     expect(card('Where context grows').textContent).toContain('No tool results in this period.');
   });
 
-  it('lists conversations by title, falling back to project and branch', () => {
-    render(<Breakdown summary={summary(records)} />);
-    const rows = within(card('Most expensive conversations')).getAllByRole('row').slice(1);
-    expect(rows[0]!.textContent).toContain('Build the tab');
-    expect(rows[0]!.textContent).toContain('app · main');
-    expect(rows[1]!.querySelector('th')!.textContent).toBe('other');
+  it('shows this week\'s cache figures and flags poor days', () => {
+    // Whole days apart, so the two days never merge whatever the time of the run.
+    render(<Tokens summary={summary([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 }), rec(2 * DAY_MS, { cacheRead: 100, input: 900 })])} />, { wrapper: TipProvider });
+    const cache = card('Cache efficiency');
+    expect(within(cache).getByText('input from cache').previousElementSibling!.textContent).toBe('90%');
+    const bars = [...cache.querySelectorAll('.cache-bars .mini-bar')].filter(bar => tipOf(bar).endsWith('of input from cache'));
+    expect(bars.map(bar => [tipOf(bar).endsWith(': 10% of input from cache'), bar.classList.contains('poor')])).toEqual([[true, true], [false, false]]);
   });
 
-  it('shows an empty state for a period without usage', () => {
-    render(<Breakdown summary={summary([rec(10 * DAY_MS)])} />);
+  it('marks the days that flushed the cache, and totals the 14 days', () => {
+    // Ten steady turns three days ago, then one after a 10-minute pause that writes their 20.2k-token prompt again: $0.10 more than reading it.
+    const steady = Array.from({ length: 10 }, (_, i) => rec(3 * DAY_MS - i * 30_000, { cacheRead: 20_000, cacheWrite5m: 200, output: 0 }));
+    const flush = rec(3 * DAY_MS - 270_000 - 600_000, { cacheRead: 0, cacheWrite5m: 50_000, output: 0 });
+    render(<Tokens summary={summary([...steady, flush])} />, { wrapper: TipProvider });
+    const cache = card('Cache efficiency');
+    const marks = [...cache.querySelectorAll('.flush-marks .flush-mark')];
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.textContent).toBe('1');
+    expect(tipOf(marks[0]!)).toMatch(/: 1 flush after a pause longer than the cache lifetime · \$0\.10 extra$/);
+    expect(within(cache).getByText(/cache flush: a turn that rewrote the cache instead of reading it, counted per day\. 1 in these 14 days, \$0\.10 extra\.$/)).toBeTruthy();
+  });
+
+  it('shows no flush marks without flushes', () => {
+    render(<Tokens summary={summary([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 })])} />, { wrapper: TipProvider });
+    const cache = card('Cache efficiency');
+    expect(cache.querySelectorAll('.flush-mark')).toHaveLength(0);
+    expect(within(cache).queryByText(/cache flush:/)).toBeNull();
+  });
+
+  it('lists the outliers with their cause, and the total count', () => {
+    // Two hours apart: each one's 1-hour cache had expired.
+    const records = [1, 2, 3, 4, 5, 6].map(n => rec(n * 2 * HOUR_MS, { cacheWrite1h: 500_000, output: 0 }));
+    render(<Tokens summary={summary(records)} />);
+    const costs = card('Cost per message');
+    expect(within(costs).getByText('The 5 costliest of 6 messages over $1.')).toBeTruthy();
+    expect(within(costs).getAllByRole('row')).toHaveLength(5);
+    expect(within(costs).getAllByText(new RegExp(`^1h cache write, ${formatTokens(500_000)} tokens`))).toHaveLength(5);
+    // The 5 newest tie on cost and stay in order: each has an older message 2 hours before it.
+    expect(within(costs).getAllByText(/after a 2 h 0 min pause$/)).toHaveLength(5);
+  });
+
+  it('shows empty states for the cache and the cost per message without usage this week', () => {
+    render(<Tokens summary={summary([rec(40 * DAY_MS)])} />, { wrapper: TipProvider });
+    expect(within(card('Cache efficiency')).getByText('No usage this week yet.')).toBeTruthy();
+    expect(within(card('Cost per message')).getByText('No usage this week yet.')).toBeTruthy();
+  });
+
+  it('names the range in the cache and cost cards', () => {
+    const input = { endpointEnabled: true, now: NOW, planHistory: [], records: [rec(5 * DAY_MS), rec(40 * DAY_MS)].map(r => ({ ...r, cacheRead: 900, input: 100 })), snapshots: [], timeZone: 'UTC' };
+    const { summary: data, view } = viewOver(input, { back: 0, kind: 'preset', preset: '4weeks' });
+    render(<Tokens summary={data} view={view} />, { wrapper: TipProvider });
+    expect(card('Cost per message').textContent).toContain('Outliers in this range');
+    expect(card('Cache efficiency').textContent).toContain('saved in this range');
+  });
+
+  it('shows the cache and the cost per message without usage in the period', () => {
+    render(<Tokens summary={summary([rec(10 * DAY_MS)])} />, { wrapper: TipProvider });
     expect(screen.getByText('No usage in this period.')).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'By project' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'By effort level' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Cache efficiency' })).toBeTruthy();
   });
 });

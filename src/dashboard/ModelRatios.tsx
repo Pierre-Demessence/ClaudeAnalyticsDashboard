@@ -44,10 +44,10 @@ export function ModelRatioLine({ ratios }: { ratios: readonly ModelRatio[] }) {
       {rough && <span className="secondary">(rough)</span>}
       <InfoTip label="About these ratios">
         {rough
-          ? 'This ratio is rough: the models were used on few of the same days, so the work each one did differs more. The Breakdown tab has the details.'
-          : 'How long the limit lasts on each model compared with the heaviest one, in your usage of the last 4 weeks. The Breakdown tab has the ranges and the split by price and tokens.'}
+          ? 'This ratio is rough: the models were used on few of the same days, so the work each one did differs more. The Tokens tab has the details.'
+          : 'How long the limit lasts on each model compared with the heaviest one, in your usage of the last 4 weeks. The Tokens tab has the ranges and the split by price and tokens.'}
       </InfoTip>
-      <a href="#/breakdown">Details</a>
+      <a href="#/tokens">Details</a>
     </p>
   );
 }

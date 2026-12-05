@@ -9,13 +9,16 @@ Noteworthy changes for users. The format follows
 ### Added
 
 - The taskbar widget records in `widget.log` why it shows offline.
-- The Sessions tab's list shows how high a session that hit its 5-hour limit would have gone without it.
+- The Activity tab's session list shows how high a session that hit its 5-hour limit would have gone without it.
 
 ### Changed
 
 - The dashboard has a new look: new colors in light and dark, the Figtree font, and restyled cards, buttons and toggles.
 - The Overview gives the week's room left in % of the limit a day, with your pace so far, instead of dollars.
-- The Breakdown tab lists your 20 most expensive conversations instead of 10.
+- The Costs tab lists your 20 most expensive conversations instead of 10.
+- The tabs sit in a side menu with a status bar for your limits, and your plan, Hide names, the theme and Settings are in a menu at its foot. Settings opens as a dialog and confirms a save with a short message.
+- Usage, Breakdown and Sessions are regrouped as Activity (usage, heatmap, sessions), Costs (what it cost) and Tokens (where the tokens go).
+- Each history tab opens on its own date range, and the Default choice is gone.
 
 ### Fixed
 

@@ -27,10 +27,10 @@ function osTheme(): Theme {
 }
 
 /**
- * Effective theme and a toggle. Until the user picks one, no `data-theme` is
+ * Effective theme and a setter. Until the user picks one, no `data-theme` is
  * set and the stylesheet follows the OS scheme.
  */
-export function useTheme(): { theme: Theme; toggle: () => void } {
+export function useTheme(): { choose: (theme: Theme) => void; theme: Theme } {
   const [chosen, setChosen] = useState(readStored);
   const [os, setOs] = useState(osTheme);
 
@@ -48,12 +48,10 @@ export function useTheme(): { theme: Theme; toggle: () => void } {
       delete document.documentElement.dataset.theme;
   }, [chosen]);
 
-  const theme = chosen ?? os;
-  const toggle = useCallback(() => {
-    const next = theme === 'dark' ? 'light' : 'dark';
+  const choose = useCallback((next: Theme) => {
     store(next);
     setChosen(next);
-  }, [theme]);
+  }, []);
 
-  return { theme, toggle };
+  return { choose, theme: chosen ?? os };
 }

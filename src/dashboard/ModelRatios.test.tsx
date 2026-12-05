@@ -24,7 +24,7 @@ describe('modelRatioLine', () => {
 
   it('links to the details', () => {
     render(<ModelRatioLine ratios={[opusSonnet]} />, { wrapper: TipProvider });
-    expect(screen.getByRole('link', { name: 'Details' }).getAttribute('href')).toBe('#/breakdown');
+    expect(screen.getByRole('link', { name: 'Details' }).getAttribute('href')).toBe('#/tokens');
   });
 
   it('says when a ratio is rough', () => {

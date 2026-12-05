@@ -25,10 +25,10 @@ describe('useTheme', () => {
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 
-  it('toggles from the OS scheme and remembers the choice', () => {
+  it('applies a choice over the OS scheme and remembers it', () => {
     stubOsDark(true);
     const { result } = renderHook(() => useTheme());
-    act(() => result.current.toggle());
+    act(() => result.current.choose('light'));
     expect(result.current.theme).toBe('light');
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(localStorage.getItem('cca-theme')).toBe('light');
@@ -42,7 +42,7 @@ describe('useTheme', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
-  it('still toggles when storage throws', () => {
+  it('still applies a choice when storage throws', () => {
     stubOsDark(false);
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
@@ -51,7 +51,7 @@ describe('useTheme', () => {
       throw new Error('blocked');
     });
     const { result } = renderHook(() => useTheme());
-    act(() => result.current.toggle());
+    act(() => result.current.choose('dark'));
     expect(result.current.theme).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
   });

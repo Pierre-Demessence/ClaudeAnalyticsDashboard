@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react';
 
-import { ChevronRight, CircleAlert, KeyRound } from 'lucide-react';
+import { Dialog } from '@base-ui/react/dialog';
+import { ChevronRight, CircleAlert, KeyRound, X } from 'lucide-react';
 import { useState } from 'react';
 
 import type { Plan } from '@/core/types';
@@ -10,10 +11,14 @@ import { PLAN_LABELS, PLANS } from '@/core/plans';
 import { ConfirmDialog } from '@/dashboard/ConfirmDialog';
 import { withPeriod } from '@/dashboard/planPeriods';
 import { InfoTip } from '@/dashboard/Tip';
+import { useToast } from '@/dashboard/useToast';
 
 interface Props {
   busy: boolean;
+  /** The server's message about the last failed request, shown when a save fails. */
+  error?: string;
   summary: Summary;
+  onClose: () => void;
   /** Resolves to whether the settings were saved. */
   onSaveSettings: (settings: SettingsUpdate) => Promise<boolean>;
 }
@@ -45,8 +50,9 @@ function invalid(field: NumberField, value: string): string | undefined {
   return value.trim() === '' || !Number.isInteger(number) || number < min || number > max ? message : undefined;
 }
 
-/** Every setting is a draft until Save sends the changed ones together; Discard drops them. */
-export function SettingsCard({ busy, onSaveSettings, summary }: Props) {
+/** Every setting is a draft until Save sends the changed ones together; Cancel and closing the dialog drop them. */
+function SettingsForm({ busy, error, onClose, onSaveSettings, summary }: Props) {
+  const toast = useToast();
   const [draft, setDraft] = useState<Draft>({});
   // Errors show once Save was tried, then follow the edits.
   const [tried, setTried] = useState(false);
@@ -70,11 +76,6 @@ export function SettingsCard({ busy, onSaveSettings, summary }: Props) {
     setDraft(d => ({ ...d, ...change }));
     setFailed(false);
   };
-  const reset = () => {
-    setDraft({});
-    setTried(false);
-    setFailed(false);
-  };
 
   // The interval is hidden and left unsent while the endpoint is off, so it is not checked then.
   const errors = {
@@ -84,13 +85,16 @@ export function SettingsCard({ busy, onSaveSettings, summary }: Props) {
   };
   const shown = (field: NumberField) => (tried ? errors[field] : undefined);
 
-  // A failed save keeps the edits so they can be retried.
+  // A failed save keeps the dialog open with the edits so they can be retried.
   const send = (update: SettingsUpdate) => {
     void onSaveSettings(update).then((ok) => {
-      if (ok)
-        reset();
-      else
+      if (ok) {
+        onClose();
+        toast('Settings saved');
+      }
+      else {
         setFailed(true);
+      }
     });
   };
 
@@ -101,6 +105,10 @@ export function SettingsCard({ busy, onSaveSettings, summary }: Props) {
       setAdvancedOpen(true);
     if (Object.values(errors).some(Boolean))
       return;
+    if (!dirty) {
+      onClose();
+      return;
+    }
     const update: SettingsUpdate = {};
     if (changed('plan')) {
       const from = new Date().toISOString();
@@ -147,9 +155,14 @@ export function SettingsCard({ busy, onSaveSettings, summary }: Props) {
   );
 
   return (
-    <section className="card cal-card">
-      <h2>Settings</h2>
-      <form className="settings-form" noValidate onSubmit={save}>
+    <form className="settings-form" noValidate onSubmit={save}>
+      <div className="dialog-head">
+        <Dialog.Title render={<h2 />}>Settings</Dialog.Title>
+        <Dialog.Close aria-label="Close" className="icon-button dialog-close" render={<button type="button" />}>
+          <X aria-hidden="true" size={18} />
+        </Dialog.Close>
+      </div>
+      <div className="dialog-body">
         <div className="settings-group">
           <div className="setting-row">
             <span className="setting-label">
@@ -221,16 +234,12 @@ export function SettingsCard({ busy, onSaveSettings, summary }: Props) {
             {fieldError('weekLimitThreshold', 'week-threshold-input')}
           </div>
         </details>
-        {dirty && (
-          <div className="settings-actions">
-            <span className={failed ? 'field-error' : 'helper'} role={failed ? 'alert' : undefined}>
-              {failed ? 'Not saved: your changes are kept.' : 'Unsaved changes'}
-            </span>
-            <button disabled={busy} onClick={reset} type="button">Discard</button>
-            <button className="primary" disabled={busy} type="submit">Save</button>
-          </div>
-        )}
-      </form>
+      </div>
+      <div className="dialog-foot">
+        {failed && <span className="field-error" role="alert">{`Not saved: ${error ?? 'your changes are kept.'}`}</span>}
+        <button onClick={onClose} type="button">Cancel</button>
+        <button className="primary" disabled={busy} type="submit">Save</button>
+      </div>
       <ConfirmDialog
         confirmLabel="Turn on and save"
         icon={<KeyRound aria-hidden="true" size={20} />}
@@ -254,6 +263,20 @@ export function SettingsCard({ busy, onSaveSettings, summary }: Props) {
         </ul>
         <p className="helper">You can turn it off again at any time.</p>
       </ConfirmDialog>
-    </section>
+    </form>
+  );
+}
+
+/** The settings, in a dialog over the page. The form is built when the dialog opens, so closing it drops the edits. */
+export function SettingsDialog({ open, ...props }: Props & { open: boolean }) {
+  return (
+    <Dialog.Root onOpenChange={next => !next && props.onClose()} open={open}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="dialog-backdrop" />
+        <Dialog.Popup className="dialog-popup settings-dialog">
+          <SettingsForm {...props} />
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

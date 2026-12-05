@@ -173,11 +173,13 @@ body {
 }
 
 main {
-  max-width: 1180px;
+  width: 100%;
+  max-width: 1760px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
+  padding: 18px 24px 48px;
   display: grid;
   gap: 20px;
+  align-content: start;
 }
 
 h1,
@@ -276,75 +278,9 @@ select {
   background: var(--surface-2);
 }
 
-.app-header {
-  border-bottom: 1px solid var(--nav-border);
-  background: var(--surface-0);
-}
-
-.app-header-inner {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 12px 16px 0;
-}
-
-.app-header-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.app-header h1 {
-  font-size: 1.3rem;
-}
-
-.app-header-spacer {
-  flex-grow: 1;
-}
-
-.plan-badge {
-  padding: 1px 10px;
-  border-radius: 999px;
-  background: var(--surface-1);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.last-reading {
-  color: var(--text-secondary);
-  font-size: 0.85rem;
-}
-
 .icon-button {
   width: 32px;
   padding: 0;
-}
-
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin-top: 8px;
-  overflow-x: auto;
-}
-
-/* Active tab: bold text and a thick underline, not color alone. */
-.tabs a {
-  padding: 8px 14px;
-  border-bottom: 3px solid transparent;
-  color: var(--text-secondary);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.tabs a:hover {
-  color: var(--text-primary);
-}
-
-.tabs a[aria-current='page'] {
-  border-bottom-color: var(--accent);
-  color: var(--text-primary);
-  font-weight: 600;
 }
 
 .busy,
@@ -1129,14 +1065,7 @@ details .table {
   color: var(--critical-text);
 }
 
-/* History range: the picker above the Usage, Breakdown, Sessions and Weeks content. */
-.range-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
-}
-
+/* History range: the picker in the title row of the Activity, Costs, Tokens and Weeks tabs. */
 .range-picker {
   display: flex;
   flex-wrap: wrap;
@@ -1174,13 +1103,7 @@ details .table {
   color: var(--text-secondary);
 }
 
-.range-loading {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* The content stays readable while the range's data is on its way; the picker names the wait. */
+/* The content stays readable while the range's data is on its way; the title row's picker is where the range changes. */
 .range-content {
   display: grid;
   gap: 20px;
@@ -2376,10 +2299,6 @@ input.switch:disabled {
   font-size: 0.8rem;
 }
 
-.settings-actions .field-error {
-  margin: 0 auto 0 0;
-}
-
 details.settings-advanced {
   margin-top: 0;
 }
@@ -2450,20 +2369,6 @@ details.settings-advanced[open] .settings-chevron {
 .input-unit input:disabled,
 .input-unit input:disabled + span {
   opacity: 0.55;
-}
-
-.settings-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--grid);
-}
-
-.settings-actions .helper {
-  margin-right: auto;
 }
 
 button.primary {
@@ -3275,21 +3180,7 @@ button.primary:hover:not(:disabled) {
   margin-top: 12px;
 }
 
-/* A modal question (ConfirmDialog.tsx); the native dialog centres it and draws the backdrop. */
-.confirm-dialog {
-  width: min(480px, calc(100vw - 32px));
-  padding: 24px 28px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface-2);
-  box-shadow: var(--shadow);
-  color: var(--text-primary);
-}
-
-.confirm-dialog::backdrop {
-  background: var(--overlay);
-}
-
+/* A modal question (ConfirmDialog.tsx); its frame is `.dialog-popup` in shell.css. */
 /* Doubled class: a dialog opened from a card must not take the card's heading margins. */
 .confirm-dialog .confirm-dialog-title {
   display: flex;

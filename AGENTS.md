@@ -110,9 +110,9 @@ Run lint, test and build before considering work done.
   costly per-record parts (projects, Sonnet shift) are computed for the windows shown only.
   A refactor of these is checked with `npm run bench -- --out`, files compared byte for byte.
 - Tabs are `#/<id>` hash links (`dashboard/tabs.ts`); a new tab is one entry
-  in `TABS` plus its branch in `App.tsx`. Usage, Breakdown, Sessions and Weeks share a
+  in `TABS` plus its branch in `App.tsx`. Activity, Costs, Tokens and Weeks (`HISTORY_TABS`) share a
   history range kept in the hash's query (`?range=<preset>[&back=<n>]` or
-  `?from=YYYY-MM-DD&to=YYYY-MM-DD`; none = each view's default window). They read
+  `?from=YYYY-MM-DD&to=YYYY-MM-DD`; none = the tab's own preset, `DEFAULT_PRESETS` in `tabs.ts`). They read
   `HistoryView` (`dashboard/history.ts`), wrap their content in `RangeFrame`, and page
   long lists with `Pager`/`usePage`.
 - Theme: `data-theme` on `<html>`. Dark variables exist twice in `styles.css`
@@ -139,7 +139,7 @@ Run lint, test and build before considering work done.
   the full text of shortened names. Explain a metric only when its meaning
   isn't obvious, through visible helper text or an `InfoTip` icon; plain
   labels, headers and subtitles get no tooltip.
-- Anonymize mode (header eye button) masks project names, paths, branches and
+- Hide names (the user menu's switch) masks project names, paths, branches and
   conversation titles in one place, `anonymizeSummary` (`dashboard/anonymize.ts`),
   applied to the summary in `App.tsx`. A new field showing one of those must be
   added there (ranged data goes through `anonymizeRanged`, applied in `useHistoryView`),

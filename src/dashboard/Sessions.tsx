@@ -12,7 +12,6 @@ import { BlockedIcon } from '@/dashboard/BlockedIcon';
 import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
 import { defaultView, rangeText } from '@/dashboard/history';
 import { Pager } from '@/dashboard/Pager';
-import { RangeFrame } from '@/dashboard/RangePicker';
 import { formatSessionDay, formatSpan, formatTime, nowMark, peakText, projectsText, timelineRows, uncappedSessionOf, uncappedSessionTip } from '@/dashboard/sessionsData';
 import { InfoTip } from '@/dashboard/Tip';
 import { useNow } from '@/dashboard/useNow';
@@ -67,7 +66,7 @@ function Stats({ summary, view }: { summary: Summary; view: HistoryView }) {
         </strong>
         <span>
           {`peak ≥ ${limitThreshold}%`}
-          <InfoTip label="About the limit">Windows where a reading reached the threshold. Set it in the Calibration tab.</InfoTip>
+          <InfoTip label="About the limit">Windows where a reading reached the threshold. Set it in Settings.</InfoTip>
         </span>
         <span>
           <BlockedIcon />
@@ -311,13 +310,13 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
   );
 }
 
-/** Past 5-hour windows: summary numbers, a day × hour timeline and the list. */
+/** Past 5-hour windows: summary numbers, a day × hour timeline and the list; the Activity tab's frame holds the range. */
 export function Sessions({ summary, view = defaultView(summary) }: { summary: Summary; view?: HistoryView }) {
   return (
-    <RangeFrame view={view}>
+    <>
       <Stats summary={summary} view={view} />
       <Timeline summary={summary} view={view} />
       <List summary={summary} view={view} />
-    </RangeFrame>
+    </>
   );
 }

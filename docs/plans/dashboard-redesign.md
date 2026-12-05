@@ -1,6 +1,6 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
-Status: B56.1 and B56.2 done; next open item B56.3 Desktop shell.
+Status: B56.1 to B56.3 done; next open item B56.4 Phone shell.
 
 ## Goal
 
@@ -248,7 +248,7 @@ Decided during the run: the dashboard's `History` type leaves out `planCost` and
 
 ### B56.3 Desktop shell
 
-- [ ] `SideMenu`, `UserMenu`, `StatusBar`, `TitleRow`, Settings dialog with the toast (AC4–AC10);
+- [x] `SideMenu`, `UserMenu`, `StatusBar`, `TitleRow`, Settings dialog with the toast (AC4–AC10);
   `SettingsCard` leaves Calibration; `Header.tsx` deleted; `tabs.ts` ids and `HISTORY_TABS`;
   `useHistoryView` default presets. Today's cards regrouped: Activity (`UsageChart`, `Heatmap`,
   `Sessions`), Costs (`ValueCard`, projects, skills, conversations), Tokens (cache, cost per
@@ -257,6 +257,14 @@ Decided during the run: the dashboard's `History` type leaves out `planCost` and
 
 Visible after: the side menu, user menu, status bar and Settings dialog; the new tabs.
 Needs you: nothing.
+
+Decided during the run: each history tab opens on its own preset (Activity 4 weeks, Costs and Tokens this week, Weeks 3 months), kept in `DEFAULT_PRESETS` in `tabs.ts`; the status bar is hidden on Overview, which shows the same figures in its own cards. Change by editing that table or the condition in `App.tsx`.
+
+Decided during the run: the Settings dialog sits in `App.tsx` state and opens from the user menu; the confirmation of the usage endpoint is a nested alert dialog above it, and Escape closes only that one. Change by moving `settingsOpen` into the menu.
+
+Decided during the run: the narrow-screen layout (under 768 px) keeps the side menu as a scrolling row of tabs with the user menu still reachable, as the item says, until B56.4. The Calibration tab's readings table still overflows 390 px; stacked rows are B56.4's AC12.
+
+Decided during the run: the Weeks header's "without the limit" median is absent from the first open, since Weeks now always reads a range and the dashboard's `History` has no range `planFit` yet (the per-week figures still show). B56.9's AC20 restores it from the range's `planFit`. Change by adding `planFit` to `History` and reading it in `Stats`.
 
 ### B56.4 Phone shell
 

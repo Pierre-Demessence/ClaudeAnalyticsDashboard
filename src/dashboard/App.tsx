@@ -3,21 +3,26 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Summary } from '@/dashboard/api';
 
+import { Activity } from '@/dashboard/Activity';
 import { anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
 import { addReading, deleteReading, loadStoredSummary, loadSummary, refreshNow, saveSettings } from '@/dashboard/api';
-import { Breakdown } from '@/dashboard/Breakdown';
 import { Calibration } from '@/dashboard/Calibration';
-import { Header } from '@/dashboard/Header';
+import { Costs } from '@/dashboard/Costs';
 import { useHistoryView } from '@/dashboard/history';
 import { Overview } from '@/dashboard/Overview';
 import { PatternDefs } from '@/dashboard/Patterns';
 import { Plans } from '@/dashboard/Plans';
-import { Sessions } from '@/dashboard/Sessions';
+import { SettingsDialog } from '@/dashboard/SettingsDialog';
+import { SideMenu } from '@/dashboard/SideMenu';
+import { StatusBar } from '@/dashboard/StatusBar';
 import { hasRange, useTab } from '@/dashboard/tabs';
 import { useTheme } from '@/dashboard/theme';
 import { TipProvider } from '@/dashboard/Tip';
-import { Usage } from '@/dashboard/Usage';
+import { TitleRow } from '@/dashboard/TitleRow';
+import { ToastProvider } from '@/dashboard/Toasts';
+import { Tokens } from '@/dashboard/Tokens';
 import { Weeks } from '@/dashboard/Weeks';
+import '@/dashboard/shell.css';
 
 const RELOAD_MS = 5 * 60_000;
 const RETRY_MS = 30_000;
@@ -27,10 +32,11 @@ export function App() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const tab = useTab();
-  const { theme, toggle: toggleTheme } = useTheme();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { choose: chooseTheme, theme } = useTheme();
   const { anonymous, toggle: toggleAnonymous } = useAnonymize();
   const shown = useMemo(() => summary && (anonymous ? anonymizeSummary(summary) : summary), [anonymous, summary]);
-  const view = useHistoryView(shown, anonymous, hasRange(tab));
+  const view = useHistoryView(shown, anonymous, tab);
 
   // Overlapping requests (auto-reload during a save) may finish out of order: only the latest one counts.
   const latestRequestRef = useRef(0);
@@ -82,49 +88,68 @@ export function App() {
     return () => clearInterval(timer);
   }, [run, waitingForToken]);
 
+  const refresh = () => void run(refreshNow);
+
   return (
     <TipProvider>
-      <PatternDefs />
-      <Header
-        anonymous={anonymous}
-        busy={busy}
-        onRefresh={() => void run(refreshNow)}
-        onToggleAnonymous={toggleAnonymous}
-        onToggleTheme={toggleTheme}
-        range={view?.choice}
-        summary={shown}
-        tab={tab}
-        theme={theme}
-      />
-      <main>
-        {error && (
-          <p className="error" role="alert">
-            <CircleX aria-hidden="true" className="icon-inline" size={16} />
-            {error}
-          </p>
+      <ToastProvider>
+        <PatternDefs />
+        <div className="app-shell">
+          <SideMenu
+            anonymous={anonymous}
+            onChooseTheme={chooseTheme}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onToggleAnonymous={toggleAnonymous}
+            range={view?.picked}
+            summary={shown}
+            tab={tab}
+            theme={theme}
+          />
+          <div className="app-column">
+            {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
+            <main>
+              <TitleRow busy={busy} onRefresh={refresh} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} />
+              {error && (
+                <p className="error" role="alert">
+                  <CircleX aria-hidden="true" className="icon-inline" size={16} />
+                  {error}
+                </p>
+              )}
+              {shown && view
+                ? (
+                    <>
+                      {tab === 'overview' && <Overview summary={shown} />}
+                      {tab === 'activity' && <Activity summary={shown} view={view} />}
+                      {tab === 'costs' && <Costs summary={shown} view={view} />}
+                      {tab === 'tokens' && <Tokens summary={shown} view={view} />}
+                      {tab === 'weeks' && <Weeks summary={shown} view={view} />}
+                      {tab === 'plans' && <Plans summary={shown} />}
+                      {tab === 'calibration' && (
+                        <Calibration
+                          busy={busy}
+                          onAddReading={reading => run(() => addReading(reading))}
+                          onDeleteReading={ts => run(() => deleteReading(ts))}
+                          onSaveSettings={settings => run(() => saveSettings(settings))}
+                          summary={shown}
+                        />
+                      )}
+                    </>
+                  )
+                : !error && <p className="empty">Loading…</p>}
+            </main>
+          </div>
+        </div>
+        {shown && (
+          <SettingsDialog
+            busy={busy}
+            error={error}
+            onClose={() => setSettingsOpen(false)}
+            onSaveSettings={settings => run(() => saveSettings(settings))}
+            open={settingsOpen}
+            summary={shown}
+          />
         )}
-        {shown && view
-          ? (
-              <>
-                {tab === 'overview' && <Overview summary={shown} />}
-                {tab === 'usage' && <Usage summary={shown} view={view} />}
-                {tab === 'breakdown' && <Breakdown summary={shown} view={view} />}
-                {tab === 'sessions' && <Sessions summary={shown} view={view} />}
-                {tab === 'weeks' && <Weeks summary={shown} view={view} />}
-                {tab === 'plans' && <Plans summary={shown} />}
-                {tab === 'calibration' && (
-                  <Calibration
-                    busy={busy}
-                    onAddReading={reading => run(() => addReading(reading))}
-                    onDeleteReading={ts => run(() => deleteReading(ts))}
-                    onSaveSettings={settings => run(() => saveSettings(settings))}
-                    summary={shown}
-                  />
-                )}
-              </>
-            )
-          : !error && <p className="empty">Loading…</p>}
-      </main>
+      </ToastProvider>
     </TipProvider>
   );
 }

@@ -41,7 +41,7 @@ function serve() {
 
 describe('useHistoryView', () => {
   beforeEach(() => {
-    location.hash = '#/usage';
+    location.hash = '#/costs';
   });
 
   afterEach(() => {
@@ -50,23 +50,35 @@ describe('useHistoryView', () => {
     location.hash = '';
   });
 
-  it('reads the summary and fetches nothing without a range', () => {
+  it('opens a history tab on its own preset, and fetches it', async () => {
     const fetch = serve();
-    const { result } = renderHook(() => useHistoryView(summary, false));
+    const { result } = renderHook(() => useHistoryView(summary, false, 'costs'));
+    expect(result.current).toMatchObject({ choice: { back: 0, kind: 'preset', preset: 'week' }, loading: true, pending: true, picked: undefined });
     expect(result.current!.history).toEqual(defaultHistory(summary));
-    expect(result.current).toMatchObject({ choice: undefined, loading: false, range: undefined });
-    expect(fetch).not.toHaveBeenCalled();
+    await waitFor(() => expect(result.current!.pending).toBe(false));
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('gives each history tab its own preset', () => {
+    serve();
+    const preset = (tab: 'activity' | 'costs' | 'tokens' | 'weeks') => renderHook(() => useHistoryView(summary, false, tab)).result.current!.choice;
+    expect([preset('activity'), preset('costs'), preset('tokens'), preset('weeks')]).toEqual([
+      { back: 0, kind: 'preset', preset: '4weeks' },
+      { back: 0, kind: 'preset', preset: 'week' },
+      { back: 0, kind: 'preset', preset: 'week' },
+      { back: 0, kind: 'preset', preset: '3months' },
+    ]);
   });
 
   it('is undefined until the summary is there', () => {
-    const { result } = renderHook(() => useHistoryView(undefined, false));
+    const { result } = renderHook(() => useHistoryView(undefined, false, 'costs'));
     expect(result.current).toBeUndefined();
   });
 
   it('fetches the range from the hash, keeping the summary until the answer arrives', async () => {
-    location.hash = '#/usage?range=3months';
+    location.hash = '#/costs?range=3months';
     const fetch = serve();
-    const { result } = renderHook(() => useHistoryView(summary, false));
+    const { result } = renderHook(() => useHistoryView(summary, false, 'costs'));
     expect(result.current!.loading).toBe(true);
     expect(result.current!.history).toEqual(defaultHistory(summary));
     await waitFor(() => expect(result.current!.loading).toBe(false));
@@ -81,9 +93,9 @@ describe('useHistoryView', () => {
   });
 
   it('keeps the previous range\'s data, loading, while another is fetched', async () => {
-    location.hash = '#/usage?range=3months';
+    location.hash = '#/costs?range=3months';
     serve();
-    const { result } = renderHook(() => useHistoryView(summary, false));
+    const { result } = renderHook(() => useHistoryView(summary, false, 'costs'));
     await waitFor(() => expect(result.current!.loading).toBe(false));
     const three = result.current!.history;
 
@@ -96,21 +108,10 @@ describe('useHistoryView', () => {
     expect(three.breakdown.total.messages).toBe(2);
   });
 
-  it('returns to the summary when the range is cleared', async () => {
-    location.hash = '#/usage?range=3months';
-    serve();
-    const { result } = renderHook(() => useHistoryView(summary, false));
-    await waitFor(() => expect(result.current!.loading).toBe(false));
-    act(() => result.current!.onChoose(undefined));
-    act(() => void dispatchEvent(new HashChangeEvent('hashchange')));
-    expect(result.current!.history).toEqual(defaultHistory(summary));
-    expect(result.current!.range).toBeUndefined();
-  });
-
   it('masks names in the ranged data in anonymous mode', async () => {
-    location.hash = '#/usage?range=all';
+    location.hash = '#/costs?range=all';
     serve();
-    const { result } = renderHook(() => useHistoryView(summary, true));
+    const { result } = renderHook(() => useHistoryView(summary, true, 'costs'));
     await waitFor(() => expect(result.current!.loading).toBe(false));
     const json = JSON.stringify(result.current!.history);
     expect(json).not.toContain('secret');
@@ -118,26 +119,27 @@ describe('useHistoryView', () => {
   });
 
   it('reports a failed fetch and stops loading', async () => {
-    location.hash = '#/usage?range=all';
+    location.hash = '#/costs?range=all';
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'Range too long' }, { status: 400 })));
-    const { result } = renderHook(() => useHistoryView(summary, false));
+    const { result } = renderHook(() => useHistoryView(summary, false, 'costs'));
     await waitFor(() => expect(result.current!.error).toBe('Range too long'));
     expect(result.current!.loading).toBe(false);
     expect(result.current!.history).toEqual(defaultHistory(summary));
   });
 
-  it('fetches nothing while the open tab does not read the range', () => {
-    location.hash = '#/usage?range=3months';
+  it('fetches nothing while the open tab does not read a range, and keeps what was picked', () => {
+    location.hash = '#/plans?range=3months';
     const fetch = serve();
-    const { result } = renderHook(() => useHistoryView(summary, false, false));
+    const { result } = renderHook(() => useHistoryView(summary, false, 'plans'));
     expect(fetch).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ choice: undefined, pending: false, picked: { back: 0, kind: 'preset', preset: '3months' }, range: undefined });
     expect(result.current!.history).toEqual(defaultHistory(summary));
   });
 
   it('abandons the request of a range left behind', async () => {
-    location.hash = '#/usage?range=3months';
+    location.hash = '#/costs?range=3months';
     const fetch = serve();
-    const { unmount } = renderHook(() => useHistoryView(summary, false));
+    const { unmount } = renderHook(() => useHistoryView(summary, false, 'costs'));
     const signal = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].signal!;
     expect(signal.aborted).toBe(false);
     unmount();
@@ -145,9 +147,9 @@ describe('useHistoryView', () => {
   });
 
   it('fetches again when the summary reloads and the range includes now, not for a past range', async () => {
-    location.hash = '#/usage?range=3months';
+    location.hash = '#/costs?range=3months';
     const fetch = serve();
-    const { rerender, result } = renderHook(({ shown }) => useHistoryView(shown, false), { initialProps: { shown: summary } });
+    const { rerender, result } = renderHook(({ shown }) => useHistoryView(shown, false, 'costs'), { initialProps: { shown: summary } });
     await waitFor(() => expect(result.current!.loading).toBe(false));
     rerender({ shown: { ...summary, generatedAt: new Date(NOW + 60_000).toISOString() } });
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));

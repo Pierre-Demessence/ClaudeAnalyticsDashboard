@@ -25,14 +25,29 @@ interface VerdictInput {
   window: 'fiveHour' | 'week';
 }
 
-function capAdvice(roomPerDay: number | undefined, usedPerDay: number | undefined): string | undefined {
+/** Readings older than this get a warning icon by the number. */
+export const STALE_WARNING_MS = 6 * 3_600_000;
+
+/** The weekly room left a day, as advice; undefined when none is left. */
+export function roomAdvice(roomPerDay: number | undefined): string | undefined {
   if (roomPerDay === undefined)
     return undefined;
   const room = floorPercentPerDay(roomPerDay);
-  if (room <= 0)
+  return room > 0 ? `Use under ${formatPercentPerDay(room)} to last until the reset.` : undefined;
+}
+
+function capAdvice(roomPerDay: number | undefined, usedPerDay: number | undefined): string | undefined {
+  const advice = roomAdvice(roomPerDay);
+  if (advice === undefined)
     return undefined;
-  const advice = `Use under ${formatPercentPerDay(room)} to last until the reset.`;
   return usedPerDay === undefined ? advice : `${advice} So far: ${formatPercentPerDay(usedPerDay)}.`;
+}
+
+/** The short status of a window: what the status bar's pill says. */
+export function statusLabel(kind: VerdictKind, used: number): string {
+  if (kind === 'cap')
+    return used >= 100 ? 'Limit reached' : 'Cap likely';
+  return { good: 'On track', info: 'Not enough history', tight: 'Tight' }[kind];
 }
 
 /** One-line verdict of a limit card: will the window last until its reset? */

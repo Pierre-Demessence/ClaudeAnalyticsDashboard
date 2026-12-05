@@ -11,9 +11,9 @@ import { RangeFrame, RangePicker } from '@/dashboard/RangePicker';
 const NOW = Date.parse('2026-10-19T12:00:00Z');
 const ctx: RangeContext = { firstMessage: NOW - 200 * DAY_MS, now: NOW, resets: [], timeZone: 'UTC' };
 
-function viewOf(choice?: RangeChoice, extra: Partial<HistoryView> = {}) {
+function viewOf(choice: RangeChoice, extra: Partial<HistoryView> = {}) {
   const onChoose = vi.fn();
-  const view = { choice, ctx, history: {} as HistoryView['history'], loading: false, onChoose, range: choice && resolveRange(choice, ctx), ...extra };
+  const view: HistoryView = { choice, ctx, history: {} as HistoryView['history'], loading: false, onChoose, pending: false, range: resolveRange(choice, ctx), ...extra };
   return { onChoose, view };
 }
 
@@ -23,23 +23,21 @@ const disabled = (name: string) => (screen.getByRole('button', { name }) as HTML
 describe('range picker', () => {
   afterEach(cleanup);
 
-  it('presses Default and disables stepping without a range', () => {
-    const { view } = viewOf();
+  it('has no Default choice, and shows nothing on a tab without a range', () => {
+    const { view } = viewOf({ back: 0, kind: 'preset', preset: 'week' });
     render(<RangePicker view={view} />);
-    expect(pressed('Default')).toBe('true');
-    expect(screen.getByText('Default windows')).toBeTruthy();
-    expect(disabled('Previous period')).toBe(true);
-    expect(disabled('Next period')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Default' })).toBeNull();
+    cleanup();
+    const { container } = render(<RangePicker view={{ ...view, choice: undefined, range: undefined }} />);
+    expect(container.textContent).toBe('');
   });
 
-  it('chooses a preset, then the default again', () => {
+  it('chooses a preset', () => {
     const { onChoose, view } = viewOf({ back: 0, kind: 'preset', preset: 'week' });
     render(<RangePicker view={view} />);
     expect(pressed('This week')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Last 3 months' }));
     expect(onChoose).toHaveBeenLastCalledWith({ back: 0, kind: 'preset', preset: '3months' });
-    fireEvent.click(screen.getByRole('button', { name: 'Default' }));
-    expect(onChoose).toHaveBeenLastCalledWith(undefined);
   });
 
   it('steps into the past, and not toward now when the range ends now', () => {
@@ -89,19 +87,34 @@ describe('range picker', () => {
     expect(onChoose).not.toHaveBeenCalled();
   });
 
-  it('says it is loading, and dims the content', () => {
+  it('dims the previous data while a range loads, and says nothing in the picker', () => {
     const { view } = viewOf({ back: 0, kind: 'preset', preset: 'all' }, { loading: true });
     render(<RangeFrame view={view}><p>Content</p></RangeFrame>);
-    expect(screen.getByRole('status').textContent).toBe('Loading…');
     const content = screen.getByText('Content').parentElement!;
     expect(content.className).toContain('loading');
     expect(content.getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('shows why a range could not be loaded', () => {
+  it('shows "Loading…" instead of the content until the first range arrives', () => {
+    const { view } = viewOf({ back: 0, kind: 'preset', preset: 'week' }, { loading: true, pending: true });
+    render(<RangeFrame view={view}><p>Content</p></RangeFrame>);
+    expect(screen.getByRole('status').textContent).toBe('Loading…');
+    expect(screen.queryByText('Content')).toBeNull();
+  });
+
+  it('shows why a range could not be loaded, with the previous data dimmed', () => {
     const { view } = viewOf({ back: 0, kind: 'preset', preset: 'all' }, { error: 'Bad range' });
     render(<RangeFrame view={view}><p>Content</p></RangeFrame>);
     expect(screen.getByRole('alert').textContent).toBe('Bad range');
     expect(screen.getByText('Content').parentElement!.className).toContain('loading');
+  });
+
+  it('shows the error alone when the first range failed', () => {
+    const { view } = viewOf({ back: 0, kind: 'preset', preset: 'week' }, { error: 'Bad range', pending: true });
+    render(<RangeFrame view={view}><p>Content</p></RangeFrame>);
+    expect(screen.getByRole('alert').textContent).toBe('Bad range');
+    expect(screen.queryByText('Content')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

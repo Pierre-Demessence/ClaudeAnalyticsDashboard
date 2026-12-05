@@ -1,0 +1,666 @@
+/* The page frame: side menu, status bar, title row, user menu, Settings dialog and toasts. Tokens live in styles.css. */
+
+.app-shell {
+  display: flex;
+  align-items: flex-start;
+  min-height: 100vh;
+}
+
+.app-column {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 3s;
+  }
+}
+
+/* Side menu: sticky on a wide window; a row of tabs that scrolls on a narrow one, until the phone shell. */
+.side-menu {
+  position: sticky;
+  top: 0;
+  flex: 0 0 224px;
+  box-sizing: border-box;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 12px;
+  border-right: 1px solid var(--nav-border);
+  background: var(--surface-0);
+}
+
+.brand {
+  margin: 0;
+  padding: 4px 10px 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.side-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.side-nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.side-nav a:hover {
+  background: var(--hover);
+  color: var(--text-primary);
+}
+
+.side-nav a[aria-current='page'] {
+  border-color: var(--border);
+  background: var(--nav-active);
+  box-shadow: 0 2px 0 var(--edge);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.side-nav svg {
+  flex: none;
+}
+
+.user-button {
+  width: 100%;
+  height: auto;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-weight: 400;
+  text-align: left;
+}
+
+.user-button:hover:not(:disabled),
+.user-button[data-popup-open] {
+  background: var(--track);
+}
+
+.user-button:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.user-avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.user-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.user-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.user-plan {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.user-chevron {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.menu-positioner {
+  z-index: 20;
+}
+
+.menu-popup {
+  box-sizing: border-box;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  outline: 0;
+}
+
+.user-menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 4px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--grid);
+}
+
+.user-menu-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.status-dot.ok {
+  background: var(--good);
+}
+
+.status-dot.bad {
+  background: var(--critical);
+}
+
+.menu-item,
+.menu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 7px;
+}
+
+.menu-item {
+  cursor: pointer;
+  outline: 0;
+}
+
+.menu-item[data-highlighted] {
+  background: var(--hover);
+}
+
+.menu-item[data-highlighted]:focus-visible,
+.menu-seg-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.menu-item svg,
+.menu-row svg {
+  flex: none;
+}
+
+.menu-grow {
+  flex: 1 1 auto;
+}
+
+/* The Hide names switch: a track with a sliding knob, drawn from the menu item's checked state. */
+.menu-switch {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--track);
+  transition: background-color 0.15s;
+}
+
+.menu-switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  transition: transform 0.15s;
+}
+
+.menu-item[data-checked] .menu-switch {
+  background: var(--accent);
+}
+
+.menu-item[data-checked] .menu-switch::before {
+  background: var(--accent-text);
+  transform: translateX(12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-switch,
+  .menu-switch::before {
+    transition: none;
+  }
+}
+
+.menu-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--track);
+}
+
+.menu-seg-item {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: 0;
+}
+
+.menu-seg-item[data-checked] {
+  background: var(--surface-2);
+  box-shadow: 0 1px 0 var(--edge), 0 0 0 1px var(--border);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.menu-seg-item[data-highlighted]:not([data-checked]) {
+  background: var(--hover);
+}
+
+/* Status bar: stays at the top of the column while the page scrolls. */
+.status-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.status-inner {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  width: 100%;
+  max-width: 1760px;
+  margin: 0 auto;
+  padding: 8px 24px;
+  font-size: 13.5px;
+}
+
+.status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.status-label {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.status-number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.status-muted {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.status-divider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+}
+
+.status-advice {
+  flex: 1 1 160px;
+  min-width: 0;
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+
+/* The last reading and Refresh stay together at the right end, and wrap as one. */
+.status-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-pill.status-cap {
+  background: var(--critical-soft);
+  color: var(--critical-text);
+}
+
+.status-pill.status-good {
+  background: var(--good-soft);
+  color: var(--good-text);
+}
+
+.status-pill.status-tight {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.mini-meter {
+  position: relative;
+  flex: none;
+  width: 120px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.status-group + .status-divider + .status-group .mini-meter {
+  width: 72px;
+}
+
+.mini-used,
+.mini-projected,
+.mini-over {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.mini-used {
+  left: 0;
+  background: var(--series-1);
+}
+
+.mini-projected {
+  background-color: var(--estimate-fill);
+  background-image: repeating-linear-gradient(45deg, var(--series-1) 0 2px, transparent 2px 6px);
+}
+
+.mini-over {
+  background: repeating-linear-gradient(45deg, var(--critical) 0 3px, var(--critical-bg) 3px 6px);
+}
+
+.mini-limit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--text-primary);
+}
+
+.last-reading {
+  color: var(--text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Title row: the tab's name, then its controls. */
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  min-height: 36px;
+}
+
+.title-row h1 {
+  font-size: 20px;
+  letter-spacing: -0.015em;
+}
+
+.title-spacer {
+  flex: 1 1 0;
+}
+
+/* Under 768 px the side menu is a bar on top, and the status bar keeps only the last reading and Refresh. */
+@media (max-width: 767px) {
+  .app-shell {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .side-menu {
+    position: static;
+    flex: none;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--nav-border);
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .side-nav {
+    flex-direction: row;
+    overflow: auto hidden;
+  }
+
+  .user-button {
+    width: auto;
+  }
+
+  .user-text,
+  .user-chevron {
+    display: none;
+  }
+
+  .status-bar .status-group,
+  .status-bar .status-pill,
+  .status-bar .status-divider,
+  .status-advice {
+    display: none;
+  }
+
+  .app-column > main {
+    padding: 14px 12px 32px;
+  }
+}
+
+/* Dialogs: the Settings form and the confirmation over it. */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--overlay);
+  transition: opacity 0.15s;
+}
+
+.dialog-backdrop[data-starting-style],
+.dialog-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.dialog-popup {
+  position: fixed;
+  top: 90px;
+  left: 50%;
+  z-index: 31;
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
+  color: var(--text-primary);
+  transform: translateX(-50%);
+  transition: opacity 0.15s;
+}
+
+.dialog-popup[data-starting-style],
+.dialog-popup[data-ending-style] {
+  opacity: 0;
+}
+
+.dialog-popup:focus {
+  outline: 0;
+}
+
+.settings-dialog .settings-form {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px 12px;
+}
+
+.dialog-head h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 17px;
+}
+
+.dialog-close {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+}
+
+.dialog-body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 18px 14px;
+  overflow-y: auto;
+}
+
+.dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--grid);
+  border-radius: 0 0 12px 12px;
+  background: var(--surface-1);
+}
+
+.dialog-foot .field-error {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+/* The question over the Settings dialog: its own width and padding. */
+.dialog-popup.confirm-dialog {
+  top: 140px;
+  width: min(480px, calc(100vw - 24px));
+  padding: 24px 28px;
+}
+
+/* A toast: a short confirmation at the bottom right that leaves on its own. */
+.toast-viewport {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: min(360px, calc(100vw - 32px));
+}
+
+.toast {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.toast[data-starting-style],
+.toast[data-ending-style] {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.toast-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.toast-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-weight: 600;
+}
+
+.toast-close {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}

@@ -1,0 +1,118 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { UsageRecord } from '@/core/types';
+import type { Summary } from '@/dashboard/api';
+import type { Bucket } from '@/dashboard/usageData';
+
+import { DAY_MS, HOUR_MS } from '@/core/calibration';
+import { buildSummary } from '@/core/summary';
+import { Activity } from '@/dashboard/Activity';
+import { formatUsd } from '@/dashboard/format';
+import { viewOver } from '@/dashboard/rangeTesting';
+import { TipProvider } from '@/dashboard/Tip';
+import { UsageTooltip } from '@/dashboard/UsageChart';
+
+const NOW = Date.now();
+
+/** The tooltip text `el` shows when focused. */
+function tipOf(el: Element): string {
+  fireEvent.focus(el);
+  const text = screen.getByRole('tooltip').textContent ?? '';
+  fireEvent.blur(el);
+  return text;
+}
+
+/** $20 of Opus 5.5 output by default. */
+function rec(ago: number, extra: Partial<UsageRecord> = {}): UsageRecord {
+  const ts = new Date(NOW - ago).toISOString();
+  return { cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, cwd: 'S:\\Dev\\app', input: 0, key: ts + JSON.stringify(extra), model: 'claude-opus-5-5', output: 1_000_000, project: 'p', sessionId: 's1', ts, ...extra };
+}
+
+function summary(records: UsageRecord[]): Summary {
+  const resetsAt = new Date(NOW + 3 * DAY_MS).toISOString();
+  return {
+    ...buildSummary({
+      endpointEnabled: true,
+      now: NOW,
+      planHistory: [],
+      records,
+      snapshots: [{ source: 'endpoint', ts: new Date(NOW - 10 * 60_000).toISOString(), weekly: 42, weeklyResetsAt: resetsAt }],
+      timeZone: 'UTC',
+    }),
+    status: {},
+  };
+}
+
+const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!;
+
+describe('activity tab', () => {
+  afterEach(cleanup);
+
+  it('switches the chart between days and weeks', () => {
+    render(<Activity summary={summary([rec(HOUR_MS)])} />);
+    expect(screen.getByRole('heading', { name: 'Daily usage by model' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Week' }));
+    expect(screen.getByRole('heading', { name: 'Weekly usage by model' })).toBeTruthy();
+  });
+
+  it('names the busiest hour and gives every cell a tooltip', () => {
+    const at = new Date(NOW - DAY_MS);
+    at.setUTCHours(14, 30);
+    render(<Activity summary={summary([rec(NOW - at.getTime()), rec(2 * DAY_MS, { output: 100_000 })])} />, { wrapper: TipProvider });
+    const heatmap = card('When you work');
+    const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][at.getUTCDay()];
+    expect(heatmap.querySelector('.heatmap-busiest')!.textContent).toBe(`Busiest: ${weekday} 14:00–15:00`);
+    const cells = heatmap.querySelectorAll('.heatmap-cells .heat-cell');
+    expect(cells).toHaveLength(7 * 24);
+    expect(tipOf(cells[0]!)).toMatch(/^Mon 00:00 · .+ per day on average$/);
+  });
+});
+
+describe('usage tooltip', () => {
+  afterEach(cleanup);
+
+  const bucket: Bucket = { bucket: '2026-10-01', label: '1 Oct', total: 6, upgrade: '2.1.287', values: { haiku: 1, opus: 3, sonnet: 2 } };
+  const payload = [{ payload: bucket }] as never;
+
+  it('lists families bottom to top, then the total and the upgrade', () => {
+    render(<UsageTooltip active format={formatUsd} payload={payload} />);
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Opus$3.00', 'Sonnet$2.00', 'Haiku$1.00', 'Total$6.00']);
+    expect(screen.getByText('Claude Code 2.1.287')).toBeTruthy();
+  });
+});
+
+describe('activity tab over a range', () => {
+  afterEach(cleanup);
+
+  const input = (records: UsageRecord[]) => ({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots: [], timeZone: 'UTC' });
+  const renderOver = (records: UsageRecord[], choice: Parameters<typeof viewOver>[1]) => {
+    const { summary: data, view } = viewOver(input(records), choice);
+    return render(<TipProvider><Activity summary={data} view={view} /></TipProvider>);
+  };
+
+  it('keeps a bar per day for a short range, and names the range in the card', () => {
+    renderOver([rec(5 * DAY_MS), rec(40 * DAY_MS)], { back: 0, kind: 'preset', preset: '4weeks' });
+    expect(screen.getByRole('heading', { name: 'Daily usage by model' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Day' })).toBeTruthy();
+    expect(card('Daily usage by model').querySelector('.card-subtitle')!.textContent).toMatch(/^\d+ \w+ – \d+ \w+ \d{4}, API-equivalent dollars$/);
+  });
+
+  it('offers only weekly windows beyond 62 days', () => {
+    renderOver([rec(5 * DAY_MS), rec(100 * DAY_MS)], { back: 0, kind: 'preset', preset: '12months' });
+    expect(screen.getByRole('heading', { name: 'Weekly usage by model' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Day' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Week' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('says so for a range without usage', () => {
+    renderOver([rec(5 * DAY_MS)], { from: '2025-01-01', kind: 'custom', to: '2025-01-31' });
+    expect(within(card('Daily usage by model')).getByText('No usage in this range.')).toBeTruthy();
+    expect(within(card('When you work')).getByText('No usage in this range.')).toBeTruthy();
+  });
+
+  it('shows the 5-hour sessions of the range under the heatmap', () => {
+    renderOver([rec(5 * DAY_MS)], { back: 0, kind: 'preset', preset: '4weeks' });
+    expect(screen.getByRole('heading', { name: /^5-hour sessions/ })).toBeTruthy();
+  });
+});

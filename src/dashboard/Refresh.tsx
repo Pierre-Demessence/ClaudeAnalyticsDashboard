@@ -1,0 +1,38 @@
+import { RefreshCw } from 'lucide-react';
+
+import type { Summary } from '@/dashboard/api';
+
+import { formatDateTime, formatRelative } from '@/dashboard/format';
+import { useNow } from '@/dashboard/useNow';
+import { useTip } from '@/dashboard/useTip';
+
+/** When the last plan-limit reading was taken. */
+export function LastReading({ summary }: { summary: Summary }) {
+  const now = useNow();
+  const tip = useTip();
+  const readAt = summary.current?.readAt;
+  return (
+    <span className="last-reading" {...tip(readAt ? `Last plan-limit reading: ${formatDateTime(readAt)}` : 'No plan-limit reading for the current week yet.')}>
+      {readAt ? `Last reading ${formatRelative(readAt, now)}` : 'No reading yet'}
+    </span>
+  );
+}
+
+/** Imports the transcripts now; disabled and spinning while a request runs. */
+export function RefreshButton({ busy, endpointEnabled, onRefresh }: { busy: boolean; endpointEnabled: boolean; onRefresh: () => void }) {
+  const tip = useTip();
+  return (
+    <button
+      aria-busy={busy}
+      disabled={busy}
+      onClick={onRefresh}
+      {...tip(endpointEnabled
+        ? 'Imports transcripts and calls the usage endpoint now. The endpoint is rate-limited, so avoid repeated clicks.'
+        : 'Imports transcripts now.')}
+      type="button"
+    >
+      <RefreshCw aria-hidden="true" className={busy ? 'spin' : undefined} size={14} />
+      Refresh
+    </button>
+  );
+}

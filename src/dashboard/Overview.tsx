@@ -18,11 +18,8 @@ import { PacingChart } from '@/dashboard/PacingChart';
 import { InfoTip } from '@/dashboard/Tip';
 import { useNow } from '@/dashboard/useNow';
 import { useTip } from '@/dashboard/useTip';
-import { limitVerdict } from '@/dashboard/verdict';
+import { limitVerdict, STALE_WARNING_MS } from '@/dashboard/verdict';
 import { VerdictBox } from '@/dashboard/VerdictBox';
-
-/** Readings older than this get a warning icon by the number. */
-const STALE_WARNING_MS = 6 * 3_600_000;
 
 /** Warning icon by an estimated number; its explanation shows on hover, focus or click (touch), and closes on leave, blur or Escape. */
 function EstimateWarning({ children }: { children: ReactNode }) {
@@ -173,7 +170,7 @@ export function Overview({ summary }: { summary: Summary }) {
                     <>
                       {summary.endpointEnabled
                         ? 'The first projection comes after a few readings: the collector takes one every 15 minutes once the hook is installed, or you can add one in'
-                        : 'The first projection comes after a few readings: turn on the usage endpoint, or add readings by hand, in'}
+                        : 'The first projection comes after a few readings: turn on the usage endpoint in Settings, or add readings by hand in'}
                       {' '}
                       {CALIBRATION_LINK}
                       .

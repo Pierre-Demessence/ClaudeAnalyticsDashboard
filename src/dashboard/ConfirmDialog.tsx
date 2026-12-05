@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { useEffect, useId, useRef } from 'react';
+import { AlertDialog } from '@base-ui/react/alert-dialog';
 
 interface Props {
   children: ReactNode;
@@ -12,43 +12,24 @@ interface Props {
   onConfirm: () => void;
 }
 
-/** A modal question on the native `<dialog>`, which traps focus and cancels on Escape. */
+/** A modal question: focus is trapped inside, Escape cancels, and a click outside does not. Open it from inside another dialog to stack on it. */
 export function ConfirmDialog({ children, confirmLabel, icon, onCancel, onConfirm, open, title }: Props) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const bodyId = useId();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog)
-      return;
-    if (open && !dialog.open)
-      dialog.showModal();
-    else if (!open && dialog.open)
-      dialog.close();
-  }, [open]);
-
   return (
-    <dialog
-      aria-describedby={bodyId}
-      aria-labelledby={titleId}
-      className="confirm-dialog"
-      onCancel={(e) => {
-        // React closes it through `open`, so the state and the element never disagree.
-        e.preventDefault();
-        onCancel();
-      }}
-      ref={ref}
-    >
-      <h2 className="confirm-dialog-title" id={titleId}>
-        {icon}
-        {title}
-      </h2>
-      <div className="confirm-dialog-body" id={bodyId}>{children}</div>
-      <div className="confirm-dialog-actions">
-        <button onClick={onCancel} type="button">Cancel</button>
-        <button className="primary" onClick={onConfirm} type="button">{confirmLabel}</button>
-      </div>
-    </dialog>
+    <AlertDialog.Root onOpenChange={next => !next && onCancel()} open={open}>
+      <AlertDialog.Portal>
+        <AlertDialog.Backdrop className="dialog-backdrop" />
+        <AlertDialog.Popup className="dialog-popup confirm-dialog">
+          <AlertDialog.Title className="confirm-dialog-title">
+            {icon}
+            {title}
+          </AlertDialog.Title>
+          <AlertDialog.Description className="confirm-dialog-body" render={<div />}>{children}</AlertDialog.Description>
+          <div className="confirm-dialog-actions">
+            <button onClick={onCancel} type="button">Cancel</button>
+            <button className="primary" onClick={onConfirm} type="button">{confirmLabel}</button>
+          </div>
+        </AlertDialog.Popup>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
   );
 }

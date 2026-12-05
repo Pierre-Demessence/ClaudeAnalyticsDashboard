@@ -91,7 +91,7 @@ describe('overview', () => {
 
   it('points to the endpoint setting when there is no history and the endpoint is off', () => {
     render(<Overview summary={summary(null, { endpointEnabled: false })} />);
-    expect(weeklyCard().textContent).toContain('turn on the usage endpoint');
+    expect(weeklyCard().textContent).toContain('turn on the usage endpoint in Settings');
     expect(weeklyCard().textContent).not.toContain('every 15 minutes');
   });
 
