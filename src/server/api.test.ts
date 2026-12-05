@@ -1,9 +1,10 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import type { CollectResult } from '../collector/collect.ts';
 import type { Settings } from '../core/types.ts';
 
-import { parseManualReading, parseSettingsUpdate } from './api.ts';
+import { parseManualReading, parseSettingsUpdate, scheduleFullScans } from './api.ts';
 
 const SETTINGS: Settings = { endpointEnabled: true, limitThreshold: 95, planHistory: [], throttleMinutes: 15, weekLimitThreshold: 98 };
 const NOW = Date.parse('2026-10-02T10:00:00Z');
@@ -79,5 +80,44 @@ describe('parseManualReading', () => {
     expect(() => parseManualReading({ fiveHour: -1, weekly: 10, weeklyResetsAt: '2026-10-07T20:00:00Z' }, NOW)).toThrow();
     expect(() => parseManualReading(null, NOW)).toThrow();
     expect(() => parseManualReading({ weekly: 10, weeklyResetsAt: '2026-10-20T20:00:00Z' }, NOW)).toThrow();
+  });
+});
+
+describe('scheduleFullScans', () => {
+  const HOUR = 3_600_000;
+  const done: CollectResult = { status: {} };
+
+  function scheduled(result: CollectResult = done) {
+    const run = vi.fn(async (_options: { dataDir: string; fullScan?: boolean }) => result);
+    return { collect: scheduleFullScans(run as never), run };
+  }
+  const fullScans = (run: { mock: { calls: { fullScan?: boolean }[][] } }) => run.mock.calls.map(([options]) => options.fullScan);
+
+  it('scans in full the first time, then only recent transcripts until an hour has passed', async () => {
+    const { collect, run } = scheduled();
+    for (const at of [0, 60_000, HOUR - 1, HOUR, HOUR + 60_000, 2 * HOUR])
+      await collect({ claudeDir: 'c', dataDir: 'd', now: at });
+    expect(fullScans(run)).toEqual([true, false, false, true, false, true]);
+  });
+
+  it('does not count a run skipped by the lock, or one that failed', async () => {
+    const skipped = scheduled({ skipped: 'locked' });
+    await skipped.collect({ claudeDir: 'c', dataDir: 'd', now: 0 });
+    await skipped.collect({ claudeDir: 'c', dataDir: 'd', now: 1000 });
+    expect(fullScans(skipped.run)).toEqual([true, true]);
+
+    const failing = scheduled();
+    failing.run.mockRejectedValueOnce(new Error('disk full'));
+    await expect(failing.collect({ claudeDir: 'c', dataDir: 'd', now: 0 })).rejects.toThrow('disk full');
+    await failing.collect({ claudeDir: 'c', dataDir: 'd', now: 1000 });
+    expect(fullScans(failing.run)).toEqual([true, true]);
+  });
+
+  it('keeps a schedule per data dir', async () => {
+    const { collect, run } = scheduled();
+    await collect({ claudeDir: 'c', dataDir: 'a', now: 0 });
+    await collect({ claudeDir: 'c', dataDir: 'b', now: 1000 });
+    await collect({ claudeDir: 'c', dataDir: 'a', now: 2000 });
+    expect(fullScans(run)).toEqual([true, true, false]);
   });
 });

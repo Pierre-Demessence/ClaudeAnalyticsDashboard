@@ -15,6 +15,7 @@ Noteworthy changes for users. The format follows
 
 - The taskbar widget no longer turns to offline while the Docker dashboard is running.
 - Refresh is about twice as fast with the Docker dashboard.
+- Refresh is faster with many conversations. A conversation picked up again after more than 3 days shows its new messages within the hour.
 - The dashboard loads about five times faster, and a long history slows it far less.
 
 ## [0.5.2]

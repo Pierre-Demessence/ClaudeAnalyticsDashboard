@@ -15,6 +15,11 @@ export interface CollectOptions {
   claudeDir: string;
   dataDir: string;
   fetchImpl?: typeof fetch;
+  /**
+   * Look at every transcript (default). Otherwise only the recently changed ones
+   * (see `RECENT_MS`); a format re-read looks at all of them anyway.
+   */
+  fullScan?: boolean;
   /** Call the endpoint even if the throttle has not elapsed. */
   force?: boolean;
   now?: number;
@@ -53,7 +58,7 @@ export async function collect(options: CollectOptions): Promise<CollectResult> {
       await store.backupRecords(`backup-format-${scanState.format}`);
       scanState.files = {};
     }
-    const scan = await scanTranscripts(options.claudeDir, records, scanState.files, sessions, events);
+    const scan = await scanTranscripts(options.claudeDir, records, scanState.files, sessions, events, { full: reread || (options.fullScan ?? true), now });
     if (scan.filesRead > 0 || reread) {
       await store.saveRecords(records, scan.changedMonths);
       if (scan.sessionsChanged)

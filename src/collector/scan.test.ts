@@ -1,13 +1,29 @@
 // @vitest-environment node
-import { appendFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { join, relative } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ApiEvent, SessionInfo, UsageRecord } from '../core/types.ts';
 import type { ScanState } from './store.ts';
 
 import { listTranscripts, malformedLineCount, scanTranscripts } from './scan.ts';
+
+const gone = vi.hoisted(() => ({ path: undefined as string | undefined }));
+
+// Passes through, but counts the reads and can make one file vanish between its listing and its stat.
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return {
+    ...actual,
+    readdir: vi.fn(actual.readdir),
+    stat: vi.fn(async (path: string) => {
+      if (path === gone.path)
+        throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
+      return actual.stat(path);
+    }),
+  };
+});
 
 function line(id: string, output = 10) {
   return `${JSON.stringify({
@@ -322,5 +338,130 @@ describe('scanTranscripts session titles', () => {
 
     // The same entry read again changes nothing.
     expect((await scanTranscripts(claudeDir, new Map(), {}, {}, events)).eventsChanged).toBe(false);
+  });
+});
+
+describe('scanTranscripts between full scans', () => {
+  const DAY = 86_400_000;
+  let claudeDir: string;
+  let projects: string;
+  let records: Map<string, UsageRecord>;
+  let state: ScanState;
+  let sessions: Record<string, SessionInfo>;
+  let events: Map<string, ApiEvent>;
+
+  const path = (...parts: string[]) => join(projects, ...parts);
+  async function write(file: string, content: string, ageMs = 0) {
+    await mkdir(join(file, '..'), { recursive: true });
+    await writeFile(file, content);
+    const when = new Date(Date.now() - ageMs);
+    await utimes(file, when, when);
+  }
+
+  beforeEach(async () => {
+    claudeDir = await mkdtemp(join(tmpdir(), 'cca-partial-'));
+    projects = join(claudeDir, 'projects');
+    records = new Map();
+    state = {};
+    sessions = {};
+    events = new Map();
+    gone.path = undefined;
+    vi.mocked(readdir).mockClear();
+    vi.mocked(stat).mockClear();
+  });
+  afterEach(async () => {
+    await rm(claudeDir, { force: true, recursive: true });
+  });
+
+  async function seedOldAndNew() {
+    await write(path('proj', 'old.jsonl'), line('old'), 10 * DAY);
+    await write(path('proj', 'old', 'subagents', 'agent.jsonl'), line('old-agent'), 10 * DAY);
+    await write(path('proj', 'new.jsonl'), line('new'));
+    await write(path('proj', 'new', 'subagents', 'agent.jsonl'), line('new-agent'));
+    await scanTranscripts(claudeDir, records, state, sessions, events);
+  }
+
+  it('lists the folders and stats the files of recent transcripts only', async () => {
+    await seedOldAndNew();
+    vi.mocked(readdir).mockClear();
+    vi.mocked(stat).mockClear();
+
+    const result = await scanTranscripts(claudeDir, records, state, sessions, events, { full: false });
+    expect(result.filesRead).toBe(0);
+    expect(vi.mocked(readdir).mock.calls.map(([dir]) => relative(projects, String(dir))).sort()).toEqual([
+      '',
+      'proj',
+      join('proj', 'new'),
+      join('proj', 'new', 'subagents'),
+    ]);
+    expect(vi.mocked(stat).mock.calls.map(([file]) => relative(projects, String(file))).sort()).toEqual([
+      join('proj', 'new.jsonl'),
+      join('proj', 'new', 'subagents', 'agent.jsonl'),
+    ]);
+  });
+
+  it('lists the session folder of a main transcript with no state entry, and still leaves its old files alone', async () => {
+    await seedOldAndNew();
+    delete state[join('proj', 'old.jsonl')];
+    vi.mocked(readdir).mockClear();
+    vi.mocked(stat).mockClear();
+
+    const result = await scanTranscripts(claudeDir, records, state, sessions, events, { full: false });
+    expect(result.filesRead).toBe(1);
+    expect(vi.mocked(readdir).mock.calls.some(([dir]) => String(dir) === path('proj', 'old', 'subagents'))).toBe(true);
+    expect(vi.mocked(stat).mock.calls.some(([file]) => String(file) === path('proj', 'old', 'subagents', 'agent.jsonl'))).toBe(false);
+  });
+
+  it('imports the same as a full scan when everything that changed is recent', async () => {
+    await seedOldAndNew();
+    await appendFile(path('proj', 'new.jsonl'), line('grown'));
+    // The same message copied in two files, one of them in a new session folder with a subagent.
+    await write(path('proj', 'fresh.jsonl'), line('copy') + line('fresh'));
+    await write(path('proj', 'fresh', 'subagents', 'agent.jsonl'), line('copy') + line('fresh-agent'));
+    await write(path('proj2', 'other.jsonl'), line('other'));
+
+    const clone = () => ({ events: structuredClone(events), records: structuredClone(records), sessions: structuredClone(sessions), state: structuredClone(state) });
+    const full = clone();
+    const partial = clone();
+    const now = Date.now();
+    const fullResult = await scanTranscripts(claudeDir, full.records, full.state, full.sessions, full.events, { full: true, now });
+    const partialResult = await scanTranscripts(claudeDir, partial.records, partial.state, partial.sessions, partial.events, { full: false, now });
+
+    expect(partial.records).toEqual(full.records);
+    expect([...partial.records.keys()]).toEqual([...full.records.keys()]);
+    expect(partial.state).toEqual(full.state);
+    expect(partial.sessions).toEqual(full.sessions);
+    expect(partial.events).toEqual(full.events);
+    expect(partialResult).toEqual(fullResult);
+    expect(partialResult.filesRead).toBe(4);
+  });
+
+  it('imports a transcript that is not recent at the next full scan', async () => {
+    await seedOldAndNew();
+    await appendFile(path('proj', 'old.jsonl'), line('woken'));
+
+    const partial = await scanTranscripts(claudeDir, records, state, sessions, events, { full: false });
+    expect(partial.filesRead).toBe(0);
+    expect(records.has('woken|req_woken')).toBe(false);
+
+    const full = await scanTranscripts(claudeDir, records, state, sessions, events, { full: true });
+    expect(full.filesRead).toBe(1);
+    expect(records.has('woken|req_woken')).toBe(true);
+  });
+
+  it('skips a transcript gone from the disk without failing', async () => {
+    await seedOldAndNew();
+    // A state entry whose file is gone: nothing lists it, so the run never meets it.
+    state[join('proj', 'deleted.jsonl')] = { malformed: 0, mtimeMs: Date.now(), offset: 10 };
+    await appendFile(path('proj', 'new.jsonl'), line('grown'));
+    await write(path('proj', 'vanishing.jsonl'), line('vanishing'));
+    gone.path = path('proj', 'vanishing.jsonl');
+
+    for (const full of [false, true]) {
+      const result = await scanTranscripts(claudeDir, records, state, sessions, events, { full });
+      expect(result.filesRead).toBe(full ? 0 : 1);
+    }
+    expect(records.has('grown|req_grown')).toBe(true);
+    expect(records.has('vanishing|req_vanishing')).toBe(false);
   });
 });

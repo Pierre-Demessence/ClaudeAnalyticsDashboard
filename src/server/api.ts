@@ -26,6 +26,30 @@ const MAX_THROTTLE_MINUTES = 1440;
 /** As often as the taskbar widget polls; the endpoint keeps its own throttle. */
 const COLLECT_EVERY_MS = 60_000;
 
+/**
+ * Between full scans the collector looks only at recently changed transcripts, which a
+ * Docker bind mount lists in under a second instead of five. The hourly full scan catches
+ * a conversation picked up again after a long pause.
+ */
+const FULL_SCAN_EVERY_MS = 3_600_000;
+
+/** Wraps `run` so that it scans in full when this process has not for an hour (or ever), per data dir. */
+export function scheduleFullScans(run: typeof collect = collect): typeof collect {
+  const lastFullScan = new Map<string, number>();
+  return async (options) => {
+    const now = options.now ?? Date.now();
+    const last = lastFullScan.get(options.dataDir);
+    const fullScan = last === undefined || now - last >= FULL_SCAN_EVERY_MS;
+    const result = await run({ ...options, fullScan, now });
+    // A run skipped by the lock, or one that failed, scanned nothing.
+    if (fullScan && !result.skipped)
+      lastFullScan.set(options.dataDir, now);
+    return result;
+  };
+}
+
+const collectOnSchedule = scheduleFullScans();
+
 export class HttpError extends Error {
   readonly status: number;
 
@@ -229,7 +253,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, lockWaitMs: num
     // `collect=0` answers from the stored data at once: the dashboard's first paint.
     const collected = url.searchParams.get('collect') !== '0';
     if (collected)
-      await collect({ claudeDir: claudeDir(), dataDir: store.dir }).catch(() => {});
+      await collectOnSchedule({ claudeDir: claudeDir(), dataDir: store.dir }).catch(() => {});
     return send(res, 200, await summary(store, timeZone, collected));
   }
   if (req.method === 'GET' && url.pathname === '/range') {
@@ -245,14 +269,14 @@ async function handle(req: IncomingMessage, res: ServerResponse, lockWaitMs: num
     // The Claude Code hook: a throttled run, so the host never runs the working copy's collector.
     // A failed run is recorded in the status; the hook has nothing to show it in.
     await readBody(req);
-    await collect({ claudeDir: claudeDir(), dataDir: store.dir }).catch(() => {});
+    await collectOnSchedule({ claudeDir: claudeDir(), dataDir: store.dir }).catch(() => {});
     res.statusCode = 204;
     res.end();
     return;
   }
   if (req.method === 'POST' && url.pathname === '/collect') {
     await readBody(req);
-    const result = await collect({ claudeDir: claudeDir(), dataDir: store.dir, force: true });
+    const result = await collectOnSchedule({ claudeDir: claudeDir(), dataDir: store.dir, force: true });
     if (result.skipped)
       throw new HttpError(409, 'A collector run is already in progress');
     return send(res, 200, await summary(store, timeZone, true));
@@ -307,7 +331,7 @@ export function onError(res: ServerResponse, error: unknown) {
 export function collectWhileOpen(httpServer: Server | null) {
   if (!httpServer)
     return;
-  const timer = setInterval(() => void collect({ claudeDir: claudeDir(), dataDir: dataDir() }).catch(() => {}), COLLECT_EVERY_MS);
+  const timer = setInterval(() => void collectOnSchedule({ claudeDir: claudeDir(), dataDir: dataDir() }).catch(() => {}), COLLECT_EVERY_MS);
   timer.unref();
   httpServer.once('close', () => clearInterval(timer));
 }

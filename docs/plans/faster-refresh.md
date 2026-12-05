@@ -1,5 +1,7 @@
 # B54 Faster Refresh in Docker
 
+Status: B54.1 done and committed (a run adds about 1.2 s in the container, from 4.7 s). Next: B54.2.
+
 ## Goal
 
 A collector run inside the dashboard server (Refresh, the hook, the one-minute timer,
@@ -77,11 +79,11 @@ every conversation of the week.
 
 ### B54.1 Scan only recent transcripts between full scans
 
-- [ ] Partial listing, `scanTranscripts` options and the schedule as designed, with tests
+- [x] Partial listing, `scanTranscripts` options and the schedule as designed, with tests
   for AC1–AC5; existing scan and collect tests pass unchanged (they run full scans).
-- [ ] `npm run docker:up` after the review, then AC7's timing; numbers in the commit
+- [x] `npm run docker:up` after the review, then AC7's timing; numbers in the commit
   message. `CHANGELOG.md` Unreleased: Refresh is faster with many conversations.
-- [ ] `docs/decisions.md`: why recent-only scans with an hourly full scan (directory
+- [x] `docs/decisions.md`: why recent-only scans with an hourly full scan (directory
   modification times do not change when a file grows; a larger thread pool only halves
   the time; the hook's payload would need every user to reinstall the hook).
 

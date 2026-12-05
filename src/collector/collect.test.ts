@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -233,6 +233,44 @@ describe('collect', () => {
     await mkdir(dataDir, { recursive: true });
     await writeFile(join(dataDir, 'scan-state.json'), JSON.stringify({ files, format: 2, [join('proj-a', 's2.jsonl')]: { mtimeMs: 0, offset: 9 } }));
     expect(await new Store(dataDir).loadScanState()).toEqual({ files, format: 2 });
+  });
+
+  describe('between full scans', () => {
+    const s1 = () => join(claudeDir, 'projects', 'proj-a', 's1.jsonl');
+
+    /** `s1.jsonl` is marked as last scanned long ago, then grows by a message. */
+    async function growAnOldTranscript() {
+      await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
+      const store = new Store(dataDir);
+      const scanState = await store.loadScanState();
+      scanState.files[join('proj-a', 's1.jsonl')]!.mtimeMs = 0;
+      await store.saveScanState(scanState);
+      await appendFile(s1(), `${assistantLine('m3', 5)}
+`);
+      return store;
+    }
+
+    it('leaves a transcript that was not recent for the next full scan', async () => {
+      const store = await growAnOldTranscript();
+      await collect({ claudeDir, dataDir, fetchImpl, fullScan: false, now: NOW + 60_000 });
+      expect((await store.loadRecords()).has('m3|req_m3')).toBe(false);
+      await collect({ claudeDir, dataDir, fetchImpl, now: NOW + 120_000 });
+      expect((await store.loadRecords()).has('m3|req_m3')).toBe(true);
+    });
+
+    it('imports a new transcript at once', async () => {
+      await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
+      await writeFile(join(claudeDir, 'projects', 'proj-a', 's3.jsonl'), assistantLine('m4', 7));
+      await collect({ claudeDir, dataDir, fetchImpl, fullScan: false, now: NOW + 60_000 });
+      expect((await new Store(dataDir).loadRecords()).has('m4|req_m4')).toBe(true);
+    });
+
+    it('reads every transcript after a scan format bump, whatever the schedule says', async () => {
+      const store = await growAnOldTranscript();
+      await store.saveScanState({ ...await store.loadScanState(), format: SCAN_FORMAT - 1 });
+      await collect({ claudeDir, dataDir, fetchImpl, fullScan: false, now: NOW + 60_000 });
+      expect((await store.loadRecords()).has('m3|req_m3')).toBe(true);
+    });
   });
 
   describe('after a scan format bump', () => {

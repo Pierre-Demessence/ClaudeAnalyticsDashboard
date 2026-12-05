@@ -679,3 +679,16 @@ month. Rejected: caching the built summary (the widget, the history ranges and e
 ask for different views, and a new message every minute invalidates it), a database or binary
 format (a stored-format change and a new dependency for a saving the cache gives already),
 and reading per request as before.
+
+## The server's collector scans recent transcripts, and every transcript once an hour
+
+In the Docker container, listing and stating all 6,527 transcripts took about 4 s of a 4.7 s
+run: each call is a round trip over the bind mount. Between full scans the server's collector
+lists and stats only the transcripts last scanned within 3 days (or never scanned), and looks
+inside a session folder only when its main transcript is one of them. A transcript idle for
+longer and picked up again is imported at the next full scan, within the hour (the first run
+of the server process is a full one). Rejected: skipping by directory modification time (it
+does not change when a file inside grows), a larger thread pool (`UV_THREADPOOL_SIZE` up to 128
+only halves the time: the mount serializes the calls), and the hook's payload naming the
+changed transcript (every user would have to reinstall the hook). `npm run collect` always
+scans in full.

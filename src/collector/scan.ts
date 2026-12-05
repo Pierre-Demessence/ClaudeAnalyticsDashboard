@@ -27,8 +27,13 @@ export interface ScanResult {
  * file's copy of a message `mergeRecord` meets first. Subfolders are read in
  * parallel: the `recursive` option reads them one after another, which takes
  * seconds on a Docker bind mount, where each read is a round trip to the host.
+ * `include` refuses a subfolder (its path relative to `dir`) before it is read.
  */
-export async function listTranscripts(dir: string): Promise<string[]> {
+export async function listTranscripts(dir: string, include?: (folder: string) => boolean): Promise<string[]> {
+  return listFolder(dir, '', include);
+}
+
+async function listFolder(dir: string, folder: string, include?: (folder: string) => boolean): Promise<string[]> {
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -37,7 +42,10 @@ export async function listTranscripts(dir: string): Promise<string[]> {
     return [];
   }
   const files = entries.filter(e => e.isFile() && e.name.endsWith('.jsonl')).map(e => join(dir, e.name));
-  const nested = await Promise.all(entries.filter(e => e.isDirectory()).map(e => listTranscripts(join(dir, e.name))));
+  const nested = await Promise.all(entries.filter(e => e.isDirectory()).map((e) => {
+    const sub = join(folder, e.name);
+    return include && !include(sub) ? [] : listFolder(join(dir, e.name), sub, include);
+  }));
   return [files, ...nested.reverse()].flat();
 }
 
@@ -90,6 +98,30 @@ async function subagentType(file: string): Promise<string | undefined> {
 const MAX_OPEN_CALLS = 500;
 const VERSION_PATTERN = /"version":"(\d+(?:\.\d+)*)"/;
 const NEWLINE = 0x0A;
+/**
+ * A partial scan leaves alone a transcript whose modification time, as recorded when it
+ * was last read, is older than this.
+ * Three days covers a weekend away; each more day adds the cost of the week's conversations.
+ */
+export const RECENT_MS = 3 * 86_400_000;
+
+export interface ScanOptions {
+  /** Look at every transcript (default). Otherwise only the recent ones: see `RECENT_MS`. */
+  full?: boolean;
+  now?: number;
+}
+
+/** Undefined for a file deleted since it was listed. */
+async function statIfPresent(file: string) {
+  try {
+    return await stat(file);
+  }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      return undefined;
+    throw error;
+  }
+}
 
 /**
  * Imports usage from every changed transcript under `<claudeDir>/projects`
@@ -100,8 +132,12 @@ const NEWLINE = 0x0A;
  * Transcripts are append-only, so only the bytes after the last scanned
  * offset are read. A trailing line without a newline that is not valid JSON
  * is still being written; it is left for the next run.
+ *
+ * A scan that is not `full` skips the transcripts recorded as modified over `RECENT_MS`
+ * ago, and the session folders of such a transcript: it lists and stats far less,
+ * which is what takes seconds on a Docker bind mount.
  */
-export async function scanTranscripts(claudeDir: string, records: Map<string, UsageRecord>, state: ScanState, sessions: Record<string, SessionInfo> = {}, events: Map<string, ApiEvent> = new Map()): Promise<ScanResult> {
+export async function scanTranscripts(claudeDir: string, records: Map<string, UsageRecord>, state: ScanState, sessions: Record<string, SessionInfo> = {}, events: Map<string, ApiEvent> = new Map(), { full = true, now = Date.now() }: ScanOptions = {}): Promise<ScanResult> {
   const projectsDir = join(claudeDir, 'projects');
   const result: ScanResult = { changedMonths: new Set(), eventsChanged: false, filesRead: 0, sessionsChanged: false };
   // Messages met in this scan: `mergeRecord` adds up their tool calls only among these.
@@ -109,11 +145,21 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
 
   // Each stat costs milliseconds on a Docker bind mount: run them together,
   // then process the files in listing order.
-  const files = await listTranscripts(projectsDir);
-  const infos = await Promise.all(files.map(file => stat(file)));
+  // A file with no state entry is new. A session folder gains files only while its main transcript is written.
+  const recent = (id: string) => !state[id] || now - state[id].mtimeMs <= RECENT_MS;
+  const listed = full
+    ? await listTranscripts(projectsDir)
+    : await listTranscripts(projectsDir, (folder) => {
+        const [project, session] = folder.split(sep) as [string, string | undefined];
+        return session === undefined || recent(join(project, `${session}.jsonl`));
+      });
+  const files = full ? listed : listed.filter(file => recent(relative(projectsDir, file)));
+  const infos = await Promise.all(files.map(statIfPresent));
 
   for (const [index, file] of files.entries()) {
-    const info = infos[index]!;
+    const info = infos[index];
+    if (!info)
+      continue;
     const id = relative(projectsDir, file);
     const previous = state[id];
     if (previous && previous.offset === info.size && previous.mtimeMs === info.mtimeMs)
