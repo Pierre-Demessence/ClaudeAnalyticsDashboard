@@ -1,10 +1,15 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CollectResult } from '../collector/collect.ts';
 import type { Settings } from '../core/types.ts';
 
-import { parseManualReading, parseSettingsUpdate, scheduleFullScans } from './api.ts';
+import { recordCacheOf } from '../collector/recordCache.ts';
+import { Store } from '../collector/store.ts';
+import { collectFromCache, parseManualReading, parseSettingsUpdate, scheduleFullScans } from './api.ts';
 
 const SETTINGS: Settings = { endpointEnabled: true, limitThreshold: 95, planHistory: [], throttleMinutes: 15, weekLimitThreshold: 98 };
 const NOW = Date.parse('2026-10-02T10:00:00Z');
@@ -119,5 +124,47 @@ describe('scheduleFullScans', () => {
     await collect({ claudeDir: 'c', dataDir: 'b', now: 1000 });
     await collect({ claudeDir: 'c', dataDir: 'a', now: 2000 });
     expect(fullScans(run)).toEqual([true, true, false]);
+  });
+});
+
+describe('collectFromCache', () => {
+  let root: string;
+  let transcript: string;
+  const assistant = (content: unknown[]) => JSON.stringify({
+    message: { id: 'm1', content, model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 4 } },
+    requestId: 'req_m1',
+    sessionId: 's1',
+    timestamp: '2026-10-02T08:00:00Z',
+    type: 'assistant',
+  });
+  const call = assistant([{ id: 'toolu_1', name: 'Read', input: {}, type: 'tool_use' }]);
+  const result = JSON.stringify({ message: { content: [{ content: 'abc', tool_use_id: 'toolu_1', type: 'tool_result' }], role: 'user' }, type: 'user' });
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'cca-cache-'));
+    await mkdir(join(root, 'claude', 'projects', 'proj'), { recursive: true });
+    transcript = join(root, 'claude', 'projects', 'proj', 's1.jsonl');
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await rm(root, { force: true, recursive: true });
+  });
+
+  it('starts from the cache the server serves from, and leaves the records it holds as they were', async () => {
+    const dataDir = join(root, 'data');
+    const options = { claudeDir: join(root, 'claude'), dataDir };
+    await writeFile(transcript, `${call}\n`);
+    await collectFromCache(options);
+
+    const held = (await recordCacheOf(new Store(dataDir)).load(true)).find(r => r.key === 'm1|req_m1')!;
+    const before = structuredClone(held);
+    Object.freeze(held);
+    const fromFiles = vi.spyOn(Store.prototype, 'loadRecords');
+    await appendFile(transcript, `${result}\n`);
+    await collectFromCache(options);
+
+    expect(fromFiles).not.toHaveBeenCalled();
+    expect({ ...held }).toEqual(before);
+    expect((await recordCacheOf(new Store(dataDir)).load(true)).find(r => r.key === 'm1|req_m1')?.context).toEqual({ Read: { chars: 3, images: 0, results: 1 } });
   });
 });

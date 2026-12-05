@@ -6,7 +6,6 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-- **B54**: faster Refresh in Docker (`docs/plans/faster-refresh.md`).
 - **B52**: unused value per week on the Weeks tab (`docs/plans/unused-value.md`).
 
 ## Waiting for data

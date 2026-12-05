@@ -1,4 +1,4 @@
-import type { Status } from '../core/types.ts';
+import type { Status, UsageRecord } from '../core/types.ts';
 
 import { planFromSubscription, withDetectedPlan } from '../core/plans.ts';
 import { compareVersions } from '../core/versions.ts';
@@ -23,6 +23,11 @@ export interface CollectOptions {
   /** Call the endpoint even if the throttle has not elapsed. */
   force?: boolean;
   now?: number;
+  /**
+   * The stored records, read after the lock is taken (default: the month files).
+   * The run changes the map but never a record in it, so a cache may hold them.
+   */
+  loadRecords?: () => Promise<Map<string, UsageRecord>>;
 }
 
 export type CollectResult = { skipped: 'locked' } | { skipped?: undefined; status: Status };
@@ -43,7 +48,7 @@ export async function collect(options: CollectOptions): Promise<CollectResult> {
   try {
     status = await store.loadStatus();
     const [records, events, scanState, sessions, settings] = await Promise.all([
-      store.loadRecords(),
+      options.loadRecords ? options.loadRecords() : store.loadRecords(),
       store.loadEvents(),
       store.loadScanState(),
       store.loadSessions(),

@@ -6,9 +6,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { collect } from './collect.ts';
 import { acquireLock } from './lock.ts';
+import { recordCacheOf } from './recordCache.ts';
 import { SCAN_FORMAT, Store } from './store.ts';
 
 const NOW = Date.parse('2026-10-02T09:00:00Z');
+
+/** Freezes a record and everything nested in it: a write to it then throws. */
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(deepFreeze);
+  }
+  return value;
+}
 
 function assistantLine(id: string, output: number, version = '2.1.287') {
   return JSON.stringify({
@@ -245,8 +255,7 @@ describe('collect', () => {
       const scanState = await store.loadScanState();
       scanState.files[join('proj-a', 's1.jsonl')]!.mtimeMs = 0;
       await store.saveScanState(scanState);
-      await appendFile(s1(), `${assistantLine('m3', 5)}
-`);
+      await appendFile(s1(), `${assistantLine('m3', 5)}\n`);
       return store;
     }
 
@@ -270,6 +279,62 @@ describe('collect', () => {
       await store.saveScanState({ ...await store.loadScanState(), format: SCAN_FORMAT - 1 });
       await collect({ claudeDir, dataDir, fetchImpl, fullScan: false, now: NOW + 60_000 });
       expect((await store.loadRecords()).has('m3|req_m3')).toBe(true);
+    });
+  });
+
+  describe('starting from a record cache', () => {
+    const s1 = () => join(claudeDir, 'projects', 'proj-a', 's1.jsonl');
+    const answered = (id: string) => JSON.stringify({ message: { content: [{ content: 'x'.repeat(30), tool_use_id: `toolu_${id}`, type: 'tool_result' }], role: 'user' }, type: 'user' });
+    const calling = (id: string) => JSON.stringify({
+      message: { id, content: [{ id: `toolu_${id}`, name: 'Read', input: {}, type: 'tool_use' }], model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 4 } },
+      requestId: `req_${id}`,
+      sessionId: 's1',
+      timestamp: '2026-10-02T08:00:00Z',
+      type: 'assistant',
+    });
+
+    /** The cache's records are frozen: a run that changed one in place would throw. */
+    function cachedRecords(store: Store) {
+      return async () => {
+        const list = await recordCacheOf(store).load(true);
+        for (const record of list)
+          deepFreeze(record);
+        return new Map(list.map(record => [record.key, record]));
+      };
+    }
+
+    it('adds the result sizes of a message the cache holds, without touching the cached record', async () => {
+      const store = new Store(dataDir);
+      await appendFile(s1(), `${calling('m5')}\n`);
+      await collect({ claudeDir, dataDir, fetchImpl, loadRecords: cachedRecords(store), now: NOW });
+      expect((await recordCacheOf(store).load(true)).find(r => r.key === 'm5|req_m5')?.context).toBeUndefined();
+
+      const cached = (await recordCacheOf(store).load(true)).find(r => r.key === 'm5|req_m5')!;
+      const before = structuredClone(cached);
+      await appendFile(s1(), `${answered('m5')}\n`);
+      await collect({ claudeDir, dataDir, fetchImpl, loadRecords: cachedRecords(store), now: NOW + 60_000 });
+
+      expect(cached).toEqual(before);
+      expect((await recordCacheOf(store).load(true)).find(r => r.key === 'm5|req_m5')?.context).toEqual({ Read: { chars: 30, images: 0, results: 1 } });
+      expect((await store.loadRecords()).get('m5|req_m5')?.context).toEqual({ Read: { chars: 30, images: 0, results: 1 } });
+    });
+
+    it('leaves the cache equal to the files when the save fails, even after changing a message it holds', async () => {
+      const store = new Store(dataDir);
+      await appendFile(s1(), `${calling('m6')}\n`);
+      await collect({ claudeDir, dataDir, fetchImpl, loadRecords: cachedRecords(store), now: NOW });
+      const held = (await recordCacheOf(store).load(true)).find(r => r.key === 'm6|req_m6')!;
+      const before = structuredClone(held);
+
+      await appendFile(s1(), `${answered('m6')}\n`);
+      const save = vi.spyOn(Store.prototype, 'saveRecords').mockRejectedValueOnce(new Error('disk full'));
+      await expect(collect({ claudeDir, dataDir, fetchImpl, loadRecords: cachedRecords(store), now: NOW + 60_000 })).rejects.toThrow('disk full');
+      save.mockRestore();
+
+      expect(held).toEqual(before);
+      const cached = await recordCacheOf(store).load(true);
+      expect(new Map(cached.map(r => [r.key, r]))).toEqual(await store.loadRecords());
+      expect(cached.find(r => r.key === 'm6|req_m6')?.context).toBeUndefined();
     });
   });
 

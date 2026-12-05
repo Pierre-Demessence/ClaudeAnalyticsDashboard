@@ -238,6 +238,8 @@ Run lint, test and build before considering work done.
   only `127.0.0.1:4747` → 4173 on the project's own network, with the same Host check
   behind it: never publish on another address, and keep the hardening (`read_only`,
   `cap_drop: ALL`, `no-new-privileges`, `~/.claude` read-only), which `image:check` asserts.
+- `scanTranscripts` never changes a record it is given: it replaces it in the map by a copy
+  (the server's record cache holds those records, and `collect`'s `loadRecords` hands them over).
 - `GET /api/range` reads the stored data only: it never runs the collector or calls the
   endpoint, so any number of tabs can ask for ranges without touching the rate limit.
 - The container runs the same `lib/server/cli.js` as the npm package, from an image that

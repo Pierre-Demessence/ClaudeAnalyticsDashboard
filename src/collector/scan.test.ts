@@ -25,6 +25,15 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   };
 });
 
+/** Freezes a record and everything nested in it: a write to it then throws. */
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(deepFreeze);
+  }
+  return value;
+}
+
 function line(id: string, output = 10) {
   return `${JSON.stringify({
     message: { id, model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: output } },
@@ -224,6 +233,29 @@ describe('scanTranscripts tools and skills', () => {
     expect(records.get('a|req_a')?.context).toEqual({ Bash: { chars: 8, images: 0, results: 1 } });
     expect([...scanned.changedMonths]).toEqual(['2026-10']);
     expect(Object.values(state)[0]!.calls).toBeUndefined();
+  });
+
+  it('never changes a record it was given, whether it resumes a transcript or reads it again', async () => {
+    await writeFile(file, called('a', 'Read') + answered('a', 'x'.repeat(10)) + called('b', 'Bash'));
+    const records = new Map<string, UsageRecord>();
+    const state: ScanState = {};
+    await scanTranscripts(claudeDir, records, state);
+    const given = [...records.values()].map(deepFreeze);
+    const before = structuredClone(given);
+
+    // A result for `b`, and a later block of message `a` with a call of its own.
+    await appendFile(file, answered('b', 'yy') + assistant('a', [tool('Bash')]));
+    await scanTranscripts(claudeDir, records, state);
+    expect(given).toEqual(before);
+    expect(records.get('b|req_b')?.context).toEqual({ Bash: { chars: 2, images: 0, results: 1 } });
+    expect(records.get('a|req_a')?.tools).toEqual({ Bash: 1, Read: 1 });
+
+    const second = [...records.values()].map(deepFreeze);
+    const secondBefore = structuredClone(second);
+    await scanTranscripts(claudeDir, records, {});
+    expect(second).toEqual(secondBefore);
+    expect(records.get('a|req_a')?.context).toEqual({ Read: { chars: 10, images: 0, results: 1 } });
+    expect(records.get('b|req_b')?.context).toEqual({ Bash: { chars: 2, images: 0, results: 1 } });
   });
 
   it('does not count results twice when a transcript is read again', async () => {

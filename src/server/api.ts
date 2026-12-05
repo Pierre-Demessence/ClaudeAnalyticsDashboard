@@ -48,7 +48,13 @@ export function scheduleFullScans(run: typeof collect = collect): typeof collect
   };
 }
 
-const collectOnSchedule = scheduleFullScans();
+/** A collector run that starts from the records the server already holds, not from the month files. */
+export const collectFromCache: typeof collect = options => collect({
+  ...options,
+  loadRecords: async () => new Map((await recordCacheOf(new Store(options.dataDir)).load(true)).map(record => [record.key, record])),
+});
+
+const collectOnSchedule = scheduleFullScans(collectFromCache);
 
 export class HttpError extends Error {
   readonly status: number;

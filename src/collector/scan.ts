@@ -111,6 +111,22 @@ export interface ScanOptions {
   now?: number;
 }
 
+/**
+ * The record under `key`, replaced in `records` by a copy the scan may change, once per scan.
+ * The server's record cache holds the records it hands over, so a scan never changes one in place.
+ */
+function ownRecord(records: Map<string, UsageRecord>, key: string, owned: Set<string>): UsageRecord | undefined {
+  const record = records.get(key);
+  if (!record || owned.has(key))
+    return record;
+  const copy: UsageRecord = { ...record };
+  if (record.context)
+    copy.context = Object.fromEntries(Object.entries(record.context).map(([name, tool]) => [name, { ...tool }]));
+  records.set(key, copy);
+  owned.add(key);
+  return copy;
+}
+
 /** Undefined for a file deleted since it was listed. */
 async function statIfPresent(file: string) {
   try {
@@ -127,7 +143,8 @@ async function statIfPresent(file: string) {
  * Imports usage from every changed transcript under `<claudeDir>/projects`
  * (subagent files included) into `records`, conversation titles into
  * `sessions` and rate-limit hits, overloads and compactions into `events`.
- * Updates `state` in place.
+ * Updates `state` in place. A record it was given is replaced by a changed copy, never
+ * changed itself.
  *
  * Transcripts are append-only, so only the bytes after the last scanned
  * offset are read. A trailing line without a newline that is not valid JSON
@@ -142,6 +159,8 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
   const result: ScanResult = { changedMonths: new Set(), eventsChanged: false, filesRead: 0, sessionsChanged: false };
   // Messages met in this scan: `mergeRecord` adds up their tool calls only among these.
   const seen = new Set<string>();
+  // Records this scan has replaced by its own copy.
+  const owned = new Set<string>();
 
   // Each stat costs milliseconds on a Docker bind mount: run them together,
   // then process the files in listing order.
@@ -196,7 +215,7 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
           if (!call)
             continue;
           delete calls[size.id];
-          const answered = records.get(call.key);
+          const answered = ownRecord(records, call.key, owned);
           if (!answered)
             continue;
           // A transcript read from its start sizes its results again: drop what an earlier read stored.
