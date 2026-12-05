@@ -23,6 +23,8 @@ export function activeHourlyPace(records: readonly UsageRecord[], from: number, 
 
 export interface FamilyActiveLeft {
   family: Family;
+  /** `ms` reached the time to the reset: at this family's pace the limit is not hit before it. */
+  lasts?: true;
   /** From an estimated pace: the family has too little active time of its own. */
   lowConfidence?: true;
   /** Active time (ms) left if only this family is used. */
@@ -33,7 +35,11 @@ export interface FamilyActiveLeft {
 export function activeLeftByFamily({ k, paces, until, used }: { k?: number; paces: readonly FamilyPace[]; until?: number; used: number }): FamilyActiveLeft[] {
   return paces.flatMap(({ family, lowConfidence, pace }) => {
     const ms = activeTimeLeft({ k, pace, until, used });
-    return ms === undefined ? [] : [{ family, ...lowConfidence && { lowConfidence }, ms }];
+    if (ms === undefined)
+      return [];
+    // The time left is cut at the reset, so reaching it means the limit holds that long.
+    const lasts = until !== undefined && until > 0 && ms >= until;
+    return [{ family, ...lasts && { lasts: true as const }, ...lowConfidence && { lowConfidence }, ms }];
   });
 }
 

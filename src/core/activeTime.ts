@@ -63,6 +63,14 @@ export function activeByFamily(records: readonly UsageRecord[], from: number, to
   return byFamily;
 }
 
+/** Active time of all families together, as `activeByFamily` measured it: one timeline, so no gap is counted twice. */
+export function sumActiveMs(byFamily: ReadonlyMap<Family, FamilyActivity>): number {
+  let activeMs = 0;
+  for (const activity of byFamily.values())
+    activeMs += activity.activeMs;
+  return activeMs;
+}
+
 /**
  * $ per active hour of each family present, in a fixed order. A family with at
  * least `MIN_FAMILY_ACTIVE_MS` is measured. A thinner one is estimated: the

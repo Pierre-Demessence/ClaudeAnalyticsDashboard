@@ -186,15 +186,17 @@ describe('api routes', () => {
       const now = Date.now();
       const response = await range(now - day, now + day, '&tz=Europe/Paris');
       expect(response.status).toBe(200);
-      const view = await response.json() as { breakdown: { total: { messages: number } }; range: unknown; usage: { week: unknown[] } };
+      const view = await response.json() as { breakdown: { total: { messages: number } }; planCost: { days: number }; planFit: { weeks: unknown[] }; range: unknown; usage: { week: unknown[] } };
       expect(view.range).toEqual({ from: now - day, to: now + day });
       expect(view.breakdown.total.messages).toBe(1);
       expect(view.usage.week).toHaveLength(1);
+      expect(view.planCost.days).toBeGreaterThan(0);
+      expect(view.planFit.weeks).toBeInstanceOf(Array);
     });
 
     it('answers an empty range with empty views', async () => {
       const view = await (await range(0, day)).json() as { breakdown: { total: unknown }; sessions: { windows: unknown[] } };
-      expect(view.breakdown.total).toEqual({ cost: 0, messages: 0 });
+      expect(view.breakdown.total).toEqual({ conversations: 0, cost: 0, messages: 0 });
       expect(view.sessions.windows).toEqual([]);
     });
 

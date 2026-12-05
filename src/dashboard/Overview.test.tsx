@@ -20,6 +20,7 @@ function summary(current: Partial<CurrentWeek> | null = {}, extra: Partial<Summa
     status: { endpointResult: 'ok' },
     current: current
       ? {
+          activeMs: 0,
           forecast: { high: 70, low: 50, median: 60, method: 'calibrated' },
           pacing: { from: NOW - 4 * DAY_MS, points: [{ at: NOW - 4 * DAY_MS, percent: 0 }, { at: NOW - HOUR_MS, percent: 40 }], to: NOW + 3 * DAY_MS },
           readAt: new Date(NOW - HOUR_MS).toISOString(),

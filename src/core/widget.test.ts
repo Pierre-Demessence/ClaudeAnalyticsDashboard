@@ -16,7 +16,7 @@ type Input = Pick<DashboardSummary, 'current' | 'fiveHourSession' | 'limitThresh
 
 function summary(overrides: Partial<Input> = {}): Input {
   return {
-    current: { pacing: {} as never, readAt: iso(now - HOUR), resetsAt: iso(now + 2 * DAY + 5 * HOUR), source: 'endpoint', weekly: 59 },
+    current: { activeMs: 0, pacing: {} as never, readAt: iso(now - HOUR), resetsAt: iso(now + 2 * DAY + 5 * HOUR), source: 'endpoint', weekly: 59 },
     fiveHourSession: { percent: 42, readAt: iso(now - 10 * MIN), resetsAt: iso(now + 2 * HOUR + 59 * MIN + 40_000) },
     limitThreshold: 95,
     noFiveHourLimit: false,

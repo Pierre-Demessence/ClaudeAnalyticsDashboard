@@ -80,7 +80,16 @@ describe('activeLeftByFamily', () => {
   });
 
   it('stops at the reset, like the time left of the usual pace', () => {
-    expect(activeLeftByFamily({ k: 2, paces, until: 1.5 * HOUR_MS, used: 80 })).toEqual([{ family: 'opus', ms: HOUR_MS }, { family: 'sonnet', lowConfidence: true, ms: 1.5 * HOUR_MS }]);
+    expect(activeLeftByFamily({ k: 2, paces, until: 1.5 * HOUR_MS, used: 80 })).toEqual([{ family: 'opus', ms: HOUR_MS }, { family: 'sonnet', lasts: true, lowConfidence: true, ms: 1.5 * HOUR_MS }]);
+  });
+
+  it('flags a family that lasts until the reset, and only then', () => {
+    const left = activeLeftByFamily({ k: 2, paces, until: 2 * HOUR_MS, used: 80 });
+    // Opus runs out after 1 hour; Sonnet's 2 hours reach the reset exactly.
+    expect(left.find(f => f.family === 'opus')).not.toHaveProperty('lasts');
+    expect(left.find(f => f.family === 'sonnet')).toHaveProperty('lasts', true);
+    expect(activeLeftByFamily({ k: 2, paces, used: 80 }).some(f => f.lasts)).toBe(false);
+    expect(activeLeftByFamily({ k: 2, paces, until: 0, used: 80 }).some(f => f.lasts)).toBe(false);
   });
 
   it('is empty at the limit or without a calibration', () => {

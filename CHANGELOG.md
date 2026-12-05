@@ -15,6 +15,7 @@ Noteworthy changes for users. The format follows
 
 - The dashboard has a new look: new colors in light and dark, the Figtree font, and restyled cards, buttons and toggles.
 - The Overview gives the week's room left in % of the limit a day, with your pace so far, instead of dollars.
+- The Breakdown tab lists your 20 most expensive conversations instead of 10.
 
 ### Fixed
 

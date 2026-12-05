@@ -44,17 +44,6 @@ export interface ValueForMoneyInput {
   subscriptionStart?: number;
 }
 
-/**
- * When the paid subscription started: the first plan period's start when it was set by hand,
- * else the account's date. A detected first period only marks when the collector first saw the
- * plan, and one from the epoch keeps the plan assumed before any history.
- */
-export function subscriptionStartOf(planHistory: readonly PlanPeriod[], accountStart: number | undefined): number | undefined {
-  const first = planHistory[0];
-  const from = first ? Date.parse(first.from) : 0;
-  return first?.source === 'manual' && from > 0 ? from : accountStart;
-}
-
 const priceAt = (planHistory: readonly PlanPeriod[], time: number) => PLAN_PRICES[planAt(planHistory, new Date(time).toISOString())];
 
 /** The `n`th billing date: the start's day of the month and time, `n` months on, cut to the month's last day. */

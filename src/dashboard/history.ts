@@ -9,8 +9,8 @@ import { anonymizeRanged } from '@/dashboard/anonymize';
 import { loadRange } from '@/dashboard/api';
 import { useRangeChoice } from '@/dashboard/tabs';
 
-/** The sections the Usage, Breakdown, Sessions and Weeks tabs read: the summary's default windows or the views of a range. */
-export type History = Omit<RangedSummary, 'range'>;
+/** The sections the Usage, Breakdown, Sessions and Weeks tabs read: the summary's default windows or the views of a range (its plan cost and plan fit are not read yet). */
+export type History = Omit<RangedSummary, 'planCost' | 'planFit' | 'range'>;
 
 /** A history tab's data and the range controls. */
 export interface HistoryView {

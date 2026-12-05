@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlanPeriod } from './types.ts';
 
 import { DAY_MS } from './calibration.ts';
-import { MONTH_MS, subscriptionStartOf, valueForMoney } from './valueForMoney.ts';
+import { MONTH_MS, valueForMoney } from './valueForMoney.ts';
 
 const NOW = Date.parse('2026-10-08T12:00:00Z');
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -183,22 +183,5 @@ describe('valueForMoney', () => {
     it('is absent without cost', () => {
       expect(valueForMoney({ dataStart: start, now, planHistory: pro, subscriptionStart: start, costBetween: () => 0 })).toBeUndefined();
     });
-  });
-});
-
-describe('subscriptionStartOf', () => {
-  const account = Date.parse('2026-05-10T11:03:00Z');
-  const july = Date.parse('2026-07-06T00:00:00Z');
-
-  it('takes the start of a manual first plan period over the account\'s date', () => {
-    expect(subscriptionStartOf([period(july, 'pro'), period(july + 100 * DAY_MS, 'max5')], account)).toBe(july);
-    expect(subscriptionStartOf([period(july, 'pro')], undefined)).toBe(july);
-  });
-
-  it('keeps the account\'s date after a detected first period, the epoch placeholder or no history', () => {
-    expect(subscriptionStartOf([{ ...period(july, 'pro'), source: 'detected' }, period(july + DAY_MS, 'max5')], account)).toBe(account);
-    expect(subscriptionStartOf([period(0, 'pro'), period(july, 'max5')], account)).toBe(account);
-    expect(subscriptionStartOf([], account)).toBe(account);
-    expect(subscriptionStartOf([], undefined)).toBeUndefined();
   });
 });

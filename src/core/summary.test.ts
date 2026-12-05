@@ -462,7 +462,27 @@ describe('buildSummary', () => {
       snap(at(time as string), percent as number, RESET, { fiveHour: percent as number, fiveHourResetsAt }));
     const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [rec(NOW - 40 * DAY_MS), ...today], snapshots, timeZone: 'UTC' });
     expect(summary.fiveHourSession?.activeLeftMs).toBe(30 * 60_000);
-    expect(summary.fiveHourSession?.activeLeftByFamily).toEqual([{ family: 'opus', lowConfidence: true, ms: 30 * 60_000 }]);
+    expect(summary.fiveHourSession?.activeLeftByFamily).toEqual([{ family: 'opus', lasts: true, lowConfidence: true, ms: 30 * 60_000 }]);
+  });
+
+  it('measures the active time so far in the current window, leaving pauses out', () => {
+    const at = (time: string) => Date.parse(`2026-10-20T${time}:00Z`);
+    // 10 + 10 active minutes, a 2-hour pause, then 5 more; the old message falls outside the window.
+    const records = [rec(NOW - 40 * DAY_MS), rec(at('04:00')), rec(at('04:10')), rec(at('04:20')), rec(at('06:20')), rec(at('06:25'))];
+    const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots: [snap(at('06:30'), 30, RESET)], timeZone: 'UTC' });
+    expect(summary.current!.activeMs).toBe(25 * 60_000);
+  });
+
+  it('measures the active time of a window without a reading from its start', () => {
+    const at = (time: string) => Date.parse(`2026-10-20T${time}:00Z`);
+    // Calibrated on last week's readings; nothing read since the reset. The daily records are a day apart: idle.
+    const windowStart = Date.parse(RESET) - 7 * DAY_MS;
+    const lastWeek = windowStart - 7 * DAY_MS;
+    const snapshots = [1, 2, 3, 4].map(d => snap(lastWeek + d * DAY_MS, d * 10, new Date(windowStart).toISOString()));
+    const today = [rec(at('11:00')), rec(at('11:10')), rec(at('11:25'))];
+    const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [...records, ...today], snapshots, timeZone: 'UTC' });
+    expect(summary.current?.withoutReading).toBe(true);
+    expect(summary.current!.activeMs).toBe(25 * 60_000);
   });
 
   it('gives the active use left per model family and names the family in use', () => {
@@ -616,7 +636,7 @@ describe('buildSummary', () => {
       titles: { s1: { title: 'Daily work' } },
     });
     // This week starts 14 Oct 20:00: records of 15–19 Oct.
-    expect(summary.breakdown.total).toEqual({ cost: 100, messages: 5 });
+    expect(summary.breakdown.total).toEqual({ conversations: 1, cost: 100, messages: 5 });
     expect(summary.breakdown.conversations[0]?.title).toBe('Daily work');
     // Message costs share the Breakdown's week: 5 messages of $20.
     expect(summary.activity.messageCost.bins.reduce((a, b) => a + b)).toBe(5);

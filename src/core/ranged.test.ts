@@ -97,7 +97,8 @@ describe('buildRanged over a past range', () => {
 
   it('is empty for a range before the first message', () => {
     const empty = rangedOver(startOfDay('2025-01-01', 'UTC'), startOfDay('2025-02-01', 'UTC'));
-    expect(empty.breakdown.total).toEqual({ cost: 0, messages: 0 });
+    expect(empty.breakdown.total).toEqual({ conversations: 0, cost: 0, messages: 0 });
+    expect(empty.planCost).toEqual({ cost: 0, days: 0 });
     expect(empty.usage.day).toEqual([]);
     expect(empty.sessions.windows).toEqual([]);
     expect(empty.weekHistory.weeks).toEqual([]);
@@ -108,6 +109,56 @@ describe('buildRanged over a past range', () => {
     const lastWeek = summary.weekHistory.weeks.find(w => !w.inProgress && w.percent !== undefined)!;
     const week = rangedOver(Date.parse(lastWeek.start), Date.parse(lastWeek.end)).weekHistory.weeks;
     expect(week).toEqual([lastWeek]);
+  });
+});
+
+describe('buildRanged plan cost', () => {
+  // The subscription started on 2026-10-01, 20 days before the end of today.
+  const subscribed: SummaryInput = { ...input, planHistory: [{ from: new Date(NOW - 100 * DAY_MS).toISOString(), plan: 'max5', source: 'detected' }], subscriptionStart: startOfDay('2026-10-01', 'UTC') };
+  const DAY_PRICE = 100 * 12 / 52 / 7;
+
+  it('prices the days from the subscription start to now, whatever the range holds before', () => {
+    const ranged = buildRanged(subscribed, { from: startOfDay('2026-09-01', 'UTC'), to: END_OF_TODAY });
+    expect(ranged.planCost.days).toBe(20);
+    expect(ranged.planCost.cost).toBeCloseTo(20 * DAY_PRICE);
+    expect(ranged.planCost.plan).toBe('max5');
+    expect(ranged.planCost.ratio).toBeCloseTo(ranged.breakdown.total.cost / (20 * DAY_PRICE));
+  });
+
+  it('prices the days of a range inside the subscription, and none for one before it', () => {
+    expect(buildRanged(subscribed, { from: startOfDay('2026-10-05', 'UTC'), to: startOfDay('2026-10-12', 'UTC') }).planCost.days).toBe(7);
+    expect(buildRanged(subscribed, { from: startOfDay('2026-09-01', 'UTC'), to: startOfDay('2026-09-20', 'UTC') }).planCost).toEqual({ cost: 0, days: 0 });
+  });
+
+  it('starts at the first message without a subscription start', () => {
+    const ranged = buildRanged({ ...subscribed, subscriptionStart: undefined }, { from: startOfDay('2025-01-01', 'UTC'), to: END_OF_TODAY });
+    // The oldest message is 90 days before now: 90 days, and today.
+    expect(ranged.planCost.days).toBe(91);
+  });
+
+  it('takes the subscription start from the first manual plan period', () => {
+    const manual: SummaryInput = { ...subscribed, planHistory: [{ from: new Date(startOfDay('2026-10-10', 'UTC')).toISOString(), plan: 'pro', source: 'manual' }] };
+    expect(buildRanged(manual, { from: startOfDay('2026-09-01', 'UTC'), to: END_OF_TODAY }).planCost.days).toBe(11);
+  });
+});
+
+describe('buildRanged plan fit', () => {
+  it('is built from the weeks of the range, with the summary\'s figures for the same weeks', () => {
+    const weeks = summary.weekHistory.weeks;
+    const ranged = rangedOver(Date.parse(weeks.at(-1)!.start), END_OF_TODAY);
+    expect(ranged.planFit).toEqual(summary.planFit);
+  });
+
+  it('holds only the weeks of a shorter range, each with its without-the-limit figures', () => {
+    const lastWeek = summary.weekHistory.weeks.find(w => !w.inProgress && w.percent !== undefined)!;
+    const ranged = rangedOver(Date.parse(lastWeek.start), Date.parse(lastWeek.end));
+    expect(ranged.planFit.weeks.map(w => w.start)).toEqual([lastWeek.start]);
+    expect(ranged.planFit.weeks[0]!.demand).toBeGreaterThanOrEqual(ranged.planFit.weeks[0]!.floor);
+  });
+
+  it('is empty for a range before the first message', () => {
+    const ranged = rangedOver(startOfDay('2025-01-01', 'UTC'), startOfDay('2025-02-01', 'UTC'));
+    expect(ranged.planFit).toMatchObject({ sessions: [], thisWeekSessions: [], weeks: [] });
   });
 });
 

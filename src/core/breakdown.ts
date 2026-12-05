@@ -5,8 +5,8 @@ import { contextTokens } from './contextAdded.ts';
 import { splitOutput, toolLabel } from './outputSplit.ts';
 import { createRecordIndex } from './recordIndex.ts';
 
-/** Conversations listed per period. */
-const TOP_CONVERSATIONS = 10;
+/** Conversations listed per period: two pages of the Costs tab. */
+const TOP_CONVERSATIONS = 20;
 /** Tools and skills listed one by one; the rest of each is grouped. */
 const TOP_TOOLS = 8;
 const TOP_SKILLS = 8;
@@ -85,7 +85,7 @@ export interface SubagentTypeCost {
 export interface Breakdown {
   agents: { main: number; subagents: number };
   context: ContextSplit;
-  /** The 10 most expensive conversations. */
+  /** The 20 most expensive conversations. */
   conversations: ConversationCost[];
   /** Main agent only: subagent messages carry no effort. */
   effort: { cost: number; level: string }[];
@@ -102,7 +102,8 @@ export interface Breakdown {
   surfaces: { cost: number; entrypoint?: string }[];
   /** Thinking share of output tokens, 0–1. */
   thinkingShare: number;
-  total: { cost: number; messages: number };
+  /** `conversations` counts those with a message in the period, not only the ones listed. */
+  total: { conversations: number; cost: number; messages: number };
 }
 
 const projectCache = new Map<string, { name: string; path: string }>();
@@ -228,7 +229,7 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
   const projectFor = sessionProjects(index);
   const skillFor = sessionSkills(index);
 
-  const total = { cost: 0, messages: 0 };
+  const total = { conversations: 0, cost: 0, messages: 0 };
   const agents = { main: 0, subagents: 0 };
   const projects = new Map<string, ProjectCost & { cacheRead: number; inputAll: number }>();
   const effort = new Map<string, number>();
@@ -325,6 +326,8 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
         conversation.branches.set(record.gitBranch, (conversation.branches.get(record.gitBranch) ?? 0) + 1);
     }
   }
+
+  total.conversations = conversations.size;
 
   const rank = (level: string) => {
     const index = EFFORT_ORDER.indexOf(level);

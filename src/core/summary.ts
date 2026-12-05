@@ -21,7 +21,7 @@ import type { ValueForMoney } from './valueForMoney.ts';
 import type { WeekHistory } from './weekHistory.ts';
 
 import { activeHourlyPace, activeLeftByFamily, activeTimeLeft } from './activePace.ts';
-import { activeByFamily, familyPaces } from './activeTime.ts';
+import { activeByFamily, familyPaces, sumActiveMs } from './activeTime.ts';
 import { buildActivity } from './activity.ts';
 import { aggregateIndexed, dailyCostSeriesIndexed, dayKey, startOfDay } from './aggregate.ts';
 import { buildBreakdown } from './breakdown.ts';
@@ -33,6 +33,7 @@ import { buildLimits } from './limits.ts';
 import { modelRatios } from './modelRatio.ts';
 import { buildMultipliers } from './multipliers.ts';
 import { weekPacing } from './pacing.ts';
+import { subscriptionStartOf } from './planCost.ts';
 import { buildPlanFitInput } from './planFit.ts';
 import { convertPercent, planAt, planChanges, planFromSubscription } from './plans.ts';
 import { priceFor } from './pricing.ts';
@@ -41,7 +42,7 @@ import { createRecordIndex } from './recordIndex.ts';
 import { endedPartPercent, fiveHourRestartAt, partStartOf, windowParts } from './restarts.ts';
 import { buildSessions, DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShift } from './sessions.ts';
 import { typicalWeek, weeklyShares } from './share.ts';
-import { subscriptionStartOf, valueForMoney } from './valueForMoney.ts';
+import { valueForMoney } from './valueForMoney.ts';
 import { buildWeekHistory, DEFAULT_WEEK_LIMIT_THRESHOLD } from './weekHistory.ts';
 import { recordWeekStarts, snapResets, weekBucketer, weekStarter, weekValidUntil, windowStartOf } from './weekWindows.ts';
 
@@ -102,6 +103,8 @@ export interface FiveHourSession {
 }
 
 export interface CurrentWeek {
+  /** Active use (ms) so far in the window: pauses over 15 minutes left out, as in the active pace. */
+  activeMs: number;
   /** Active use (ms) left before the limit at the usual active pace; needs a calibration. */
   activeLeftMs?: number;
   /** The same if only one model family were used, at that family's own pace. */
@@ -221,6 +224,8 @@ export interface PreparedSummary {
   sessionWindows: FiveHourSpan[];
   /** Readings oldest first. */
   snapshots: Snapshot[];
+  /** When the paid subscription started (see `subscriptionStartOf`). */
+  subscriptionStart?: number;
   weekHits: ApiEvent[];
   weekLimitThreshold: number;
   /** Start of the weekly window holding a time. */
@@ -402,6 +407,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
       current = {
         activeLeftByFamily: activeLeftByFamily({ k: weekK, paces: paceByFamily, until: resetsAt - now, used: from }),
         activeLeftMs: activeTimeLeft({ k: weekK, pace: activePace, until: resetsAt - now, used: from }),
+        activeMs: sumActiveMs(activeByFamily(index.between(windowFrom, now), windowFrom, now)),
         estimatedNow,
         forecast,
         readAt: latest.ts,
@@ -447,6 +453,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
     sessionHits,
     sessionWindows,
     snapshots,
+    subscriptionStart: subscriptionStartOf(planHistory, input.subscriptionStart),
     weekHits,
     weekLimitThreshold,
     weeks,
@@ -459,9 +466,8 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   const { now, planHistory, records, timeZone } = input;
   const nowIso = new Date(now).toISOString();
   const prepared = prepareSummary(input);
-  const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, index, limitThreshold, noFiveHourLimit, paceByFamily, plan, recordWeekStarts, resets, sessionHits, sessionWindows, snapshots, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
+  const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, index, limitThreshold, noFiveHourLimit, paceByFamily, plan, recordWeekStarts, resets, sessionHits, sessionWindows, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
   const latest = snapshots.at(-1);
-  const subscriptionStart = subscriptionStartOf(planHistory, input.subscriptionStart);
   const latestRecord = index.newest;
 
   const chartFrom = dayKey(now - (DAILY_CHART_DAYS - 1) * DAY_MS, timeZone);

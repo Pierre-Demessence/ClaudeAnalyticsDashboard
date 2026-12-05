@@ -72,7 +72,7 @@ describe('buildBreakdown', () => {
       rec('2026-10-01T10:00:00Z', { cwd: 'S:\\Dev\\app\\src' }),
     ], {}, Date.parse('2026-09-28T00:00:00Z'));
     expect(breakdown.projects.map(p => p.name)).toEqual(['app']);
-    expect(breakdown.total).toEqual({ cost: 20, messages: 1 });
+    expect(breakdown.total).toEqual({ conversations: 1, cost: 20, messages: 1 });
   });
 
   it('splits cost by model, share of input from cache, and totals', () => {
@@ -157,12 +157,25 @@ describe('buildBreakdown', () => {
     ]);
   });
 
-  it('keeps the 10 most expensive conversations', () => {
-    const records = Array.from({ length: 12 }, (_, i) => rec(`2026-10-01T${String(i + 10).padStart(2, '0')}:00:00Z`, { output: (i + 1) * 1_000_000, sessionId: `s${i}` }));
-    const ids = buildBreakdown(records, {}).conversations.map(c => c.sessionId);
-    expect(ids).toHaveLength(10);
-    expect(ids[0]).toBe('s11');
+  it('keeps the 20 most expensive conversations and counts them all', () => {
+    const records = Array.from({ length: 22 }, (_, i) => rec(`2026-10-01T${String(i).padStart(2, '0')}:00:00Z`, { output: (i + 1) * 1_000_000, sessionId: `s${i}` }));
+    const { conversations, total } = buildBreakdown(records, {});
+    const ids = conversations.map(c => c.sessionId);
+    expect(ids).toHaveLength(20);
+    expect(ids[0]).toBe('s21');
     expect(ids.at(-1)).toBe('s2');
+    expect(total.conversations).toBe(22);
+  });
+
+  it('counts the conversations with a message in the period, one for several messages, none without a session', () => {
+    const { total } = buildBreakdown([
+      rec('2026-09-20T10:00:00Z', { sessionId: 'old' }),
+      rec('2026-10-01T10:00:00Z', { sessionId: 'a' }),
+      rec('2026-10-01T10:05:00Z', { sessionId: 'a' }),
+      rec('2026-10-02T10:00:00Z', { sessionId: 'b' }),
+      rec('2026-10-02T11:00:00Z', { sessionId: undefined }),
+    ], {}, Date.parse('2026-10-01T00:00:00Z'));
+    expect(total).toMatchObject({ conversations: 2, messages: 4 });
   });
 
   it('splits the output tokens by thinking, reply, tool and untracked, summing to the period total', () => {
@@ -309,7 +322,7 @@ describe('buildBreakdown', () => {
       subagentTypes: [],
       surfaces: [],
       thinkingShare: 0,
-      total: { cost: 0, messages: 0 },
+      total: { conversations: 0, cost: 0, messages: 0 },
     });
   });
 });

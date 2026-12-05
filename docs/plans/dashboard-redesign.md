@@ -1,6 +1,6 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
-Status: B56.1 done; next open item B56.2 New data.
+Status: B56.1 and B56.2 done; next open item B56.3 Desktop shell.
 
 ## Goal
 
@@ -236,12 +236,15 @@ Decided during the run: the tile rules of `ui()` (8px inner-color block, 11px/70
 
 ### B56.2 New data
 
-- [ ] AC23 in `activeTime.ts`/`activePace.ts`/`summary.ts`; AC24 in `ranged.ts` (helper in its
+- [x] AC23 in `activeTime.ts`/`activePace.ts`/`summary.ts`; AC24 in `ranged.ts` (helper in its
   own core file); AC25 in `breakdown.ts` and `ranged.ts` (`buildPlanFitInput` on the range's
   `weekHistory`). Tests for each.
 
-Visible after: nothing: the tabs read it from B56.5 on.
+Visible after: the Breakdown tab's "Most expensive conversations" table lists 20 rows instead of 10 until B56.6 pages it (the CHANGELOG says so); nothing else: the tabs read the new data from B56.5 on.
 Needs you: nothing.
+Decided during the run: `planCost` counts local days (the range's time zone), each at the plan active when the day starts (a plan change during a day applies from the next one); `ratio` divides the range's whole API value (`breakdown.total.cost`, the figure the Costs tile shows) by the cost, and is left out only when the cost is 0. The alternative, the API value from the first priced day only, would make the ratio disagree with the tile on a range that starts before the subscription. Change by passing `costBetween` over the priced days in `ranged.ts`.
+Decided during the run: `CurrentWeek.activeMs` runs from the window's start, not from the start of a restarted part, since the Overview card reads "this week"; the alternative, the running part only, would drop the time before an upgrade. Change by using `running.start` in `prepareSummary`.
+Decided during the run: the dashboard's `History` type leaves out `planCost` and `planFit` for now, so the default windows built from the summary stay as they are; B56.3's `useHistoryView` default presets fetch them through `/api/range`. Change by adding them to `defaultHistory` (planFit is already `summary.planFit`).
 
 ### B56.3 Desktop shell
 
