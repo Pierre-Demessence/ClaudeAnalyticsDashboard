@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B69
+Next ID: B70
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -50,7 +50,7 @@ Improvements to something that exists.
 - B28 Weekday-aware daily usage (weekends differ) for the forecast. Covered by stage 3 of `docs/plans/forecast-accuracy.md`.
 - B29 `[forensics]` Calibration cross-check from observed limit hits: the median cost of limit-hit windows is a capacity estimate, floored by the highest cost of a window that did not hit the limit; compare with the demand estimates of limit-hit weeks. Server overloads are stored (`events.jsonl`) but not shown anywhere.
 - B30 `[forensics]` Test the credit scheme cached in `~/.claude.json` (`tengu_amber_tally`: 5-hour credits 10000 / 50000 / 200000 for Pro / Max / Ultra, and credits per million tokens per model) against the readings: replay the usage under it with the backtest and compare its error with the API-price model. Unverified: units, which token types count, whether the flag is live. Opus 5.5 : Sonnet 5.5 : Haiku 4.5 is 1833 : 1250 : 833 there, against 4 : 2 : 1 by API output price.
-- B67 `[forecast]` Read the usage endpoint's `utilization_precise` (one decimal) in `parseUsageResponse` (`src/collector/endpoint.ts`), falling back to `utilization`: `utilization` is rounded up, not to the nearest (66.6 → 67, 8.8 → 9, 4.2 → 5), so every reading is on average about half a point high. That biases the % per dollar upward, most at low % (a week's first readings, B24). Old readings keep their whole numbers; check with the backtest whether the fit gains.
+- B69 `[forecast]` Check with the backtest (`npm run backtest`) whether the fit gains from the endpoint's one-decimal percentages, once 3 weeks of them are stored: whole readings are rounded up, about half a point high on average, which biases the % per dollar upward, most at low % (a week's first readings, B24). Older and manual readings keep their whole numbers.
 
 ### Weeks
 

@@ -82,6 +82,29 @@ describe('pacing chart', () => {
     });
   });
 
+  describe('the actual label near the limit', () => {
+    const valueLabel = (container: HTMLElement) => [...container.querySelectorAll('text.pacing-value')].find(t => t.textContent?.startsWith('actual'))!;
+    const limitLabel = (container: HTMLElement) => [...container.querySelectorAll('text')].find(t => t.textContent === 'limit')!;
+
+    it('drops under the dot early in the week, clear of the "limit" text', () => {
+      const early: WeekPacing = { from: FROM, points: [{ at: FROM, percent: 0 }, { at: FROM + DAY_MS / 2, percent: 99.6 }], to: TO };
+      const { container } = render(<TipProvider><PacingChart now={FROM + DAY_MS / 2} pacing={early} usedNow={99.6} /></TipProvider>);
+      const label = valueLabel(container);
+      expect(label.textContent).toBe('actual 99.6%');
+      expect(label.getAttribute('text-anchor')).toBe('start');
+      expect(Number(label.getAttribute('y'))).toBeGreaterThan(Number(container.querySelector('.pacing-dot')!.getAttribute('cy')));
+    });
+
+    it('stays above the dot, left of it, later in the week', () => {
+      const late: WeekPacing = { from: FROM, points: [{ at: FROM, percent: 0 }, { at: NOW, percent: 99.6 }], to: TO };
+      const { container } = renderChart(late, 99.6);
+      const label = valueLabel(container);
+      expect(label.getAttribute('text-anchor')).toBe('end');
+      expect(Number(label.getAttribute('y'))).toBeLessThan(Number(container.querySelector('.pacing-dot')!.getAttribute('cy')));
+      expect(Number(label.getAttribute('x'))).toBeLessThan(Number(limitLabel(container).getAttribute('x')) - 30);
+    });
+  });
+
   it('draws as wide as its box, so the text keeps its size', () => {
     const original = globalThis.ResizeObserver;
     globalThis.ResizeObserver = class {

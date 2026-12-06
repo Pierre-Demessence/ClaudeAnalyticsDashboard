@@ -3,7 +3,7 @@ import type { WeekPacing } from '@/core/pacing';
 
 import { DAY_MS } from '@/core/calibration';
 import { PLAN_LABELS } from '@/core/plans';
-import { floorPercentPerDay, formatDateTime, formatPercent, formatPercentPerDay, formatWeekday, formatWeekdayTime } from '@/dashboard/format';
+import { floorPercentPerDay, formatDateTime, formatLimitPercent, formatPercent, formatPercentPerDay, formatWeekday, formatWeekdayTime } from '@/dashboard/format';
 import { scaleMax } from '@/dashboard/scale';
 import { useWidth } from '@/dashboard/useWidth';
 
@@ -47,10 +47,14 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
   // Early in the week there is no room left of now for the "actual" label.
   const labelBefore = nowX - LEFT > 120;
   // Usage only grows, so the actual line stays under the dot and the label above it is clear, except
-  // for the limit line when usage nears 100%: then the label goes just above that line. Its text spans
-  // about 14 units above its baseline.
+  // for the limit line when usage nears 100%: then the label goes just above that line, left of the dot
+  // (clear of the "limit" text at the line's right end). Right of the dot it would run into that text,
+  // so it drops under the dot, where nothing is drawn. Its text spans about 14 units above its baseline.
   const limitAboveDot = nowY - y(100);
-  const labelY = limitAboveDot > 2 && limitAboveDot < 26 ? y(100) - 6 : nowY - 8;
+  const nearLimit = limitAboveDot > -12 && limitAboveDot < 26;
+  const belowDot = nearLimit && !labelBefore;
+  const aboveLimitLine = limitAboveDot > 2 && limitAboveDot < 26;
+  const labelY = belowDot ? Math.max(nowY, y(100)) + 20 : aboveLimitLine ? y(100) - 6 : nowY - 8;
   const actual = points.map(p => `${x(p.at)},${y(p.percent)}`).join(' ');
   // "even pace" sits under its line three quarters of the way, clear of the limit line above.
   const evenFrom = restart?.at ?? from;
@@ -120,7 +124,7 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
           <line className="pacing-now" x1={nowX} x2={nowX} y1={TOP + 4} y2={BOTTOM} />
           <text className="pacing-label-strong" x={nowX + 4} y={BOTTOM - 4}>now</text>
           <circle className="pacing-dot" cx={nowX} cy={nowY} r="5" />
-          <text className="pacing-value" textAnchor={labelBefore ? 'end' : 'start'} x={labelBefore ? nowX - 8 : nowX + 8} y={labelY}>{`actual ${formatPercent(usedNow)}`}</text>
+          <text className="pacing-value" textAnchor={labelBefore ? 'end' : 'start'} x={labelBefore ? nowX - 8 : nowX + 8} y={labelY}>{`actual ${formatLimitPercent(usedNow)}`}</text>
           {forecast && <text className="pacing-value" x={right + 6} y={y(forecast.median) + 4}>{formatPercent(forecast.median)}</text>}
         </svg>
       </div>

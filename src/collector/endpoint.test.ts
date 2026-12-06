@@ -140,13 +140,39 @@ describe('parseUsageResponse', () => {
   it('reads a whole answer of the current shape', () => {
     expect(parseUsageResponse(FULL_RESPONSE, '2026-11-04T11:45:00.000Z')).toEqual({
       claudeCodeShare: 80,
-      fiveHour: 41,
+      fiveHour: 40.3,
       fiveHourResetsAt: '2026-11-04T15:00:00.000Z',
       source: 'endpoint',
       ts: '2026-11-04T11:45:00.000Z',
-      weekly: 23,
+      weekly: 22.6,
       weeklyResetsAt: '2026-11-05T20:00:00.000Z',
     });
+  });
+
+  it('falls back to the whole percentage per window when the precise one is missing or not a number', () => {
+    const window = (fields: object) => ({ resets_at: '2026-11-05T20:00:00.000Z', ...fields });
+    const parsed = parseUsageResponse({
+      five_hour: window({ utilization: 41, utilization_precise: null }),
+      seven_day: window({ utilization: 23, utilization_precise: '22.6' }),
+    }, 'x');
+    expect(parsed?.weekly).toBe(23);
+    expect(parsed?.fiveHour).toBe(41);
+
+    const mixed = parseUsageResponse({
+      five_hour: window({ utilization: 41 }),
+      seven_day: window({ utilization: 23, utilization_precise: 22.6 }),
+    }, 'x');
+    expect(mixed?.weekly).toBe(22.6);
+    expect(mixed?.fiveHour).toBe(41);
+  });
+
+  it('uses the precise percentage of a window without a whole one', () => {
+    const parsed = parseUsageResponse({
+      five_hour: { resets_at: '2026-11-04T15:00:00.000Z', utilization_precise: 40.3 },
+      seven_day: { resets_at: '2026-11-05T20:00:00.000Z', utilization_precise: 22.6 },
+    }, 'x');
+    expect(parsed?.weekly).toBe(22.6);
+    expect(parsed?.fiveHour).toBe(40.3);
   });
 
   it('rejects a response without the weekly window', () => {

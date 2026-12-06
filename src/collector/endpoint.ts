@@ -62,6 +62,8 @@ export function roundToMinute(iso: string): string | undefined {
 interface Window {
   resets_at?: unknown;
   utilization?: unknown;
+  /** One decimal where `utilization` is rounded up to a whole number. */
+  utilization_precise?: unknown;
 }
 
 interface RawUsage {
@@ -70,17 +72,22 @@ interface RawUsage {
   seven_day_breakdown?: { rows?: { key?: unknown; percent?: unknown }[] } | null;
 }
 
+/** The window's precise percentage, else its whole one; each window falls back on its own. */
+function windowPercent(window: Window | null | undefined) {
+  return [window?.utilization_precise, window?.utilization].find((value): value is number => typeof value === 'number');
+}
+
 /** Turns an endpoint response into a snapshot; undefined if the shape changed. */
 export function parseUsageResponse(body: unknown, ts: string): Snapshot | undefined {
   const usage = body as RawUsage | null;
-  const weekly = usage?.seven_day?.utilization;
+  const weekly = windowPercent(usage?.seven_day);
   const weeklyResetsAt = roundToMinute(asString(usage?.seven_day?.resets_at) ?? '');
-  if (typeof weekly !== 'number' || !weeklyResetsAt)
+  if (weekly === undefined || !weeklyResetsAt)
     return undefined;
 
   const snapshot: Snapshot = { source: 'endpoint', ts, weekly, weeklyResetsAt };
-  const fiveHour = usage?.five_hour?.utilization;
-  if (typeof fiveHour === 'number') {
+  const fiveHour = windowPercent(usage?.five_hour);
+  if (fiveHour !== undefined) {
     snapshot.fiveHour = fiveHour;
     snapshot.fiveHourResetsAt = roundToMinute(asString(usage?.five_hour?.resets_at) ?? '');
   }

@@ -28,18 +28,18 @@
       <rect x="22" y="10.5" width="64" height="9" rx="2" fill="{{text}}" fill-opacity="0.25"/>
       <rect x="22" y="10.5" width="{{fill_1}}" height="9" rx="2" fill="{{paint_1}}"/>
     </g>
-    <text x="126" y="19" text-anchor="end" font-weight="{{weight_1}}">{{percent_1}}</text>
-    <text x="132" y="19" fill-opacity="0.6">•</text>
-    <text x="140" y="19">{{reset_1}}</text>
+    <text x="136" y="19" text-anchor="end" font-weight="{{weight_1}}">{{percent_1}}</text>
+    <text x="142" y="19" fill-opacity="0.6">•</text>
+    <text x="150" y="19">{{reset_1}}</text>
 
     <text x="4" y="36">7d</text>
     <g mask="url(#gaps)">
       <rect x="22" y="27.5" width="64" height="9" rx="2" fill="{{text}}" fill-opacity="0.25"/>
       <rect x="22" y="27.5" width="{{fill_2}}" height="9" rx="2" fill="{{paint_2}}"/>
     </g>
-    <text x="126" y="36" text-anchor="end" font-weight="{{weight_2}}">{{percent_2}}</text>
-    <text x="132" y="36" fill-opacity="0.6">•</text>
-    <text x="140" y="36">{{reset_2}}</text>
+    <text x="136" y="36" text-anchor="end" font-weight="{{weight_2}}">{{percent_2}}</text>
+    <text x="142" y="36" fill-opacity="0.6">•</text>
+    <text x="150" y="36">{{reset_2}}</text>
   </g>
 
   <!-- Lucide `wifi-off`: the values are old because the dashboard cannot be reached. -->

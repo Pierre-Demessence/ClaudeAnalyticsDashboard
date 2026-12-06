@@ -15,6 +15,7 @@ Noteworthy changes for users. The format follows
 
 ### Changed
 
+- Weekly and 5-hour percentages are exact to one decimal, so they can read one point below claude.ai's.
 - The dashboard has a new look: new colors in light and dark, the Figtree font, and restyled cards, buttons and toggles.
 - Charts fill each model with a plain color instead of a pattern, and Fable is magenta. Stripes only mark an estimate (thin blue) or a limit hit (bold red, slanted the opposite way to the blue).
 - The Overview gives the week's room left in % of the limit a day, with your pace so far, instead of dollars.

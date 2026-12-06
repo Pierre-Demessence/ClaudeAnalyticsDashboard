@@ -196,6 +196,18 @@ describe('calibration tab', () => {
       expect(heads).toEqual(['Time', 'Weekly', '5-hour', 'Actions']);
     });
 
+    it('shows the weekly and 5-hour cells with at most one decimal, and a whole old reading whole', () => {
+      const readings = [
+        { fiveHour: 40.3, source: 'endpoint' as const, ts: new Date(NOW).toISOString(), weekly: 22.6, weeklyResetsAt: RESET },
+        { fiveHour: 41, source: 'endpoint' as const, ts: new Date(NOW - 3_600_000).toISOString(), weekly: 23, weeklyResetsAt: RESET },
+        { source: 'endpoint' as const, ts: new Date(NOW - 7_200_000).toISOString(), weekly: 20, weeklyResetsAt: RESET },
+      ];
+      renderTab(summary({ limits: { ...summary().limits, readings } }));
+      const rows = within(screen.getAllByRole('table')[0]!).getAllByRole('row').slice(1);
+      const cells = rows.map(row => within(row).getAllByRole('cell').map(cell => cell.textContent));
+      expect(cells.map(row => row.slice(1, 3))).toEqual([['22.6%', '40.3%'], ['23%', '41%'], ['20%', '—']]);
+    });
+
     it('keeps the source and share columns when readings differ', () => {
       renderTab(manualSummary(3));
       const heads = within(screen.getAllByRole('table')[0]!).getAllByRole('columnheader').map(head => head.textContent);

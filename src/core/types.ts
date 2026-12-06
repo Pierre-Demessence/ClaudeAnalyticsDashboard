@@ -82,6 +82,7 @@ export type Plan = 'pro' | 'max5' | 'max20';
 export interface Snapshot {
   /** Claude Code's share of the weekly usage, 0–100. */
   claudeCodeShare?: number;
+  /** 5-hour utilization, 0–100: one decimal on an endpoint reading, whole on an older or manual one. */
   fiveHour?: number;
   fiveHourResetsAt?: string;
   rateLimitTier?: string;
@@ -89,7 +90,7 @@ export interface Snapshot {
   subscriptionType?: string;
   /** ISO timestamp of the reading. */
   ts: string;
-  /** Weekly utilization, 0–100. */
+  /** Weekly utilization, 0–100: one decimal on an endpoint reading, whole on an older or manual one. */
   weekly: number;
   /** ISO, rounded to the minute (as is `fiveHourResetsAt`). */
   weeklyResetsAt: string;

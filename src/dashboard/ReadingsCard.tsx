@@ -6,7 +6,7 @@ import type { Snapshot } from '@/core/types';
 import type { ManualReading, Summary } from '@/dashboard/api';
 
 import { isUniform } from '@/dashboard/costsData';
-import { formatDateTime } from '@/dashboard/format';
+import { formatDateTime, formatReadingPercent } from '@/dashboard/format';
 import { toLocalInput } from '@/dashboard/planPeriods';
 import { TableScroll } from '@/dashboard/TableScroll';
 import { InfoTip } from '@/dashboard/Tip';
@@ -23,6 +23,7 @@ const FIRST_ROWS = 10;
 const MORE_ROWS = 20;
 
 const percentOrDash = (value: number | undefined) => (value === undefined ? '—' : `${Math.round(value)}%`);
+const readingOrDash = (value: number | undefined) => (value === undefined ? '—' : formatReadingPercent(value));
 
 interface Columns {
   share: boolean;
@@ -35,8 +36,8 @@ function ReadingRow({ busy, columns, onDelete, reading }: { busy: boolean; colum
     <tr>
       <td>{time}</td>
       {columns.source && <td className={reading.source === 'manual' ? 'cal-left' : 'cal-left cal-muted'}>{reading.source}</td>}
-      <td className="cal-strong">{`${reading.weekly}%`}</td>
-      <td>{percentOrDash(reading.fiveHour)}</td>
+      <td className="cal-strong">{formatReadingPercent(reading.weekly)}</td>
+      <td>{readingOrDash(reading.fiveHour)}</td>
       {columns.share && <td>{percentOrDash(reading.claudeCodeShare)}</td>}
       <td>
         {reading.source === 'manual' && (

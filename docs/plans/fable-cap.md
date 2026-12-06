@@ -1,5 +1,7 @@
 # B67 + B14 Exact percentages and the Fable cap
 
+Status: B67.2 done and committed; next open item is B14.2 Store the Fable cap.
+
 ## Goal
 
 Read the usage endpoint's one-decimal percentages instead of its rounded-up ones, so
@@ -107,17 +109,20 @@ Needs you: choose or correct the board (stops the run).
 
 ### B67.2 Precise percentages
 
-- [ ] `parseUsageResponse` (`src/collector/endpoint.ts`): AC1, tests.
-- [ ] `types.ts` doc comments; `ReadingsCard.tsx` cell format (AC7); the 99–100 display
+- [x] `parseUsageResponse` (`src/collector/endpoint.ts`): AC1, tests.
+- [x] `types.ts` doc comments; `ReadingsCard.tsx` cell format (AC7); the 99–100 display
   (AC8) in `format.ts` and `widget/src/view.rs`; tests (`npm run widget:test` for Rust).
-- [ ] Docs: usage-endpoint.md, README Privacy row, CHANGELOG ("Weekly and 5-hour
+- [x] Docs: usage-endpoint.md, README Privacy row, CHANGELOG ("Weekly and 5-hour
   percentages are exact to one decimal, so they can read one point below claude.ai's"),
   backlog: delete B67, add the backtest check.
-- [ ] `npm run lint`, `npm test`, `npm run build`.
+- [x] `npm run lint`, `npm test`, `npm run build`.
 
 Visible after: new readings show one decimal on the Calibration tab; the Overview,
 status bar and widget can read one point below claude.ai.
 Needs you: nothing.
+Decided during the run: the widget's percent, dot and reset texts moved 10 px right in `widget/widget.svg` (136, 142, 150 instead of 126, 132, 140), because "~99.9%" overlapped the bar's end in its slot; the reset text still ends before the 200 px edge. Alternative: a narrower bar, which changes the fill math in `template.rs`. Change it by editing those x values, running `UPDATE_SNAPSHOTS=1 cargo test` and re-rendering `docs/screenshots/widget-light.png` and `widget-dark.png` (retaken with the new spacing: 5-hour 26%, weekly 29%, 600 × 144).
+Decided during the run: on the Budget pacing chart, the "actual 99.6%" label sits under the dot (right of it, when the dot is near the limit line and there is no room left of it) instead of above it, and every `.pacing-value` text (the forecast "291%" included) gets a halo in the card's color (`stroke` with `paint-order` in `styles.css`). Why: a one-decimal label near 100% ran into the limit line and the "limit" text; the halo keeps text readable where a line crosses it (the dotted restart line still crosses the label on desktop, as it does the "usage reset" label). Alternatives: the label above the dot with a shifted limit text, or no halo and a shorter label. Change it in the `labelY` values in `PacingChart.tsx` and the `.pacing-value` rule.
+Decided during the run: the golden images `limit-light.png` and `limit-dark.png` now show the weekly row at an estimated 99.96% ("~99.9%") in place of 61.5% ("~62%"), to cover AC8's slot check.
 
 ### B14.2 Store the Fable cap
 

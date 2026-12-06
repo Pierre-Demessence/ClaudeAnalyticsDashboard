@@ -28,9 +28,9 @@ field the collector starts reading is added to the README's "Privacy" table.
 
 | Field | Holds | Status | Read |
 | --- | --- | --- | --- |
-| `five_hour.utilization`, `utilization_precise` | % of the 5-hour session limit used ("Current session") | confirmed | `utilization` → `fiveHour` (`_precise` unread, B67) |
+| `five_hour.utilization`, `utilization_precise` | % of the 5-hour session limit used ("Current session") | confirmed | `utilization_precise`, else `utilization` → `fiveHour` |
 | `five_hour.resets_at` | When the session window ends | confirmed | → `fiveHourResetsAt` |
-| `seven_day.utilization`, `utilization_precise` | % of the weekly all-models limit used ("This week") | confirmed | `utilization` → `weekly`; required (`_precise` unread, B67) |
+| `seven_day.utilization`, `utilization_precise` | % of the weekly all-models limit used ("This week") | confirmed | `utilization_precise`, else `utilization` → `weekly`; required (either one) |
 | `seven_day.resets_at` | When the week ends | confirmed | → `weeklyResetsAt`; required |
 | `five_hour.*`, `seven_day.*`: `limit_dollars`, `used_dollars`, `remaining_dollars`, `locked_reason` | Null. Likely a limit set in dollars, and why a limit is locked | inferred | no |
 | `limits[]` | One entry per bar of Settings > Usage, in the page's order | confirmed | no (B14) |

@@ -4,7 +4,7 @@ import type { CurrentWeek, FiveHourSession } from '@/core/summary';
 import type { Summary } from '@/dashboard/api';
 
 import { FIVE_HOURS_MS } from '@/core/calibration';
-import { formatPercent, formatRelative, formatResets } from '@/dashboard/format';
+import { formatLimitPercent, formatPercent, formatRelative, formatResets } from '@/dashboard/format';
 import { LastReading, RefreshButton } from '@/dashboard/Refresh';
 import { useNow } from '@/dashboard/useNow';
 import { useTip } from '@/dashboard/useTip';
@@ -78,8 +78,8 @@ function WeeklyPart({ current, now }: { current?: CurrentWeek; now: number }) {
     <>
       <span className="status-group">
         <span className="status-label">Weekly</span>
-        <MiniMeter label={`Weekly limit ${formatPercent(used)} used${forecast ? `, projected ${formatPercent(forecast.median)}` : ''}`} projected={forecast?.median} used={used} />
-        <span className="status-number">{`${estimated || stale ? '≈ ' : ''}${formatPercent(used)}`}</span>
+        <MiniMeter label={`Weekly limit ${formatLimitPercent(used)} used${forecast ? `, projected ${formatPercent(forecast.median)}` : ''}`} projected={forecast?.median} used={used} />
+        <span className="status-number">{`${estimated || stale ? '≈ ' : ''}${formatLimitPercent(used)}`}</span>
         {stale && <StaleMark now={now} readAt={current.readAt} />}
         {forecast && <span className="status-muted">{`→ ${formatPercent(forecast.median)}`}</span>}
       </span>
@@ -103,8 +103,8 @@ function SessionPart({ fiveHour, now }: { fiveHour: FiveHourSession; now: number
       <span aria-hidden="true" className="status-divider" />
       <span className="status-group">
         <span className="status-label">5-hour</span>
-        <MiniMeter label={`5-hour session ${formatPercent(used)} used`} used={used} />
-        <span className="status-number">{`${fiveHour.estimatedNow !== undefined ? '≈ ' : ''}${formatPercent(used)}`}</span>
+        <MiniMeter label={`5-hour session ${formatLimitPercent(used)} used`} used={used} />
+        <span className="status-number">{`${fiveHour.estimatedNow !== undefined ? '≈ ' : ''}${formatLimitPercent(used)}`}</span>
         <span className="status-muted">{`resets ${formatResets(resetsAt, now)}`}</span>
       </span>
     </>

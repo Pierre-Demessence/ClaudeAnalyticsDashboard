@@ -69,6 +69,17 @@ pub fn format_reset_in(ms: i64) -> String {
     }
 }
 
+/// Whole percent, except from 99 to under 100: one decimal rounded down (`99.9`), so the
+/// last point reads closely and a window that has not reached its limit never shows `100`.
+fn format_percent(p: f64) -> String {
+    if (99.0..100.0).contains(&p) {
+        // The epsilon keeps a float like 99.6 * 10 = 995.9999… from losing a tenth.
+        format!("{}", ((p * 10.0 + 1e-9).floor() / 10.0))
+    } else {
+        format!("{}", p.round())
+    }
+}
+
 fn row_readout(label: &'static str, row: Option<&WidgetRow>, now_ms: i64) -> RowReadout {
     let percent = row.and_then(|row| row.percent);
     RowReadout {
@@ -80,7 +91,7 @@ fn row_readout(label: &'static str, row: Option<&WidgetRow>, now_ms: i64) -> Row
         },
         percent: match (row, percent) {
             (Some(row), _) if row.none => "none".to_string(),
-            (Some(row), Some(p)) => format!("{}{}%", if row.estimated { "~" } else { "" }, p.round()),
+            (Some(row), Some(p)) => format!("{}{}%", if row.estimated { "~" } else { "" }, format_percent(p)),
             _ => "–".to_string(),
         },
         reset: row
@@ -217,6 +228,27 @@ mod tests {
         let readout = shown(view, false, NOW);
         assert_eq!(readout.rows[0].percent, "42%");
         assert_eq!(readout.rows[1].percent, "6%");
+    }
+
+    #[test]
+    fn shows_one_decimal_rounded_down_from_99_to_under_100() {
+        let mut view = view();
+        view.five_hour.percent = Some(99.6);
+        view.weekly.percent = Some(99.96);
+        let readout = shown(view.clone(), false, NOW);
+        assert_eq!(readout.rows[0].percent, "99.6%");
+        assert_eq!(readout.rows[1].percent, "99.9%");
+        view.five_hour.percent = Some(99.0);
+        view.weekly.percent = Some(98.6);
+        let readout = shown(view.clone(), false, NOW);
+        assert_eq!(readout.rows[0].percent, "99%");
+        assert_eq!(readout.rows[1].percent, "99%");
+        view.five_hour.percent = Some(100.0);
+        view.weekly.percent = Some(100.4);
+        view.weekly.estimated = true;
+        let readout = shown(view, false, NOW);
+        assert_eq!(readout.rows[0].percent, "100%");
+        assert_eq!(readout.rows[1].percent, "~100%");
     }
 
     #[test]
