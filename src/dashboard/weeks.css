@@ -220,20 +220,18 @@
   white-space: nowrap;
 }
 
-/* In a card too narrow for the figures and the words, the week's pills keep their icon and the label stays for screen readers. */
-@container (400px <= width <= 1240px) {
-  .week-pill-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
+/* The week's pills show their icon only: the tooltip names them, and the label stays for screen readers. */
+.week-pill-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
 
-  .cost-name .week-pill {
-    position: relative;
-    padding-inline: 5px;
-  }
+.cost-name .week-pill {
+  position: relative;
+  padding-inline: 5px;
 }
 
 /* The day strip is at its narrowest in a smaller card. */

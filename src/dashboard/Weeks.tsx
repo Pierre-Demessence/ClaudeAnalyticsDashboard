@@ -86,6 +86,16 @@ function peakNote(week: WeekRow): string | undefined {
   return hitPlanTip(week) ?? (week.source === 'estimated' ? 'Estimated from transcripts.' : undefined);
 }
 
+/** The restart pill shows only its icon: its tooltip names it, then lists the week's parts. */
+function restartPillTip(week: WeekRow, timeZone: string): ReactNode {
+  return (
+    <>
+      <strong>{isReset(week) ? 'Usage reset' : 'Plan change'}</strong>
+      {`\n${restartTip(week, timeZone)}`}
+    </>
+  );
+}
+
 /** The tooltip of a bar: the week's dates as its title, then what the bar does not say. The week list holds the rest. */
 function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): ReactNode {
   const fit = uncappedOf(planFit, week);
@@ -305,13 +315,13 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                     <span className="cost-name">
                       <span {...tip(formatWeekRange(week, timeZone))}>{formatSessionDay(dayKey(Date.parse(week.start), timeZone))}</span>
                       {week.inProgress && (
-                        <span className="week-pill" {...tip('In progress')}>
+                        <span className="week-pill" {...tip(<strong>In progress</strong>)}>
                           <ProgressIcon size={13} />
                           <span className="week-pill-label">in progress</span>
                         </span>
                       )}
                       {isRestarted(week) && (
-                        <span className="week-pill" {...tip(restartTip(week, timeZone))}>
+                        <span className="week-pill" {...tip(restartPillTip(week, timeZone))}>
                           {isReset(week) ? <ResetIcon size={13} /> : <PlanChangeIcon size={13} />}
                           <span className="week-pill-label">{isReset(week) ? 'usage reset' : 'plan change'}</span>
                         </span>

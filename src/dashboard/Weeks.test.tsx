@@ -128,7 +128,7 @@ describe('weeks tab', () => {
     const rows = listRows();
     const pill = [...rows[0]!.querySelectorAll('.week-pill')].find(p => p.textContent === 'plan change')!;
     const text = tipOf(pill);
-    expect(text).toBe('Pro until Fri 2 Oct 00:00: ~0%\nMax from Fri 2 Oct 00:00: 40%');
+    expect(text).toBe('Plan change\nPro until Fri 2 Oct 00:00: ~0%\nMax from Fri 2 Oct 00:00: 40%');
     expect(rows[1]!.textContent).not.toContain('plan change');
   });
 
@@ -231,7 +231,7 @@ describe('weeks tab', () => {
     renderTab(data);
     const pill = [...listRows()[0]!.querySelectorAll('.week-pill')].find(p => p.textContent === 'usage reset')!;
     const text = tipOf(pill);
-    expect(text).toContain('Pro until Sat 3 Oct 11:00: 60%');
+    expect(text).toMatch(/^Usage reset\nPro until Sat 3 Oct 11:00: 60%/);
   });
 
   it('marks a week ended by an early reading as estimated, without a hit', () => {
