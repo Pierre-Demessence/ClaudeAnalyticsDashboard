@@ -10,6 +10,7 @@ Noteworthy changes for users. The format follows
 
 - The taskbar widget records in `widget.log` why it shows offline.
 - The Activity tab's session list shows how high a session that hit its 5-hour limit would have gone without it.
+- The Calibration tab shows the current week's own fit next to the overall one.
 
 ### Changed
 

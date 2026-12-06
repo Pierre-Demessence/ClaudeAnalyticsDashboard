@@ -22,7 +22,8 @@ function multiplierSentence(plan: Plan, from: Plan): string {
 
 /** The fit that turns API-equivalent cost into a % of the limit, then what the last collector run did. */
 export function FitCard({ summary }: { summary: Summary }) {
-  const { calibration, fiveHourCalibration, generatedAt, plan, unknownModels } = summary;
+  const { calibration, current, fiveHourCalibration, generatedAt, plan, unknownModels } = summary;
+  const weekCalibration = current?.weekCalibration;
   const weeks = calibration ? Math.ceil((Date.parse(generatedAt) - Date.parse(calibration.from)) / WEEK_MS) : 0;
   return (
     <section className="card cal-card">
@@ -52,6 +53,15 @@ export function FitCard({ summary }: { summary: Summary }) {
                       <InfoTip label="About the 5-hour fit">The same fit on the 5-hour limit, where claude.ai use counts as Claude Code.</InfoTip>
                     </dt>
                     <dd>{`${per100(fiveHourCalibration.k)} per $100, ±${fiveHourCalibration.rmse.toFixed(1)} pts${fiveHourCalibration.borrowedFrom ? ` (from ${PLAN_LABELS[fiveHourCalibration.borrowedFrom]})` : ''}`}</dd>
+                  </>
+                )}
+                {weekCalibration && (
+                  <>
+                    <dt>
+                      This week
+                      <InfoTip label="About this week's fit">The same fit on this week's readings alone. The week's forecast and pace use it.</InfoTip>
+                    </dt>
+                    <dd>{`${per100(weekCalibration.k)} per $100, ±${weekCalibration.rmse.toFixed(1)} pts`}</dd>
                   </>
                 )}
                 <dt>

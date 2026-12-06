@@ -103,6 +103,17 @@ describe('calibration tab', () => {
       expect(screen.queryByText(/\(from /)).toBeNull();
     });
 
+    it('shows the fit of the current week under the pooled one, only when it has one', () => {
+      const base = summary();
+      const own = { ...fit, k: 0.123, n: 3, rmse: 0.4 };
+      renderTab({ ...base, calibration: fit, current: { ...base.current!, weekCalibration: own } });
+      const dt = screen.getByText('This week');
+      expect(dt.nextElementSibling!.textContent).toBe('12.3% per $100, ±0.4 pts');
+      cleanup();
+      renderTab({ ...base, calibration: fit, current: { ...base.current!, weekCalibration: undefined } });
+      expect(screen.queryByText('This week')).toBeNull();
+    });
+
     it('shows the figure per $100 and the typical error as tiles, with the facts under them', () => {
       renderTab(summary({ calibration: { ...fit, k: 0.084, n: 38, rmse: 2.1 }, fiveHourCalibration: { ...fit, k: 0.12, rmse: 3 }, plan: 'max5' }));
       expect(screen.getByText('Max plan')).toBeTruthy();
