@@ -199,6 +199,12 @@ export function barLabel({ over, peak, projected, week }: PeakBar): { arrow?: st
   return { arrow: end === undefined ? undefined : `→ ${formatPercent(end)}`, peak: `${week.percentEstimated ? '~' : ''}${formatPercent(peak)}` };
 }
 
+/** Width in px a bar needs for its value label, and for its date under the plot. */
+export const VALUE_WIDTH = 36;
+export const DATE_WIDTH = 52;
+/** The % scale beside a week chart's plot. */
+export const SCALE_TICKS = [0, 50, 100, 150];
+
 /** Every how-many-th label fits when each bar is `perBar` px wide and a label needs `width` px; 1 when all fit. */
 export const labelStep = (perBar: number | undefined, width: number) => (perBar === undefined || perBar <= 0 ? 1 : Math.max(1, Math.ceil(width / perBar)));
 

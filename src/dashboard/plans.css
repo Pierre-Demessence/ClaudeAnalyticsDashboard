@@ -1,0 +1,310 @@
+/* The Plans tab. The week chart reuses the `wk-*` parts of weeks.css; tokens and tiles live in styles.css. */
+
+/* Best plan. */
+.fit-best {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fit-best .card-head {
+  margin-bottom: 0;
+}
+
+.fit-best .note {
+  margin: 0;
+}
+
+.fit-best-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.fit-best-name > strong {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.fit-action {
+  color: var(--text-secondary);
+}
+
+.fit-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--track);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fit-scenario {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.fit-whatif {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.fit-whatif .card-head {
+  margin-bottom: 0;
+}
+
+/* A plan's card: the current one is outlined. */
+.fit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fit-card.current {
+  border-color: var(--text-primary);
+  box-shadow: 0 2px 0 var(--edge);
+}
+
+.fit-card .card-head {
+  margin-bottom: 0;
+}
+
+.fit-card .card-head h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.fit-metric {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.fit-metric .plan-track {
+  grid-column: 2;
+}
+
+.fit-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.fit-value strong {
+  font-weight: 600;
+}
+
+.fit-minimum {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+/* A card's bar, 0 to 200% of the limit: the mark is the limit, a bar past it is red. */
+.plan-track {
+  position: relative;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--track);
+}
+
+.plan-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--series-1);
+}
+
+.plan-bar.over {
+  background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
+}
+
+.plan-bar.estimated {
+  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+}
+
+/* The minimum of an estimate is drawn solid over its hatched bar. */
+.plan-bar.plan-bar-floor {
+  background: var(--series-1);
+}
+
+.plan-bar.plan-bar-floor.over {
+  background: var(--critical);
+}
+
+.plan-limit {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  border-left: 2px solid var(--text-primary);
+}
+
+.fit-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fit-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--grid);
+}
+
+.fit-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Verdicts sit at the foot, so the three cards line up whatever the facts above hold. */
+.fit-card .verdict {
+  margin-top: auto;
+}
+
+/* Each past week: the Weeks chart's parts. The bars stop short of the right edge, where the limit's label sits. */
+/* Under `.fit-chart` so they beat the Weeks bar rules whichever stylesheet the bundle emits last. */
+.fit-chart .fit-bar-floor {
+  background: var(--series-1);
+}
+
+.fit-chart .fit-bar-floor.hit {
+  background: var(--critical);
+}
+
+.fit-swatch-limit {
+  display: inline-block;
+  width: 16px;
+  border-top: 1.5px solid var(--text-primary);
+}
+
+@media (min-width: 768px) {
+  .fit-chart .wk-bars {
+    inset: 0 76px 0 0;
+  }
+
+  /* The label of the limit line says it. */
+  .legend .fit-legend-limit {
+    display: none;
+  }
+}
+
+/* How far to trust the conversions. */
+.mult-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 10px;
+  border-top: 1px solid var(--grid);
+}
+
+.mult-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.mult-text,
+.mult-sub {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.mult-track {
+  position: relative;
+  height: 22px;
+  border-bottom: 2px solid var(--track);
+}
+
+.mult-advertised {
+  position: absolute;
+  inset: 0 auto -2px;
+  border-left: 2px dashed var(--text-tertiary);
+}
+
+.mult-range {
+  position: absolute;
+  bottom: 4px;
+  height: 6px;
+  box-sizing: border-box;
+  border: 2px solid var(--text-primary);
+  border-top: 0;
+}
+
+.mult-measured,
+.mult-dot {
+  border-radius: 50%;
+  background: var(--series-1);
+}
+
+.mult-measured {
+  position: absolute;
+  bottom: 3px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+
+.mult-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+
+.mult-bracket {
+  display: inline-block;
+  width: 14px;
+  height: 6px;
+  box-sizing: border-box;
+  border: 2px solid var(--text-primary);
+  border-top: 0;
+}
+
+.mult-swatch-advertised {
+  display: inline-block;
+  height: 12px;
+  border-left: 2px dashed var(--text-tertiary);
+}
+
+.mult-scale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+/* Not enough history. */
+.fit-progress {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 6px;
+}
+
+.fit-progress span {
+  flex: 1;
+  height: 12px;
+  border: 1px dashed var(--text-secondary);
+  border-radius: 3px;
+  background: var(--grid);
+}
+
+.fit-progress span.done {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent);
+}

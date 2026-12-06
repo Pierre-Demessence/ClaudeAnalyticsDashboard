@@ -1,3 +1,4 @@
+import type { MultiplierCheck } from '@/core/multipliers';
 import type { FitVerdict, PlanFit, PlanFitInput } from '@/core/planFit';
 import type { Plan } from '@/core/types';
 import type { BoxKind } from '@/dashboard/VerdictBox';
@@ -125,18 +126,29 @@ export function heldBackText(best: PlanFit, input: PlanFitInput, share: number):
     : undefined;
 }
 
+/** The sentence around the amount, so the card can set the amount in bold. */
+export interface SwitchAction {
+  after: string;
+  amount: string;
+  before: string;
+}
+
 /** What the best plan means for the current one: a tag and, when it differs, what switching does to the bill. */
-export function switchText(best: PlanFit, current: PlanFit): { action?: string; tag: string } {
+export function switchText(best: PlanFit, current: PlanFit): { action?: SwitchAction; tag: string } {
   if (best.plan === current.plan)
     return { tag: 'your current plan' };
   const delta = best.price - current.price;
   return {
-    action: delta < 0 ? `Saves ${formatDollars(-delta)} / month` : `Costs ${formatDollars(delta)} more / month`,
     tag: `switch from ${PLAN_LABELS[current.plan]}`,
+    action: delta < 0
+      ? { after: ' / month', amount: formatDollars(-delta), before: 'Saves ' }
+      : { after: ' more / month', amount: formatDollars(delta), before: 'Costs ' },
   };
 }
 
 export interface ChartBar {
+  /** The week's first day, "16 Sept". */
+  date: string;
   estimated: boolean;
   /** Height of the solid part, % of the chart: the minimum. Present when the estimate holds hidden time. */
   floorHeight?: number;
@@ -169,6 +181,7 @@ export function chartBars(input: PlanFitInput, plan: Plan, share: number, timeZo
       ? ` At least ${formatPercent(floor)}: ${daysText(week.hiddenHours)} were hidden (by the limit, before you subscribed or before the oldest transcript) and filled at your typical pace.`
       : week.estimated ? ' Estimated: not a final reading.' : '';
     return {
+      date: day,
       estimated: week.estimated && !over,
       floorHeight: hidden ? Math.min(floor, CHART_CAP) / CHART_CAP * 100 : undefined,
       height: Math.min(percent, CHART_CAP) / CHART_CAP * 100,
@@ -179,3 +192,24 @@ export function chartBars(input: PlanFitInput, plan: Plan, share: number, timeZo
     };
   });
 }
+
+/** The top of a plan card's bars, in % of the limit: the limit mark sits at its middle, a longer bar is cut. */
+export const METER_TOP = 200;
+
+/** A card bar's width for `percent` of the limit. */
+export const meterWidth = (percent: number) => `${Math.min(percent, METER_TOP) / METER_TOP * 100}%`;
+
+/** Ticks on the ratio scale, a quarter of it apart. */
+const RATIO_TICKS = 4;
+
+/** The ratio scale's top in ×: the next multiple of 4 above every advertised and measured ratio, 4 at least, so its ticks are whole. */
+export function ratioScale(multipliers: readonly MultiplierCheck[]): number {
+  const top = Math.max(0, ...multipliers.flatMap(m => [m.advertised, m.measured?.high ?? 0]));
+  return Math.max(RATIO_TICKS, Math.ceil(top / RATIO_TICKS) * RATIO_TICKS);
+}
+
+/** The labels of the ratio scale, "0×" to "12×". */
+export const ratioTicks = (scale: number) => Array.from({ length: RATIO_TICKS + 1 }, (_, i) => `${scale / RATIO_TICKS * i}×`);
+
+/** Where `ratio` sits on a scale of `scale` ×, as a CSS percentage. */
+export const ratioPosition = (ratio: number, scale: number) => `${Math.min(ratio, scale) / scale * 100}%`;

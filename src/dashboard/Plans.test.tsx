@@ -131,18 +131,18 @@ describe('plans tab', () => {
     const best = card('Best plan for your last 12 weeks');
     expect(within(best).getByText('Max')).toBeTruthy();
     expect(within(best).getByText('switch from Ultra')).toBeTruthy();
-    expect(within(best).getByText('Saves $100 / month')).toBeTruthy();
+    expect(best.querySelector('.fit-action')!.textContent).toBe('Saves $100 / month');
   });
 
   it('draws the weeks on the chosen plan, hatching and flagging the ones over the limit', () => {
     renderTab(full());
     const chart = card('Each past week on');
-    expect(chart.querySelectorAll('.fit-bar.over')).toHaveLength(1);
+    expect(chart.querySelectorAll('.wk-bar.hit')).toHaveLength(1);
     fireEvent.click(within(chart).getByRole('button', { name: 'Pro' }));
     expect(within(chart).getByText('590%')).toBeTruthy();
-    expect(chart.querySelectorAll('.fit-bar.over')).toHaveLength(12);
+    expect(chart.querySelectorAll('.wk-bar.hit')).toHaveLength(12);
     fireEvent.click(within(chart).getByRole('button', { name: 'Ultra' }));
-    expect(chart.querySelectorAll('.fit-bar.over')).toHaveLength(0);
+    expect(chart.querySelectorAll('.wk-bar.hit')).toHaveLength(0);
   });
 
   it('shows an estimate with its minimum on the cards, and draws it solid up to the minimum', () => {
@@ -152,7 +152,7 @@ describe('plans tab', () => {
     const max5 = card('Max');
     expect(within(max5).getByText('≈ 160%')).toBeTruthy();
     // The busiest week took at least as much as the highest minimum (84%, the 10th week).
-    expect(within(max5).getByText('(at least 84%)')).toBeTruthy();
+    expect(within(max5).getByText('at least 84%')).toBeTruthy();
     expect(max5.querySelectorAll('.plan-bar-floor')).toHaveLength(1);
     // The typical week is the median of the others, which the hidden week does not move.
     expect(max5.querySelectorAll('.fit-minimum')).toHaveLength(1);
@@ -162,12 +162,41 @@ describe('plans tab', () => {
     expect(within(chart).getByRole('button', { name: 'About the estimates' })).toBeTruthy();
   });
 
+  it('marks the limit on each bar at half its length, and cuts the bars at twice the limit', () => {
+    renderTab(held());
+    for (const name of ['Pro', 'Max', 'Ultra'])
+      expect(card(name).querySelectorAll('.plan-limit')).toHaveLength(2);
+    // Pro's typical week is far over: its bar is hatched red and full.
+    expect((card('Pro').querySelector('.plan-bar.over') as HTMLElement).style.width).toBe('100%');
+    expect((card('Ultra').querySelector('.plan-bar') as HTMLElement).style.width).not.toBe('100%');
+  });
+
+  it('outlines the current plan and bolds the amount a switch changes', () => {
+    renderTab(full());
+    expect(card('Max').className).toContain('current');
+    expect(card('Pro').className).not.toContain('current');
+    expect(card('Best plan for your last 12 weeks').querySelector('.fit-action strong')!.textContent).toBe('$100');
+  });
+
+  it('lists in the chart legend only the bars it draws', () => {
+    renderTab(held());
+    const chart = card('Each past week on');
+    expect(chart.querySelector('.legend')!.textContent).toContain('fits the plan');
+    expect(chart.querySelector('.legend')!.textContent).not.toContain('over the limit');
+    fireEvent.click(within(chart).getByRole('button', { name: 'Pro' }));
+    expect(chart.querySelector('.legend')!.textContent).toContain('over the limit (cut at 150%)');
+  });
+
   it('shows the measured multiplier, or says it is not measured', () => {
     renderTab(full());
     const trust = card('How far to trust the conversions');
-    expect(within(trust).getByText('measured 4.6×')).toBeTruthy();
+    expect(trust.textContent).toContain('measured 4.6× (3.9×–5.4×)');
+    expect(trust.textContent).toContain('advertised 5×; 6 weeks on Pro, 6 on Max');
     expect(within(trust).getByText('not measured')).toBeTruthy();
     expect(trust.textContent).toContain('advertised 2× is used');
-    expect(trust.textContent).toContain('Anthropic advertises 5× and 10× Pro\'s weekly usage');
+    // One scale for both rows, with whole ticks: the next multiple of 4 above the largest ratio, 5.4×.
+    expect(trust.querySelector('.mult-scale')!.textContent).toBe('0×2×4×6×8×');
+    fireEvent.focus(within(trust).getByRole('button', { name: 'About the conversions' }));
+    expect(screen.getByRole('tooltip').textContent).toContain('Anthropic advertises 5× and 10× Pro\'s weekly usage');
   });
 });

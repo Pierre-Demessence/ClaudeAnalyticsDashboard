@@ -1,6 +1,6 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
-Status: B56.1 to B56.9 done; next open item B56.10 Plans.
+Status: B56.1 to B56.10 done; next open item B56.11 Calibration.
 
 ## Goal
 
@@ -351,10 +351,14 @@ Decided during the run: the old note that the day cells are 24 h blocks from the
 
 ### B56.10 Plans
 
-- [ ] AC21 from `planFit`, `multipliers`.
+- [x] AC21 from `planFit`, `multipliers`.
 
 Visible after: Plans as on its board.
 Needs you: nothing.
+Decided during the run: "Each past week on" is HTML built from the Weeks chart's parts (`wk-*` in `weeks.css`: plot, scale, limit line, bars, value and date labels, thinned by `labelStep`), not a restyled Recharts chart as the Design section says, so the two tabs' charts read alike and its tooltips (`useTip`) are testable in jsdom. The over-limit icon beside a bar's label is gone (the red hatch and the legend say it), and the legend lists only the marks drawn; "limit (100%)" shows on a phone only, where the line's own label is hidden. Change by redrawing `FitChart` with Recharts.
+Decided during the run: each plan card's bars run over 0 to 200% of the limit with the limit marked at the middle, as on the board (a bar past 200% is cut); an estimate keeps its solid minimum over the hatch and is written "≈ 190%" with "at least 71%" beside it, without the old parentheses. Change by editing `METER_TOP` in `plansData.ts`.
+Decided during the run: the ratio scale of "How far to trust the conversions" is shared by both rows and tops at the next multiple of 4 above the largest advertised or measured ratio (4 at least), so its five ticks are whole (0×, 2×, 4×, 6×, 8× for the sample); the board's fixed 12× would leave a 2× row in its first sixth. The measured dot, range and advertised mark are as on the board. The two explanations under and beside the title (what is advertised, how weeks are converted and measured) join one InfoTip per AC14. Change by editing `ratioScale` in `plansData.ts`.
+Decided during the run: the amount a switch changes ("Costs $100 more / month") is bold at the right of the best plan's name row, and shows only when the best plan is not the current one, since the app's text names no other plan when it is (the board's sample names Ultra beside Max). The "What if" card keeps its visible line "Share of Opus work moved to Sonnet", the toggle's label on the board, and moves its "Re-prices the whole tab" explanation into an InfoTip.
 
 ### B56.11 Calibration
 

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { PlanFit, PlanFitInput } from '@/core/planFit';
 
 import { evaluatePlans } from '@/core/planFit';
-import { bestVerdict, cardVerdict, chartBars, estimateText, heldBackText, shareText, switchText, valueText } from '@/dashboard/plansData';
+import { formatDay } from '@/dashboard/format';
+import { bestVerdict, cardVerdict, chartBars, estimateText, heldBackText, meterWidth, ratioPosition, ratioScale, ratioTicks, shareText, switchText, valueText } from '@/dashboard/plansData';
 
 const week = (i: number, demand: number, extra = {}) => ({ cost: 100, demand, estimated: false, floor: demand, hiddenHours: 0, plans: ['max5' as const], shift: 0, start: new Date(Date.UTC(2026, 6, 10 + 7 * i, 7)).toISOString(), ...extra });
 const input: PlanFitInput = {
@@ -80,8 +81,8 @@ describe('switchText', () => {
   });
 
   it('says what switching does to the monthly bill', () => {
-    expect(switchText(fits.pro, fits.max5)).toEqual({ action: 'Saves $80 / month', tag: 'switch from Max' });
-    expect(switchText(fits.max20, fits.max5)).toEqual({ action: 'Costs $100 more / month', tag: 'switch from Max' });
+    expect(switchText(fits.pro, fits.max5)).toEqual({ action: { after: ' / month', amount: '$80', before: 'Saves ' }, tag: 'switch from Max' });
+    expect(switchText(fits.max20, fits.max5)).toEqual({ action: { after: ' more / month', amount: '$100', before: 'Costs ' }, tag: 'switch from Max' });
   });
 });
 
@@ -145,5 +146,28 @@ describe('small texts', () => {
     expect(shareText(1)).toBe('All Opus work on Sonnet');
     expect(valueText(12.6)).toBe('≈ 13×');
     expect(valueText(undefined)).toBe('–');
+  });
+});
+
+describe('card bars and the ratio scale', () => {
+  const check = (advertised: number, high?: number) => ({ advertised, from: 'pro' as const, measured: high === undefined ? undefined : { fromWeeks: 3, high, low: 1, toWeeks: 3, value: 2 }, to: 'max5' as const });
+
+  it('draws a card bar over 0 to 200% of the limit', () => {
+    expect(meterWidth(50)).toBe('25%');
+    expect(meterWidth(100)).toBe('50%');
+    expect(meterWidth(312)).toBe('100%');
+  });
+
+  it('scales the ratios to the next multiple of 4 above the largest, so every tick is whole', () => {
+    expect(ratioScale([check(2)])).toBe(4);
+    expect(ratioScale([check(5, 5.4), check(2)])).toBe(8);
+    expect(ratioScale([check(10)])).toBe(12);
+    expect(ratioTicks(12)).toEqual(['0×', '3×', '6×', '9×', '12×']);
+    expect(ratioPosition(3, 12)).toBe('25%');
+    expect(ratioPosition(20, 12)).toBe('100%');
+  });
+
+  it('gives each chart bar its first day', () => {
+    expect(chartBars(input, 'max5', 0, 'UTC')[0]!.date).toBe(formatDay('2026-07-10'));
   });
 });

@@ -1,8 +1,10 @@
 import type { PlanFit, PlanFitInput } from '@/core/planFit';
+import type { SwitchAction } from '@/dashboard/plansData';
 
 import { PLAN_LABELS } from '@/core/plans';
 import { bestVerdict, FIT_KIND, shareText, switchText } from '@/dashboard/plansData';
 import { VerdictBox } from '@/dashboard/VerdictBox';
+import '@/dashboard/plans.css';
 
 interface Props {
   best: PlanFit;
@@ -13,6 +15,17 @@ interface Props {
   /** Share of Opus work moved to Sonnet; the card says so when above 0. */
   share: number;
   timeZone: string;
+}
+
+/** "Saves $80 / month", with the amount in bold: it is the figure the switch is about. */
+function Action({ action: { after, amount, before } }: { action: SwitchAction }) {
+  return (
+    <span className="fit-action">
+      {before}
+      <strong>{amount}</strong>
+      {after}
+    </span>
+  );
 }
 
 /** The plan that fits the last weeks best, and what switching to it does to the bill. It names no other plan. */
@@ -28,7 +41,8 @@ export function BestPlanCard({ best, current, heldBack, input, share, timeZone }
       <div className="fit-best-name">
         <strong>{PLAN_LABELS[best.plan]}</strong>
         <span className="fit-tag">{tag}</span>
-        {action && <span className="fit-action">{action}</span>}
+        <span className="card-head-spacer" />
+        {action && <Action action={action} />}
       </div>
       <VerdictBox detail={verdict.detail} kind={FIT_KIND[best.verdict]} title={verdict.title} />
       {heldBack && <p className="note">{heldBack}</p>}

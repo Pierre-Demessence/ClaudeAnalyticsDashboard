@@ -1,15 +1,15 @@
-import { TriangleAlert } from 'lucide-react';
-
 import type { PlanFitInput } from '@/core/planFit';
 import type { Plan } from '@/core/types';
 
-import { dayKey } from '@/core/aggregate';
 import { PLAN_LABELS, PLANS } from '@/core/plans';
-import { formatDay } from '@/dashboard/format';
-import { chartBars } from '@/dashboard/plansData';
+import { CHART_CAP, chartBars } from '@/dashboard/plansData';
 import { InfoTip } from '@/dashboard/Tip';
 import { Toggle } from '@/dashboard/Toggle';
 import { useTip } from '@/dashboard/useTip';
+import { useWidth } from '@/dashboard/useWidth';
+import { DATE_WIDTH, labelStep, SCALE_TICKS, VALUE_WIDTH } from '@/dashboard/weeksData';
+import '@/dashboard/weeks.css';
+import '@/dashboard/plans.css';
 
 interface Props {
   input: PlanFitInput;
@@ -20,55 +20,74 @@ interface Props {
   onPlanChange: (plan: Plan) => void;
 }
 
-/** The finished weeks, each as a % of the chosen plan's weekly limit. */
+const top = (percent: number) => `${100 - percent / CHART_CAP * 100}%`;
+
+/** The finished weeks, each as a % of the chosen plan's weekly limit; drawn with the Weeks tab's chart parts, so the two read alike. */
 export function FitChart({ input, onPlanChange, plan, share, timeZone }: Props) {
   const tip = useTip();
+  const { ref, width } = useWidth();
   const bars = chartBars(input, plan, share, timeZone);
+  const perBar = width === undefined ? undefined : width / bars.length;
+  const valueStep = labelStep(perBar, VALUE_WIDTH);
+  const dateStep = labelStep(perBar, DATE_WIDTH);
+  // Counted from the newest week, which always keeps its labels.
+  const every = (step: number, index: number) => (bars.length - 1 - index) % step === 0;
   return (
     <section className="card">
       <div className="card-head">
         <h2>Each past week on</h2>
-        <Toggle label="Plan shown in the chart" onChange={onPlanChange} options={PLANS.map(p => [p, PLAN_LABELS[p]])} value={plan} />
-        <span className="card-head-spacer" />
-        <span className="card-subtitle">Week starting date; % of the weekly limit</span>
+        <span className="card-subtitle">% of the weekly limit</span>
         <InfoTip label="About the estimates">
-          A week that reached the limit, or began before you subscribed or before your oldest transcript, shows only part of what you would have used. The hidden days are filled at your typical pace, the average of your weeks before the limit slowed you down. The solid part is the minimum your readings show; the hatched part is the estimate without the limit. The Weeks tab shows the same estimate next to each week's reading.
+          A week that reached the limit, or began before you subscribed or before your oldest transcript, shows only part of what you would have used. The hidden days are filled at your typical pace, the average of your weeks before the limit slowed you down. The solid part is the minimum your readings show; the hatched part is the estimate without the limit. The Weeks tab shows the same estimate next to each week&apos;s reading.
         </InfoTip>
+        <span className="card-head-spacer" />
+        <Toggle label="Plan shown in the chart" onChange={onPlanChange} options={PLANS.map(p => [p, PLAN_LABELS[p]])} value={plan} />
       </div>
-      <div className="fit-chart-scroll">
-        <ol className="fit-chart">
-          {bars.map(bar => (
-            <li key={bar.start} {...tip(bar.tip)}>
-              <span className="fit-bar-label">
-                {bar.over && <TriangleAlert aria-hidden="true" className="icon-inline icon-critical" size={14} />}
-                {bar.label}
-              </span>
-              <span className="fit-plot">
-                <span className="fit-limit" />
-                <span className={bar.over ? 'fit-bar over' : bar.estimated ? 'fit-bar estimated' : 'fit-bar'} style={{ height: `${bar.height}%` }} />
-                {bar.floorHeight !== undefined && <span className={bar.over ? 'fit-bar fit-bar-floor over' : 'fit-bar fit-bar-floor'} style={{ height: `${bar.floorHeight}%` }} />}
-              </span>
-              <span className="fit-bar-date">{formatDay(dayKey(Date.parse(bar.start), timeZone))}</span>
-            </li>
+      <div className="wk-chart fit-chart">
+        <div aria-label="Each past week as a share of the weekly limit" className="wk-plot" role="group">
+          {SCALE_TICKS.map(tick => (
+            <span aria-hidden="true" className="wk-tick" key={tick} style={{ top: top(tick) }}>{`${tick}%`}</span>
           ))}
-        </ol>
+          <span aria-hidden="true" className="wk-limit" style={{ top: top(100) }}>
+            <span>limit 100%</span>
+          </span>
+          <div className="wk-bars" ref={ref}>
+            {bars.map((bar, index) => (
+              <div className="wk-col" key={bar.start} {...tip(bar.tip)}>
+                <span className={bar.over ? 'wk-bar hit' : bar.estimated ? 'wk-bar estimated' : 'wk-bar'} style={{ height: `${bar.height}%` }} />
+                {bar.floorHeight !== undefined && <span className={bar.over ? 'wk-bar fit-bar-floor hit' : 'wk-bar fit-bar-floor'} style={{ height: `${bar.floorHeight}%` }} />}
+                {every(valueStep, index) && (
+                  <span className={bar.over ? 'wk-value hit' : 'wk-value'} style={{ bottom: `calc(${bar.height}% + 4px)` }}>
+                    <span>{bar.label}</span>
+                  </span>
+                )}
+                {every(dateStep, index) && <span className="wk-date">{bar.date}</span>}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
-      <ul className="legend">
-        <li>
-          <span className="legend-swatch" />
-          fits the plan
-        </li>
-        <li>
-          <span className="legend-swatch estimated" />
-          estimated: not a final reading, or time the limit hid filled at your typical pace (the solid part is the minimum)
-        </li>
-        <li>
-          <span className="legend-swatch over" />
-          <TriangleAlert aria-hidden="true" className="icon-inline icon-critical" size={14} />
-          over the limit (bar cut at 150%)
-        </li>
-        <li>
-          <span className="legend-typical" />
+      <ul className="legend wk-legend">
+        {bars.some(b => !b.over && !b.estimated) && (
+          <li>
+            <span className="legend-swatch" />
+            fits the plan
+          </li>
+        )}
+        {bars.some(b => b.over) && (
+          <li>
+            <span className="legend-swatch over" />
+            {`over the limit (cut at ${CHART_CAP}%)`}
+          </li>
+        )}
+        {bars.some(b => b.estimated) && (
+          <li>
+            <span className="legend-swatch estimated" />
+            estimated
+          </li>
+        )}
+        <li className="fit-legend-limit">
+          <span className="fit-swatch-limit" />
           limit (100%)
         </li>
       </ul>

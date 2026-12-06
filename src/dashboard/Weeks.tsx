@@ -18,7 +18,7 @@ import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
 import { useWidth } from '@/dashboard/useWidth';
-import { barDate, barLabel, CHART_TOP, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, peakBars, percentText, projectsText, resetText, restartTip, sessionsFlag, typicalTick, uncappedMedian, uncappedOf, uncappedText, uncappedTip, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, barLabel, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, peakBars, percentText, projectsText, resetText, restartTip, SCALE_TICKS, sessionsFlag, typicalTick, uncappedMedian, uncappedOf, uncappedText, uncappedTip, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
 import '@/dashboard/costs.css';
 import '@/dashboard/weeks.css';
 
@@ -34,11 +34,6 @@ const isReset = (week: WeekRow) => !week.planChange && week.parts;
 
 /** Rows per page of the week list. */
 const LIST_ROWS = 12;
-/** Width in px a bar needs for its value label, and for its date under the plot. */
-const VALUE_WIDTH = 36;
-const DATE_WIDTH = 52;
-/** The % scale beside the plot. */
-const SCALE_TICKS = [0, 50, 100, 150];
 
 const emptyText = (view: HistoryView) => (view.range ? 'No weekly window in this range.' : 'No weekly window yet.');
 

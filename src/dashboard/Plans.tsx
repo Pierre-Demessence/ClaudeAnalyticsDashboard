@@ -6,12 +6,15 @@ import type { ShareKey } from '@/dashboard/plansData';
 
 import { bestPlan, evaluatePlans, MIN_FIT_WEEKS } from '@/core/planFit';
 import { BestPlanCard } from '@/dashboard/BestPlanCard';
+import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { FitChart } from '@/dashboard/FitChart';
 import { MultipliersCard } from '@/dashboard/MultipliersCard';
 import { PlanFitCards } from '@/dashboard/PlanFitCards';
 import { heldBackText, SHARE_OPTIONS } from '@/dashboard/plansData';
+import { InfoTip } from '@/dashboard/Tip';
 import { Toggle } from '@/dashboard/Toggle';
 import { VerdictBox } from '@/dashboard/VerdictBox';
+import '@/dashboard/plans.css';
 
 function NotEnoughHistory({ weeks }: { weeks: number }) {
   return (
@@ -40,17 +43,30 @@ export function Plans({ summary }: { summary: Summary }) {
   const current = fits.find(fit => fit.plan === plan)!;
   return (
     <>
-      <div className="fit-top">
-        <BestPlanCard best={best} current={current} heldBack={heldBackText(best, planFit, share)} input={planFit} share={share} timeZone={timeZone} />
-        <section className="card fit-whatif">
-          <h2>What if Opus ran on Sonnet?</h2>
-          <p className="note">Re-prices the whole tab. Approximate.</p>
-          <Toggle label="Share of Opus work moved to Sonnet" onChange={setShareKey} options={SHARE_OPTIONS} value={shareKey} />
-        </section>
-      </div>
+      <CardGrid>
+        <Cell span={8}>
+          <BestPlanCard best={best} current={current} heldBack={heldBackText(best, planFit, share)} input={planFit} share={share} timeZone={timeZone} />
+        </Cell>
+        <Cell span={4}>
+          <section className="card fit-whatif">
+            <div className="card-head">
+              <h2>What if Opus ran on Sonnet?</h2>
+              <InfoTip label="About the what-if">Re-prices the whole tab with Sonnet prices for the moved share. Approximate.</InfoTip>
+            </div>
+            <span className="card-subtitle">Share of Opus work moved to Sonnet</span>
+            <Toggle label="Share of Opus work moved to Sonnet" onChange={setShareKey} options={SHARE_OPTIONS} value={shareKey} />
+          </section>
+        </Cell>
+      </CardGrid>
       <PlanFitCards current={current} fits={fits} input={planFit} timeZone={timeZone} />
-      <FitChart input={planFit} onPlanChange={setChartPlan} plan={chartPlan} share={share} timeZone={timeZone} />
-      <MultipliersCard multipliers={multipliers} />
+      <CardGrid>
+        <Cell span={8}>
+          <FitChart input={planFit} onPlanChange={setChartPlan} plan={chartPlan} share={share} timeZone={timeZone} />
+        </Cell>
+        <Cell span={4}>
+          <MultipliersCard multipliers={multipliers} />
+        </Cell>
+      </CardGrid>
     </>
   );
 }
