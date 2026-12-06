@@ -67,8 +67,8 @@ describe('costs tab', () => {
       renderCosts(records);
       const [value, plan, ratio, conversations] = tiles();
       expect(value).toBe('API value$4542% of the weekly limit');
-      expect(plan).toMatch(/^Pro for these days≈ \$\d{2,} days?$/);
-      expect(ratio).toMatch(/^Value for the price[\d.]+×API value ÷ plan price$/);
+      expect(plan).toMatch(/^Subscription cost≈ \$\d{2,} days? of Pro$/);
+      expect(ratio).toMatch(/^Value for the price[\d.]+×API value ÷ subscription cost$/);
       expect(conversations).toBe('Conversations23 messages');
     });
 
@@ -83,11 +83,11 @@ describe('costs tab', () => {
       expect(tiles()).toEqual(['API value$4542% of the weekly limit', 'Conversations23 messages']);
     });
 
-    it('labels the plan tile without a plan name', () => {
+    it('leaves the plan name out of the subscription tile when the plan changed', () => {
       const { summary, view } = viewOver(inputOf(records), WEEK);
       const planCost = { ...view.history.planCost!, plan: undefined };
       render(<Costs summary={summary} view={{ ...view, history: { ...view.history, planCost } }} />);
-      expect(tiles()[1]).toMatch(/^Plan for these days≈ \$/);
+      expect(tiles()[1]).toMatch(/^Subscription cost≈ \$\d+ days?$/);
     });
   });
 

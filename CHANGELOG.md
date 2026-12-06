@@ -17,7 +17,7 @@ Noteworthy changes for users. The format follows
 - Charts fill each model with a plain color instead of a pattern, and Fable is magenta. Stripes only mark an estimate (blue) or a limit hit (red).
 - The Overview gives the week's room left in % of the limit a day, with your pace so far, instead of dollars.
 - The Costs tab lists your 20 most expensive conversations instead of 10, ten a page.
-- The Costs tab opens with four figures for the chosen dates: the API value, what your plan cost for those days, the value for the price, and the conversations. They replace the "Subscription vs API prices" card, which counted from your billing dates.
+- The Costs tab opens with four figures for the chosen dates: the API value, the subscription cost for those days, the value for the price, and the conversations. They replace the "Subscription vs API prices" card, which counted from your billing dates.
 - The tabs sit in a side menu with a status bar for your limits, and your plan, Hide names, the theme and Settings are in a menu at its foot. Settings opens as a dialog and confirms a save with a short message.
 - Usage, Breakdown and Sessions are regrouped as Activity (usage, heatmap, sessions), Costs (what it cost) and Tokens (where the tokens go).
 - Each history tab opens on its own date range, and the Default choice is gone.

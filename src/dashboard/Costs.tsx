@@ -32,9 +32,9 @@ function CostTiles({ summary, view }: { summary: Summary; view: HistoryView }) {
       <div className="tile-grid tile-row">
         <Tile foot={valueFoot} label="API value" value={formatDollars(total.cost)} />
         {planCost && planCost.cost > 0 && (
-          <Tile foot={days(planCost.days)} label={`${planCost.plan ? PLAN_LABELS[planCost.plan] : 'Plan'} for these days`} value={`≈ ${formatDollars(planCost.cost)}`} />
+          <Tile foot={planCost.plan ? `${days(planCost.days)} of ${PLAN_LABELS[planCost.plan]}` : days(planCost.days)} label="Subscription cost" value={`≈ ${formatDollars(planCost.cost)}`} />
         )}
-        {planCost?.ratio !== undefined && <Tile foot="API value ÷ plan price" label="Value for the price" value={ratioText(planCost.ratio)} />}
+        {planCost?.ratio !== undefined && <Tile foot="API value ÷ subscription cost" label="Value for the price" value={ratioText(planCost.ratio)} />}
         <Tile foot={`${formatInteger(total.messages)} messages`} label="Conversations" value={formatInteger(total.conversations)} />
       </div>
     </section>
