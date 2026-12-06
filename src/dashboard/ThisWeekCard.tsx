@@ -45,7 +45,7 @@ export function ThisWeekCard({ activeMs, row }: Props) {
             {projects.map(project => (
               <li key={project.path}>
                 <span className="top-project-bar" style={{ width: `${top > 0 ? Math.max(2, Math.round(project.cost / top * 100)) : 0}%` }} />
-                <span className="top-project-name" {...tip(project.name)}>{project.name}</span>
+                <span className="top-project-name" {...tip(project.name, { whenClipped: true })}>{project.name}</span>
                 <span className="top-project-cost">{formatDollars(project.cost)}</span>
               </li>
             ))}

@@ -196,20 +196,20 @@ describe('uncappedSessionOf', () => {
   describe('uncappedSessionTip', () => {
     it('says the minimum, the hidden time and since when, naming a plan that is not the current one', () => {
       const planFit = planFitOf('max5');
-      expect(uncappedSessionTip(capped, uncappedSessionOf(planFit, capped)!, planFit.plan, 'UTC')).toBe('At least 100% of Pro: 3 h 0 min after the limit at 09:00 were filled at your typical pace.');
+      expect(uncappedSessionTip(capped, uncappedSessionOf(planFit, capped)!, planFit.plan, 'UTC')).toBe('At least 100% of Pro.\n3 h 0 min hidden after 09:00, filled at your typical pace.');
     });
 
     it('names the own pace of the session when it filled the time', () => {
       const planFit = planFitOf('pro');
       const fit = { ...planFit.sessions.find(s => s.start === capped.start)!, pace: 'own' as const };
-      expect(uncappedSessionTip(capped, fit, 'pro', 'UTC')).toBe('At least 100%: 3 h 0 min after the limit at 09:00 were filled at this session\'s pace, slowed as your busiest sessions slow.');
+      expect(uncappedSessionTip(capped, fit, 'pro', 'UTC')).toBe('At least 100%.\n3 h 0 min hidden after 09:00, filled at this session\'s pace.');
     });
 
     it('leaves the plan out when it is the current one, and the time without a cap time', () => {
       const planFit = planFitOf('pro');
       const fit = planFit.sessions.find(s => s.start === capped.start)!;
-      expect(uncappedSessionTip(capped, fit, 'pro', 'UTC')).toBe('At least 100%: 3 h 0 min after the limit at 09:00 were filled at your typical pace.');
-      expect(uncappedSessionTip({ ...capped, cappedAt: undefined }, fit, 'pro', 'UTC')).toBe('At least 100%: 3 h 0 min after the limit were filled at your typical pace.');
+      expect(uncappedSessionTip(capped, fit, 'pro', 'UTC')).toBe('At least 100%.\n3 h 0 min hidden after 09:00, filled at your typical pace.');
+      expect(uncappedSessionTip({ ...capped, cappedAt: undefined }, fit, 'pro', 'UTC')).toBe('At least 100%.\n3 h 0 min hidden by the limit, filled at your typical pace.');
     });
   });
 });

@@ -112,7 +112,7 @@ export function Meter({ estimated, forecast, legend = false, measure: fixed, use
                 <span
                   className="meter-range-label"
                   style={{ left: layout.range.labelLeft }}
-                  {...tip('Likely range: the projection if the rest of the window is quieter (25th percentile) or busier (75th percentile) than usual.')}
+                  {...tip('Range if the rest of the window is quieter or busier than usual.')}
                 >
                   {layout.range.label}
                 </span>

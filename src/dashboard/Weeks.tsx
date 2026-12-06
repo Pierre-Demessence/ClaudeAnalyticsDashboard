@@ -46,8 +46,8 @@ const emptyText = (view: HistoryView) => (view.range ? 'No weekly window in this
 function blockedTip({ blockedSessions, limitHits }: WeekRow, timeZone: string): string {
   const when = (hit: string) => `${formatSessionDay(dayKey(Date.parse(hit), timeZone))} ${formatTime(hit, timeZone)}`;
   return [
-    blockedSessions > 0 && `${blockedSessions} ${blockedSessions === 1 ? 'session' : 'sessions'} blocked by a rate limit`,
-    limitHits && `Weekly limit hit: ${limitHits.map(when).join(', ')}`,
+    blockedSessions > 0 && `${blockedSessions} blocked by a rate limit`,
+    limitHits && `Weekly limit hit ${limitHits.map(when).join(', ')}`,
   ].filter(Boolean).join('\n');
 }
 
@@ -55,7 +55,7 @@ function blockedTip({ blockedSessions, limitHits }: WeekRow, timeZone: string): 
 function sessionsTip(week: WeekRow, threshold: number, timeZone: string): string {
   const { hit } = sessionsCounts(week);
   return [
-    hit > 0 && `${hit} ${hit === 1 ? 'session' : 'sessions'} peaked at ${threshold}% or more of the 5-hour limit`,
+    hit > 0 && `${hit} ${hit === 1 ? 'session' : 'sessions'} at ${threshold}% or more`,
     blockedTip(week, timeZone),
   ].filter(Boolean).join('\n');
 }
@@ -104,7 +104,7 @@ function Tiles({ summary, view }: { summary: Summary; view: HistoryView }) {
         <Tile foot={weeksSpan(weeks, summary.timeZone)} label="Weeks" value={weeks.length} />
         <Tile
           foot={`${stats.blocked} blocked by a rate limit`}
-          hint={`Weeks whose peak reached ${summary.weekLimitThreshold}% (change it in Settings); a percent estimated from transcripts never counts. Blocked weeks are those in which Claude Code printed a rate-limit message, read from the transcripts: a 5-hour or a weekly limit actually hit.`}
+          hint={`The peak reached ${summary.weekLimitThreshold}% (set in Settings); estimates don't count. Blocked: Claude Code showed a rate-limit message.`}
           label="Hit the limit"
           tone={stats.hit > 0 ? 'cap' : undefined}
           value={(
@@ -116,15 +116,11 @@ function Tiles({ summary, view }: { summary: Summary; view: HistoryView }) {
         />
         <Tile
           foot={uncapped === undefined ? undefined : `${uncappedText(uncapped)} without the limit`}
-          hint={stats.medianPercent === undefined
-            ? 'No finished week with a percent yet.'
-            : 'Median of the finished weeks\' peak weekly %, estimates included, on your current plan; a week whose usage restarted counts its parts added up.'}
           label="Median peak"
           value={stats.medianPercent === undefined ? '–' : formatPercent(stats.medianPercent)}
         />
         <Tile
           foot="per week"
-          hint="Median API-equivalent cost of the finished weeks with Claude Code messages."
           label="Median cost"
           value={stats.medianCost === undefined ? '–' : formatDollars(stats.medianCost)}
         />
@@ -154,7 +150,7 @@ function PeakChart({ summary, view }: { summary: Summary; view: HistoryView }) {
         <h2>Peak per week</h2>
         <span className="card-subtitle">% of the weekly limit</span>
         <InfoTip label="About peak per week">
-          Each bar is the week's peak %, of the limit of the plan it ran on; a week whose usage restarted adds its parts up on your current plan.
+          Each week on the plan it ran on; a week that restarted adds its parts up on your current plan.
         </InfoTip>
       </div>
       <div className="wk-chart">
@@ -249,7 +245,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
               {showUncapped && (
                 <th scope="col">
                   Without the limit
-                  <InfoTip label="About without the limit">The peak % plus the days a limit or a missing subscription hid, filled at your typical pace. The same estimate as the Plans tab, on the plan of the week like its peak.</InfoTip>
+                  <InfoTip label="About without the limit">The peak plus the hidden days, at your typical pace.</InfoTip>
                 </th>
               )}
               <th scope="col">
@@ -271,7 +267,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
               {showSource && (
                 <th className="week-left" scope="col">
                   Source
-                  <InfoTip label="About source">{'Reading: the peak % comes from a reading of the week.\nEstimated: no reading, so it comes from the transcripts and the calibration.'}</InfoTip>
+                  <InfoTip label="About source">The peak: from a reading, or estimated from transcripts.</InfoTip>
                 </th>
               )}
             </tr>
@@ -296,7 +292,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                         </span>
                       )}
                       {isRestarted(week) && (
-                        <span className="week-pill" {...tip(restartTip(week, planFit.plan, timeZone))}>
+                        <span className="week-pill" {...tip(restartTip(week, timeZone))}>
                           {isReset(week) ? <ResetIcon size={13} /> : <PlanChangeIcon size={13} />}
                           <span className="week-pill-label">{isReset(week) ? 'usage reset' : 'plan change'}</span>
                         </span>

@@ -91,7 +91,7 @@ function Tiles({ shown, summary }: { shown: Shown; summary: Summary }) {
       <Tile foot={daysScope(shown.count)} label="Sessions" value={stats.count} />
       <Tile
         foot={`${stats.blocked} blocked by a rate limit`}
-        hint={`Windows where a reading reached ${summary.limitThreshold}% (change it in Settings). Blocked windows are those in which Claude Code printed a rate-limit message, read from the transcripts: a limit actually hit.`}
+        hint={`A reading reached ${summary.limitThreshold}% (set in Settings). Blocked: Claude Code showed a rate-limit message.`}
         label="Hit the limit"
         tone={stats.capped > 0 ? 'cap' : undefined}
         value={(
@@ -103,15 +103,11 @@ function Tiles({ shown, summary }: { shown: Shown; summary: Summary }) {
       />
       <Tile
         foot="of the 5-hour limit"
-        hint={stats.medianPeak === undefined
-          ? `No finished window with a 5-hour reading ${daysScope(shown.count)}.`
-          : 'Median of the highest 5-hour % read in each finished window with readings.'}
         label="Median peak"
         value={stats.medianPeak === undefined ? '–' : formatPercent(stats.medianPeak)}
       />
       <Tile
         foot="per session"
-        hint="Median API-equivalent cost of the finished windows with Claude Code messages."
         label="Median cost"
         value={stats.medianCost === undefined ? '–' : formatDollars(stats.medianCost)}
       />
@@ -288,13 +284,13 @@ function List({ shown, summary, view }: { shown: Shown; summary: Summary; view: 
                         {showUncapped && (
                           <th scope="col">
                             Without the limit
-                            <InfoTip label="About without the limit">The peak % plus the time the limit hid, filled at the session's own pace, slowed the way your busiest sessions slow down. On the plan of the session like its peak.</InfoTip>
+                            <InfoTip label="About without the limit">The peak plus the time the limit hid, at the session's own pace.</InfoTip>
                           </th>
                         )}
                         {showSource && (
                           <th className="session-left" scope="col">
                             Source
-                            <InfoTip label="About source">Whether the window's start comes from a reading or is estimated from transcript times.</InfoTip>
+                            <InfoTip label="About source">The window's start: from a reading, or estimated from transcripts.</InfoTip>
                           </th>
                         )}
                       </tr>

@@ -115,7 +115,7 @@ describe('chartBars', () => {
     expect(capped).toMatchObject({ label: '≈190%', over: true });
     expect(capped!.height).toBe(100);
     expect(capped!.floorHeight).toBeCloseTo(71.5 / 150 * 100);
-    expect(capped!.tip).toBe('Week of 10 Jul: ≈ 190% of the Pro limit, over it. At least 72%: 5 days were hidden (by the limit, before you subscribed or before the oldest transcript) and filled at your typical pace.');
+    expect(capped!.tip).toBe('≈ 190% of Pro, over the limit\nAt least 72% read · 5 days hidden');
     expect(plain!.floorHeight).toBeUndefined();
     expect(plain!.tip).not.toContain('hidden');
   });
@@ -125,7 +125,7 @@ describe('chartBars', () => {
     const [bar] = chartBars({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks }, 'max20', 0, 'UTC');
     expect(bar).toMatchObject({ label: '≈20%' });
     expect(bar!.floorHeight).toBeCloseTo(10 / 150 * 100);
-    expect(bar!.tip).toContain('At least 10%: 1.5 days');
+    expect(bar!.tip).toContain('At least 10% read · 1.5 days hidden');
   });
 });
 

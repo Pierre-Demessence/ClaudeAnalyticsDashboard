@@ -33,7 +33,7 @@ export function ModelRatiosCard({ ratios }: { ratios: readonly ModelRatio[] }) {
         <h2>Model ratios</h2>
         <span className="card-subtitle">last 4 weeks, active use</span>
         <InfoTip label="About model ratios">
-          {'In your usage, an hour on a heavier model uses as much of the limit as a longer time on a lighter one. You may give the heavier model harder work, so this is how each drains your limit the way you use it, not what the same job costs on each.\nHours = price per token × tokens per hour. The range is the 10th to 90th percentile over resampled days.'}
+          An hour on the first model uses as much of your limit as this many hours on the second, with the work you give each. The range shows how sure that is.
         </InfoTip>
       </div>
       {ratios.length === 0
@@ -62,7 +62,7 @@ export function ModelRatiosCard({ ratios }: { ratios: readonly ModelRatio[] }) {
                         <span className="secondary">{` ${hours(r.low)}–${hours(r.high)}`}</span>
                         {r.lowConfidence && (
                           <InfoTip label="About this rough ratio">
-                            The two models were used on few of the same days, so every day is compared and the work each one did differs more.
+                            Rough: the two models share few days of use.
                           </InfoTip>
                         )}
                       </td>

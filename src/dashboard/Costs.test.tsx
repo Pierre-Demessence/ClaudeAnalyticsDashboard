@@ -137,7 +137,7 @@ describe('costs tab', () => {
     it('explains tokens and cost behind an info icon', () => {
       renderCosts([rec(HOUR_MS, { skill: '/commit', tools: {} })]);
       expect(card('By skill or command').textContent).toContain(`${formatTokens(1_000_000)} output tokens`);
-      expect(tipOf(screen.getByRole('button', { name: 'About tokens and cost' }))).toContain('Cost includes input and cache; tokens are output only.');
+      expect(tipOf(screen.getByRole('button', { name: 'About tokens and cost' }))).toContain('Tokens are output only.');
     });
 
     it('says so when no skill or command ran in the period', () => {

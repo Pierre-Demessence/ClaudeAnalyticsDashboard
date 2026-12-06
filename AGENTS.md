@@ -140,9 +140,12 @@ Run lint, test and build before considering work done.
 - Tooltips: never the `title` attribute (slow to appear, absent on touch).
   Use `useTip()` (`dashboard/useTip.ts`; `TipProvider` in `Tip.tsx` owns the
   bubble), which works on hover, focus and tap, for chart value readouts and
-  the full text of shortened names. Explain a metric only when its meaning
-  isn't obvious, through visible helper text or an `InfoTip` icon; plain
-  labels, headers and subtitles get no tooltip.
+  the full text of shortened names (`whenClipped`, so a name in full view has
+  none). Explain a metric only when its meaning isn't obvious, through visible
+  helper text or an `InfoTip` icon; plain labels, headers and subtitles get no
+  tooltip. An info tip is one or two short sentences (about 20 words): what
+  the number means, never how it is computed. A readout is a bold title (the date or
+  name) and the values the mark does not show, never a value already on screen.
 - Hide names (the user menu's switch) masks project names, paths, branches and
   conversation titles in one place, `anonymizeSummary` (`dashboard/anonymize.ts`),
   applied to the summary in `App.tsx`. A new field showing one of those must be

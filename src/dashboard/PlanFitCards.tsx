@@ -60,7 +60,7 @@ function PlanCard({ fit, input, isCurrent }: { fit: PlanFit; input: PlanFitInput
           <dt>
             API value per $ paid
             <InfoTip label="About API value per dollar paid">
-              A typical month of your usage at public API prices, counting only what fits under this plan&apos;s limit, divided by its price. It needs a calibration.
+              A typical month of your usage at API prices, up to this plan&apos;s limit, per dollar of its price.
             </InfoTip>
           </dt>
           <dd>{valueText(fit.apiValueRatio)}</dd>

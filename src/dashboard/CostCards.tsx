@@ -76,7 +76,7 @@ export function SkillCard({ breakdown }: { breakdown: Breakdown }) {
         <h2>By skill or command</h2>
         <span className="card-subtitle">{`${formatTokens(breakdown.output.total)} output tokens`}</span>
         <InfoTip label="About tokens and cost">
-          {'Cost includes input and cache; tokens are output only.\nA skill or slash command owns the messages after it until your next prompt. Subagents count under the skill their conversation was under when they ran.'}
+          A skill or slash command counts the messages after it, until your next prompt. Tokens are output only.
         </InfoTip>
       </div>
       {skills.length === 0
@@ -96,7 +96,7 @@ export function SkillCard({ breakdown }: { breakdown: Breakdown }) {
                 <tbody>
                   {rows.map(row => (
                     <tr className={row.muted ? 'cost-muted' : undefined} key={row.name}>
-                      <th scope="row"><span className="cost-name" {...tip(row.name)}>{row.name}</span></th>
+                      <th scope="row"><span className="cost-name" {...tip(row.name, { whenClipped: true })}>{row.name}</span></th>
                       <td className="cost-bar">
                         {row.scaled && <span className="share-track"><span className="share-fill" style={{ width: `${Math.max(2, percentOf(row.cost, largest))}%` }} /></span>}
                       </td>
@@ -143,7 +143,6 @@ export function ConversationCard({ breakdown, view }: { breakdown: Breakdown; vi
               {showSubagents && (
                 <th scope="col">
                   Subagents
-                  <InfoTip label="About subagents">Share of the conversation's cost spent by subagents.</InfoTip>
                 </th>
               )}
               <th scope="col">Cost</th>

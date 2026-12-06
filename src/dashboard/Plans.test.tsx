@@ -219,6 +219,11 @@ describe('plans tab', () => {
     expect(chart.querySelectorAll('.fit-bar-floor')).toHaveLength(1);
     expect(within(chart).getByText('≈160%')).toBeTruthy();
     expect(within(chart).getByRole('button', { name: 'About the estimates' })).toBeTruthy();
+    // A bar's tooltip opens with the week as a bold title, then its figures.
+    fireEvent.focus(chart.querySelectorAll('.wk-col')[4]!);
+    const tip = screen.getByRole('tooltip');
+    expect(tip.querySelector('strong')!.textContent).toMatch(/^Week of [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]+$/);
+    expect(tip.textContent).toContain('≈ 160% of Max, over the limit\nAt least 80% read · 3.5 days hidden');
   });
 
   it('marks the limit on each bar at half its length, and cuts the bars at twice the limit', () => {
@@ -256,6 +261,6 @@ describe('plans tab', () => {
     // One scale for both rows, with whole ticks: the next multiple of 4 above the largest ratio, 5.4×.
     expect(trust.querySelector('.mult-scale')!.textContent).toBe('0×2×4×6×8×');
     fireEvent.focus(within(trust).getByRole('button', { name: 'About the conversions' }));
-    expect(screen.getByRole('tooltip').textContent).toContain('Anthropic advertises 5× and 10× Pro\'s weekly usage');
+    expect(screen.getByRole('tooltip').textContent).toContain('Advertised: 5× and 10× Pro.');
   });
 });

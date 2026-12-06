@@ -37,8 +37,8 @@ export function SpendCard({ breakdown, range }: { breakdown: Breakdown; range?: 
         <span className="card-subtitle">{range ? formatDollars(total.cost) : `${formatDollars(total.cost)} this week`}</span>
       </div>
       <div aria-label={`${main}, ${subagents}`} className="spend-split" role="img">
-        <span className="spend-main" style={{ flexGrow: percentOf(agents.main, total.cost) }} {...tip(main, { focusable: false })}>{main}</span>
-        <span className="spend-sub" style={{ flexGrow: percentOf(agents.subagents, total.cost) }} {...tip(subagents, { focusable: false })}>{subagents}</span>
+        <span className="spend-main" style={{ flexGrow: percentOf(agents.main, total.cost) }} {...tip(main, { focusable: false, whenClipped: true })}>{main}</span>
+        <span className="spend-sub" style={{ flexGrow: percentOf(agents.subagents, total.cost) }} {...tip(subagents, { focusable: false, whenClipped: true })}>{subagents}</span>
       </div>
       {levels.length > 0 && (
         <>
@@ -52,7 +52,7 @@ export function SpendCard({ breakdown, range }: { breakdown: Breakdown; range?: 
                 className={`spend-part spend-level-${level.shade}`}
                 key={level.name}
                 style={{ flexGrow: percentOf(level.cost, shownTotal) }}
-                {...tip(`${level.text} · ${formatDollars(level.cost)}`, { focusable: false })}
+                {...tip(`${level.text} · ${formatDollars(level.cost)}`, { focusable: false, whenClipped: true })}
               >
                 {level.text}
               </span>

@@ -128,10 +128,7 @@ describe('weeks tab', () => {
     const rows = listRows();
     const pill = [...rows[0]!.querySelectorAll('.week-pill')].find(p => p.textContent === 'plan change')!;
     const text = tipOf(pill);
-    expect(text).toContain('Usage restarted with the change to Max on Fri 2 Oct 00:00.');
-    expect(text).toContain('Pro until Fri 2 Oct 00:00: ~0% of Pro');
-    expect(text).toContain('Max from Fri 2 Oct 00:00: 40% of Max');
-    expect(text).toContain('The peak adds the parts up, on Max.');
+    expect(text).toBe('Pro until Fri 2 Oct 00:00: ~0%\nMax from Fri 2 Oct 00:00: 40%');
     expect(rows[1]!.textContent).not.toContain('plan change');
   });
 
@@ -149,7 +146,7 @@ describe('weeks tab', () => {
     // Its plan is not named on the row, only in the tooltips.
     expect(row.querySelector('.week-peak-text')!.textContent).toBe('100%');
     expect(row.querySelector('.week-uncapped')!.textContent).toBe('≈ 210%');
-    expect(tipOf(row.querySelector('.week-uncapped')!)).toContain('At least 100% of Pro: 3.6 days were hidden');
+    expect(tipOf(row.querySelector('.week-uncapped')!)).toContain('At least 100% of Pro.\n3.6 days hidden');
     expect(tipOf(columns()[1]!)).toBe('Thu 24 Sept → Thu 1 Oct\n≈ 210% without the limit');
     // The week in progress restarted with the upgrade: its parts add up on Max.
     expect(listRows()[0]!.querySelector('.week-peak-text')!.textContent).not.toContain('Pro');
@@ -234,9 +231,7 @@ describe('weeks tab', () => {
     renderTab(data);
     const pill = [...listRows()[0]!.querySelectorAll('.week-pill')].find(p => p.textContent === 'usage reset')!;
     const text = tipOf(pill);
-    expect(text).toContain('Usage reset on Sat 3 Oct 11:00, without a plan change.');
-    expect(text).toContain('Pro until Sat 3 Oct 11:00: 60% of Pro');
-    expect(text).toContain('The peak adds the parts up, on Pro.');
+    expect(text).toContain('Pro until Sat 3 Oct 11:00: 60%');
   });
 
   it('marks a week ended by an early reading as estimated, without a hit', () => {
@@ -355,7 +350,7 @@ describe('weeks tab', () => {
       expect(row.querySelector<HTMLElement>('.week-bar.hit')!.style.width).toBe('100%');
       expect(row.querySelector('.week-peak svg')).toBeTruthy();
       expect(row.querySelector('.week-peak-text')!.textContent).toBe('100%');
-      expect(tipOf(row.querySelector('.week-uncapped')!)).toContain('At least 100%: 3.6 days were hidden');
+      expect(tipOf(row.querySelector('.week-uncapped')!)).toContain('At least 100%.\n3.6 days hidden');
     });
   });
 
@@ -380,10 +375,10 @@ describe('weeks tab', () => {
       expect(pill(0)!.textContent).toBe('1');
       expect(pill(0)!.getAttribute('aria-label')).toBe('1 blocked');
       expect(pill(0)!.querySelector('.icon-blocked')).toBeTruthy();
-      expect(tipOf(pill(0)!)).toBe('1 session blocked by a rate limit');
+      expect(tipOf(pill(0)!)).toBe('1 blocked by a rate limit');
       expect(pill(1)!.textContent).toBe('1');
       expect(pill(1)!.getAttribute('aria-label')).toBe('1 blocked');
-      expect(tipOf(pill(1)!)).toBe('Weekly limit hit: Sun 27 Sept 12:00');
+      expect(tipOf(pill(1)!)).toBe('Weekly limit hit Sun 27 Sept 12:00');
       expect(pill(2)).toBeNull();
     });
 
@@ -396,7 +391,7 @@ describe('weeks tab', () => {
       expect([...pill.querySelectorAll('.week-pill-part')].map(part => part.textContent)).toEqual(['2', '1']);
       expect(pill.getAttribute('aria-label')).toBe('2 hit the limit, 1 blocked');
       expect(pill.querySelector('svg:not(.icon-blocked)')).toBeTruthy();
-      expect(tipOf(pill)).toBe('2 sessions peaked at 95% or more of the 5-hour limit\n1 session blocked by a rate limit');
+      expect(tipOf(pill)).toBe('2 sessions at 95% or more\n1 blocked by a rate limit');
     });
   });
 });

@@ -157,6 +157,7 @@ export interface ChartBar {
   label: string;
   over: boolean;
   start: string;
+  /** The tooltip's lines under the week's dates: its % and, for an estimate, what it rests on. */
   tip: string;
 }
 
@@ -178,8 +179,8 @@ export function chartBars(input: PlanFitInput, plan: Plan, share: number, timeZo
     const day = formatDay(dayKey(Date.parse(week.start), timeZone));
     const { main } = estimateText(percent, floor);
     const note = hidden
-      ? ` At least ${formatPercent(floor)}: ${daysText(week.hiddenHours)} were hidden (by the limit, before you subscribed or before the oldest transcript) and filled at your typical pace.`
-      : week.estimated ? ' Estimated: not a final reading.' : '';
+      ? `\nAt least ${formatPercent(floor)} read · ${daysText(week.hiddenHours)} hidden`
+      : week.estimated ? '\nEstimated: not a final reading' : '';
     return {
       date: day,
       estimated: week.estimated && !over,
@@ -188,7 +189,7 @@ export function chartBars(input: PlanFitInput, plan: Plan, share: number, timeZo
       label: hidden ? main.replace(' ', '') : main,
       over,
       start: week.start,
-      tip: `Week of ${day}: ${main} of the ${PLAN_LABELS[plan]} limit${over ? ', over it' : ''}.${note}`,
+      tip: `${main} of ${PLAN_LABELS[plan]}${over ? ', over the limit' : ''}${note}`,
     };
   });
 }

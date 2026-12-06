@@ -26,7 +26,7 @@ export function FamilyHours({ current, items }: { current?: Family; items: reado
                 : <strong>{`${item.lowConfidence ? '≈ ' : ''}${formatDuration(item.ms)}`}</strong>}
               {item.lowConfidence && (
                 <InfoTip label={`About the ${series.label} estimate`}>
-                  {`Estimated from your overall pace and this model's price: there is too little active time on ${series.label} to measure its own pace.`}
+                  {`Estimated from your overall pace: too little time on ${series.label} to measure its own.`}
                 </InfoTip>
               )}
             </li>

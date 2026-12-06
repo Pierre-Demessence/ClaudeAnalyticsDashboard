@@ -26,9 +26,9 @@ export function OutputCard({ output, thinkingShare }: { output: Breakdown['outpu
     ...tools.map(tool => ({ label: tool.name, tokens: tool.tokens })),
     ...(otherTools.count > 0 ? [{ label: `Other tools (${otherTools.count})`, tokens: otherTools.tokens }] : []),
   ];
-  const groups = [{ rows: text, title: 'Text' }, { rows: calls, title: 'Tool calls' }].filter(group => group.rows.length > 0);
-  const largest = Math.max(...text.concat(calls).map(row => row.tokens));
   const toolTokens = calls.reduce((sum, row) => sum + row.tokens, 0);
+  const groups = [{ rows: text, title: 'Text' }, { rows: calls, title: `Tool calls · ${formatPercent(percentOf(toolTokens, total))}` }].filter(group => group.rows.length > 0);
+  const largest = Math.max(...text.concat(calls).map(row => row.tokens));
 
   return (
     <section className="card cost-card token-card">
@@ -36,7 +36,7 @@ export function OutputCard({ output, thinkingShare }: { output: Breakdown['outpu
         <h2>Where output goes</h2>
         <span className="card-subtitle">{`${formatTokens(total)} output tokens, ${formatPercent(thinkingShare * 100)} thinking`}</span>
         <InfoTip label="About the output split">
-          {`Thinking and replies are counted exactly. Tool figures split each message's remaining tokens across its tool calls by the size of their input, so they are estimates.${toolTokens > 0 ? ` Tool calls together: ${formatPercent(percentOf(toolTokens, total))}.` : ''}${untracked > 0 ? '\nUntracked: messages recorded before tool calls were kept.' : ''}`}
+          {`Thinking and replies are exact; tool figures are estimates.${untracked > 0 ? '\nUntracked: older messages without tool detail.' : ''}`}
         </InfoTip>
       </div>
       <div className="cost-scroll">
@@ -57,7 +57,7 @@ export function OutputCard({ output, thinkingShare }: { output: Breakdown['outpu
               {group.rows.map(row => (
                 <tr key={row.label}>
                   <th scope="row">
-                    <span className="cost-name" {...tip(row.label)}>{row.label}</span>
+                    <span className="cost-name" {...tip(row.label, { whenClipped: true })}>{row.label}</span>
                   </th>
                   <td className="cost-bar"><span className="share-track"><span className="share-fill" style={{ width: `${Math.max(1, percentOf(row.tokens, largest))}%` }} /></span></td>
                   <td className="cost-meta token-tokens">{formatTokens(row.tokens)}</td>

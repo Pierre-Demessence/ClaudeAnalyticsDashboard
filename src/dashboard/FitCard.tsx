@@ -37,7 +37,7 @@ export function FitCard({ summary }: { summary: Summary }) {
                 <Tile foot="of the weekly limit" label="Per $100" value={per100(calibration.k)} />
                 <Tile
                   foot="points"
-                  hint="The usual gap between the fit and your readings, in points of the weekly limit. Large values mean the projections are rough."
+                  hint="The usual gap between the fit and your readings. Large means rough projections."
                   label="Typical error"
                   value={`±${calibration.rmse.toFixed(1)}`}
                 />
@@ -49,7 +49,7 @@ export function FitCard({ summary }: { summary: Summary }) {
                   <>
                     <dt>
                       5-hour fit
-                      <InfoTip label="About the 5-hour fit">The same fit on the 5-hour limit, from readings of 5% or more. The endpoint gives no Claude Code share there, so claude.ai use counts as Claude Code.</InfoTip>
+                      <InfoTip label="About the 5-hour fit">The same fit on the 5-hour limit, where claude.ai use counts as Claude Code.</InfoTip>
                     </dt>
                     <dd>{`${per100(fiveHourCalibration.k)} per $100, ±${fiveHourCalibration.rmse.toFixed(1)} pts${fiveHourCalibration.borrowedFrom ? ` (from ${PLAN_LABELS[fiveHourCalibration.borrowedFrom]})` : ''}`}</dd>
                   </>

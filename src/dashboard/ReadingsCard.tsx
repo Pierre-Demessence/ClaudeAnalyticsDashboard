@@ -123,7 +123,7 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
       <form className="cal-form" onSubmit={submitReading}>
         <div className="cal-form-title">
           <h3>Add a reading from /usage</h3>
-          <InfoTip label="About manual readings">Copy the numbers from /usage in Claude Code; they count like endpoint readings. Without a Claude Code share, claude.ai use in the reading counts as Claude Code. The reset is prefilled from the latest reading.</InfoTip>
+          <InfoTip label="About manual readings">Copy the numbers from /usage in Claude Code. Without a share, claude.ai use counts as Claude Code.</InfoTip>
         </div>
         <label>
           Weekly %

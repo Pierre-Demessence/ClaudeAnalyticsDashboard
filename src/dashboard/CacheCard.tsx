@@ -1,6 +1,7 @@
 import type { Activity, DayFlushes } from '@/core/activity';
 
-import { formatDay, formatPercent, formatUsd, formatUsdShort } from '@/dashboard/format';
+import { formatPercent, formatUsd, formatUsdShort } from '@/dashboard/format';
+import { formatSessionDay } from '@/dashboard/sessionsData';
 import { Tile } from '@/dashboard/Tile';
 import { InfoTip } from '@/dashboard/Tip';
 import { CACHE_REFERENCE, cacheDayLabel, cacheScale, cacheTop, labelStep, usesDayLabels } from '@/dashboard/tokensData';
@@ -12,13 +13,11 @@ const POOR_SHARE = 0.8;
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** "1 flush after a pause longer than the cache lifetime, 2 with the cache lost mid-conversation · $1.20 extra". */
+/** "3 flushes: 1 after a pause, 2 mid-conversation", then "$1.20 extra" on its own line; one kind is named without a count. */
 function flushText({ extra, idleGap, noGap }: DayFlushes): string {
-  const parts = [
-    idleGap > 0 && `${plural(idleGap, 'flush', 'flushes')} after a pause longer than the cache lifetime`,
-    noGap > 0 && `${plural(noGap, 'flush', 'flushes')} with the cache lost mid-conversation`,
-  ].filter(Boolean);
-  return `${parts.join(', ')} · ${formatUsd(extra)} extra`;
+  const kinds = [idleGap > 0 && `${idleGap} after a pause`, noGap > 0 && `${noGap} mid-conversation`].filter(Boolean);
+  const count = plural(idleGap + noGap, 'flush', 'flushes');
+  return `${kinds.length > 1 ? `${count}: ${kinds.join(', ')}` : `${count} ${idleGap > 0 ? 'after a pause' : 'mid-conversation'}`}\n${formatUsd(extra)} extra`;
 }
 
 /** Cache use over the range, or this week, and the cache-read share per day (per weekly window for a long range). */
@@ -27,7 +26,7 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
   const tip = useTip();
   const scope = range ? 'in this range' : 'this week';
   const unit = bucket === 'week' ? 'weekly window' : 'day';
-  const bucketText = (day: string) => (bucket === 'week' ? `Week from ${formatDay(day)}` : formatDay(day));
+  const bucketText = (day: string) => (bucket === 'week' ? `Week of ${formatSessionDay(day)}` : formatSessionDay(day));
   const hasDaily = daily.some(d => d.readShare !== undefined);
   const flushTotals = daily.reduce((sum, d) => ({ count: sum.count + (d.flushes ? d.flushes.idleGap + d.flushes.noGap : 0), extra: sum.extra + (d.flushes?.extra ?? 0) }), { count: 0, extra: 0 });
   const short = usesDayLabels(daily.length, bucket);
@@ -51,7 +50,7 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
       <div className="card-head">
         <h2>Cache efficiency</h2>
         {subtitle && <span className="card-subtitle">{subtitle}</span>}
-        <InfoTip label="About the cache chart">{`Share of the input each ${unit} read from the cache. Drops usually mean long pauses (the 5-minute cache expired) or resumed conversations.`}</InfoTip>
+        <InfoTip label="About the cache chart">Drops mean long pauses (the cache lasts 5 minutes) or resumed conversations.</InfoTip>
       </div>
       {week
         ? (
@@ -59,19 +58,19 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
               <Tile foot={scope} label="Input from cache" value={formatPercent(week.readShare * 100)} />
               <Tile
                 foot="versus no cache"
-                hint="Cost of the cached input at the full input price, minus what cache reads and cache writes cost. A write costs more than plain input, so it pays off only once read again."
+                hint="What cache reads saved, after paying for cache writes."
                 label="Saved"
                 value={formatUsdShort(week.saved)}
               />
               <Tile
                 foot={range ? 'of the range' : 'of the week'}
-                hint="Share of cost spent writing the cache. High values mean the cache often expired between turns."
+                hint="High when the cache often expired between turns."
                 label="Cost on cache writes"
                 value={formatPercent(week.writeCostShare * 100)}
               />
               <Tile
                 foot={flushTotals.count > 0 ? `${formatUsd(flushTotals.extra)} extra` : 'none'}
-                hint={`A turn that rewrote the cache instead of reading it, counted over the chart's ${bucket === 'week' ? 'weekly windows' : 'days'}. The extra is what the rewrites cost beyond reading the same tokens.`}
+                hint="Turns that rewrote the cache instead of reading it."
                 label="Cache flushes"
                 value={String(flushTotals.count)}
               />
@@ -98,7 +97,12 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
                     className="cache-col"
                     key={d.day}
                     style={{ left: `${index / daily.length * 100}%`, width: `${100 / daily.length}%` }}
-                    {...tip(d.readShare === undefined ? `${bucketText(d.day)}: no usage` : `${bucketText(d.day)}: ${formatPercent(d.readShare * 100)} of input from cache${flushes}`)}
+                    {...tip(
+                      <>
+                        <strong>{bucketText(d.day)}</strong>
+                        {`\n${d.readShare === undefined ? 'No usage' : `${formatPercent(d.readShare * 100)} of input from cache`}${flushes}`}
+                      </>,
+                    )}
                   >
                     {d.readShare !== undefined && (
                       <>

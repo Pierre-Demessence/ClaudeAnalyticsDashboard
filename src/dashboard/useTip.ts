@@ -10,28 +10,42 @@ export interface TipApi {
 /** Provided by `TipProvider` (Tip.tsx); without it, tooltips are inert. */
 export const TipContext = createContext<TipApi | undefined>(undefined);
 
+export interface TipOptions {
+  /** False for dense marks (heatmap cells) that would flood the tab order. */
+  focusable?: boolean;
+  /** Only when the element's text is cut off: a tooltip repeating text in full view says nothing. */
+  whenClipped?: boolean;
+}
+
+const isClipped = (element: Element) => element.scrollWidth > element.clientWidth;
+
 /**
- * Returns `tip(content)`, the props that give an element a tooltip: shown on
- * mouse hover, keyboard focus and tap. Pass `focusable: false` for dense
- * marks (heatmap cells) that would flood the tab order.
+ * Returns `tip(content, options)`, the props that give an element a tooltip:
+ * shown on mouse hover, keyboard focus and tap.
  */
 export function useTip() {
   const api = use(TipContext);
-  return useCallback((content: ReactNode, { focusable = true }: { focusable?: boolean } = {}) => ({
-    tabIndex: focusable ? 0 : undefined,
-    onBlur: (e: FocusEvent<Element>) => api?.hide(e.currentTarget),
-    onFocus: (e: FocusEvent<Element>) => api?.show(e.currentTarget, content),
-    onPointerEnter: (e: PointerEvent<Element>) => {
-      if (e.pointerType === 'mouse')
-        api?.show(e.currentTarget, content);
-    },
-    onPointerLeave: (e: PointerEvent<Element>) => {
-      if (e.pointerType === 'mouse')
-        api?.hide(e.currentTarget);
-    },
-    onPointerUp: (e: PointerEvent<Element>) => {
-      if (e.pointerType !== 'mouse')
-        api?.show(e.currentTarget, content);
-    },
-  }), [api]);
+  return useCallback((content: ReactNode, { focusable = true, whenClipped = false }: TipOptions = {}) => {
+    const show = (anchor: Element) => {
+      if (!whenClipped || isClipped(anchor))
+        api?.show(anchor, content);
+    };
+    return {
+      tabIndex: focusable ? 0 : undefined,
+      onBlur: (e: FocusEvent<Element>) => api?.hide(e.currentTarget),
+      onFocus: (e: FocusEvent<Element>) => show(e.currentTarget),
+      onPointerEnter: (e: PointerEvent<Element>) => {
+        if (e.pointerType === 'mouse')
+          show(e.currentTarget);
+      },
+      onPointerLeave: (e: PointerEvent<Element>) => {
+        if (e.pointerType === 'mouse')
+          api?.hide(e.currentTarget);
+      },
+      onPointerUp: (e: PointerEvent<Element>) => {
+        if (e.pointerType !== 'mouse')
+          show(e.currentTarget);
+      },
+    };
+  }, [api]);
 }

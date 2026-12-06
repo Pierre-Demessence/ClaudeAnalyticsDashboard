@@ -188,7 +188,7 @@ function SettingsForm({ busy, error, onClose, onSaveSettings, summary }: Props) 
           <div className="setting-row">
             <span className="setting-label">
               <label htmlFor="endpoint-switch">Usage endpoint</label>
-              <InfoTip label="About the usage endpoint">Reads your actual limits from Claude Code&apos;s undocumented usage endpoint, which also detects your plan. It uses your Claude Code login token.</InfoTip>
+              <InfoTip label="About the usage endpoint">Reads your real limits and plan from Claude Code&apos;s undocumented usage endpoint, with your Claude Code login token.</InfoTip>
             </span>
             <input
               checked={current.endpointEnabled}
@@ -220,7 +220,7 @@ function SettingsForm({ busy, error, onClose, onSaveSettings, summary }: Props) 
           <div className="settings-advanced-body">
             <p className="setting-caption">
               Counts as a limit hit from
-              <InfoTip label="About the limit hit thresholds">A past window counts as having hit its limit when a reading reached this %: close to 100%, a new agent run stops almost at once and the week is as good as spent.</InfoTip>
+              <InfoTip label="About the limit hit thresholds">A past window counts as hitting its limit once a reading reaches this %.</InfoTip>
             </p>
             <div className="setting-row">
               <label className="setting-label" htmlFor="threshold-input">5-hour window</label>

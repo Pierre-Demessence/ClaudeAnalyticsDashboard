@@ -2,7 +2,6 @@ import { Image as ImageIcon } from 'lucide-react';
 
 import type { Breakdown } from '@/core/breakdown';
 
-import { CHARS_PER_TOKEN, IMAGE_TOKENS } from '@/core/contextAdded';
 import { percentOf } from '@/dashboard/costSplit';
 import { formatInteger, formatPercent, formatTokens } from '@/dashboard/format';
 import { InfoTip } from '@/dashboard/Tip';
@@ -28,7 +27,7 @@ export function ContextCard({ context }: { context: Breakdown['context'] }) {
         <h2>Where context grows</h2>
         <span className="card-subtitle">{`${formatTokens(tokens)} input tokens${showImages ? `, ${formatInteger(images)} ${images === 1 ? 'screenshot' : 'screenshots'}` : ''}`}</span>
         <InfoTip label="About the context size">
-          {`Size of what each tool sent back into the conversation, estimated from its length: about ${CHARS_PER_TOKEN} characters per token, ${IMAGE_TOKENS.toLocaleString('en-US')} tokens per screenshot. It is what the results added, not what the calls cost.`}
+          Estimated from the length of each tool&apos;s results.
         </InfoTip>
       </div>
       {rows.length === 0
@@ -48,7 +47,7 @@ export function ContextCard({ context }: { context: Breakdown['context'] }) {
                 <tbody>
                   {rows.map(row => (
                     <tr key={row.name}>
-                      <th scope="row"><span className="cost-name" {...tip(row.name)}>{row.name}</span></th>
+                      <th scope="row"><span className="cost-name" {...tip(row.name, { whenClipped: true })}>{row.name}</span></th>
                       <td className="cost-bar"><span className="share-track"><span className="share-fill" style={{ width: `${Math.max(1, percentOf(row.tokens, largest))}%` }} /></span></td>
                       {showImages && (
                         <td className={row.images > 0 ? 'cost-meta token-shots' : 'cost-meta token-shots token-none'}>

@@ -1,6 +1,6 @@
 import type { FitWeek, PlanFitInput } from '@/core/planFit';
 import type { Plan } from '@/core/types';
-import type { WeekPart, WeekRow } from '@/core/weekHistory';
+import type { WeekRow } from '@/core/weekHistory';
 
 import { dayKey } from '@/core/aggregate';
 import { DAY_MS } from '@/core/calibration';
@@ -101,40 +101,30 @@ export function uncappedMedian(planFit: PlanFitInput, medianPercent: number | un
   return typical !== undefined && differs(typical, medianPercent) ? typical : undefined;
 }
 
-/** Why a week's estimate (from `uncappedOf`) is above its reading: how long was hidden, and by what. */
+/** Why a week's estimate (from `uncappedOf`) is above its reading: how long was hidden, and from when (the sessions pill lists the blocked sessions). */
 export function uncappedTip(week: WeekRow, fit: FitWeek, plan: Plan, timeZone: string): string {
   const when = (iso: string) => `${formatSessionDay(dayKey(Date.parse(iso), timeZone))} ${formatTime(iso, timeZone)}`;
-  const firstHit = week.limitHits?.[0];
-  const reasons = [
-    week.pressureAt ? `the limit was close by ${when(week.pressureAt)}` : firstHit && `the weekly limit was hit on ${when(firstHit)}`,
-    week.blockedSessions > 0 && `${week.blockedSessions} ${week.blockedSessions === 1 ? 'session' : 'sessions'} blocked by a 5-hour limit`,
-    week.transcriptsFrom && `before the oldest transcript, from ${when(week.transcriptsFrom)}`,
-  ].filter(Boolean);
-  const why = reasons.length > 0 ? reasons.join(', ') : 'before you subscribed';
+  const limitedAt = week.pressureAt ?? week.limitHits?.[0];
+  const why = limitedAt
+    ? `after ${when(limitedAt)}`
+    : week.blockedSessions > 0 ? 'by 5-hour limits' : week.transcriptsFrom ? 'before the oldest transcript' : 'before you subscribed';
   const other = otherPlan(week, plan);
-  return `At least ${formatPercent(fit.floor)}${other ? ` of ${PLAN_LABELS[other]}` : ''}: ${daysText(fit.hiddenHours)} were hidden (${why}) and filled at your typical pace.`;
+  return `At least ${formatPercent(fit.floor)}${other ? ` of ${PLAN_LABELS[other]}` : ''}.\n${daysText(fit.hiddenHours)} hidden ${why}, filled at your typical pace.`;
 }
 
 /**
- * Why a week is flagged as restarted: when and why its usage restarted, each part's %, and how the peak adds them up on `plan`.
- * Only for a week with `parts` or a plan change.
+ * A restarted week's parts, one line each: its plan, its span and its %. The pill says whether it was a reset or a
+ * plan change, and the chart's info explains how the peak adds the parts up. Only for a week with `parts` or a plan change.
  */
-export function restartTip(week: WeekRow, plan: Plan, timeZone: string): string {
+export function restartTip(week: WeekRow, timeZone: string): string {
   const parts = week.parts;
   if (!parts || parts.length < 2)
-    return 'The plan changed in this week without a usage reset: the % after the change covers the whole week on the new plan.';
+    return 'No usage reset: the % covers the whole week on the new plan.';
   const when = (iso: string) => `${formatSessionDay(dayKey(Date.parse(iso), timeZone))} ${formatTime(iso, timeZone)}`;
-  const label = (part: WeekPart) => PLAN_LABELS[part.plan];
-  const percent = (part: WeekPart) => `${part.percentEstimated ? '~' : ''}${formatPercent(part.planPercent)} of ${label(part)}`;
-  const restarts = parts.slice(1).map((part, i) => parts[i]!.plan === part.plan
-    ? `Usage reset on ${when(part.start)}, without a plan change.`
-    : `Usage restarted with the change to ${label(part)} on ${when(part.start)}.`);
-  const lines = parts.map((part, i) => {
-    const from = i > 0 ? `from ${when(part.start)}` : '';
-    const until = i < parts.length - 1 ? `until ${when(part.end)}` : '';
-    return `${label(part)} ${[from, until].filter(Boolean).join(' ')}: ${percent(part)}`;
-  });
-  return [...restarts, ...lines, `The peak adds the parts up, on ${PLAN_LABELS[plan]}.`].join('\n');
+  return parts.map((part, i) => {
+    const span = i < parts.length - 1 ? `until ${when(part.end)}` : `from ${when(part.start)}`;
+    return `${PLAN_LABELS[part.plan]} ${span}: ${part.percentEstimated ? '~' : ''}${formatPercent(part.planPercent)}`;
+  }).join('\n');
 }
 
 /** Up to two project names, then "+n". */

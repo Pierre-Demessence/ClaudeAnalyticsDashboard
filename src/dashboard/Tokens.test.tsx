@@ -172,7 +172,7 @@ describe('tokens tab', () => {
         `Thinking${formatTokens(500_000)}17%`,
         `Reply text${formatTokens(1_000_000)}33%`,
         `Untracked${formatTokens(900_000)}30%`,
-        'Tool calls',
+        'Tool calls · 20%',
         `Bash${formatTokens(300_000)}10%`,
         `Read${formatTokens(300_000)}10%`,
       ]);
@@ -184,17 +184,17 @@ describe('tokens tab', () => {
       render(<Tokens summary={summary([rec(HOUR_MS, { tools: Object.fromEntries(names.map(name => [name, 1])) })])} />, { wrapper: TipProvider });
       const rows = rowsOf('Where output goes');
       expect(rows.at(-1)).toMatch(/^Other tools \(2\)/);
-      expect(rows.filter(row => row === 'Tool calls')).toHaveLength(1);
-      expect(rows.indexOf('Tool calls')).toBeLessThan(rows.length - 1);
+      const heading = rows.findIndex(row => row?.startsWith('Tool calls · '));
+      expect(rows.filter(row => row?.startsWith('Tool calls · '))).toHaveLength(1);
+      expect(heading).toBeLessThan(rows.length - 1);
     });
 
     it('explains the estimate and the untracked messages behind the info icon', () => {
       render(<Tokens summary={summary(outputRecords)} />, { wrapper: TipProvider });
       expect(card('Where output goes').textContent).not.toContain('estimates');
       const text = tipOf(within(card('Where output goes')).getByRole('button', { name: 'About the output split' }));
-      expect(text).toContain('so they are estimates');
-      expect(text).toContain('Tool calls together: 20%.');
-      expect(text).toContain('Untracked: messages recorded before tool calls were kept.');
+      expect(text).toContain('tool figures are estimates');
+      expect(text).toContain('Untracked: older messages without tool detail.');
     });
 
     it('leaves out the untracked row and its explanation when every message kept its tool calls', () => {
@@ -240,7 +240,7 @@ describe('tokens tab', () => {
     const cache = card('Cache efficiency');
     expect(within(cache).getByText('Input from cache').nextElementSibling!.textContent).toBe('90%');
     const columns = [...cache.querySelectorAll('.cache-col')].filter(col => tipOf(col).endsWith('of input from cache'));
-    expect(columns.map(col => [tipOf(col).endsWith(': 10% of input from cache'), col.querySelector('.cache-dot')!.classList.contains('poor'), col.querySelector('.cache-value')?.textContent])).toEqual([[true, true, '10%'], [false, false, undefined]]);
+    expect(columns.map(col => [tipOf(col).endsWith('\n10% of input from cache'), col.querySelector('.cache-dot')!.classList.contains('poor'), col.querySelector('.cache-value')?.textContent])).toEqual([[true, true, '10%'], [false, false, undefined]]);
     expect(cache.querySelectorAll('.cache-dot')).toHaveLength(2);
   });
 
@@ -271,7 +271,11 @@ describe('tokens tab', () => {
     const cache = card('Cache efficiency');
     const flushed = [...cache.querySelectorAll('.cache-col')].filter(col => tipOf(col).includes('flush'));
     expect(flushed).toHaveLength(1);
-    expect(tipOf(flushed[0]!)).toMatch(/\n1 flush after a pause longer than the cache lifetime · \$0\.10 extra$/);
+    expect(tipOf(flushed[0]!)).toMatch(/\n1 flush after a pause\n\$0\.10 extra$/);
+    // The day is the tooltip's bold title, with its weekday.
+    fireEvent.focus(flushed[0]!);
+    expect(screen.getByRole('tooltip').querySelector('strong')!.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]+$/);
+    fireEvent.blur(flushed[0]!);
     const tile = within(cache).getByText('Cache flushes').parentElement!;
     expect(tile.textContent).toContain('1');
     expect(tile.textContent).toContain('$0.10 extra');
@@ -287,9 +291,9 @@ describe('tokens tab', () => {
   it('explains its figures behind info icons, not under the title', () => {
     render(<Tokens summary={summary([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 })])} />, { wrapper: TipProvider });
     const cache = card('Cache efficiency');
-    expect(cache.textContent).not.toContain('Drops usually mean');
-    expect(tipOf(within(cache).getByRole('button', { name: 'About the cache chart' }))).toContain('Drops usually mean long pauses');
-    expect(tipOf(within(cache).getByRole('button', { name: 'About saved' }))).toContain('full input price');
+    expect(cache.textContent).not.toContain('Drops mean');
+    expect(tipOf(within(cache).getByRole('button', { name: 'About the cache chart' }))).toContain('Drops mean long pauses');
+    expect(tipOf(within(cache).getByRole('button', { name: 'About saved' }))).toContain('after paying for cache writes');
   });
 
   it('lists the outliers with their cause, and the total count', () => {

@@ -93,10 +93,11 @@ describe('estimate without the limit', () => {
 
   it('says how many days were hidden and why', () => {
     const limited = week({ blockedSessions: 2, percent: 99, pressureAt: '2026-10-03T10:00:00.000Z' });
-    expect(uncappedTip(limited, fitWeek(), 'pro', 'UTC')).toBe('At least 99%: 3.6 days were hidden (the limit was close by Sat 3 Oct 10:00, 2 sessions blocked by a 5-hour limit) and filled at your typical pace.');
-    expect(uncappedTip(week({ percent: 99 }), fitWeek(), 'pro', 'UTC')).toContain('(before you subscribed)');
-    expect(uncappedTip(week({ limitHits: ['2026-10-04T08:00:00.000Z'], percent: 99 }), fitWeek(), 'pro', 'UTC')).toContain('the weekly limit was hit on Sun 4 Oct 08:00');
-    expect(uncappedTip(week({ percent: 10, source: 'estimated', transcriptsFrom: '2026-10-03T10:00:00.000Z' }), fitWeek(), 'pro', 'UTC')).toContain('(before the oldest transcript, from Sat 3 Oct 10:00)');
+    expect(uncappedTip(limited, fitWeek(), 'pro', 'UTC')).toBe('At least 99%.\n3.6 days hidden after Sat 3 Oct 10:00, filled at your typical pace.');
+    expect(uncappedTip(week({ percent: 99 }), fitWeek(), 'pro', 'UTC')).toContain('hidden before you subscribed');
+    expect(uncappedTip(week({ blockedSessions: 2, percent: 99 }), fitWeek(), 'pro', 'UTC')).toContain('hidden by 5-hour limits');
+    expect(uncappedTip(week({ limitHits: ['2026-10-04T08:00:00.000Z'], percent: 99 }), fitWeek(), 'pro', 'UTC')).toContain('hidden after Sun 4 Oct 08:00');
+    expect(uncappedTip(week({ percent: 10, source: 'estimated', transcriptsFrom: '2026-10-03T10:00:00.000Z' }), fitWeek(), 'pro', 'UTC')).toContain('hidden before the oldest transcript');
   });
 
   it('shows the estimate of a week from another plan on that plan, like its peak', () => {
@@ -105,11 +106,11 @@ describe('estimate without the limit', () => {
     const pro = week({ percent: 20, plan: 'pro', planPercent: 100 });
     const uncapped = uncappedOf(planFit, pro)!;
     expect(uncapped).toMatchObject({ demand: 210, floor: 100 });
-    expect(uncappedTip(pro, uncapped, planFit.plan, 'UTC')).toMatch(/^At least 100% of Pro: 3\.6 days were hidden/);
+    expect(uncappedTip(pro, uncapped, planFit.plan, 'UTC')).toMatch(/^At least 100% of Pro\.\n3\.6 days hidden/);
     // A week on the current plan keeps the Plans tab's numbers.
     const max5 = week({ percent: 20, plan: 'max5', planPercent: 20 });
     expect(uncappedOf(planFit, max5)).toMatchObject({ demand: 42, floor: 20 });
-    expect(uncappedTip(max5, uncappedOf(planFit, max5)!, planFit.plan, 'UTC')).toMatch(/^At least 20%: /);
+    expect(uncappedTip(max5, uncappedOf(planFit, max5)!, planFit.plan, 'UTC')).toMatch(/^At least 20%\.\n/);
   });
 
   it('equals the Plans chart bar of the same week and the Typical week of the current plan', () => {
@@ -131,25 +132,18 @@ describe('estimate without the limit', () => {
 describe('restartTip', () => {
   const part = (extra: Partial<WeekPart>): WeekPart => ({ end: '2026-10-03T10:00:00.000Z', percent: 0, plan: 'pro', planPercent: 0, start: '2026-10-01T05:00:00.000Z', ...extra });
 
-  it('lists the parts of a plan change and says how the peak adds them up', () => {
+  it('lists the parts of a plan change, one line each', () => {
     const parts = [part({ planPercent: 100 }), part({ end: '2026-10-08T05:00:00.000Z', percent: 6, plan: 'max5', planPercent: 30, start: '2026-10-03T10:00:00.000Z' })];
-    expect(restartTip(week({ parts, planChange: true }), 'max5', 'UTC')).toBe([
-      'Usage restarted with the change to Max on Sat 3 Oct 10:00.',
-      'Pro until Sat 3 Oct 10:00: 100% of Pro',
-      'Max from Sat 3 Oct 10:00: 30% of Max',
-      'The peak adds the parts up, on Max.',
-    ].join('\n'));
+    expect(restartTip(week({ parts, planChange: true }), 'UTC')).toBe('Pro until Sat 3 Oct 10:00: 100%\nMax from Sat 3 Oct 10:00: 30%');
   });
 
-  it('says a reset without a plan change, and marks an estimated part', () => {
+  it('marks an estimated part', () => {
     const parts = [part({ percentEstimated: true, planPercent: 40 }), part({ planPercent: 5, start: '2026-10-03T10:00:00.000Z' })];
-    const text = restartTip(week({ parts }), 'pro', 'UTC');
-    expect(text).toContain('Usage reset on Sat 3 Oct 10:00, without a plan change.');
-    expect(text).toContain('Pro until Sat 3 Oct 10:00: ~40% of Pro');
+    expect(restartTip(week({ parts }), 'UTC')).toBe('Pro until Sat 3 Oct 10:00: ~40%\nPro from Sat 3 Oct 10:00: 5%');
   });
 
   it('explains a plan change without a reset', () => {
-    expect(restartTip(week({ planChange: true }), 'max5', 'UTC')).toContain('without a usage reset');
+    expect(restartTip(week({ planChange: true }), 'UTC')).toContain('No usage reset');
   });
 });
 

@@ -30,7 +30,7 @@ export function MessageCostCard({ messageCost, range }: { messageCost: Activity[
             <>
               <div className="cost-bins" role="img" aria-label={`Messages per cost range${scope}: ${bins.map((n, i) => `${BIN_LABELS[i]} ${n}`).join(', ')}`}>
                 {bins.map((count, i) => (
-                  <div className="cost-bin" key={BIN_LABELS[i]} {...tip(`${count} messages costing ${BIN_LABELS[i]}`)}>
+                  <div className="cost-bin" key={BIN_LABELS[i]}>
                     <span>{count}</span>
                     <span className={i >= FIRST_OVER_DOLLAR ? 'cost-bin-bar over' : 'cost-bin-bar'} style={{ height: `${logHeight(count, max) * 0.85}%` }} />
                   </div>

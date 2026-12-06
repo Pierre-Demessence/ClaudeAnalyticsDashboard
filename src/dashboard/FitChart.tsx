@@ -1,8 +1,10 @@
 import type { PlanFitInput } from '@/core/planFit';
 import type { Plan } from '@/core/types';
 
+import { dayKey } from '@/core/aggregate';
 import { PLAN_LABELS, PLANS } from '@/core/plans';
 import { CHART_CAP, chartBars } from '@/dashboard/plansData';
+import { formatSessionDay } from '@/dashboard/sessionsData';
 import { InfoTip } from '@/dashboard/Tip';
 import { Toggle } from '@/dashboard/Toggle';
 import { useTip } from '@/dashboard/useTip';
@@ -38,7 +40,7 @@ export function FitChart({ input, onPlanChange, plan, share, timeZone }: Props) 
         <h2>Each past week on</h2>
         <span className="card-subtitle">% of the weekly limit</span>
         <InfoTip label="About the estimates">
-          A week that reached the limit, or began before you subscribed or before your oldest transcript, shows only part of what you would have used. The hidden days are filled at your typical pace, the average of your weeks before the limit slowed you down. The solid part is the minimum your readings show; the hatched part is the estimate without the limit. The Weeks tab shows the same estimate next to each week&apos;s reading.
+          Hatched: the hidden days of the week, filled at your typical pace.
         </InfoTip>
         <span className="card-head-spacer" />
         <Toggle label="Plan shown in the chart" onChange={onPlanChange} options={PLANS.map(p => [p, PLAN_LABELS[p]])} value={plan} />
@@ -53,7 +55,16 @@ export function FitChart({ input, onPlanChange, plan, share, timeZone }: Props) 
           </span>
           <div className="wk-bars" ref={ref}>
             {bars.map((bar, index) => (
-              <div className="wk-col" key={bar.start} {...tip(bar.tip)}>
+              <div
+                className="wk-col"
+                key={bar.start}
+                {...tip(
+                  <>
+                    <strong>{`Week of ${formatSessionDay(dayKey(Date.parse(bar.start), timeZone))}`}</strong>
+                    {`\n${bar.tip}`}
+                  </>,
+                )}
+              >
                 <span className={bar.over ? 'wk-bar hit' : bar.estimated ? 'wk-bar estimated' : 'wk-bar'} style={{ height: `${bar.height}%` }} />
                 {bar.floorHeight !== undefined && <span className={bar.over ? 'wk-bar fit-bar-floor hit' : 'wk-bar fit-bar-floor'} style={{ height: `${bar.floorHeight}%` }} />}
                 {every(valueStep, index) && (

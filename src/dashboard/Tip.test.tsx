@@ -9,6 +9,11 @@ function Target({ label }: { label: string }) {
   return <span {...tip(`About ${label}`)}>{label}</span>;
 }
 
+function Clipped() {
+  const tip = useTip();
+  return <span {...tip('Full name', { whenClipped: true })}>Full na…</span>;
+}
+
 function renderTargets() {
   render(
     <TipProvider>
@@ -58,6 +63,18 @@ describe('tip', () => {
     expect(screen.getByRole('tooltip').textContent).toBe('About two');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('with whenClipped, shows only while the text is cut off', () => {
+    render(<TipProvider><Clipped /></TipProvider>);
+    const target = screen.getByText('Full na…');
+    Object.defineProperty(target, 'clientWidth', { configurable: true, value: 80 });
+    Object.defineProperty(target, 'scrollWidth', { configurable: true, value: 80 });
+    fireEvent.pointerEnter(target, { pointerType: 'mouse' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    Object.defineProperty(target, 'scrollWidth', { configurable: true, value: 120 });
+    fireEvent.pointerEnter(target, { pointerType: 'mouse' });
+    expect(screen.getByRole('tooltip').textContent).toBe('Full name');
   });
 
   it('gives the info icon an accessible name and its tooltip', () => {

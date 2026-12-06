@@ -241,13 +241,13 @@ describe('sessions tab estimate without the limit', () => {
     expect(headers.slice(4)).toEqual(['Peak', 'Without the limit']);
     expect(screen.getByRole('button', { name: 'About without the limit' })).toBeTruthy();
     expect(cells().map(cell => cell.textContent)).toEqual(['', '≈ 160%']);
-    expect(tipOf(cells()[1]!)).toBe('At least 100%: 2 h 30 min after the limit at 07:00 were filled at your typical pace.');
+    expect(tipOf(cells()[1]!)).toBe('At least 100%.\n2 h 30 min hidden after 07:00, filled at your typical pace.');
   });
 
   it('names the own pace of the session in the tooltip when it filled the time, and describes it in the header', () => {
     renderTab(withFits(summary(records, snapshots), windows => [fitOf(cappedOf(windows).start, { pace: 'own' })]));
-    expect(tipOf(cells()[1]!)).toBe('At least 100%: 2 h 30 min after the limit at 07:00 were filled at this session\'s pace, slowed as your busiest sessions slow.');
-    expect(tipOf(screen.getByRole('button', { name: 'About without the limit' }))).toBe('The peak % plus the time the limit hid, filled at the session\'s own pace, slowed the way your busiest sessions slow down. On the plan of the session like its peak.');
+    expect(tipOf(cells()[1]!)).toBe('At least 100%.\n2 h 30 min hidden after 07:00, filled at this session\'s pace.');
+    expect(tipOf(screen.getByRole('button', { name: 'About without the limit' }))).toBe('The peak plus the time the limit hid, at the session\'s own pace.');
   });
 
   it('shows a session on the plan it ran on and names it in the tooltip', () => {
@@ -257,7 +257,7 @@ describe('sessions tab estimate without the limit', () => {
     // The Plans tab holds the Pro session on Max: 32% of Max is 160% of Pro.
     renderTab(withFits(data, windows => [fitOf(cappedOf(windows).start, { demand: 32, floor: 20 })]));
     expect(cells()[1]!.textContent).toBe('≈ 160%');
-    expect(tipOf(cells()[1]!)).toBe('At least 100% of Pro: 2 h 30 min after the limit at 07:00 were filled at your typical pace.');
+    expect(tipOf(cells()[1]!)).toBe('At least 100% of Pro.\n2 h 30 min hidden after 07:00, filled at your typical pace.');
   });
 
   it('leaves the cell empty when the estimate equals the peak', () => {
@@ -351,7 +351,6 @@ describe('sessions tab columns', () => {
     expect(within(card('Session list')).getByText('No 5-hour session in these 7 days.')).toBeTruthy();
     expect(tileValue('Sessions')).toBe('0');
     expect(tileValue('Median peak')).toBe('–');
-    expect(tipOf(within(tile('Median peak') as HTMLElement).getByRole('button', { name: 'About median peak' }))).toBe('No finished window with a 5-hour reading in these 7 days.');
     expect(tile('Hit the limit').className).toBe('tile');
   });
 

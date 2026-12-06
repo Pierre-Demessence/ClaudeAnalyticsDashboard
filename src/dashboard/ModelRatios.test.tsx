@@ -26,10 +26,9 @@ describe('modelRatiosCard', () => {
 
   it('states behind its info icon that the ratios describe your usage, not the models', () => {
     render(<ModelRatiosCard ratios={[opusSonnet]} />, { wrapper: TipProvider });
-    expect(screen.queryByText(/in your usage/i)).toBeNull();
+    expect(screen.queryByText(/the work you give each/i)).toBeNull();
     fireEvent.focus(screen.getByRole('button', { name: 'About model ratios' }));
-    expect(screen.getByRole('tooltip').textContent).toMatch(/in your usage/i);
-    expect(screen.getByRole('tooltip').textContent).toContain('10th to 90th percentile');
+    expect(screen.getByRole('tooltip').textContent).toMatch(/the work you give each/i);
   });
 
   it('leaves out the days column when every pair has the same number', () => {
@@ -44,7 +43,7 @@ describe('modelRatiosCard', () => {
     render(<ModelRatiosCard ratios={[{ ...opusSonnet, lowConfidence: true }]} />, { wrapper: TipProvider });
     expect(screen.getByText('Sonnet').closest('tr')!.textContent).toContain('≈ 1.7 h');
     fireEvent.focus(screen.getByRole('button', { name: 'About this rough ratio' }));
-    expect(screen.getByRole('tooltip').textContent).toContain('same days');
+    expect(screen.getByRole('tooltip').textContent).toContain('few days');
   });
 
   it('explains what is needed when there is nothing to show', () => {
