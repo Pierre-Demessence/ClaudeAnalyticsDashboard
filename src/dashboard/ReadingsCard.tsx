@@ -26,9 +26,13 @@ const percentOrDash = (value: number | undefined) => (value === undefined ? '—
 const readingOrDash = (value: number | undefined) => (value === undefined ? '—' : formatReadingPercent(value));
 
 interface Columns {
+  /** The models whose cap % differs between readings, one column each. */
+  caps: readonly string[];
   share: boolean;
   source: boolean;
 }
+
+const capOf = (reading: Snapshot, model: string) => reading.modelCaps?.find(cap => cap.model === model)?.percent;
 
 function ReadingRow({ busy, columns, onDelete, reading }: { busy: boolean; columns: Columns; onDelete: (ts: string) => void; reading: Snapshot }) {
   const time = formatDateTime(reading.ts);
@@ -39,6 +43,7 @@ function ReadingRow({ busy, columns, onDelete, reading }: { busy: boolean; colum
       <td className="cal-strong">{formatReadingPercent(reading.weekly)}</td>
       <td>{readingOrDash(reading.fiveHour)}</td>
       {columns.share && <td>{percentOrDash(reading.claudeCodeShare)}</td>}
+      {columns.caps.map(model => <td key={model}>{readingOrDash(capOf(reading, model))}</td>)}
       <td>
         {reading.source === 'manual' && (
           <button
@@ -71,7 +76,9 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
   const resetsAt = editedResetsAt ?? (summary.current ? toLocalInput(summary.current.resetsAt) : '');
   const { readings } = summary.limits;
   // A column reading alike on every reading tells nothing apart.
+  const models = [...new Set(readings.flatMap(reading => reading.modelCaps?.map(cap => cap.model) ?? []))];
   const columns: Columns = {
+    caps: models.filter(model => !isUniform(readings.map(reading => readingOrDash(capOf(reading, model))))),
     share: !isUniform(readings.map(reading => percentOrDash(reading.claudeCodeShare))),
     source: !isUniform(readings.map(reading => reading.source)),
   };
@@ -108,6 +115,7 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
                   <th>Weekly</th>
                   <th>5-hour</th>
                   {columns.share && <th>Claude Code share</th>}
+                  {columns.caps.map(model => <th key={model}>{`${model} cap`}</th>)}
                   <th><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>

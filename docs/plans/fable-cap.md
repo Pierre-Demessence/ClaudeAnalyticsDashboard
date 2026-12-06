@@ -1,6 +1,6 @@
 # B67 + B14 Exact percentages and the Fable cap
 
-Status: B14.3 done and committed; next open item is B14.4 Build the Fable row and column.
+Status: finished, waiting for the user's review.
 
 ## Goal
 
@@ -145,12 +145,12 @@ Needs you: nothing.
 
 ### B14.4 Build the Fable row and column
 
-- [ ] Weekly limit card row (AC5) and readings column (AC6) per the chosen board; tests.
-- [ ] Screenshots per AC5, side by side with the board.
-- [ ] CHANGELOG ("The Weekly limit card shows the Fable cap"); backlog: delete B14, add
+- [x] Weekly limit card row (AC5) and readings column (AC6) per the chosen board; tests.
+- [x] Screenshots per AC5, side by side with the board.
+- [x] CHANGELOG ("The Weekly limit card shows the Fable cap"); backlog: delete B14, add
   the two items above; the Fable cap's "(B14)" in B52, and in `docs/plans/unused-value.md`
   if that plan still exists, becomes plain text.
-- [ ] lint, test, build.
+- [x] lint, test, build.
 
 Visible after: the Overview's Weekly limit card shows the Fable cap after the next
 endpoint reading; the Calibration readings get a Fable cap column.

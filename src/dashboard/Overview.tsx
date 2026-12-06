@@ -73,6 +73,7 @@ export function Overview({ phone, summary }: { phone?: boolean; summary: Summary
                 currentFamily={summary.currentFamily}
                 estimated={current.estimatedNow !== undefined}
                 forecast={current.forecast}
+                modelCaps={current.modelCaps?.caps}
                 now={now}
                 phone={phone}
                 resetsAt={current.resetsAt}

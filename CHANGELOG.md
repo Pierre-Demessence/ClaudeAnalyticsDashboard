@@ -11,6 +11,7 @@ Noteworthy changes for users. The format follows
 - The taskbar widget records in `widget.log` why it shows offline.
 - The Activity tab's session list shows how high a session that hit its 5-hour limit would have gone without it.
 - The Calibration tab shows the current week's own fit next to the overall one.
+- The Weekly limit card shows the Fable cap, and the Calibration tab's readings get a Fable cap column.
 - The Weeks tab shows what the weekly limit left unused at each reset was worth in plan money, per week and in total, and what the week in progress still has left.
 
 ### Changed

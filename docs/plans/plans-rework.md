@@ -75,7 +75,7 @@ recommended plan are told apart at a glance.
   `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-1`; negative when
   dearer) replaces `sonnetSaving`; `RecordIndex.saving(i, to)` caches per target. `shifts`
   holds each pair with a non-zero cost, computed only for the weeks and windows the plan fit
-  reads. The what-if ignores the Fable cap (B14).
+  reads. The what-if ignores the Fable cap.
 - **State**: `App.tsx`'s `shareKey` becomes `whatIf: { from, to, share }`, reset to Opus,
   Sonnet, None on leaving the tab. The first menu lists the four families, the second the other
   three; picking as source the current target moves the target to Sonnet (Opus when the source

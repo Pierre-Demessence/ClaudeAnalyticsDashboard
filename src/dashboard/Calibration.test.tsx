@@ -214,6 +214,41 @@ describe('calibration tab', () => {
       expect(heads).toEqual(['Time', 'Source', 'Weekly', '5-hour', 'Claude Code share', 'Actions']);
     });
 
+    describe('model cap column', () => {
+      const reading = (i: number, cap?: number) => ({
+        ...(cap === undefined ? {} : { modelCaps: [{ allowance: 50, model: 'Fable', percent: cap }] }),
+        claudeCodeShare: 100,
+        source: 'endpoint' as const,
+        ts: new Date(NOW - i * 3_600_000).toISOString(),
+        weekly: 30 + i,
+        weeklyResetsAt: RESET,
+      });
+      const tableOf = (readings: ReturnType<typeof reading>[]) => {
+        renderTab(summary({ limits: { ...summary().limits, readings } }));
+        const table = within(screen.getAllByRole('table')[0]!);
+        return {
+          cells: table.getAllByRole('row').slice(1).map(row => within(row).getAllByRole('cell').map(cell => cell.textContent)),
+          heads: table.getAllByRole('columnheader').map(head => head.textContent),
+        };
+      };
+
+      it('names a column after the model, with a dash for a reading without it and one decimal for a fine one', () => {
+        const { cells, heads } = tableOf([reading(0, 6.4), reading(1, 6.1), reading(2, 6), reading(3)]);
+        expect(heads).toEqual(['Time', 'Weekly', '5-hour', 'Fable cap', 'Actions']);
+        expect(cells.map(row => row[3])).toEqual(['6.4%', '6.1%', '6%', '—']);
+      });
+
+      it('leaves the column out when every reading reads alike', () => {
+        const { heads } = tableOf([reading(0, 6), reading(1, 6)]);
+        expect(heads).not.toContain('Fable cap');
+      });
+
+      it('leaves the column out when no reading has a cap', () => {
+        const { heads } = tableOf([reading(0), reading(1)]);
+        expect(heads).not.toContain('Fable cap');
+      });
+    });
+
     it('deletes only a manual reading, after confirming', () => {
       const { onDeleteReading } = renderTab(manualSummary(3));
       expect(screen.getAllByRole('button', { name: /^Delete the manual reading/ })).toHaveLength(1);
