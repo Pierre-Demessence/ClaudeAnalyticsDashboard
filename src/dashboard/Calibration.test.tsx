@@ -234,8 +234,8 @@ describe('calibration tab', () => {
 
       it('names a column after the model, with a dash for a reading without it and one decimal for a fine one', () => {
         const { cells, heads } = tableOf([reading(0, 6.4), reading(1, 6.1), reading(2, 6), reading(3)]);
-        expect(heads).toEqual(['Time', 'Weekly', '5-hour', 'Fable cap', 'Actions']);
-        expect(cells.map(row => row[3])).toEqual(['6.4%', '6.1%', '6%', '—']);
+        expect(heads).toEqual(['Time', 'Weekly', 'Fable cap', '5-hour', 'Actions']);
+        expect(cells.map(row => row[2])).toEqual(['6.4%', '6.1%', '6%', '—']);
       });
 
       it('leaves the column out when every reading reads alike', () => {

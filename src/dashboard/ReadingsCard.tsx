@@ -41,9 +41,9 @@ function ReadingRow({ busy, columns, onDelete, reading }: { busy: boolean; colum
       <td>{time}</td>
       {columns.source && <td className={reading.source === 'manual' ? 'cal-left' : 'cal-left cal-muted'}>{reading.source}</td>}
       <td className="cal-strong">{formatReadingPercent(reading.weekly)}</td>
+      {columns.caps.map(model => <td key={model}>{readingOrDash(capOf(reading, model))}</td>)}
       <td>{readingOrDash(reading.fiveHour)}</td>
       {columns.share && <td>{percentOrDash(reading.claudeCodeShare)}</td>}
-      {columns.caps.map(model => <td key={model}>{readingOrDash(capOf(reading, model))}</td>)}
       <td>
         {reading.source === 'manual' && (
           <button
@@ -113,9 +113,9 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
                   <th>Time</th>
                   {columns.source && <th className="cal-left">Source</th>}
                   <th>Weekly</th>
+                  {columns.caps.map(model => <th key={model}>{`${model} cap`}</th>)}
                   <th>5-hour</th>
                   {columns.share && <th>Claude Code share</th>}
-                  {columns.caps.map(model => <th key={model}>{`${model} cap`}</th>)}
                   <th><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
