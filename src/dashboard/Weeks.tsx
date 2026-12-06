@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { ArrowRightLeft, Clock, RotateCcw, TriangleAlert } from 'lucide-react';
 
 import type { PlanFitInput } from '@/core/planFit';
@@ -58,10 +60,6 @@ function sessionsTip(week: WeekRow, threshold: number, timeZone: string): string
   ].filter(Boolean).join('\n');
 }
 
-function weekTip(week: WeekRow, timeZone: string): string {
-  return `${formatWeekRange(week, timeZone)}${week.inProgress ? ' (in progress)' : ''}\n${formatUsd(week.cost)} · ${week.messages} messages · ${week.sessions} sessions`;
-}
-
 /**
  * For a restarted week that hit the limit, the plan whose limit a part reached: its peak is the parts added up on the
  * current plan, so it can read below the threshold. Absent for any other week.
@@ -85,14 +83,16 @@ function peakNote(week: WeekRow, threshold: number): string | undefined {
   return hitPlanTip(week, threshold) ?? (week.source === 'estimated' ? 'Estimated from transcripts.' : undefined);
 }
 
-/** The tooltip of a bar: the week's dates, its peak, and one note. The week list holds the rest. */
-function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): string {
+/** The tooltip of a bar: the week's dates as its title, then what the bar does not say. The week list holds the rest. */
+function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): ReactNode {
   const fit = uncappedOf(planFit, week);
-  return [
-    formatWeekRange(week, summary.timeZone),
-    `Peak ${percentText(week)}${fit ? ` · ${uncappedText(fit.demand)} without the limit` : ''}`,
-    peakNote(week, summary.weekLimitThreshold),
-  ].filter(Boolean).join('\n');
+  const lines = [fit && `${uncappedText(fit.demand)} without the limit`, peakNote(week, summary.weekLimitThreshold)].filter(Boolean);
+  return (
+    <>
+      <strong>{formatWeekRange(week, summary.timeZone)}</strong>
+      {lines.map(line => `\n${line}`).join('')}
+    </>
+  );
 }
 
 function Tiles({ summary, view }: { summary: Summary; view: HistoryView }) {
@@ -135,9 +135,10 @@ function Tiles({ summary, view }: { summary: Summary; view: HistoryView }) {
 
 const heightOf = (percent: number) => `${Math.min(percent, CHART_TOP) / CHART_TOP * 100}%`;
 
-/** One bar per week, oldest left: the peak, and the limit as a line. */
+/** One bar per week, oldest left: the peak, with the limit and the median week as lines. */
 function PeakChart({ summary, view }: { summary: Summary; view: HistoryView }) {
-  const { planFit, weekHistory: { weeks } } = view.history;
+  const { planFit, weekHistory: { stats, weeks } } = view.history;
+  const median = stats.medianPercent;
   const tip = useTip();
   const { ref, width } = useWidth();
   const bars = [...weeks].reverse();
@@ -164,6 +165,11 @@ function PeakChart({ summary, view }: { summary: Summary; view: HistoryView }) {
           <span aria-hidden="true" className="wk-limit" style={{ top: `${100 - 100 / CHART_TOP * 100}%` }}>
             <span>limit 100%</span>
           </span>
+          {median !== undefined && (
+            <span aria-hidden="true" className="wk-median" style={{ top: `${100 - Math.min(median, CHART_TOP) / CHART_TOP * 100}%` }}>
+              <span>{`median ${formatPercent(median)}`}</span>
+            </span>
+          )}
           <div className="wk-bars" ref={ref}>
             {bars.map((week, index) => {
               const peak = week.planPercent ?? week.percent;
@@ -199,6 +205,12 @@ function PeakChart({ summary, view }: { summary: Summary; view: HistoryView }) {
           <li>
             <span className="legend-swatch over" />
             {`hit the limit (${weekLimitThreshold}% or more of the plan then)`}
+          </li>
+        )}
+        {median !== undefined && (
+          <li>
+            <span className="wk-swatch-median" />
+            median week
           </li>
         )}
       </ul>
@@ -276,7 +288,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                 <tr key={week.start}>
                   <th scope="row">
                     <span className="cost-name">
-                      <span {...tip(weekTip(week, timeZone))}>{formatSessionDay(dayKey(Date.parse(week.start), timeZone))}</span>
+                      <span {...tip(formatWeekRange(week, timeZone))}>{formatSessionDay(dayKey(Date.parse(week.start), timeZone))}</span>
                       {week.inProgress && (
                         <span className="week-pill" {...tip('In progress')}>
                           <ProgressIcon size={13} />

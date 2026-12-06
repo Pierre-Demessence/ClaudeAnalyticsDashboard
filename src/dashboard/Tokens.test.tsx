@@ -77,9 +77,11 @@ describe('tokens tab', () => {
     expect(card('Where output goes').textContent).toContain('8% thinking');
   });
 
-  it('leaves out the effort bar and the surface list when they have a single row', () => {
+  it('shows a single effort level as one whole part and leaves out the surface list', () => {
     render(<Tokens summary={summary([rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' }), rec(2 * HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' })])} />, { wrapper: TipProvider });
-    expect(screen.queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
+    const spend = card('Who spends it');
+    expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
+    expect(within(spend).getByRole('img', { name: 'High 100%' }).children).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'By surface' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Where output goes' })).toBeTruthy();
   });
@@ -89,6 +91,44 @@ describe('tokens tab', () => {
     const spend = card('Who spends it');
     expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
     expect(within(spend).getAllByRole('img')).toHaveLength(1);
+  });
+
+  it('hides a level that rounds to 0% and gives the others the shade of their level', () => {
+    const levels = [
+      rec(HOUR_MS, { effort: 'low', output: 100 }),
+      rec(2 * HOUR_MS, { effort: 'medium', output: 300_000 }),
+      rec(3 * HOUR_MS, { effort: 'high', output: 600_000 }),
+      rec(4 * HOUR_MS, { effort: 'max', output: 100_000 }),
+    ];
+    render(<Tokens summary={summary(levels)} />, { wrapper: TipProvider });
+    const bar = within(card('Who spends it')).getByRole('img', { name: 'Medium 30%, High 60%, Max 10%' });
+    expect([...bar.children].map(part => part.textContent)).toEqual(['Medium 30%', 'High 60%', 'Max 10%']);
+    expect([...bar.children].map(part => part.className)).toEqual(['spend-part spend-level-2', 'spend-part spend-level-3', 'spend-part spend-level-5']);
+  });
+
+  it('keeps a level at 0.5% of the effort cost, shown as 1%, and hides one just under', () => {
+    const effortBar = (lowTokens: number) => {
+      render(<Tokens summary={summary([rec(HOUR_MS, { effort: 'low', output: lowTokens }), rec(2 * HOUR_MS, { effort: 'high', output: 200_000 - lowTokens })])} />, { wrapper: TipProvider });
+      const bar = within(card('Who spends it')).getByRole('img', { name: /^(Low|High)/ });
+      const text = [...bar.children].map(part => part.textContent);
+      cleanup();
+      return text;
+    };
+    expect(effortBar(1000)).toEqual(['Low 1%', 'High 100%']);
+    expect(effortBar(999)).toEqual(['High 100%']);
+  });
+
+  it('draws no effort bar and no heading when every level rounds to 0%', () => {
+    render(<Tokens summary={summary([rec(HOUR_MS, { effort: 'high', output: 0 }), rec(2 * HOUR_MS, { entrypoint: 'cli' })])} />, { wrapper: TipProvider });
+    const spend = card('Who spends it');
+    expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
+    expect(within(spend).getAllByRole('img')).toHaveLength(1);
+  });
+
+  it('keeps a screen-reader head over the output names without showing it', () => {
+    render(<Tokens summary={summary(records)} />, { wrapper: TipProvider });
+    const head = within(card('Where output goes')).getByRole('columnheader', { name: 'Where it goes' });
+    expect(head.querySelector('.visually-hidden')?.textContent).toBe('Where it goes');
   });
 
   it('sizes the parts of the split bars by their share, so a period under $1 still fills them', () => {

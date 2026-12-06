@@ -150,7 +150,7 @@ describe('weeks tab', () => {
     expect(row.querySelector('.week-peak-text')!.textContent).toBe('100%');
     expect(row.querySelector('.week-uncapped')!.textContent).toBe('≈ 210%');
     expect(tipOf(row.querySelector('.week-uncapped')!)).toContain('At least 100% of Pro: 3.6 days were hidden');
-    expect(tipOf(columns()[1]!)).toBe('Thu 24 Sept → Thu 1 Oct\nPeak 100% · ≈ 210% without the limit');
+    expect(tipOf(columns()[1]!)).toBe('Thu 24 Sept → Thu 1 Oct\n≈ 210% without the limit');
     // The week in progress restarted with the upgrade: its parts add up on Max.
     expect(listRows()[0]!.querySelector('.week-peak-text')!.textContent).not.toContain('Pro');
   });
@@ -176,8 +176,8 @@ describe('weeks tab', () => {
     const week = listRows()[0]!;
     expect(week.querySelector('.week-bar.hit')).toBeTruthy();
     expect(tipOf(week.querySelector('.week-peak-cell')!)).toBe('Hit the Pro limit before the switch to Max.');
-    // The column tooltip is the dates, the peak and this one note.
-    expect(tipOf(columns()[2]!)).toBe('Thu 1 Oct → Thu 8 Oct\nPeak 60%\nHit the Pro limit before the switch to Max.');
+    // The column tooltip is the dates and this one note.
+    expect(tipOf(columns()[2]!)).toBe('Thu 1 Oct → Thu 8 Oct\nHit the Pro limit before the switch to Max.');
     expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('hit the limit (98% or more of the plan then)');
   });
 
@@ -261,10 +261,10 @@ describe('weeks tab', () => {
     expect(tipOf(cells[1]!)).toBe('Fri: $20.00');
   });
 
-  it('gives each week name a tooltip with its range, cost and counts', () => {
+  it('gives each week name a tooltip with its range only: the row shows the rest', () => {
     renderTab(summary(records, snapshots));
     const name = listRows()[0]!.querySelector('.cost-name > span')!;
-    expect(tipOf(name)).toBe('Thu 1 Oct → Thu 8 Oct (in progress)\n$40.00 · 2 messages · 2 sessions');
+    expect(tipOf(name)).toBe('Thu 1 Oct → Thu 8 Oct');
   });
 
   it('explains the sessions column and the chart in tooltips', () => {
@@ -292,22 +292,34 @@ describe('weeks tab', () => {
       expect(cols[2]!.querySelector('.wk-date.now')).toBeTruthy();
     });
 
-    it('draws the limit as a line, and nothing else', () => {
+    it('draws the limit and the median week as lines, and nothing else', () => {
       renderTab(withUncapped(summary(records, snapshots)));
       const chart = card('Peak per week');
       expect(chart.querySelector('.wk-limit')!.textContent).toBe('limit 100%');
+      expect(chart.querySelector('.wk-median')!.textContent).toBe('median 100%');
+      expect(chart.querySelector('.wk-legend')!.textContent).toContain('median week');
       expect(chart.querySelector('.wk-typical, .wk-over, .wk-projected')).toBeNull();
       expect(columns()[1]!.querySelector('.wk-value')!.textContent).toBe('100%');
     });
 
-    it('keeps the column tooltip to the dates, the peak with its estimate without the limit, and one note', () => {
+    it('leaves out the median line and its legend entry without a finished week to take it from', () => {
+      renderTab(summary([rec('2026-10-02T09:00:00Z')]));
+      expect(card('Peak per week').querySelector('.wk-median')).toBeNull();
+      expect(card('Peak per week').querySelector('.wk-legend')!.textContent).not.toContain('median');
+    });
+
+    it('keeps the column tooltip to the dates, the estimate without the limit, and one note', () => {
       const data = withUncapped(summary(records, snapshots));
       // A week estimated from the transcripts alone.
       data.weekHistory.weeks[1]!.source = 'estimated';
       renderTab(data);
-      // Dates, peak with its estimate, one note: nothing of the week's cost, sessions or blocks.
-      expect(tipOf(columns()[1]!)).toBe(['Thu 24 Sept → Thu 1 Oct', 'Peak 100% · ≈ 212% without the limit', 'Estimated from transcripts.'].join('\n'));
-      expect(tipOf(columns()[2]!)).toBe('Thu 1 Oct → Thu 8 Oct\nPeak 40%');
+      // Dates, the estimate, one note: nothing of the peak (the bar says it), cost, sessions or blocks.
+      expect(tipOf(columns()[1]!)).toBe(['Thu 24 Sept → Thu 1 Oct', '≈ 212% without the limit', 'Estimated from transcripts.'].join('\n'));
+      // A week with nothing more to say has its dates alone, in bold.
+      fireEvent.focus(columns()[2]!);
+      expect(screen.getByRole('tooltip').querySelector('strong')!.textContent).toBe('Thu 1 Oct → Thu 8 Oct');
+      expect(screen.getByRole('tooltip').textContent).toBe('Thu 1 Oct → Thu 8 Oct');
+      fireEvent.blur(columns()[2]!);
     });
 
     it('leaves out the legend entries nothing in the chart uses', () => {

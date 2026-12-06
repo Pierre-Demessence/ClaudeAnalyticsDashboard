@@ -43,7 +43,7 @@ export function OutputCard({ output, thinkingShare }: { output: Breakdown['outpu
         <table className="cost-table">
           <thead>
             <tr>
-              <th scope="col">Where it goes</th>
+              <th scope="col"><span className="visually-hidden">Where it goes</span></th>
               <th className="cost-bar" scope="col"><span className="visually-hidden">Relative size</span></th>
               <th scope="col">Tokens</th>
               <th scope="col">Share</th>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cacheDayLabel, cacheScale, cacheTop, labelStep, logHeight, usesDayLabels } from '@/dashboard/tokensData';
+import { cacheDayLabel, cacheScale, cacheTop, effortShade, labelStep, logHeight, usesDayLabels } from '@/dashboard/tokensData';
 
 describe('cacheTop', () => {
   it('places 100% at the top and the lowest share at the bottom, the reference line between', () => {
@@ -67,5 +67,15 @@ describe('logHeight', () => {
     expect(logHeight(1000, 1000)).toBeCloseTo(100);
     expect(logHeight(0, 1000)).toBe(0);
     expect(logHeight(1, 100000)).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('effortShade', () => {
+  it('gives each effort level its own step of the ramp, lowest to highest', () => {
+    expect(['low', 'medium', 'high', 'xhigh', 'max'].map(effortShade)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('puts a level it does not know in the middle', () => {
+    expect(effortShade('ultra')).toBe(3);
   });
 });

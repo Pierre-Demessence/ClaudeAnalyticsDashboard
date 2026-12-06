@@ -35,10 +35,27 @@
   font-weight: 600;
 }
 
-/* The bars stop short of the limit line's label at the right edge. */
+.wk-median {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1.5px dashed var(--text-tertiary);
+}
+
+.wk-median span {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  padding-right: 4px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+/* The bars sit between the labels of the median week and of the limit, which the lines carry at the edges: 78 px holds "median 100%", the widest. */
 .wk-bars {
   position: absolute;
-  inset: 0 76px 0 0;
+  inset: 0 76px 0 78px;
   display: flex;
 }
 
@@ -104,6 +121,13 @@
 
 .wk-col:focus-visible {
   outline-offset: 0;
+}
+
+/* The legend's mark for the median week. */
+.wk-swatch-median {
+  display: inline-block;
+  width: 16px;
+  border-top: 1.5px dashed var(--text-tertiary);
 }
 
 /* The week list. */
@@ -345,7 +369,8 @@
     inset: 0;
   }
 
-  .wk-limit span {
+  .wk-limit span,
+  .wk-median span {
     display: none;
   }
 

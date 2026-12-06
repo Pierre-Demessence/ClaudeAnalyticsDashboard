@@ -1,6 +1,6 @@
 # B59 UI polish after the redesign
 
-Status: approved by the user ("do all the changes you recommend"), items in progress.
+Status: finished, waiting for the user's review ("finish" deletes this plan and B59).
 
 ## Goal
 
@@ -87,6 +87,15 @@ one bar drawn in the button ink instead of a chart color.
   - "Readings" takes the whole row, so its "Add a reading" form shows the full "Weekly reset"
     date and time (today cut to "21:(" at 1440); "Plan history" keeps the whole row below.
   - Visible after: Calibration in three rows, the reset field whole.
+  - Needs you: nothing.
+- [x] B59.6 Follow-ups after the user's look
+  - Tokens: "Where output goes" drops the visible "Where it goes" column head (kept for screen
+    readers). The effort bar hides a level that rounds to 0%, shows with a single level, and
+    shades each level by name on the `--heat-1`…`--heat-5` ramp (low lightest in light theme), so a level keeps its shade across ranges.
+  - Weeks: the median line comes back on Peak per week ("median 83%", legend "median week");
+    the column tooltip opens with the week's dates in bold and drops "Peak X%"; the week list's
+    date tooltip drops cost, messages and sessions, which the row shows.
+  - Visible after: the changes above on Tokens and Weeks.
   - Needs you: nothing.
 - [x] B60 Backlog: "Model ratios" may fit Calibration better than Tokens (an idea, not built).
   - Visible after: nothing: a backlog line.

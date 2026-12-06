@@ -47,3 +47,9 @@ export const labelStep = (count: number, bucket: 'day' | 'week') => (usesDayLabe
 
 /** Messages of the cost-per-message chart: the bar of a bin, as a log scale so a single outlier stays visible next to thousands of cheap messages. */
 export const logHeight = (count: number, max: number) => (count > 0 ? Math.max(2, Math.log10(count + 1) / Math.log10(max + 1) * 100) : 0);
+
+/** Shade (`--heat-N`) of each effort level, lowest to highest, so a level keeps its color whatever the others in the range are. */
+const EFFORT_SHADES: Record<string, number> = { high: 3, low: 1, max: 5, medium: 2, xhigh: 4 };
+
+/** The ramp's shade of an effort level; one this app does not know takes the middle step. */
+export const effortShade = (level: string) => EFFORT_SHADES[level] ?? 3;

@@ -4,6 +4,7 @@ import { ShareBars } from '@/dashboard/CostBars';
 import { percentOf } from '@/dashboard/costSplit';
 import { formatDollars, formatPercent } from '@/dashboard/format';
 import { InfoTip } from '@/dashboard/Tip';
+import { effortShade } from '@/dashboard/tokensData';
 import { useTip } from '@/dashboard/useTip';
 import '@/dashboard/tokens.css';
 
@@ -22,7 +23,10 @@ export function SpendCard({ breakdown, range }: { breakdown: Breakdown; range?: 
   const tip = useTip();
   const { agents, effort, subagentTypes, surfaces, total } = breakdown;
   const effortTotal = effort.reduce((sum, e) => sum + e.cost, 0);
-  const levels = effort.map(e => ({ name: EFFORTS[e.level] ?? e.level, cost: e.cost, text: `${EFFORTS[e.level] ?? e.level} ${formatPercent(percentOf(e.cost, effortTotal))}` }));
+  // A level that rounds to 0% has no part to draw: its name would not fit and the bar would not show it.
+  const shown = effort.filter(e => percentOf(e.cost, effortTotal) >= 0.5);
+  const shownTotal = shown.reduce((sum, e) => sum + e.cost, 0);
+  const levels = shown.map(e => ({ name: EFFORTS[e.level] ?? e.level, cost: e.cost, shade: effortShade(e.level), text: `${EFFORTS[e.level] ?? e.level} ${formatPercent(percentOf(e.cost, effortTotal))}` }));
   const main = `Main agent ${formatPercent(percentOf(agents.main, total.cost))} · ${formatDollars(agents.main)}`;
   const subagents = `Subagents ${formatPercent(percentOf(agents.subagents, total.cost))} · ${formatDollars(agents.subagents)}`;
 
@@ -36,7 +40,7 @@ export function SpendCard({ breakdown, range }: { breakdown: Breakdown; range?: 
         <span className="spend-main" style={{ flexGrow: percentOf(agents.main, total.cost) }} {...tip(main, { focusable: false })}>{main}</span>
         <span className="spend-sub" style={{ flexGrow: percentOf(agents.subagents, total.cost) }} {...tip(subagents, { focusable: false })}>{subagents}</span>
       </div>
-      {levels.length > 1 && (
+      {levels.length > 0 && (
         <>
           <div className="spend-heading">
             <h3 className="spend-label">Main agent, by effort level</h3>
@@ -45,9 +49,9 @@ export function SpendCard({ breakdown, range }: { breakdown: Breakdown; range?: 
           <div aria-label={levels.map(l => l.text).join(', ')} className="spend-split spend-levels" role="img">
             {levels.map(level => (
               <span
-                className="spend-main"
+                className={`spend-part spend-level-${level.shade}`}
                 key={level.name}
-                style={{ flexGrow: percentOf(level.cost, effortTotal) }}
+                style={{ flexGrow: percentOf(level.cost, shownTotal) }}
                 {...tip(`${level.text} · ${formatDollars(level.cost)}`, { focusable: false })}
               >
                 {level.text}
