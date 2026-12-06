@@ -1,6 +1,6 @@
 # B68 Plans tab rework: fit by time blocked, any-model what-if, one comparison table
 
-Status: B68.0 done (layout A and two menus chosen); next: B68.1, once B52 is committed.
+Status: B68.0 done (layout A and two menus chosen); next: B68.1.
 
 ## Goal
 
