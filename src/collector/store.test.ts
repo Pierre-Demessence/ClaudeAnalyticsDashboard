@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -29,5 +29,28 @@ describe('store', () => {
     await mkdir(join(dir, 'messages-2026-10.jsonl'));
     await expect(new Store(dir).backupRecords('backup-format-1')).rejects.toThrow();
     expect(await readdir(dir)).toEqual(['messages-2026-10.jsonl']);
+  });
+
+  describe('temp files left by a killed write', () => {
+    const uuid = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000);
+
+    it('removes the ones older than an hour when the folder is opened', async () => {
+      await writeFile(join(dir, `messages-2026-10.jsonl.12.${uuid}.tmp`), 'half');
+      await mkdir(join(dir, `backup-format-1.12.${uuid}.tmp`));
+      await writeFile(join(dir, `backup-format-1.12.${uuid}.tmp`, 'messages-2026-10.jsonl'), 'half');
+      await utimes(join(dir, `messages-2026-10.jsonl.12.${uuid}.tmp`), hoursAgo(2), hoursAgo(2));
+      await utimes(join(dir, `backup-format-1.12.${uuid}.tmp`), hoursAgo(2), hoursAgo(2));
+      await new Store(dir).ensureDir();
+      expect(await readdir(dir)).toEqual([]);
+    });
+
+    it('keeps a recent one, which a run in progress may still write, and every file that is not a temp file', async () => {
+      await writeFile(join(dir, `status.json.12.${uuid}.tmp`), 'being written');
+      await writeFile(join(dir, 'notes.tmp'), 'mine');
+      await utimes(join(dir, 'notes.tmp'), hoursAgo(5), hoursAgo(5));
+      await new Store(dir).ensureDir();
+      expect((await readdir(dir)).sort()).toEqual(['notes.tmp', `status.json.12.${uuid}.tmp`]);
+    });
   });
 });

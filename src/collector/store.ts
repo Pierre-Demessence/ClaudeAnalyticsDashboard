@@ -89,6 +89,11 @@ async function writeAtomic(path: string, content: string): Promise<void> {
   }
 }
 
+/** A write killed before its rename leaves its temp file (or a backup's temp folder) behind; one hour is far longer than any write. */
+const STALE_TEMP_MS = 60 * 60 * 1000;
+/** The names `writeAtomic` and `backupRecords` give their temp files: `<name>.<pid>.<uuid>.tmp`. */
+const TEMP_NAME = /\.\d+\.[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\.tmp$/;
+
 /** Files in the data dir; every read and write of collector data goes through here. */
 export class Store {
   readonly dir: string;
@@ -103,6 +108,17 @@ export class Store {
 
   async ensureDir(): Promise<void> {
     await mkdir(this.dir, { recursive: true });
+    await this.removeStaleTemps(Date.now());
+  }
+
+  /** Removes the temp files and folders of writes that were killed. Best effort: a failure here never stops a run. */
+  private async removeStaleTemps(now: number): Promise<void> {
+    const names = (await readdir(this.dir).catch(() => [])).filter(name => TEMP_NAME.test(name));
+    await Promise.all(names.map(async (name) => {
+      const age = await stat(this.path(name)).then(file => now - file.mtimeMs, () => 0);
+      if (age > STALE_TEMP_MS)
+        await rm(this.path(name), { force: true, recursive: true }).catch(() => {});
+    }));
   }
 
   // Messages are split into one file per month (`messages-YYYY-MM.jsonl`) so a
