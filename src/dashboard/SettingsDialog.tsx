@@ -167,7 +167,7 @@ function SettingsForm({ busy, error, onClose, onSaveSettings, summary }: Props) 
           <div className="setting-row">
             <span className="setting-label">
               <label htmlFor="plan-select">Plan</label>
-              <InfoTip label="About the plan">&quot;Detected&quot; follows Claude Code&apos;s login; another choice applies from when you save it.</InfoTip>
+              <InfoTip label="About the plan">{'"Detected" follows Claude Code\'s login.\nAnother choice applies from when you save it.'}</InfoTip>
             </span>
             <select id="plan-select" onChange={e => edit({ plan: e.target.value })} value={current.plan}>
               {detected && <option value={DETECTED}>{`Detected: ${PLAN_LABELS[detected]}`}</option>}

@@ -33,7 +33,9 @@ export function ModelRatiosCard({ ratios }: { ratios: readonly ModelRatio[] }) {
         <h2>Model ratios</h2>
         <span className="card-subtitle">last 4 weeks, active use</span>
         <InfoTip label="About model ratios">
-          An hour on the first model uses as much of your limit as this many hours on the second, with the work you give each. The range shows how sure that is.
+          An hour on the first model uses as much of your limit as this many hours on the second, with the work you give each.
+          {'\n'}
+          The range shows how sure that is.
         </InfoTip>
       </div>
       {ratios.length === 0

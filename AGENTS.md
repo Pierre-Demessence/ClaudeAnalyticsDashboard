@@ -144,7 +144,8 @@ Run lint, test and build before considering work done.
   none). Explain a metric only when its meaning isn't obvious, through visible
   helper text or an `InfoTip` icon; plain labels, headers and subtitles get no
   tooltip. An info tip is one or two short sentences (about 20 words): what
-  the number means, never how it is computed. A readout is a bold title (the date or
+  the number means, never how it is computed. Two facts about different
+  things (what a tile counts, what its foot counts) each get their own line. A readout is a bold title (the date or
   name) and the values the mark does not show, never a value already on screen.
 - Hide names (the user menu's switch) masks project names, paths, branches and
   conversation titles in one place, `anonymizeSummary` (`dashboard/anonymize.ts`),

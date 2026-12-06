@@ -43,7 +43,7 @@ export function MultipliersCard({ multipliers }: { multipliers: readonly Multipl
       <div className="card-head">
         <h2>How far to trust the conversions</h2>
         <InfoTip label="About the conversions">
-          {`Advertised: ${WEEKLY_MULTIPLIERS.max5}× and ${WEEKLY_MULTIPLIERS.max20}× Pro. Measured: your completed weeks, per $100 of Claude Code use. Approximate.`}
+          {`Advertised: ${WEEKLY_MULTIPLIERS.max5}× and ${WEEKLY_MULTIPLIERS.max20}× Pro.\nMeasured: your completed weeks, per $100 of Claude Code use. Approximate.`}
         </InfoTip>
       </div>
       {multipliers.map(check => <Row check={check} key={check.from} scale={scale} />)}

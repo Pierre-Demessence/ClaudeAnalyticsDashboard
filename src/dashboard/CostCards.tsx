@@ -76,7 +76,7 @@ export function SkillCard({ breakdown }: { breakdown: Breakdown }) {
         <h2>By skill or command</h2>
         <span className="card-subtitle">{`${formatTokens(breakdown.output.total)} output tokens`}</span>
         <InfoTip label="About tokens and cost">
-          A skill or slash command counts the messages after it, until your next prompt. Tokens are output only.
+          {'A skill or slash command counts the messages after it, until your next prompt.\nTokens are output only.'}
         </InfoTip>
       </div>
       {skills.length === 0

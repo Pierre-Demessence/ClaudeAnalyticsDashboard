@@ -37,7 +37,7 @@ export function RefreshButton({ busy, endpointEnabled, iconOnly, onRefresh }: Re
       disabled={busy}
       onClick={onRefresh}
       {...tip(endpointEnabled
-        ? 'Imports transcripts and calls the usage endpoint now. The endpoint is rate-limited, so avoid repeated clicks.'
+        ? 'Imports transcripts and calls the usage endpoint now.\nThe endpoint is rate-limited, so avoid repeated clicks.'
         : 'Imports transcripts now.')}
       type="button"
     >

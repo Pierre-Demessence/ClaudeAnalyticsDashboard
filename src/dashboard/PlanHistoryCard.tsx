@@ -165,7 +165,7 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
       <form className="cal-form plan-form" onSubmit={addPlanPeriod}>
         <div className="cal-form-title">
           <h3>Add a plan period</h3>
-          <InfoTip label="About plan periods">For a past plan change; Settings changes the plan from now. Start a first period at your first payment.</InfoTip>
+          <InfoTip label="About plan periods">{'For a past plan change; Settings changes the plan from now.\nStart a first period at your first payment.'}</InfoTip>
         </div>
         <label>
           Plan

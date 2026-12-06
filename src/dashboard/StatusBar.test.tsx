@@ -119,6 +119,6 @@ describe('status bar', () => {
   it('keeps today\'s tooltip about the endpoint\'s rate limit on Refresh', () => {
     renderBar(summary());
     fireEvent.focus(screen.getByRole('button', { name: 'Refresh' }));
-    expect(screen.getByRole('tooltip').textContent).toBe('Imports transcripts and calls the usage endpoint now. The endpoint is rate-limited, so avoid repeated clicks.');
+    expect(screen.getByRole('tooltip').textContent).toBe('Imports transcripts and calls the usage endpoint now.\nThe endpoint is rate-limited, so avoid repeated clicks.');
   });
 });

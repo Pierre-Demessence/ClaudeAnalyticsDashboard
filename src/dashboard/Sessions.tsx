@@ -91,7 +91,7 @@ function Tiles({ shown, summary }: { shown: Shown; summary: Summary }) {
       <Tile foot={daysScope(shown.count)} label="Sessions" value={stats.count} />
       <Tile
         foot={`${stats.blocked} blocked by a rate limit`}
-        hint={`A reading reached ${summary.limitThreshold}% (set in Settings). Blocked: Claude Code showed a rate-limit message.`}
+        hint={`A reading reached ${summary.limitThreshold}% (set in Settings).\nBlocked: Claude Code showed a rate-limit message.`}
         label="Hit the limit"
         tone={stats.capped > 0 ? 'cap' : undefined}
         value={(
