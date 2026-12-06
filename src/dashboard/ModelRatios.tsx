@@ -3,6 +3,7 @@ import type { ModelRatio } from '@/core/modelRatio';
 
 import { SERIES } from '@/dashboard/models';
 import { Swatch } from '@/dashboard/Patterns';
+import { TableScroll } from '@/dashboard/TableScroll';
 import { InfoTip } from '@/dashboard/Tip';
 
 const seriesOf = (family: Family) => SERIES.find(s => s.family === family)!;
@@ -67,7 +68,7 @@ export function ModelRatiosCard({ ratios }: { ratios: readonly ModelRatio[] }) {
         ? <p className="note">Needs two models with at least 2 hours of active use each, on at least 2 days.</p>
         : (
             <>
-              <div className="table-scroll">
+              <TableScroll>
                 <table className="table ratio-table">
                   <thead>
                     <tr>
@@ -101,7 +102,7 @@ export function ModelRatiosCard({ ratios }: { ratios: readonly ModelRatio[] }) {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
               <p className="note">Hours = price per token × tokens per hour. The range is the 10th to 90th percentile over resampled days.</p>
             </>
           )}

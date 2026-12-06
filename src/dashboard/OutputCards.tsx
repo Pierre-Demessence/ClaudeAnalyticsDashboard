@@ -1,6 +1,7 @@
 import type { Breakdown } from '@/core/breakdown';
 
 import { formatDollars, formatPercent, formatTokens } from '@/dashboard/format';
+import { TableScroll } from '@/dashboard/TableScroll';
 import { InfoTip } from '@/dashboard/Tip';
 import { useTip } from '@/dashboard/useTip';
 
@@ -59,7 +60,7 @@ export function OutputCard({ output }: { output: Breakdown['output'] }) {
           </li>
         ))}
       </ul>
-      <div className="table-scroll">
+      <TableScroll>
         <table className="output-table">
           <thead>
             <tr>
@@ -90,7 +91,7 @@ export function OutputCard({ output }: { output: Breakdown['output'] }) {
             </tr>
           </tfoot>
         </table>
-      </div>
+      </TableScroll>
       {untracked > 0 && <p className="note">Untracked: messages recorded before tool calls were kept.</p>}
     </section>
   );
@@ -121,7 +122,7 @@ export function SkillCard({ breakdown }: { breakdown: Breakdown }) {
       {!hasSkills
         ? <p className="note">No skill or slash command in this period.</p>
         : (
-            <div className="table-scroll">
+            <TableScroll>
               <table className="output-table">
                 <thead>
                   <tr>
@@ -157,7 +158,7 @@ export function SkillCard({ breakdown }: { breakdown: Breakdown }) {
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </TableScroll>
           )}
     </section>
   );

@@ -1,4 +1,4 @@
-/* The page frame: side menu, status bar, title row, user menu, Settings dialog and toasts. Tokens live in styles.css. */
+/* The desktop frame: side menu, status bar, title row, user menu, Settings dialog and toasts. Tokens live in styles.css. */
 
 .app-shell {
   display: flex;
@@ -30,7 +30,7 @@
   }
 }
 
-/* Side menu: sticky on a wide window; a row of tabs that scrolls on a narrow one, until the phone shell. */
+/* Side menu: a sticky column; under 768 px the phone shell (phone.css) takes its place. */
 .side-menu {
   position: sticky;
   top: 0;
@@ -466,55 +466,6 @@
 
 .title-spacer {
   flex: 1 1 0;
-}
-
-/* Under 768 px the side menu is a bar on top, and the status bar keeps only the last reading and Refresh. */
-@media (max-width: 767px) {
-  .app-shell {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .side-menu {
-    position: static;
-    flex: none;
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--nav-border);
-  }
-
-  .brand {
-    display: none;
-  }
-
-  .side-nav {
-    flex-direction: row;
-    overflow: auto hidden;
-  }
-
-  .user-button {
-    width: auto;
-  }
-
-  .user-text,
-  .user-chevron {
-    display: none;
-  }
-
-  .status-bar .status-group,
-  .status-bar .status-pill,
-  .status-bar .status-divider,
-  .status-advice {
-    display: none;
-  }
-
-  .app-column > main {
-    padding: 14px 12px 32px;
-  }
 }
 
 /* Dialogs: the Settings form and the confirmation over it. */

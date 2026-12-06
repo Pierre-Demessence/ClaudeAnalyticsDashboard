@@ -10,6 +10,7 @@ import { SERIES } from '@/dashboard/models';
 import { SkillCard } from '@/dashboard/OutputCards';
 import { Legend } from '@/dashboard/Patterns';
 import { RangeFrame } from '@/dashboard/RangePicker';
+import { TableScroll } from '@/dashboard/TableScroll';
 import { InfoTip } from '@/dashboard/Tip';
 import { useTip } from '@/dashboard/useTip';
 import { ValueCard } from '@/dashboard/ValueCard';
@@ -79,7 +80,7 @@ export function Costs({ summary, view = defaultView(summary) }: { summary: Summa
                     <h2>Most expensive conversations</h2>
                     <span className="card-subtitle">{rangeText(view, 'this week')}</span>
                   </div>
-                  <div className="table-scroll">
+                  <TableScroll>
                     <table className="table conversation-table">
                       <thead>
                         <tr>
@@ -115,7 +116,7 @@ export function Costs({ summary, view = defaultView(summary) }: { summary: Summa
                         })}
                       </tbody>
                     </table>
-                  </div>
+                  </TableScroll>
                 </section>
               </>
             )}

@@ -115,6 +115,10 @@ Run lint, test and build before considering work done.
   `?from=YYYY-MM-DD&to=YYYY-MM-DD`; none = the tab's own preset, `DEFAULT_PRESETS` in `tabs.ts`). They read
   `HistoryView` (`dashboard/history.ts`), wrap their content in `RangeFrame`, and page
   long lists with `Pager`/`usePage`.
+- Two shells, by width (`usePhone`, 768 px): `App.tsx` puts a tab's content in the side menu with
+  its status bar and title row, or in `PhoneShell` (title, bottom bar, `Sheet` bottom sheets).
+  A table wider than a phone goes in `TableScroll`: it scrolls inside its card on a wide window
+  and stacks its rows on a phone, labeled by its column heads.
 - Theme: `data-theme` on `<html>`. Dark variables exist twice in `styles.css`
   (OS media query and `[data-theme='dark']`): change both. The storage key
   `cca-theme` is also read by the inline script in `index.html`.

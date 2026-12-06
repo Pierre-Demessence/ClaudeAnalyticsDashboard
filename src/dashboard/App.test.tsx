@@ -270,4 +270,66 @@ describe('app', () => {
     render(<App />);
     expect((await screen.findByRole('alert')).textContent).toContain('boom');
   });
+
+  describe('on a phone', () => {
+    /** A window under 768 px whose width the test can change. */
+    function narrowWindow(initial: boolean) {
+      const listeners = new Set<() => void>();
+      let matches = initial;
+      vi.stubGlobal('matchMedia', () => ({
+        addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+        get matches() {
+          return matches;
+        },
+      }));
+      return (next: boolean) => {
+        matches = next;
+        act(() => listeners.forEach(listener => listener()));
+      };
+    }
+
+    it('shows the phone shell instead of the side menu and the status bar', async () => {
+      narrowWindow(true);
+      location.hash = '#/costs';
+      serve();
+      render(<App />);
+      expect((await screen.findByRole('button', { name: 'Previous period' }))).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Costs');
+      expect(document.querySelector('.side-menu')).toBeNull();
+      expect(document.querySelector('.status-bar')).toBeNull();
+      expect(document.querySelector('.title-row')).toBeNull();
+      const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
+      expect(links.map(link => link.textContent)).toEqual(['Overview', 'Activity', 'Costs', 'Weeks']);
+      expect(links[2]!.getAttribute('aria-current')).toBe('page');
+      expect(screen.getByRole('button', { name: 'This week' })).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: 'By project' })).toBeTruthy();
+    });
+
+    it('refreshes from the header and shows an error under it', async () => {
+      narrowWindow(true);
+      const fetch = serve();
+      render(<App />);
+      await screen.findByRole('heading', { name: 'Weekly limit' });
+      await waitFor(() => expect((screen.getByRole('button', { name: 'Refresh' }) as HTMLButtonElement).disabled).toBe(false));
+      fetch.mockImplementation(async () => Response.json({ error: 'refresh failed' }, { status: 500 }));
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+      expect((await screen.findByRole('alert')).textContent).toContain('refresh failed');
+    });
+
+    it('swaps the shell when the window crosses 768 px', async () => {
+      const resize = narrowWindow(false);
+      serve();
+      render(<App />);
+      await screen.findByRole('heading', { name: 'Weekly limit' });
+      expect(document.querySelector('.side-menu')).toBeTruthy();
+      resize(true);
+      expect(document.querySelector('.side-menu')).toBeNull();
+      expect(document.querySelector('.phone-bar')).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Weekly limit' })).toBeTruthy();
+      resize(false);
+      expect(document.querySelector('.phone-bar')).toBeNull();
+      expect(document.querySelector('.side-menu')).toBeTruthy();
+    });
+  });
 });

@@ -18,27 +18,32 @@ interface Props {
   onToggleAnonymous: () => void;
 }
 
-/** The plan and whether the collector last ran well. */
-function MenuHead({ summary }: { summary: Summary }) {
+/** Whether the collector last ran well: a green dot and when it ran, or a red dot with the error behind an info tip. Shared with the phone's My dashboard sheet. */
+export function CollectorStatus({ summary }: { summary: Summary }) {
   const now = useNow();
   const { lastError, lastRunAt } = summary.status;
+  return lastError
+    ? (
+        <span className="user-menu-status">
+          <span aria-hidden="true" className="status-dot bad" />
+          Last run failed
+          <InfoTip label="About the failed run">{lastError}</InfoTip>
+        </span>
+      )
+    : (
+        <span className="user-menu-status">
+          <span aria-hidden="true" className="status-dot ok" />
+          {`Collector OK${lastRunAt ? ` · ran ${formatRelative(lastRunAt, now)}` : ''}`}
+        </span>
+      );
+}
+
+/** The plan and the collector's state, at the head of the user menu. */
+function MenuHead({ summary }: { summary: Summary }) {
   return (
     <div className="user-menu-head">
       <strong>{`${PLAN_LABELS[summary.plan]} plan`}</strong>
-      {lastError
-        ? (
-            <span className="user-menu-status">
-              <span aria-hidden="true" className="status-dot bad" />
-              Last run failed
-              <InfoTip label="About the failed run">{lastError}</InfoTip>
-            </span>
-          )
-        : (
-            <span className="user-menu-status">
-              <span aria-hidden="true" className="status-dot ok" />
-              {`Collector OK${lastRunAt ? ` · ran ${formatRelative(lastRunAt, now)}` : ''}`}
-            </span>
-          )}
+      <CollectorStatus summary={summary} />
     </div>
   );
 }

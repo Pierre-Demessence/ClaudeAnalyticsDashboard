@@ -1,26 +1,13 @@
-import type { LucideIcon } from 'lucide-react';
-
-import { Activity, Calendar, CircleDollarSign, Gauge, Layers, List, SlidersVertical } from 'lucide-react';
-
 import type { RangeChoice } from '@/core/range';
 import type { Summary } from '@/dashboard/api';
 import type { TabId } from '@/dashboard/tabs';
 import type { Theme } from '@/dashboard/theme';
 
+import { TAB_ICONS } from '@/dashboard/tabIcons';
 import { tabHref, TABS } from '@/dashboard/tabs';
 import { UserMenu } from '@/dashboard/UserMenu';
 
 import brand from '../../brand.json';
-
-const ICONS: Record<TabId, LucideIcon> = {
-  activity: Activity,
-  calibration: SlidersVertical,
-  costs: CircleDollarSign,
-  overview: Gauge,
-  plans: List,
-  tokens: Layers,
-  weeks: Calendar,
-};
 
 interface Props {
   anonymous: boolean;
@@ -41,7 +28,7 @@ export function SideMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAno
       <p className="brand">{brand.name}</p>
       <nav aria-label="Sections" className="side-nav">
         {TABS.map(({ id, label }) => {
-          const Icon = ICONS[id];
+          const Icon = TAB_ICONS[id];
           return (
             <a aria-current={id === tab ? 'page' : undefined} href={tabHref(id, range)} key={id}>
               <Icon aria-hidden="true" size={18} />

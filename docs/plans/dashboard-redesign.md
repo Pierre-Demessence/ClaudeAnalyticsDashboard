@@ -1,6 +1,6 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
-Status: B56.1 to B56.3 done; next open item B56.4 Phone shell.
+Status: B56.1 to B56.4 done; next open item B56.5 Overview.
 
 ## Goal
 
@@ -99,7 +99,9 @@ Shell
   on a scrim tap, Escape or a swipe down. Check: component test; board compare "Phone".
 - AC12 WHEN the window is 390 px wide, THE SYSTEM SHALL fit every tab without a horizontal page
   scroll; table rows stack as on `ScreenPhone-1` (Costs). Check: board compare's `scrollWidth`
-  assertion on each tab.
+  assertion on each tab. B56.4 delivers the generic stacking (`TableScroll`); each of B56.6 to
+  B56.11 delivers its board's phone rows (a bar under the title, a meta line) wherever the board
+  differs, replacing `TableScroll` for that table.
 - AC13 WHEN every row of a table holds the same value in a column (source, surface, effort,
   Claude Code share), THE SYSTEM SHALL hide that column; a card whose only row would say so is
   hidden. Check: unit test of the helper; tab tests.
@@ -268,10 +270,16 @@ Decided during the run: the Weeks header's "without the limit" median is absent 
 
 ### B56.4 Phone shell
 
-- [ ] `PhoneShell` with the Drawer sheets (AC11); stacked table rows (AC12).
+- [x] `PhoneShell` with the Drawer sheets (AC11); stacked table rows (AC12).
 
 Visible after: the phone layout with the bottom bar and sheets.
 Needs you: nothing.
+
+Decided during the run: the phone range row keeps the arrows that step one period and, for Custom, the two date fields, beside the range button (the board shows the button and the dates only), so the phone loses nothing the desktop picker has. Change by dropping `RangeStep` and `RangeDates` from `PhoneRange`.
+
+Decided during the run: AC12's stacked rows are one rule for every existing table, not one layout per table: `TableScroll` (replacing each `table-scroll` div) copies the column heads onto the cells as `data-label`, and `phone.css` stacks the rows under 768 px (first cell as the title, the others as "head: value", an empty cell gives no line, marked `data-empty` by `TableScroll`). The tables that already had their own phone layout (the Costs outlier table) keep it. The boards' per-card row designs (bars under a title, a meta line) come with each tab's build, B56.6 to B56.11, which can replace `TableScroll` for its tables. The alternative, `data-label` written in each cell's markup, repeats the head text in about 60 cells that those items rewrite anyway.
+
+Decided during the run: the phone or desktop shell is chosen in JS (`usePhone`, a `matchMedia` at 767 px), not by CSS alone, since the two hold different parts (bottom bar, sheets, no status bar); crossing 768 px remounts the page content. The sheets (Base UI Drawer, `modal="trap-focus"`) put their scrim above the bottom bar only, as on the boards, so the bar stays tappable and a bar tap changes the tab and closes the sheet; the bar is hidden from screen readers while a sheet is open. Hide names and Theme close the sheet after the change, as the board's rows do. Change by editing `PhoneShell.tsx` and `phone.css`.
 
 ### B56.5 Overview
 

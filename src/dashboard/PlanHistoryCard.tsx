@@ -8,6 +8,7 @@ import type { SettingsUpdate, Summary } from '@/dashboard/api';
 import { PLAN_LABELS, PLANS } from '@/core/plans';
 import { formatDateTime, formatInteger } from '@/dashboard/format';
 import { periodStart, toLocalInput, withPeriod } from '@/dashboard/planPeriods';
+import { TableScroll } from '@/dashboard/TableScroll';
 
 interface Props {
   busy: boolean;
@@ -61,7 +62,7 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
         <h2>Plan history</h2>
         <span className="card-subtitle">each reading is judged against the plan active when it was taken</span>
       </div>
-      <div className="table-scroll">
+      <TableScroll>
         <table className="table plan-table">
           <thead>
             <tr>
@@ -152,7 +153,7 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
                 )).reverse()}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       <p className="note plan-note">The first period, when set by hand, also sets your billing day: start it at your first payment. Each upgrade moves the billing day to its start.</p>
       <form className="cal-form" onSubmit={addPlanPeriod}>
         <div>

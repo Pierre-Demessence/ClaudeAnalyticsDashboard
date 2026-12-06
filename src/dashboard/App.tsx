@@ -11,6 +11,7 @@ import { Costs } from '@/dashboard/Costs';
 import { useHistoryView } from '@/dashboard/history';
 import { Overview } from '@/dashboard/Overview';
 import { PatternDefs } from '@/dashboard/Patterns';
+import { PhoneShell } from '@/dashboard/PhoneShell';
 import { Plans } from '@/dashboard/Plans';
 import { SettingsDialog } from '@/dashboard/SettingsDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
@@ -21,6 +22,7 @@ import { TipProvider } from '@/dashboard/Tip';
 import { TitleRow } from '@/dashboard/TitleRow';
 import { ToastProvider } from '@/dashboard/Toasts';
 import { Tokens } from '@/dashboard/Tokens';
+import { usePhone } from '@/dashboard/usePhone';
 import { Weeks } from '@/dashboard/Weeks';
 import '@/dashboard/shell.css';
 
@@ -32,6 +34,7 @@ export function App() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const tab = useTab();
+  const phone = usePhone();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { choose: chooseTheme, theme } = useTheme();
   const { anonymous, toggle: toggleAnonymous } = useAnonymize();
@@ -90,55 +93,80 @@ export function App() {
 
   const refresh = () => void run(refreshNow);
 
+  const body = (
+    <>
+      {error && (
+        <p className="error" role="alert">
+          <CircleX aria-hidden="true" className="icon-inline" size={16} />
+          {error}
+        </p>
+      )}
+      {shown && view
+        ? (
+            <>
+              {tab === 'overview' && <Overview summary={shown} />}
+              {tab === 'activity' && <Activity summary={shown} view={view} />}
+              {tab === 'costs' && <Costs summary={shown} view={view} />}
+              {tab === 'tokens' && <Tokens summary={shown} view={view} />}
+              {tab === 'weeks' && <Weeks summary={shown} view={view} />}
+              {tab === 'plans' && <Plans summary={shown} />}
+              {tab === 'calibration' && (
+                <Calibration
+                  busy={busy}
+                  onAddReading={reading => run(() => addReading(reading))}
+                  onDeleteReading={ts => run(() => deleteReading(ts))}
+                  onSaveSettings={settings => run(() => saveSettings(settings))}
+                  summary={shown}
+                />
+              )}
+            </>
+          )
+        : !error && <p className="empty">Loading…</p>}
+    </>
+  );
+
   return (
     <TipProvider>
       <ToastProvider>
         <PatternDefs />
-        <div className="app-shell">
-          <SideMenu
-            anonymous={anonymous}
-            onChooseTheme={chooseTheme}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onToggleAnonymous={toggleAnonymous}
-            range={view?.picked}
-            summary={shown}
-            tab={tab}
-            theme={theme}
-          />
-          <div className="app-column">
-            {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
-            <main>
-              <TitleRow busy={busy} onRefresh={refresh} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} />
-              {error && (
-                <p className="error" role="alert">
-                  <CircleX aria-hidden="true" className="icon-inline" size={16} />
-                  {error}
-                </p>
-              )}
-              {shown && view
-                ? (
-                    <>
-                      {tab === 'overview' && <Overview summary={shown} />}
-                      {tab === 'activity' && <Activity summary={shown} view={view} />}
-                      {tab === 'costs' && <Costs summary={shown} view={view} />}
-                      {tab === 'tokens' && <Tokens summary={shown} view={view} />}
-                      {tab === 'weeks' && <Weeks summary={shown} view={view} />}
-                      {tab === 'plans' && <Plans summary={shown} />}
-                      {tab === 'calibration' && (
-                        <Calibration
-                          busy={busy}
-                          onAddReading={reading => run(() => addReading(reading))}
-                          onDeleteReading={ts => run(() => deleteReading(ts))}
-                          onSaveSettings={settings => run(() => saveSettings(settings))}
-                          summary={shown}
-                        />
-                      )}
-                    </>
-                  )
-                : !error && <p className="empty">Loading…</p>}
-            </main>
-          </div>
-        </div>
+        {phone
+          ? (
+              <PhoneShell
+                anonymous={anonymous}
+                busy={busy}
+                onChooseTheme={chooseTheme}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onRefresh={refresh}
+                onToggleAnonymous={toggleAnonymous}
+                summary={shown}
+                tab={tab}
+                theme={theme}
+                view={hasRange(tab) ? view : undefined}
+              >
+                {body}
+              </PhoneShell>
+            )
+          : (
+              <div className="app-shell">
+                <SideMenu
+                  anonymous={anonymous}
+                  onChooseTheme={chooseTheme}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                  onToggleAnonymous={toggleAnonymous}
+                  range={view?.picked}
+                  summary={shown}
+                  tab={tab}
+                  theme={theme}
+                />
+                <div className="app-column">
+                  {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
+                  <main>
+                    <TitleRow busy={busy} onRefresh={refresh} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} />
+                    {body}
+                  </main>
+                </div>
+              </div>
+            )}
         {shown && (
           <SettingsDialog
             busy={busy}

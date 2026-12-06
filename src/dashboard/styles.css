@@ -1403,6 +1403,8 @@ details .table {
 }
 
 .table-scroll {
+  /* Contains the heads only a screen reader gets, which would else widen the page. */
+  position: relative;
   overflow-x: auto;
 }
 

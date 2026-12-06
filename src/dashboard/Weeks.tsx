@@ -11,6 +11,7 @@ import { defaultView, rangeText } from '@/dashboard/history';
 import { Pager } from '@/dashboard/Pager';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { formatSessionDay, formatTime } from '@/dashboard/sessionsData';
+import { TableScroll } from '@/dashboard/TableScroll';
 import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
@@ -237,7 +238,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
         ? <p className="empty">{emptyText(view)}</p>
         : (
             <>
-              <div className="table-scroll">
+              <TableScroll>
                 <table className="table week-table">
                   <thead>
                     <tr>
@@ -310,7 +311,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
               {pages > 1 && (
                 <Pager
                   canNext={page < pages - 1}

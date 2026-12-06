@@ -19,6 +19,7 @@ Noteworthy changes for users. The format follows
 - The tabs sit in a side menu with a status bar for your limits, and your plan, Hide names, the theme and Settings are in a menu at its foot. Settings opens as a dialog and confirms a save with a short message.
 - Usage, Breakdown and Sessions are regrouped as Activity (usage, heatmap, sessions), Costs (what it cost) and Tokens (where the tokens go).
 - Each history tab opens on its own date range, and the Default choice is gone.
+- On a phone, the dashboard has a bottom bar with a More sheet, a range sheet and a My dashboard sheet, and long tables stack their rows.
 
 ### Fixed
 

@@ -18,12 +18,22 @@ export function LastReading({ summary }: { summary: Summary }) {
   );
 }
 
+interface RefreshProps {
+  busy: boolean;
+  endpointEnabled: boolean;
+  /** Only the icon, for the phone's header. */
+  iconOnly?: boolean;
+  onRefresh: () => void;
+}
+
 /** Imports the transcripts now; disabled and spinning while a request runs. */
-export function RefreshButton({ busy, endpointEnabled, onRefresh }: { busy: boolean; endpointEnabled: boolean; onRefresh: () => void }) {
+export function RefreshButton({ busy, endpointEnabled, iconOnly, onRefresh }: RefreshProps) {
   const tip = useTip();
   return (
     <button
       aria-busy={busy}
+      aria-label={iconOnly ? 'Refresh' : undefined}
+      className={iconOnly ? 'phone-round' : undefined}
       disabled={busy}
       onClick={onRefresh}
       {...tip(endpointEnabled
@@ -31,8 +41,8 @@ export function RefreshButton({ busy, endpointEnabled, onRefresh }: { busy: bool
         : 'Imports transcripts now.')}
       type="button"
     >
-      <RefreshCw aria-hidden="true" className={busy ? 'spin' : undefined} size={14} />
-      Refresh
+      <RefreshCw aria-hidden="true" className={busy ? 'spin' : undefined} size={iconOnly ? 18 : 14} />
+      {!iconOnly && 'Refresh'}
     </button>
   );
 }

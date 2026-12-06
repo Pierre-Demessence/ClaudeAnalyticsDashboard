@@ -7,6 +7,7 @@ import type { ManualReading, Summary } from '@/dashboard/api';
 
 import { formatDateTime } from '@/dashboard/format';
 import { toLocalInput } from '@/dashboard/planPeriods';
+import { TableScroll } from '@/dashboard/TableScroll';
 
 interface Props {
   busy: boolean;
@@ -80,7 +81,7 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
       <h2>Readings</h2>
       {readings.length > 0 && (
         <>
-          <div className="table-scroll">
+          <TableScroll>
             <table className="table readings-table">
               <thead>
                 <tr>
@@ -98,7 +99,7 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
           <div className="table-foot">
             <span>{`Showing ${Math.min(shown, readings.length)} of ${readings.length} readings`}</span>
             {shown < readings.length && <button onClick={() => setShown(shown + MORE_ROWS)} type="button">Show more</button>}

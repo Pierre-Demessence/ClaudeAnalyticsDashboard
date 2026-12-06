@@ -4,6 +4,7 @@ import type { Breakdown } from '@/core/breakdown';
 
 import { CHARS_PER_TOKEN, IMAGE_TOKENS } from '@/core/contextAdded';
 import { formatPercent, formatTokens } from '@/dashboard/format';
+import { TableScroll } from '@/dashboard/TableScroll';
 
 const percentOf = (part: number, whole: number) => (whole > 0 ? part / whole * 100 : 0);
 
@@ -27,7 +28,7 @@ export function ContextCard({ context }: { context: Breakdown['context'] }) {
       {rows.length === 0
         ? <p className="note">No tool results in this period.</p>
         : (
-            <div className="table-scroll">
+            <TableScroll>
               <table className="output-table">
                 <thead>
                   <tr>
@@ -70,7 +71,7 @@ export function ContextCard({ context }: { context: Breakdown['context'] }) {
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </TableScroll>
           )}
     </section>
   );

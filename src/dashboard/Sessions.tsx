@@ -13,6 +13,7 @@ import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
 import { defaultView, rangeText } from '@/dashboard/history';
 import { Pager } from '@/dashboard/Pager';
 import { formatSessionDay, formatSpan, formatTime, nowMark, peakText, projectsText, timelineRows, uncappedSessionOf, uncappedSessionTip } from '@/dashboard/sessionsData';
+import { TableScroll } from '@/dashboard/TableScroll';
 import { InfoTip } from '@/dashboard/Tip';
 import { useNow } from '@/dashboard/useNow';
 import { usePage } from '@/dashboard/usePage';
@@ -226,7 +227,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
         ? <p className="empty">{`No 5-hour session ${scopeOf(view)}.`}</p>
         : (
             <>
-              <div className="table-scroll">
+              <TableScroll>
                 <table className="table session-table">
                   <thead>
                     <tr>
@@ -293,7 +294,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
               {pages > 1 && (
                 <Pager
                   canNext={page < pages - 1}

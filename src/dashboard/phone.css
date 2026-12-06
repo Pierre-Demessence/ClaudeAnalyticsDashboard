@@ -1,0 +1,389 @@
+/* The phone shell (under 768 px): header, bottom bar and sheets. Tokens live in styles.css. */
+
+:root {
+  /* The bottom bar's height, without the device's lower inset: the sheets' scrim stops above it. */
+  --phone-bar: 69px;
+  --phone-bar-total: calc(var(--phone-bar) + env(safe-area-inset-bottom, 0px));
+}
+
+.phone-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 10px 16px;
+  background: var(--surface-0);
+}
+
+.phone-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-meta {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.phone-title h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+/* Refresh and My dashboard: square buttons of a touch size. */
+.phone-round {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.phone-main {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  max-width: none;
+  margin: 0;
+  padding: 4px 12px 20px;
+  gap: 12px;
+}
+
+.phone-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.phone-range-button {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  gap: 8px;
+}
+
+.phone-range .range-step {
+  gap: 4px;
+}
+
+.phone-range .range-label {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.phone-range .range-dates {
+  flex: 1 1 100%;
+}
+
+/* The bottom bar stays at the foot of the window while the page scrolls. */
+.phone-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  height: var(--phone-bar-total);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 4px 4px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.phone-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 52px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.phone-tab:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.phone-tab[data-on] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.phone-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 28px;
+  border-radius: 9px;
+}
+
+.phone-tab[data-on] .phone-pill {
+  background: var(--track);
+}
+
+/* Sheets: slide up from the bottom bar; the scrim covers the page above it. */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0 0 var(--phone-bar-total);
+  z-index: 30;
+  background: var(--overlay);
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity 0.2s;
+}
+
+.sheet-backdrop[data-starting-style],
+.sheet-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.sheet-viewport {
+  position: fixed;
+  inset: 0 0 var(--phone-bar-total);
+  z-index: 31;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sheet-popup {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 100%;
+  padding: 8px 8px 12px;
+  border-radius: 18px 18px 0 0;
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
+  color: var(--text-primary);
+  pointer-events: auto;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform 0.25s ease;
+}
+
+.sheet-popup[data-starting-style],
+.sheet-popup[data-ending-style] {
+  transform: translateY(100%);
+}
+
+.sheet-popup[data-swiping] {
+  transition: none;
+}
+
+.sheet-popup:focus {
+  outline: 0;
+}
+
+.sheet-grip {
+  flex: none;
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin: 2px 0 8px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.sheet-title {
+  margin: 0;
+  padding: 4px 14px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sheet-content {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.sheet-content > nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  padding: 6px 14px 12px;
+  border-bottom: 1px solid var(--grid);
+}
+
+.sheet-head .user-avatar {
+  width: 32px;
+  height: 32px;
+}
+
+.sheet-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sheet-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: none;
+}
+
+.sheet-item:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.sheet-item[data-on] {
+  background: var(--surface-1);
+}
+
+.sheet-item svg,
+.sheet-item-gap {
+  flex: none;
+}
+
+.sheet-item-gap {
+  width: 20px;
+}
+
+.sheet-item-value {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-backdrop,
+  .sheet-popup {
+    transition: none;
+  }
+}
+
+/* Tables stack their rows on a phone: the first cell is the row's title, the others read "head: value" (labels set by TableScroll). */
+@media (max-width: 767px) {
+  .table-scroll {
+    overflow-x: visible;
+  }
+
+  .table-scroll table,
+  .table-scroll tbody,
+  .table-scroll tfoot,
+  .table-scroll tr {
+    display: block;
+  }
+
+  .table-scroll table {
+    min-width: 0;
+    margin-top: 0;
+  }
+
+  /* The heads stay for screen readers. */
+  .table-scroll thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .table-scroll tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--grid);
+  }
+
+  .table-scroll tr:last-child {
+    border-bottom: 0;
+  }
+
+  /* One line per cell: these override each table's own widths, alignments and ellipsis. */
+  .table-scroll tr > * {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 2px 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    text-align: right !important;
+    white-space: normal !important;
+  }
+
+  .table-scroll tr > *::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    text-align: left;
+  }
+
+  .table-scroll tr > :first-child {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 2px 8px;
+    font-weight: 600;
+    text-align: left !important;
+  }
+
+  .table-scroll tr > :first-child::before {
+    display: none;
+  }
+
+  .table-scroll tr > *:not([data-label])::before,
+  .table-scroll tr > .output-bar-cell::before {
+    display: none;
+  }
+
+  .table-scroll .output-bar-cell .share-track {
+    flex: 1 1 auto;
+  }
+
+  /* A cell with no value gives no line (marked by TableScroll). */
+  .table-scroll tr > [data-empty] {
+    display: none;
+  }
+}
