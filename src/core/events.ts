@@ -92,8 +92,8 @@ export function dedupeHits(events: readonly ApiEvent[]): ApiEvent[] {
 
 /**
  * The limit a hit ran into. Anything that is not a weekly type counts as the
- * 5-hour session limit, the common one; the weekly type's name is not seen in
- * the local transcripts yet, so any name with `seven_day` or `week` is taken.
+ * 5-hour session limit, the common one. Transcripts name the weekly type
+ * `seven_day`; any other name with `week` is taken too.
  */
 export function hitScope(event: ApiEvent): 'session' | 'week' {
   return /seven_day|week/i.test(event.limitType ?? '') ? 'week' : 'session';
