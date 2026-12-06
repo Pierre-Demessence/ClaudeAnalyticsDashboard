@@ -247,12 +247,20 @@ describe('hit', () => {
   });
 
   it('never counts a reading extended from before the reset, nor the running estimate', () => {
-    const extended = weeks({ shares: [{ ...share(100), estimated: true }], snapshots: [snap(1)] }).weeks[0]!;
+    const extended = weeks({ shares: [{ ...share(100), estimated: true, lastReading: 90 }], snapshots: [snap(1)] }).weeks[0]!;
     expect(extended).toMatchObject({ percent: 100, percentEstimated: true });
     expect(extended.hit).toBeUndefined();
     const running = weeks({ current: { estimatedNow: 100, resetsAt: iso(START + WEEK_MS), weekly: 90 } });
     expect(running.weeks[0]!.hit).toBeUndefined();
     expect(running.stats.hit).toBe(0);
+  });
+
+  it('counts a last reading at the threshold, whatever the estimate adds after it', () => {
+    const extended = weeks({ shares: [{ ...share(100), estimated: true, lastReading: 98 }], snapshots: [snap(1)] });
+    expect(extended.weeks[0]).toMatchObject({ hit: true, percentEstimated: true });
+    expect(extended.stats.hit).toBe(1);
+    const running = weeks({ current: { estimatedNow: 100, resetsAt: iso(START + WEEK_MS), weekly: 98 } });
+    expect(running.weeks[0]!.hit).toBe(true);
   });
 
   it('never counts an estimate from transcripts', () => {
@@ -350,7 +358,7 @@ describe('plan change', () => {
     ]);
     expect(rows[1]).toMatchObject({ end: iso(weekStart(1)), percent: 40, start: iso(weekStart(2)) });
     expect(rows[1]!.parts).toEqual([
-      { end: iso(weekStart(2) + 3 * DAY_MS), percent: 20, plan: 'pro', planPercent: 100, start: iso(weekStart(2)) },
+      { end: iso(weekStart(2) + 3 * DAY_MS), hit: true, percent: 20, plan: 'pro', planPercent: 100, start: iso(weekStart(2)) },
       { end: iso(weekStart(1)), percent: 20, plan: 'max5', planPercent: 20, start: iso(weekStart(2) + 3 * DAY_MS) },
     ]);
     // Each part has its plan; the row's % adds them up on the current plan, so it has no plan of its own.
@@ -383,6 +391,9 @@ describe('plan change', () => {
     expect(stats.hit).toBe(1);
     const estimated = { ...restartedShare, estimated: true, parts: [{ ...restartedShare.parts[0], estimated: true as const }, restartedShare.parts[1]!] };
     expect(weeks({ planHistory, shares: [estimated], snapshots: [snap(2)] }).weeks[0]!.hit).toBeUndefined();
+    // The Max part's last reading was early, but already at the threshold.
+    const extended = { ...restartedShare, estimated: true, parts: [{ ...restartedShare.parts[0]!, percent: 50 }, { ...restartedShare.parts[1]!, estimated: true as const, lastReading: 98, percent: 100 }] };
+    expect(weeks({ planHistory, shares: [extended], snapshots: [snap(2)] }).weeks[0]!.hit).toBe(true);
   });
 
   it('gives each part its own pressure point, and the row the first one', () => {

@@ -269,7 +269,7 @@ describe('buildSummary', () => {
       expect(current.forecast?.median).toBeCloseTo(20 + 20 / (14 / 3) * 4 / 3);
       expect(current.parts).toHaveLength(2);
       expect(current.parts![0]).toMatchObject({ estimated: true, plan: 'pro' });
-      expect(current.parts![1]).toMatchObject({ estimated: true, plan: 'max5', start: new Date(windowStart + DAY_MS).toISOString() });
+      expect(current.parts![1]).toMatchObject({ estimated: true, lastReading: 15, plan: 'max5', start: new Date(windowStart + DAY_MS).toISOString() });
       expect(current.parts![1]!.percent).toBeCloseTo(20);
       expect(current.pacing.restart).toMatchObject({ at: windowStart + DAY_MS, plan: 'max5', previousPlan: 'pro' });
     });

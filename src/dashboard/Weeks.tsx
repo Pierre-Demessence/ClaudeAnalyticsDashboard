@@ -64,9 +64,9 @@ function sessionsTip(week: WeekRow, threshold: number, timeZone: string): string
  * For a restarted week that hit the limit, the plan whose limit a part reached: its peak is the parts added up on the
  * current plan, so it can read below the threshold. Absent for any other week.
  */
-function hitPlanTip(week: WeekRow, threshold: number): string | undefined {
+function hitPlanTip(week: WeekRow): string | undefined {
   const { parts } = week;
-  const index = week.hit && parts ? parts.findIndex(part => !part.percentEstimated && part.planPercent >= threshold) : -1;
+  const index = week.hit && parts ? parts.findIndex(part => part.hit) : -1;
   const part = parts?.[index];
   if (!parts || !part)
     return undefined;
@@ -79,14 +79,14 @@ function hitPlanTip(week: WeekRow, threshold: number): string | undefined {
 }
 
 /** The one note a week's peak needs: the plan whose limit a restarted week hit, else that no reading backs it (the "~" says the rest). */
-function peakNote(week: WeekRow, threshold: number): string | undefined {
-  return hitPlanTip(week, threshold) ?? (week.source === 'estimated' ? 'Estimated from transcripts.' : undefined);
+function peakNote(week: WeekRow): string | undefined {
+  return hitPlanTip(week) ?? (week.source === 'estimated' ? 'Estimated from transcripts.' : undefined);
 }
 
 /** The tooltip of a bar: the week's dates as its title, then what the bar does not say. The week list holds the rest. */
 function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): ReactNode {
   const fit = uncappedOf(planFit, week);
-  const lines = [fit && `${uncappedText(fit.demand)} without the limit`, peakNote(week, summary.weekLimitThreshold)].filter(Boolean);
+  const lines = [fit && `${uncappedText(fit.demand)} without the limit`, peakNote(week)].filter(Boolean);
   return (
     <>
       <strong>{formatWeekRange(week, summary.timeZone)}</strong>
@@ -191,7 +191,7 @@ function PeakChart({ summary, view }: { summary: Summary; view: HistoryView }) {
           <span className="legend-swatch" />
           peak of the week
         </li>
-        {bars.some(week => week.percentEstimated) && (
+        {bars.some(week => week.percentEstimated && !week.hit) && (
           <li>
             <span className="legend-swatch estimated" />
             estimated
@@ -279,7 +279,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
               const flag = sessionsFlag(week);
               const counts = sessionsCounts(week);
               const headers = dayHeaders(week.start, timeZone);
-              const hitTip = hitPlanTip(week, summary.weekLimitThreshold);
+              const hitTip = hitPlanTip(week);
               return (
                 <tr key={week.start}>
                   <th scope="row">

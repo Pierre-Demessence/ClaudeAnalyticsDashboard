@@ -23,7 +23,12 @@ describe('weeklyShares', () => {
 
   it('extends an early last reading with the calibrated ratio', () => {
     const shares = weeklyShares([snap('2026-10-14T00:00:00Z', 50, '2026-10-14T20:00:00Z')], () => 20, { k: 0.5, plan: 'pro' }, history, now);
-    expect(shares[0]).toMatchObject({ estimated: true, percent: 60 });
+    expect(shares[0]).toMatchObject({ estimated: true, lastReading: 50, percent: 60 });
+  });
+
+  it('takes an early last reading already at 100% as final: the usage cannot grow past it', () => {
+    const shares = weeklyShares([snap('2026-10-13T20:00:00Z', 100, '2026-10-14T20:00:00Z')], () => 20, { k: 0.5, plan: 'pro' }, history, now);
+    expect(shares).toEqual([{ estimated: false, percent: 100, plan: 'pro', resetsAt: '2026-10-14T20:00:00Z' }]);
   });
 
   it('converts the extension when the ratio was fitted on another plan, and caps at 100%', () => {
@@ -70,7 +75,7 @@ describe('weeklyShares', () => {
     // Max part: 10% + 24 h at $1 an hour × 0.1 %/$ = 12.4%. The Pro part comes from its cost (0.1 %/$ of Max is 0.5 %/$ of Pro).
     const [ended, running] = shares[0]!.parts!;
     expect(ended).toMatchObject({ estimated: true, plan: 'pro' });
-    expect(running).toMatchObject({ estimated: true, plan: 'max5' });
+    expect(running).toMatchObject({ estimated: true, lastReading: 10, plan: 'max5' });
     expect(running!.percent).toBeCloseTo(12.4);
     expect(shares[0]!.percent).toBeCloseTo(running!.percent + ended!.percent / 5);
     expect(shares[0]!.estimated).toBe(true);

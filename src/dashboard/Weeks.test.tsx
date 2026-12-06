@@ -235,17 +235,27 @@ describe('weeks tab', () => {
   });
 
   it('marks a week ended by an early reading as estimated, without a hit', () => {
-    // The last reading is 2 days before the reset, and reads 100%: extended, so only an estimate.
-    renderTab(summary([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 100, '2026-09-17T07:00:00.000Z')]));
+    // The last reading is 2 days before the reset, under the threshold: extended, so only an estimate.
+    renderTab(summary([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 90, '2026-09-17T07:00:00.000Z')]));
     const [, row] = listRows();
     expect(row!.querySelector('.week-bar.estimated')).toBeTruthy();
     expect(row!.querySelector('.week-bar.hit')).toBeNull();
-    expect(row!.textContent).toContain('~100%');
+    expect(row!.textContent).toContain('~');
     expect(value('Hit the limit')).toBe('0');
     expect(tile('Hit the limit').className).not.toContain('tile-cap');
     const bars = columns().map(col => col.querySelector('.wk-bar'));
     expect(bars.some(bar => bar?.classList.contains('estimated'))).toBe(true);
     expect(bars.some(bar => bar?.classList.contains('hit'))).toBe(false);
+  });
+
+  it('counts a week whose early last reading was already at 100% as a hit', () => {
+    renderTab(summary([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 100, '2026-09-17T07:00:00.000Z')]));
+    const [, row] = listRows();
+    expect(row!.querySelector('.week-bar.hit')).toBeTruthy();
+    expect(row!.querySelector('.week-bar.estimated')).toBeNull();
+    expect(row!.textContent).toContain('100%');
+    expect(row!.textContent).not.toContain('~');
+    expect(value('Hit the limit')).toBe('1');
   });
 
   it('writes the cost of each day, empty after now', () => {

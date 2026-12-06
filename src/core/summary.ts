@@ -422,7 +422,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
         parts: restarted
           ? [
               ...weekParts.slice(0, -1).map(part => endedPartPercent(part, costBetween, calibration && { k: calibration.k, plan })),
-              { ...(estimatedNow !== undefined && { estimated: true as const }), percent: estimatedNow ?? used, plan: running.plan, start: new Date(running.start).toISOString() },
+              { ...(estimatedNow !== undefined && { estimated: true as const, lastReading: used }), percent: estimatedNow ?? used, plan: running.plan, start: new Date(running.start).toISOString() },
             ]
           : undefined,
       };

@@ -432,7 +432,7 @@ deleted inside `snapshots.jsonl` was rejected: every reader would need to
 filter them. Only manual readings can be deleted; the endpoint's are never
 touched.
 
-## Weeks tab: windows follow the readings, estimates never hit
+## Weeks tab: windows follow the readings, only readings hit
 
 The Weeks tab lists the last 12 weekly windows, cut where `weekStartFor` cuts
 them (the first reset after a message), so its weeks match the Activity tab's
@@ -445,8 +445,10 @@ current plan, even with the old plan's limit marked on the bar; the rows compare
 glance, but a week spent to its limit reads 20% on a fifth of a bar. A completed
 week without a reading gets `k × cost` (capped at the limit of the plan it ran on, its
 90% pressure point read on that plan too, shown with "~"). A week "hit the limit" only
-from a final reading at the weekly threshold of its plan: a transcript estimate, or a
-reading extended from before the reset, never counts, as for the 5-hour sessions. The day cells
+from a last reading at the weekly threshold of its plan, as for the 5-hour sessions: a
+transcript estimate never counts, nor what an extension adds to a reading from before the
+reset. That reading itself counts, since the extension stops at the limit; one at 100% is
+final, not an estimate. The day cells
 are fixed 24 h blocks from the reset, not calendar days: the reset is mid-day,
 and fixed blocks ignore DST. The Overview's "Past weeks" card was removed: the
 tab shows the same windows with more. A week whose usage restarted shows the
