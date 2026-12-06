@@ -48,7 +48,7 @@ one bar drawn in the button ink instead of a chart color.
     beside the taller usage chart is not half empty.
   - Visible after: a clean top on the Activity chart and a full "When you work" card.
   - Needs you: nothing.
-- [ ] B59.3 Tokens
+- [x] B59.3 Tokens
   - "Where output goes": the per-row "tool call" tag goes; rows are grouped under two small
     headings, "Text" (Thinking, Reply text) and "Tool calls" (the tools, "Other tools" last).
   - "By effort level" stops being its own card: it becomes one split bar (the look of the

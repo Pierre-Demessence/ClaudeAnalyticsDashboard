@@ -14,34 +14,29 @@
   text-transform: uppercase;
 }
 
-/* A tool's name with its pill: the name gives way to the pill, which stays whole. */
-.cost-name.token-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.token-name > :first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* The name keeps its whole text up to a limit, so the bar column, which takes the rest, cannot squeeze it. */
 @media (min-width: 768px) {
   .token-card .cost-table tbody th {
     max-width: 320px;
   }
-
-  .token-name > :first-child {
-    min-width: min(max-content, 240px);
-  }
 }
 
-.token-name .badge {
-  flex: none;
-  font-size: 11px;
-  font-weight: 500;
+/* A group's small heading in the output table, over its rows. */
+.cost-table .cost-group th {
+  padding-top: 14px;
+  padding-bottom: 2px;
+  border-bottom: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  max-width: none;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.cost-table tbody:first-of-type .cost-group th {
+  padding-top: 4px;
 }
 
 /* The tables sit in half a card: the bar gives way before the figures. */
@@ -68,7 +63,7 @@
 /* Rows of label, bar and share: the effort levels, the subagent types and the surfaces. */
 .share-bars {
   display: grid;
-  gap: 7px;
+  gap: 9px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -109,7 +104,7 @@
 .spend-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .spend-card .card-head,
@@ -137,14 +132,31 @@
   white-space: nowrap;
 }
 
+/* The ink color is the buttons'; data is drawn in the series color and its soft tone, each with text that reads on it in both themes. */
 .spend-main {
-  background: var(--accent);
+  background: var(--series-1);
   color: var(--accent-text);
 }
 
 .spend-sub {
-  background: var(--track);
+  background: var(--accent-soft);
   color: var(--text-primary);
+}
+
+/* One measure split by level: the parts share the series color and are told apart by a gap. */
+.spend-split.spend-levels {
+  gap: 2px;
+}
+
+.spend-heading {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.spend-heading .spend-label {
+  margin: 0;
 }
 
 .spend-label {
@@ -165,7 +177,7 @@
   margin-bottom: 4px;
 }
 
-/* Cache efficiency: four tiles, then a dot a day on a scale zoomed on the top, with the 90% reference. */
+/* Cache efficiency: four tiles in a row, then the line of the daily share on a scale that starts under the lowest day, with the 90% reference. */
 .cache-card {
   display: flex;
   flex-direction: column;
@@ -191,7 +203,7 @@
 
 .cache-area {
   position: relative;
-  height: 150px;
+  height: 170px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -213,7 +225,25 @@
   pointer-events: none;
 }
 
-/* A day's column is the target of its tooltip, from the stem to the axis. */
+/* The line joins the days that had usage; its stroke keeps its width whatever the chart's size. */
+.cache-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.cache-line polyline {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+/* A day's column is the target of its tooltip, from the dot to the axis. */
 .cache-col {
   position: absolute;
   top: 0;
@@ -225,16 +255,11 @@
   background: var(--hover);
 }
 
-.cache-stem {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  border-left: 1.5px solid color-mix(in srgb, var(--series-1) 35%, transparent);
-  pointer-events: none;
-}
-
-.cache-stem.poor {
-  border-left-color: color-mix(in srgb, var(--critical) 50%, transparent);
+/* Every other weekday label drops out where the days are too close to read. */
+@container (max-width: 560px) {
+  .cache-day.alt {
+    display: none;
+  }
 }
 
 .cache-dot {
@@ -400,6 +425,27 @@
 
   .token-none {
     display: none;
+  }
+
+  /* The heading takes a line of its own over its rows. */
+  .cost-table .cost-group {
+    padding: 14px 0 0;
+    border-top: 0;
+  }
+
+  .cost-table tbody:first-of-type .cost-group {
+    padding-top: 0;
+  }
+
+  .cost-table .cost-group th {
+    display: block;
+    flex: 0 0 100%;
+    padding: 0;
+  }
+
+  .cost-table .cost-group + tr {
+    padding-top: 6px;
+    border-top: 0;
   }
 
   .outlier-table td.outlier-project,

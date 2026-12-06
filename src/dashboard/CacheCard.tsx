@@ -3,13 +3,12 @@ import type { Activity, DayFlushes } from '@/core/activity';
 import { formatDay, formatPercent, formatUsd, formatUsdShort } from '@/dashboard/format';
 import { Tile } from '@/dashboard/Tile';
 import { InfoTip } from '@/dashboard/Tip';
-import { CACHE_TICKS, cacheTop, labelStep, usesDayNumbers } from '@/dashboard/tokensData';
+import { CACHE_REFERENCE, cacheDayLabel, cacheScale, cacheTop, labelStep, usesDayLabels } from '@/dashboard/tokensData';
 import { useTip } from '@/dashboard/useTip';
 import '@/dashboard/tokens.css';
 
 /** A day reading less of its input from cache than this is flagged. */
 const POOR_SHARE = 0.8;
-const REFERENCE_SHARE = 0.9;
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -31,7 +30,18 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
   const bucketText = (day: string) => (bucket === 'week' ? `Week from ${formatDay(day)}` : formatDay(day));
   const hasDaily = daily.some(d => d.readShare !== undefined);
   const flushTotals = daily.reduce((sum, d) => ({ count: sum.count + (d.flushes ? d.flushes.idleGap + d.flushes.noGap : 0), extra: sum.extra + (d.flushes?.extra ?? 0) }), { count: 0, extra: 0 });
-  const numbers = usesDayNumbers(daily.length, bucket);
+  const short = usesDayLabels(daily.length, bucket);
+  const { low, ticks } = cacheScale(daily.flatMap(d => (d.readShare === undefined ? [] : [d.readShare])));
+  const top = (share: number) => cacheTop(share, low);
+  const x = (index: number) => (index + 0.5) / daily.length * 100;
+  // A day without usage breaks the line instead of joining its neighbours.
+  const segments: string[][] = [[]];
+  daily.forEach((d, index) => {
+    if (d.readShare === undefined)
+      segments.push([]);
+    else
+      segments.at(-1)!.push(`${x(index)},${top(d.readShare)}`);
+  });
   const step = labelStep(daily.length, bucket);
   // The range is in the title row; only a chart that is not the range's own days says its span.
   const subtitle = !range ? 'last 14 days' : bucket === 'week' ? 'per weekly window' : undefined;
@@ -72,13 +82,16 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
         <>
           <div className="cache-plot" role="img" aria-label={`Share of input read from the cache per ${unit}${range ? '' : ', last 14 days'}`}>
             <div className="cache-area">
-              {CACHE_TICKS.map(share => (
-                <span className="cache-tick" key={share} style={{ top: `${cacheTop(share)}%` }}>{formatPercent(share * 100)}</span>
+              {ticks.map(share => (
+                <span className="cache-tick" key={share} style={{ top: `${top(share)}%` }}>{formatPercent(share * 100)}</span>
               ))}
-              <span className="cache-reference" style={{ top: `${cacheTop(REFERENCE_SHARE)}%` }} />
+              <span className="cache-reference" style={{ top: `${top(CACHE_REFERENCE)}%` }} />
+              <svg aria-hidden="true" className="cache-line" preserveAspectRatio="none" viewBox="0 0 100 100">
+                {segments.filter(points => points.length > 1).map(points => <polyline key={points[0]} points={points.join(' ')} />)}
+              </svg>
               {daily.map((d, index) => {
                 const poor = d.readShare !== undefined && d.readShare < POOR_SHARE;
-                const label = numbers ? String(Number(d.day.slice(8))) : formatDay(d.day);
+                const label = cacheDayLabel(d.day, short);
                 const flushes = d.flushes ? `\n${flushText(d.flushes)}` : '';
                 return (
                   <span
@@ -89,12 +102,11 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
                   >
                     {d.readShare !== undefined && (
                       <>
-                        <span className={poor ? 'cache-stem poor' : 'cache-stem'} style={{ top: `${cacheTop(d.readShare)}%` }} />
-                        <span className={poor ? 'cache-dot poor' : 'cache-dot'} style={{ top: `${cacheTop(d.readShare)}%` }} />
-                        {poor && <span className="cache-value" style={{ top: `${cacheTop(d.readShare)}%` }}>{formatPercent(d.readShare * 100)}</span>}
+                        <span className={poor ? 'cache-dot poor' : 'cache-dot'} style={{ top: `${top(d.readShare)}%` }} />
+                        {poor && <span className="cache-value" style={{ top: `${top(d.readShare)}%` }}>{formatPercent(d.readShare * 100)}</span>}
                       </>
                     )}
-                    {index % step === 0 && <span className="cache-day">{label}</span>}
+                    {index % step === 0 && <span className={short && index % 2 === 1 ? 'cache-day alt' : 'cache-day'}>{label}</span>}
                   </span>
                 );
               })}

@@ -1,6 +1,5 @@
 import type { Breakdown } from '@/core/breakdown';
 
-import { ShareBars } from '@/dashboard/CostBars';
 import { percentOf } from '@/dashboard/costSplit';
 import { formatPercent, formatTokens } from '@/dashboard/format';
 import { InfoTip } from '@/dashboard/Tip';
@@ -8,30 +7,28 @@ import { useTip } from '@/dashboard/useTip';
 import '@/dashboard/costs.css';
 import '@/dashboard/tokens.css';
 
-const EFFORTS: Record<string, string> = { high: 'High', low: 'Low', max: 'Max', medium: 'Medium', xhigh: 'Extra high' };
-
 interface Row {
   label: string;
-  /** Rows of a tool call carry a pill, since the figure is an estimate. */
   tokens: number;
-  tool: boolean;
 }
 
 /** Output tokens by thinking, reply text and tool, whose parts sum to the period's output. */
 export function OutputCard({ output, thinkingShare }: { output: Breakdown['output']; thinkingShare: number }) {
   const tip = useTip();
   const { otherTools, reply, thinking, tools, total, untracked } = output;
-  const rows: Row[] = [
-    { label: 'Thinking', tokens: thinking, tool: false },
-    { label: 'Reply text', tokens: reply, tool: false },
-    { label: 'Untracked', tokens: untracked, tool: false },
+  // Untracked messages kept no tool detail, so they sit with the text rows they replace.
+  const text: Row[] = [
+    { label: 'Thinking', tokens: thinking },
+    { label: 'Reply text', tokens: reply },
+    { label: 'Untracked', tokens: untracked },
   ].filter(row => row.tokens > 0);
-  rows.push(
-    ...tools.map(tool => ({ label: tool.name, tokens: tool.tokens, tool: true })),
-    ...(otherTools.count > 0 ? [{ label: `Other tools (${otherTools.count})`, tokens: otherTools.tokens, tool: true }] : []),
-  );
-  const largest = Math.max(...rows.map(row => row.tokens));
-  const toolTokens = rows.reduce((sum, row) => sum + (row.tool ? row.tokens : 0), 0);
+  const calls: Row[] = [
+    ...tools.map(tool => ({ label: tool.name, tokens: tool.tokens })),
+    ...(otherTools.count > 0 ? [{ label: `Other tools (${otherTools.count})`, tokens: otherTools.tokens }] : []),
+  ];
+  const groups = [{ rows: text, title: 'Text' }, { rows: calls, title: 'Tool calls' }].filter(group => group.rows.length > 0);
+  const largest = Math.max(...text.concat(calls).map(row => row.tokens));
+  const toolTokens = calls.reduce((sum, row) => sum + row.tokens, 0);
 
   return (
     <section className="card cost-card token-card">
@@ -52,40 +49,25 @@ export function OutputCard({ output, thinkingShare }: { output: Breakdown['outpu
               <th scope="col">Share</th>
             </tr>
           </thead>
-          <tbody>
-            {rows.map(row => (
-              <tr key={`${row.tool}-${row.label}`}>
-                <th scope="row">
-                  <span className="cost-name token-name">
-                    <span {...tip(row.label)}>{row.label}</span>
-                    {row.tool && <span className="badge">tool call</span>}
-                  </span>
-                </th>
-                <td className="cost-bar"><span className="share-track"><span className="share-fill" style={{ width: `${Math.max(1, percentOf(row.tokens, largest))}%` }} /></span></td>
-                <td className="cost-meta token-tokens">{formatTokens(row.tokens)}</td>
-                <td className="cost-cost">{formatPercent(percentOf(row.tokens, total))}</td>
+          {groups.map(group => (
+            <tbody key={group.title}>
+              <tr className="cost-group">
+                <th colSpan={4} scope="rowgroup">{group.title}</th>
               </tr>
-            ))}
-          </tbody>
+              {group.rows.map(row => (
+                <tr key={row.label}>
+                  <th scope="row">
+                    <span className="cost-name" {...tip(row.label)}>{row.label}</span>
+                  </th>
+                  <td className="cost-bar"><span className="share-track"><span className="share-fill" style={{ width: `${Math.max(1, percentOf(row.tokens, largest))}%` }} /></span></td>
+                  <td className="cost-meta token-tokens">{formatTokens(row.tokens)}</td>
+                  <td className="cost-cost">{formatPercent(percentOf(row.tokens, total))}</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
-    </section>
-  );
-}
-
-/** Share of the main agent's cost per effort level, lowest first. */
-export function EffortCard({ effort }: { effort: Breakdown['effort'] }) {
-  const total = effort.reduce((sum, e) => sum + e.cost, 0);
-  return (
-    <section className="card">
-      <div className="card-head">
-        <h2>By effort level</h2>
-        <span className="card-subtitle">share of the main agent's cost</span>
-        <InfoTip label="About effort levels">Subagents record no effort, so their cost is not here.</InfoTip>
-      </div>
-      {effort.length === 0
-        ? <p className="note">No effort level recorded in this period.</p>
-        : <ShareBars rows={effort.map(e => ({ cost: e.cost, label: EFFORTS[e.level] ?? e.level }))} total={total} />}
     </section>
   );
 }

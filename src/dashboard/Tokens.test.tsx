@@ -55,13 +55,13 @@ describe('tokens tab', () => {
     rec(10 * DAY_MS, { cwd: 'S:\\Dev\\old', sessionId: 's3' }),
   ];
 
-  it('groups its cards under Output, Context and cache, Cost and Models', () => {
+  it('groups its cards under Output and context, Cost, Cache and Models', () => {
     render(<Tokens summary={summary(records)} />, { wrapper: TipProvider });
     const groups = screen.getAllByRole('region').map(group => [group.querySelector('.group-title')!.textContent, [...group.querySelectorAll('h2:not(.group-title)')].map(h => h.textContent)]);
     expect(groups).toEqual([
-      ['Output', ['Where output goes', 'By effort level']],
-      ['Context and cache', ['Where context grows', 'Cache efficiency']],
+      ['Output and context', ['Where output goes', 'Where context grows']],
       ['Cost', ['Cost per message', 'Who spends it']],
+      ['Cache', ['Cache efficiency']],
       ['Models', ['Model ratios']],
     ]);
   });
@@ -71,17 +71,41 @@ describe('tokens tab', () => {
     const spend = card('Who spends it');
     expect(spend.textContent).toContain('Subagents 44%');
     expect(within(spend).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Explore100%', 'VS Code89%', 'Terminal11%']);
-    const effort = card('By effort level');
-    expect(effort.textContent).toContain('High');
-    expect(effort.textContent).toContain('Extra high');
+    expect(screen.queryByRole('heading', { name: 'By effort level' })).toBeNull();
+    expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
+    expect(within(spend).getByRole('img', { name: 'High 80%, Extra high 20%' }).textContent).toBe('High 80%Extra high 20%');
     expect(card('Where output goes').textContent).toContain('8% thinking');
   });
 
-  it('leaves out the effort card and the surface list when they have a single row', () => {
+  it('leaves out the effort bar and the surface list when they have a single row', () => {
     render(<Tokens summary={summary([rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' }), rec(2 * HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' })])} />, { wrapper: TipProvider });
-    expect(screen.queryByRole('heading', { name: 'By effort level' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'By surface' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Where output goes' })).toBeTruthy();
+  });
+
+  it('leaves out the effort bar and its heading when no effort level was recorded', () => {
+    render(<Tokens summary={summary([rec(HOUR_MS), rec(2 * HOUR_MS, { entrypoint: 'cli' })])} />, { wrapper: TipProvider });
+    const spend = card('Who spends it');
+    expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
+    expect(within(spend).getAllByRole('img')).toHaveLength(1);
+  });
+
+  it('sizes the parts of the split bars by their share, so a period under $1 still fills them', () => {
+    // 1,000 output tokens each: well under $1 in all.
+    const cheap = [
+      rec(HOUR_MS, { effort: 'high', output: 1000 }),
+      rec(2 * HOUR_MS, { effort: 'xhigh', output: 3000 }),
+      rec(3 * HOUR_MS, { agentType: 'Explore', output: 1000, sidechain: true }),
+    ];
+    render(<Tokens summary={summary(cheap)} />, { wrapper: TipProvider });
+    const spend = card('Who spends it');
+    const growths = (bar: Element) => [...bar.children].map(part => Number((part as HTMLElement).style.flexGrow));
+    const [agents, effort] = within(spend).getAllByRole('img');
+    expect(growths(agents!).reduce((sum, n) => sum + n, 0)).toBeCloseTo(100);
+    expect(growths(effort!)).toHaveLength(2);
+    expect(growths(effort!)[0]).toBeCloseTo(25);
+    expect(growths(effort!)[1]).toBeCloseTo(75);
   });
 
   it('names the whole label of a share row in its tooltip', () => {
@@ -98,18 +122,30 @@ describe('tokens tab', () => {
     ];
     const rowsOf = (name: string) => within(card(name)).getAllByRole('row').slice(1).map(row => row.textContent);
 
-    it('splits the output by thinking, reply text and tool, with a pill on the estimated tools', () => {
+    it('splits the output by thinking, reply text and tool, under a heading for each', () => {
       render(<Tokens summary={summary(outputRecords)} />, { wrapper: TipProvider });
       const output = card('Where output goes');
       // Token counts as the formatter writes them: "3m" or "3M", depending on the ICU data.
       expect(output.textContent).toContain(`${formatTokens(3_000_000)} output tokens, 17% thinking`);
       expect(rowsOf('Where output goes')).toEqual([
+        'Text',
         `Thinking${formatTokens(500_000)}17%`,
         `Reply text${formatTokens(1_000_000)}33%`,
         `Untracked${formatTokens(900_000)}30%`,
-        `Bashtool call${formatTokens(300_000)}10%`,
-        `Readtool call${formatTokens(300_000)}10%`,
+        'Tool calls',
+        `Bash${formatTokens(300_000)}10%`,
+        `Read${formatTokens(300_000)}10%`,
       ]);
+      expect(output.textContent).not.toContain('tool call');
+    });
+
+    it('ends the tool calls with the tools beyond the largest ones, as one row', () => {
+      const names = Array.from({ length: 10 }, (_, i) => `Tool${i}`);
+      render(<Tokens summary={summary([rec(HOUR_MS, { tools: Object.fromEntries(names.map(name => [name, 1])) })])} />, { wrapper: TipProvider });
+      const rows = rowsOf('Where output goes');
+      expect(rows.at(-1)).toMatch(/^Other tools \(2\)/);
+      expect(rows.filter(row => row === 'Tool calls')).toHaveLength(1);
+      expect(rows.indexOf('Tool calls')).toBeLessThan(rows.length - 1);
     });
 
     it('explains the estimate and the untracked messages behind the info icon', () => {
@@ -166,6 +202,25 @@ describe('tokens tab', () => {
     const columns = [...cache.querySelectorAll('.cache-col')].filter(col => tipOf(col).endsWith('of input from cache'));
     expect(columns.map(col => [tipOf(col).endsWith(': 10% of input from cache'), col.querySelector('.cache-dot')!.classList.contains('poor'), col.querySelector('.cache-value')?.textContent])).toEqual([[true, true, '10%'], [false, false, undefined]]);
     expect(cache.querySelectorAll('.cache-dot')).toHaveLength(2);
+  });
+
+  it('draws the cache share as a line over the days with usage, labelled by weekday and day', () => {
+    // Whole days apart; the two middle days are empty, so the line breaks between the two groups of days.
+    render(<Tokens summary={summary([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 }), rec(2 * DAY_MS, { cacheRead: 800_000, input: 200_000 }), rec(5 * DAY_MS, { cacheRead: 950_000, input: 50_000 })])} />, { wrapper: TipProvider });
+    const cache = card('Cache efficiency');
+    const lines = [...cache.querySelectorAll('.cache-line polyline')];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.getAttribute('points')!.split(' ')).toHaveLength(2);
+    expect(cache.querySelectorAll('.cache-dot')).toHaveLength(3);
+    const labels = [...cache.querySelectorAll('.cache-day')].map(label => label.textContent);
+    expect(labels).toHaveLength(14);
+    expect(labels.every(label => /^[A-Z][a-z]{2} \d{1,2}$/.test(label!))).toBe(true);
+  });
+
+  it('starts the cache scale under the lowest day instead of at 50%', () => {
+    render(<Tokens summary={summary([rec(DAY_MS, { cacheRead: 970_000, input: 30_000 }), rec(2 * DAY_MS, { cacheRead: 930_000, input: 70_000 })])} />, { wrapper: TipProvider });
+    const ticks = [...card('Cache efficiency').querySelectorAll('.cache-tick')].map(tick => tick.textContent);
+    expect(ticks).toEqual(['85%', '90%', '100%']);
   });
 
   it('marks the days that flushed the cache, and totals them in a tile', () => {
@@ -235,7 +290,7 @@ describe('tokens tab', () => {
   it('shows the cache and the cost per message without usage in the period', () => {
     render(<Tokens summary={summary([rec(10 * DAY_MS)])} />, { wrapper: TipProvider });
     expect(screen.getByText('No usage in this period.')).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'By effort level' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Cache efficiency' })).toBeTruthy();
   });
 });

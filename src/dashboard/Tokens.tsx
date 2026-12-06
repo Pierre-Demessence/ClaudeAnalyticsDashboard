@@ -11,7 +11,7 @@ import { ContextCard } from '@/dashboard/ContextCard';
 import { defaultView, rangeText } from '@/dashboard/history';
 import { MessageCostCard } from '@/dashboard/MessageCostCard';
 import { ModelRatiosCard } from '@/dashboard/ModelRatios';
-import { EffortCard, OutputCard } from '@/dashboard/OutputCards';
+import { OutputCard } from '@/dashboard/OutputCards';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { SpendCard } from '@/dashboard/SpendCard';
 import '@/dashboard/tokens.css';
@@ -27,19 +27,17 @@ function Group({ children, title }: { children: ReactNode; title: string }) {
   );
 }
 
-/** Where the tokens go: the output, the context and cache, the cost and the models' ratios. */
+/** Where the tokens go: the output and context, the cost, the cache and the models' ratios. */
 export function Tokens({ summary, view = defaultView(summary) }: { summary: Summary; view?: HistoryView }) {
   const { activity, breakdown } = view.history;
   const range = view.range && rangeText(view, '');
-  // One level of effort says nothing the "High 100%" of its row would not: the card is left out (AC13).
-  const showEffort = breakdown.effort.length !== 1;
-  const cache = (
-    <Cell span={6}>
+  const cache = (span: 12) => (
+    <Cell span={span}>
       <CacheCard cache={activity.cache} range={range} />
     </Cell>
   );
-  const cost = (
-    <Cell span={6}>
+  const cost = (span: 6 | 12) => (
+    <Cell span={span}>
       <MessageCostCard messageCost={activity.messageCost} range={range} />
     </Cell>
   );
@@ -51,34 +49,29 @@ export function Tokens({ summary, view = defaultView(summary) }: { summary: Summ
             <>
               <p className="empty">No usage in this period.</p>
               <CardGrid>
-                {cache}
-                {cost}
+                {cost(12)}
+                {cache(12)}
               </CardGrid>
             </>
           )
         : (
             <>
-              <Group title="Output">
-                <Cell span={showEffort ? 6 : 12}>
+              <Group title="Output and context">
+                <Cell span={6}>
                   <OutputCard output={breakdown.output} thinkingShare={breakdown.thinkingShare} />
                 </Cell>
-                {showEffort && (
-                  <Cell span={6}>
-                    <EffortCard effort={breakdown.effort} />
-                  </Cell>
-                )}
-              </Group>
-              <Group title="Context and cache">
                 <Cell span={6}>
                   <ContextCard context={breakdown.context} />
                 </Cell>
-                {cache}
               </Group>
               <Group title="Cost">
-                {cost}
+                {cost(6)}
                 <Cell span={6}>
                   <SpendCard breakdown={breakdown} range={range} />
                 </Cell>
+              </Group>
+              <Group title="Cache">
+                {cache(12)}
               </Group>
               <Group title="Models">
                 <Cell span={12}>
