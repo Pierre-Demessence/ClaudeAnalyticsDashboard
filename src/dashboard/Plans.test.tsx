@@ -183,6 +183,7 @@ describe('plans tab', () => {
     const group = whatIfGroup();
     expect(group.closest('.title-row')).toBeTruthy();
     expect(group.closest('.card')).toBeNull();
+    expect(Array.from(group.querySelectorAll('.whatif-label'), el => el.textContent)).toEqual(['What if', 'work was done by']);
     expect(within(shares()).getAllByRole('button').map(b => b.textContent)).toEqual(['None', '25%', '50%', 'All']);
     expect(within(shares()).getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('true');
     expect(cells('Max')[5]).toBe('1 of 12');
@@ -194,8 +195,8 @@ describe('plans tab', () => {
 
   it('lists the four models in the first menu and the other three in the second, and keeps them apart', () => {
     renderTab(full());
-    const from = within(whatIfGroup()).getByRole('combobox', { name: 'Model moved' }) as HTMLSelectElement;
-    const to = () => within(whatIfGroup()).getByRole('combobox', { name: 'Model it runs on' }) as HTMLSelectElement;
+    const from = within(whatIfGroup()).getByRole('combobox', { name: 'Model whose work moves' }) as HTMLSelectElement;
+    const to = () => within(whatIfGroup()).getByRole('combobox', { name: 'Model that does it' }) as HTMLSelectElement;
     const labels = (select: HTMLSelectElement) => Array.from(select.options, o => o.text);
     expect([from.value, to().value]).toEqual(['opus', 'sonnet']);
     expect(labels(from)).toEqual(['Opus', 'Sonnet', 'Haiku', 'Fable']);
@@ -219,7 +220,7 @@ describe('plans tab', () => {
     expect(usage()).toBe('Usage −30%');
     fireEvent.click(within(shares()).getByRole('button', { name: '50%' }));
     expect(usage()).toBe('Usage −15%');
-    fireEvent.change(within(whatIfGroup()).getByRole('combobox', { name: 'Model moved' }), { target: { value: 'sonnet' } });
+    fireEvent.change(within(whatIfGroup()).getByRole('combobox', { name: 'Model whose work moves' }), { target: { value: 'sonnet' } });
     expect(usage()).toBe('Usage +70%');
     fireEvent.click(within(shares()).getByRole('button', { name: 'None' }));
     expect(usage()).toBe('');
@@ -227,8 +228,8 @@ describe('plans tab', () => {
 
   it('keeps every slot in place at every share and every pair', () => {
     renderTab(full());
-    const from = within(whatIfGroup()).getByRole('combobox', { name: 'Model moved' });
-    const to = () => within(whatIfGroup()).getByRole('combobox', { name: 'Model it runs on' });
+    const from = within(whatIfGroup()).getByRole('combobox', { name: 'Model whose work moves' });
+    const to = () => within(whatIfGroup()).getByRole('combobox', { name: 'Model that does it' });
     const best = card('Best plan for your last 12 weeks');
     const shape = () => ({
       cells: Array.from(document.querySelectorAll('tbody tr'), tr => tr.children.length),

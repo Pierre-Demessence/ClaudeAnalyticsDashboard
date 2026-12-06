@@ -207,7 +207,7 @@ describe('app', () => {
     expect(within(toggle).getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
     expect(planRows()).not.toEqual(before);
     expect(document.querySelector('.whatif-usage')!.textContent).toMatch(/^Usage −\d+%$/);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Model it runs on' }), { target: { value: 'haiku' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Model that does it' }), { target: { value: 'haiku' } });
 
     act(() => {
       location.hash = '#/weeks';
@@ -220,7 +220,7 @@ describe('app', () => {
     });
     const again = await whatIf();
     expect(within(again).getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('true');
-    expect((screen.getByRole('combobox', { name: 'Model it runs on' }) as HTMLSelectElement).value).toBe('sonnet');
+    expect((screen.getByRole('combobox', { name: 'Model that does it' }) as HTMLSelectElement).value).toBe('sonnet');
     expect(planRows()).toEqual(before);
   });
 
