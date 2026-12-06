@@ -10,7 +10,6 @@ import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { ContextCard } from '@/dashboard/ContextCard';
 import { defaultView, rangeText } from '@/dashboard/history';
 import { MessageCostCard } from '@/dashboard/MessageCostCard';
-import { ModelRatiosCard } from '@/dashboard/ModelRatios';
 import { OutputCard } from '@/dashboard/OutputCards';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { SpendCard } from '@/dashboard/SpendCard';
@@ -27,7 +26,7 @@ function Group({ children, title }: { children: ReactNode; title: string }) {
   );
 }
 
-/** Where the tokens go: the output and context, the cost, the cache and the models' ratios. */
+/** Where the tokens go: the output and context, the cost and the cache. */
 export function Tokens({ summary, view = defaultView(summary) }: { summary: Summary; view?: HistoryView }) {
   const { activity, breakdown } = view.history;
   const range = view.range && rangeText(view, '');
@@ -72,11 +71,6 @@ export function Tokens({ summary, view = defaultView(summary) }: { summary: Summ
               </Group>
               <Group title="Cache">
                 {cache(12)}
-              </Group>
-              <Group title="Models">
-                <Cell span={12}>
-                  <ModelRatiosCard ratios={summary.modelRatios} />
-                </Cell>
               </Group>
             </>
           )}

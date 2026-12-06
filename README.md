@@ -107,10 +107,10 @@ Seven tabs, in a side menu:
 - **Overview:** both limits with their projection at reset, the room left a day, and this week's cost and top projects.
 - **Activity:** API-equivalent cost per day by model with Claude Code upgrades marked, when you work, and your 5-hour sessions on a timeline with the rate limits hit.
 - **Costs:** what your usage would cost at API prices against what your plan cost for the same days, by project, skill and conversation.
-- **Tokens:** where the tokens go: output by tool and effort level, context and cache efficiency, subagents and model ratios.
+- **Tokens:** where the tokens go: output by tool and effort level, context and cache efficiency, subagents.
 - **Weeks:** each weekly window day by day, with its peak, the limit hits and the usage without the limit.
 - **Plans:** which plan would have fit your recent weeks, and what it would cost.
-- **Calibration:** your limit readings, how well the forecasts fit them, and your plan history.
+- **Calibration:** your limit readings, how well the forecasts fit them, how your models' hours compare under the limit, and your plan history.
 
 Activity, Costs, Tokens and Weeks show the dates picked in the title row. Your plan,
 Settings, Hide names and the theme are in the menu at the foot of the side menu.

@@ -55,14 +55,13 @@ describe('tokens tab', () => {
     rec(10 * DAY_MS, { cwd: 'S:\\Dev\\old', sessionId: 's3' }),
   ];
 
-  it('groups its cards under Output and context, Cost, Cache and Models', () => {
+  it('groups its cards under Output and context, Cost and Cache', () => {
     render(<Tokens summary={summary(records)} />, { wrapper: TipProvider });
     const groups = screen.getAllByRole('region').map(group => [group.querySelector('.group-title')!.textContent, [...group.querySelectorAll('h2:not(.group-title)')].map(h => h.textContent)]);
     expect(groups).toEqual([
       ['Output and context', ['Where output goes', 'Where context grows']],
       ['Cost', ['Cost per message', 'Who spends it']],
       ['Cache', ['Cache efficiency']],
-      ['Models', ['Model ratios']],
     ]);
   });
 
