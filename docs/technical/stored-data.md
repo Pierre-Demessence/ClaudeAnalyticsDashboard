@@ -31,4 +31,10 @@ collector reads.
 
 `SCAN_FORMAT` (`src/collector/store.ts`) is the version of the message files. When
 `scan-state.json` holds an older one, the next run copies the message files to
-`backup-format-<old version>/` and re-reads every transcript once. `AGENTS.md` says when to bump it.
+`backup-format-<old version>/` and re-reads every transcript once. When it holds a newer one, the
+run stops with a `lastError` instead: writing the older format back would make the newer collector
+re-read everything again. `AGENTS.md` says when to bump it.
+
+`scan-state.json` keys each transcript by its path under `~/.claude/projects` written with `/` on
+every OS, so the Docker container and a collector on Windows share one data dir; `\` keys a Windows
+collector stored earlier are converted when the file is read.

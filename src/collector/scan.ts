@@ -169,20 +169,22 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
   // then process the files in listing order.
   // A file with no state entry is new. A session folder gains files only while its main transcript is written.
   const recent = (id: string) => !state[id] || now - state[id].mtimeMs <= RECENT_MS;
+  // Keyed with '/' on every OS: the Docker container and a Windows dev server share the scan state.
+  const idOf = (file: string) => relative(projectsDir, file).split(sep).join('/');
   const listed = full
     ? await listTranscripts(projectsDir)
     : await listTranscripts(projectsDir, (folder) => {
         const [project, session] = folder.split(sep) as [string, string | undefined];
-        return session === undefined || recent(join(project, `${session}.jsonl`));
+        return session === undefined || recent(`${project}/${session}.jsonl`);
       });
-  const files = full ? listed : listed.filter(file => recent(relative(projectsDir, file)));
+  const files = full ? listed : listed.filter(file => recent(idOf(file)));
   const infos = await Promise.all(files.map(statIfPresent));
 
   for (const [index, file] of files.entries()) {
     const info = infos[index];
     if (!info)
       continue;
-    const id = relative(projectsDir, file);
+    const id = idOf(file);
     const previous = state[id];
     if (previous && previous.offset === info.size && previous.mtimeMs === info.mtimeMs)
       continue;
@@ -202,7 +204,7 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
     // Count bytes from the buffer, not the decoded text, which may differ for invalid UTF-8.
     offset += tailComplete ? buffer.length : lastNewline + 1;
 
-    const project = id.split(sep)[0]!;
+    const project = id.split('/')[0]!;
     let skill = resume?.skill;
     const calls: Record<string, OpenCall> = { ...resume?.calls };
     // Messages whose stored result sizes this read from the start has replaced.

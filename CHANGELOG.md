@@ -47,6 +47,8 @@ Noteworthy changes for users. The format follows
 - Refresh is faster with many conversations. A conversation picked up again after more than 3 days shows its new messages within the hour.
 - The dashboard loads about five times faster, and a long history slows it far less.
 - "Who spends it" names the type of subagents run by a workflow instead of "Unknown". The next refresh reads your conversations again once, which takes longer.
+- The Docker dashboard and the npm one sharing your data on Windows no longer keep reading every conversation again, which kept a CPU core or more busy.
+- An older Docker image or npm package sharing your data with a newer one stops collecting and says to update it, instead of slowing both down.
 
 ## [0.5.2]
 

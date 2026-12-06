@@ -244,17 +244,51 @@ describe('collect', () => {
   });
 
   it('reads a scan state from before formats existed', async () => {
-    const files = { [join('proj-a', 's1.jsonl')]: { malformed: 2, mtimeMs: 0, offset: 5 } };
+    const files = { 'proj-a/s1.jsonl': { malformed: 2, mtimeMs: 0, offset: 5 } };
     await mkdir(dataDir, { recursive: true });
     await writeFile(join(dataDir, 'scan-state.json'), JSON.stringify(files));
     expect(await new Store(dataDir).loadScanState()).toEqual({ files, format: 1 });
   });
 
   it('drops the per-file keys a format-1 collector adds to a newer scan state', async () => {
-    const files = { [join('proj-a', 's1.jsonl')]: { mtimeMs: 0, offset: 5 } };
+    const files = { 'proj-a/s1.jsonl': { mtimeMs: 0, offset: 5 } };
     await mkdir(dataDir, { recursive: true });
     await writeFile(join(dataDir, 'scan-state.json'), JSON.stringify({ files, format: 2, [join('proj-a', 's2.jsonl')]: { mtimeMs: 0, offset: 9 } }));
     expect(await new Store(dataDir).loadScanState()).toEqual({ files, format: 2 });
+  });
+
+  it('reads the keys a Windows collector wrote with backslashes, keeping the entry read further', async () => {
+    const files = {
+      'proj-a/s1.jsonl': { mtimeMs: 2, offset: 9 },
+      'proj-a/s2.jsonl': { mtimeMs: 1, offset: 4 },
+      'proj-a\\s1.jsonl': { mtimeMs: 1, offset: 5 },
+      'proj-a\\s2.jsonl': { mtimeMs: 2, offset: 8 },
+      'proj-a\\s3\\subagents\\agent.jsonl': { mtimeMs: 1, offset: 3 },
+      // An entry from before offsets existed, met first.
+      'proj-a/s4.jsonl': { mtimeMs: 1 },
+      'proj-a\\s4.jsonl': { mtimeMs: 2, offset: 0 },
+    };
+    await mkdir(dataDir, { recursive: true });
+    await writeFile(join(dataDir, 'scan-state.json'), JSON.stringify({ files, format: SCAN_FORMAT }));
+    expect(await new Store(dataDir).loadScanState()).toEqual({
+      format: SCAN_FORMAT,
+      files: {
+        'proj-a/s1.jsonl': { mtimeMs: 2, offset: 9 },
+        'proj-a/s2.jsonl': { mtimeMs: 2, offset: 8 },
+        'proj-a/s3/subagents/agent.jsonl': { mtimeMs: 1, offset: 3 },
+        'proj-a/s4.jsonl': { mtimeMs: 2, offset: 0 },
+      },
+    });
+  });
+
+  it('skips its run when a newer collector wrote the data dir, saying so in the status', async () => {
+    const store = new Store(dataDir);
+    await store.saveScanState({ files: {}, format: SCAN_FORMAT + 1 });
+    await expect(collect({ claudeDir, dataDir, fetchImpl, now: NOW })).rejects.toThrow(/newer version/);
+    expect(await store.loadScanState()).toEqual({ files: {}, format: SCAN_FORMAT + 1 });
+    expect((await store.loadRecords()).size).toBe(0);
+    expect((await store.loadStatus()).lastError).toMatch(/newer version/);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   describe('between full scans', () => {
@@ -265,7 +299,7 @@ describe('collect', () => {
       await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
       const store = new Store(dataDir);
       const scanState = await store.loadScanState();
-      scanState.files[join('proj-a', 's1.jsonl')]!.mtimeMs = 0;
+      scanState.files['proj-a/s1.jsonl']!.mtimeMs = 0;
       await store.saveScanState(scanState);
       await appendFile(s1(), `${assistantLine('m3', 5)}\n`);
       return store;
