@@ -20,12 +20,12 @@ Improvements to something that exists.
 
 ### Costs and Tokens
 
-- B60 Move "Model ratios" from the Tokens tab to Calibration: it says how each model's hours compare under the limit, which is calibration more than token use (`ModelRatios.tsx`).
-- B55 Subagents run by a workflow show as "Unknown" in "Who spends it" (85% of the subagents' cost in early December). `subagentType` (`src/collector/scan.ts`) reads the type only when the transcript's folder is `subagents`, but workflow subagents live in `subagents/workflows/<run>/`, beside a `.meta.json` that holds `agentType`. Fixing it needs a `SCAN_FORMAT` bump so old messages get their type.
 - B4 `[forensics]` Skill or command per conversation: a column in "Most expensive conversations" or the skills a conversation ran. `UsageRecord.skill` already holds it.
 - B5 Cost per git branch (`UsageRecord.gitBranch`); the Costs tab only shows each conversation's main branch.
 - B6 `[forensics]` Carrying cost per tool ("where input goes"). Every API call is billed for the whole context, so a tool's input cost is an attribution, not a measurement: assume each result stays in the context for the rest of the conversation, so cost = tokens added × later turns × cache-read price, cut short by compaction. A dollar figure per tool, but a model, not an observation. The sizes per result are stored (`UsageRecord.context`, shown in "Where context grows"); the later turns and compactions are not tied to a result yet.
 - B7 Calibrate `CHARS_PER_TOKEN` (`src/core/contextAdded.ts:4`): 4 is the older tokenizer's rule of thumb, and Anthropic documents about 30% more tokens for the same text from Claude Opus 4.7 on, so "Where context grows" likely reads a quarter low. Measure it on the data: a tool result's characters against the growth of the next main-thread prompt (input, cache reads and writes), per model if the two tokenizers differ.
+- B55 Subagents run by a workflow show as "Unknown" in "Who spends it" (85% of the subagents' cost in early December). `subagentType` (`src/collector/scan.ts`) reads the type only when the transcript's folder is `subagents`, but workflow subagents live in `subagents/workflows/<run>/`, beside a `.meta.json` that holds `agentType`. Fixing it needs a `SCAN_FORMAT` bump so old messages get their type.
+- B60 Move "Model ratios" from the Tokens tab to Calibration: it says how each model's hours compare under the limit, which is calibration more than token use (`ModelRatios.tsx`).
 
 ### History ranges
 
@@ -43,9 +43,9 @@ Improvements to something that exists.
 
 ### Weeks
 
-- B61 A week whose last reading already sat at the limit but came more than 12 h before the reset reads "~100%" estimated instead of a hit (14 Oct and 11 Nov: readings stopped about a day before the reset, at 100%). `lateEstimate` (`src/core/share.ts`) marks the whole week estimated, and `hitOf` (`src/core/weekHistory.ts`) never counts an estimated part; a last reading at or above the threshold is a hit whatever follows, since the extension is capped at the limit.
-- B52 Unused value per week: the plan's price per week (monthly list price × 12 / 52, prorated to the window's length when a restart cut it) × the weekly % left at the reset, as a column on the Weeks tab with the range's total. Only the all-models weekly limit counts: the 5-hour windows and the Fable cap (B14) sit inside it, so room left there is not money left. The current week shows the room still left, not a loss. Prices from `PLAN_PRICES` (USD list prices), as `src/core/planCost.ts` does.
 - B18 Show which plan the bar and % of a week from an earlier plan are on, without a label on every row: only the plan-change mark (on the week of the change) and, for a restarted week that hit a limit, its tooltip say so (`src/dashboard/Weeks.tsx`).
+- B52 Unused value per week: the plan's price per week (monthly list price × 12 / 52, prorated to the window's length when a restart cut it) × the weekly % left at the reset, as a column on the Weeks tab with the range's total. Only the all-models weekly limit counts: the 5-hour windows and the Fable cap (B14) sit inside it, so room left there is not money left. The current week shows the room still left, not a loss. Prices from `PLAN_PRICES` (USD list prices), as `src/core/planCost.ts` does.
+- B61 A week whose last reading already sat at the limit but came more than 12 h before the reset reads "~100%" estimated instead of a hit (14 Oct and 11 Nov: readings stopped about a day before the reset, at 100%). `lateEstimate` (`src/core/share.ts`) marks the whole week estimated, and `hitOf` (`src/core/weekHistory.ts`) never counts an estimated part; a last reading at or above the threshold is a hit whatever follows, since the extension is capped at the limit.
 
 ### Plans and what-if
 
@@ -55,8 +55,8 @@ Improvements to something that exists.
 
 ### Taskbar widget
 
-- B49 `[widget]` The widget looks for the npm server on port 4747 only (`widget/src/fetch.rs`, `NPM`); with `CCA_PORT` or `--port` set to another port it shows nothing and a click opens the wrong address. Let the widget read the port from a setting or the data dir.
 - B23 `[widget]` The taskbar widget docks only into a bottom taskbar on the primary monitor (`widget/src/dock.rs:47-49`: `x` comes from the tray's left edge, the height from the whole taskbar). A side or top taskbar would clip it; fall back to a floating window near the tray, and dock into each monitor's secondary taskbar.
+- B49 `[widget]` The widget looks for the npm server on port 4747 only (`widget/src/fetch.rs`, `NPM`); with `CCA_PORT` or `--port` set to another port it shows nothing and a click opens the wrong address. Let the widget read the port from a setting or the data dir.
 
 ## Waiting for data
 
@@ -76,7 +76,6 @@ estimates of when the result becomes judgeable, not limits in the code.
 - B28 Weekday-aware daily usage (weekends differ) for the forecast. Covered by stage 3 of `docs/plans/forecast-accuracy.md`.
 - B29 `[forensics]` Calibration cross-check from observed limit hits: the median cost of limit-hit windows is a capacity estimate, floored by the highest cost of a window that did not hit the limit; compare with the demand estimates of limit-hit weeks. Server overloads are stored (`events.jsonl`) but not shown anywhere.
 - B30 `[forensics]` Test the credit scheme cached in `~/.claude.json` (`tengu_amber_tally`: 5-hour credits 10000 / 50000 / 200000 for Pro / Max / Ultra, and credits per million tokens per model) against the readings: replay the usage under it with the backtest and compare its error with the API-price model. Unverified: units, which token types count, whether the flag is live. Opus 5.5 : Sonnet 5.5 : Haiku 4.5 is 1833 : 1250 : 833 there, against 4 : 2 : 1 by API output price.
-
 - B31 `[forecast]` Fit the limit per token kind (output, cache read, cache write) instead of one `k` on the total API price; effort, model and subagents act on the limit through this mix. Seen on 2026-10-19: the first High-effort week (from 2026-10-14) used 40.7% of the weekly limit per $100 against 35.2 and 33.5 on Medium. 5-hour windows agree (median 325 vs 285 % per $100, 5 vs 19 windows). A least-squares fit on 25 windows gave cache writes about twice the weight of cache reads per API dollar, output in between. All High windows come after the Medium ones, so a limit change on 2026-10-14 cannot be ruled out; needs weeks that mix both efforts. These figures price Sonnet 5.5 cache reads at $0.20 per million tokens, twice the list price the price table holds: re-measure.
 
 ### 12 weeks
@@ -100,9 +99,9 @@ estimates of when the result becomes judgeable, not limits in the code.
 
 ## Technical debt
 
-- B62 The README's pictures (`docs/screenshots/overview-*`, `plans-*`, `usage-*`, `breakdown-*`, `sessions-*`) show the look before the redesign, and the tour lists the seven tabs without pictures. Retake each tab in light and dark with Hide names on (they publish the maintainer's figures), delete the old files, put the pictures back in the README's tour, and name the seven tabs in the `docs/screenshots/` lines of `AGENTS.md` and `CONTRIBUTING.md`.
 - B42 `GET /api/summary` has no Origin/Host check: it relies on Vite's default `allowedHosts` and localhost-only CORS. Add an explicit check before ever exposing the server beyond loopback.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`collect.ts:73`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
 - B44 A collector killed mid-write (container stop, Ctrl+C) leaves its `*.tmp` file in the data dir for good: `writeAtomic` (`src/collector/store.ts`) removes it only when the write throws. Readers ignore it, but each is a whole month file (one of 3.6 MB seen). Sweep temp files older than an hour when the store opens.
 - B53 Refresh fails at once with "A collector run is already in progress" when another run holds the lock (`POST /collect`, `src/server/api.ts`): the timer starts one every minute and the hook one after each response, each holding it for seconds, so a press often lands on one. A container stopped mid-run (`docker:up`) also leaves its lock, refusing every Refresh for 2 minutes (`STALE_MS`, `src/collector/lock.ts`). Wait for the running run to finish, then force the endpoint call, instead of answering 409.
 - B58 The summary still carries default windows for `activity`, `breakdown`, `sessions`, `daily` and `weekly` (`buildSummary`, `src/core/summary.ts`) that only fill the history tabs' placeholder while their first range loads (`defaultHistory`, `src/dashboard/history.ts`; `RangeFrame` shows "Loading…" instead of the content) and the tests built on `defaultView`. Every `/api/summary` poll computes them for nothing. Drop them: `HistoryView.history` is absent while pending, each tab renders its content through `RangeFrame` once it has data, `anonymizeSummary` masks only what the summary keeps, and the tests move to `viewOver` (`src/dashboard/rangeTesting.ts`); check the gain with `npm run bench`.
+- B62 The README's pictures (`docs/screenshots/overview-*`, `plans-*`, `usage-*`, `breakdown-*`, `sessions-*`) show the look before the redesign, and the tour lists the seven tabs without pictures. Retake each tab in light and dark with Hide names on (they publish the maintainer's figures), delete the old files, put the pictures back in the README's tour, and name the seven tabs in the `docs/screenshots/` lines of `AGENTS.md` and `CONTRIBUTING.md`.
