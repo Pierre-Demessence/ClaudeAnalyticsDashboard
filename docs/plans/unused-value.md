@@ -9,84 +9,119 @@ shows what its room left is worth, not a loss.
 ## Acceptance criteria
 
 - AC1 WHEN a finished week has a peak %, THE SYSTEM SHALL value it at the weekly price of
-  the plan it ran on (`PLAN_PRICES[plan] × 12 / 52`) × (100 − its peak % on that plan) / 100;
-  a peak at or above 100% is worth 0. Check: unit test (`weekHistory.test.ts`).
+  the plan it ran on (`PLAN_PRICES[plan] × 12 / 52`) × (100 − its `planPercent`) / 100; a
+  week that hit the limit (`hit`) is worth exactly 0. Check: unit test (`weekHistory.test.ts`).
 - AC2 WHEN a week's usage restarted (parts), THE SYSTEM SHALL add up its parts, each at its
-  own plan's weekly price prorated to the part's length and its own final %. Check: unit test
-  with an upgrade and with a free reset.
+  own plan's weekly price prorated to the part's length and its own final % (`planPercent`),
+  a part that hit worth 0. Check: unit test with an upgrade and with a free reset.
 - AC3 WHEN a week starts before the subscription start, THE SYSTEM SHALL count only the time
   from that start; a week (or part) that ends before it has no value. Check: unit test.
 - AC4 WHEN a week has no peak %, or is estimated from transcripts that start after the
-  week's start (`transcriptsFrom`), THE SYSTEM SHALL give it no value: its cell shows "–"
-  and the total leaves it out. Check: unit test and `Weeks.test.tsx`.
-- AC5 WHEN a counted week's % is estimated, THE SYSTEM SHALL show its value with the "~" the
-  peak % already uses, and the total with "~" when any week it counts is estimated. Check:
-  `Weeks.test.tsx`.
-- AC6 WHEN the week is in progress, THE SYSTEM SHALL show the value of the room left at its
-  current % as "<amount> left", in the secondary text color, and leave it out of the total.
-  Check: `Weeks.test.tsx`.
-- AC7 WHEN the Weeks tab shows a range (or the default 12 weeks), THE SYSTEM SHALL show the
-  total of the finished weeks of all pages of the list, not only the page shown. Check:
-  `Weeks.test.tsx` with more than 12 weeks in a range.
-- AC8 WHEN the Week list is shown, THE SYSTEM SHALL keep its existing columns and rows as
-  they are, with the new column between "Without the limit" and "Source" and the total in
-  a footer row under it; text columns (Projects, Source) read from the left, numbers from
-  the right. Check: screenshots at 1280 × 720 and 390 px wide, light and dark, with a
-  restarted week, an estimated week and the week in progress in view.
+  week's start (`transcriptsFrom`), THE SYSTEM SHALL give it no value: its cell is empty, as
+  a "Without the limit" cell without an estimate is, and the total leaves it out. WHEN no
+  week of the range has a value, neither the column nor the total is shown. Check: unit
+  test and `Weeks.test.tsx`.
+- AC5 WHEN a counted week's % is estimated and its value is above 0, THE SYSTEM SHALL show
+  its value with the "~" the peak % already uses, and the total with "~" when any such week
+  is in it. A hit week shows "$0.00" without "~". Check: `Weeks.test.tsx`.
+- AC6 WHEN the week is in progress, THE SYSTEM SHALL show the value of the room left in its
+  running part (the whole week when it did not restart) as "`<amount>` left", in the
+  secondary text color, and leave it out of the total. Check: `Weeks.test.tsx`.
+- AC7 WHEN the Weeks tab shows a range (or its default 12 weeks), THE SYSTEM SHALL show the
+  total of the finished weeks of the whole range, not only the Week list's page shown; "–"
+  when only the week in progress has a value. Check: `Weeks.test.tsx` with more than 12
+  weeks in a range.
+- AC8 WHEN the Weeks tab is shown, THE SYSTEM SHALL lay out the column and the total as on
+  the board chosen in B52.2, every existing tile, column and row kept as it is (the Week
+  list still fits a 1280 × 720 window without scrolling sideways). Check: screenshots at
+  1280 × 720 and 390 px wide, light and dark, with a restarted week, an estimated week, a
+  hit week and the week in progress in view, each compared side by side with a picture of
+  the chosen board at the same size and theme (`claude-design` skill, Board pictures).
 
 ## Design
 
 - **Only the weekly all-models limit counts.** The 5-hour windows and the Fable cap (B14)
   sit inside it: room left there is not money left. A doc comment on the function says so.
+- **A week that hit is worth 0**, by the threshold that marks it hit (Settings, default
+  `DEFAULT_WEEK_LIMIT_THRESHOLD`): the reading can stop short of 100% when Claude Code
+  blocks, and that last bit was not usable.
 - **List prices**, monthly × 12 / 52 per week, as `planCost.ts` does without a billing
-  date: credits for unused time and the billing day do not change what a week of the plan
-  is worth.
+  date: credits for unused time and the billing day do not change what a week is worth.
 - **Core** (`weekHistory.ts`): `WeekRow.unusedValue?: number` (USD) and
-  `WeekHistory.stats.unusedValue?: { amount: number; estimated?: true }` (finished weeks
-  only; absent when none has a value). `WeekHistoryInput.subscriptionStart?: number`.
+  `WeekHistory.stats.unusedValue?: { amount: number; estimated?: true; weeks: number }`
+  (finished weeks only, `weeks` the number with a value; absent when none has one, so the
+  existing `stats` equality tests stay valid). `WeekHistoryInput.subscriptionStart?: number`.
   A row without parts uses `plan` and `planPercent` over the whole week (a plan change
   without a restart keeps the last reading's plan, as its peak does). The week in progress
-  gets its value like the others; only the total and the display treat it apart.
-- **Subscription start** is computed once in `prepareSummary` (it is now in `buildSummary`
-  only) and passed to `buildWeekHistory` by both `summary.ts` and `ranged.ts`, so the
-  default view and a range give the same numbers.
-- **UI** (`Weeks.tsx`, List only): column "Unused value" with an `InfoTip` (what is
-  valued, list prices, the week in progress apart); cells use `formatUsd`. Footer row
-  `<tfoot>`: "Total" in the row header, the amount under the column, nothing in the other
-  cells. The CSS rule that left-aligns text columns by position (`.week-table`
-  `nth-child`) follows the new column order. The Timeline and the stat cards stay as
-  they are.
+  gets the value of its last part only: its earlier parts' room is lost, but counted only
+  once the week ends.
+- **Subscription start**: `prepareSummary` already returns it, and `summary.ts` and
+  `ranged.ts` already destructure it for the plan fit; each passes it to its
+  `buildWeekHistory` call too, so the default view and a range give the same numbers.
+- **UI** (`Weeks.tsx`), the recommended layout, drawn in B52.2 for the user to choose:
+  - The total is a fifth tile of the Weeks summary card, "Unused value", after "Median
+    cost": `formatDollars` (whole dollars, like "Median cost"), "~" when estimated, foot
+    "over `<n>` weeks" ("over 1 week"), hint "What the weekly limit left unused at each
+    reset was worth." A tile already sums the whole range, as the Costs tab's tiles do; a
+    footer row under the paged Week list would read as the page's total.
+  - The Week list's column "Unused value" sits after "Without the limit" and before
+    "Cost", next to the peak it comes from and the other dollar figure. Cells use
+    `formatUsd` like "Cost" ("$4.62", "~$4.62", "$30.00 left"), so they may not add up to
+    the whole-dollar tile exactly. Its `InfoTip`, two lines: "What the weekly limit left
+    unused at the reset was worth." / "The week in progress: what its room left is worth."
+  - Phone: the cell is a `cost-meta cost-more` item of the row's meta line, after "without
+    the limit", with the unit " unused" (`--unit`); the week in progress has none, its
+    text says "left"; an empty cell is hidden (`.week-table td:empty`).
+  - The Peak per week chart stays as it is.
 - **Weeks not listed** (no reading and no message) are not counted. With the endpoint on,
   every week has readings; without it, an idle week is missing from the list as it
   already is.
-- **Not in scope**: the widget, the Plans tab, a billing-cycle view.
+- **Not in scope**: the widget, the Plans tab, the Costs tab's tiles, a billing-cycle view.
 
 ## Checklist
 
 ### B52.1 Unused value in the week history
 
 - [ ] `weekHistory.ts`: the `subscriptionStart` input, `unusedValue` per row (parts
-  prorated, clipped to the subscription start, none for AC4's cases), the stats total
-  over finished weeks with its `estimated` flag.
-- [ ] `summary.ts` / `ranged.ts`: `subscriptionStart` from `prepareSummary`, passed to
-  both `buildWeekHistory` calls.
-- [ ] Tests for AC1–AC4 and the total's rules (in-progress left out, estimated flag).
+  prorated, clipped to the subscription start, 0 for a hit, the last part only for the
+  week in progress, none for AC4's cases), the stats total over finished weeks with its
+  `estimated` flag (weeks above 0 only) and `weeks` count.
+- [ ] `summary.ts` / `ranged.ts`: pass `subscriptionStart` to both `buildWeekHistory` calls.
+- [ ] Tests for AC1–AC4 and the total's rules (in-progress left out, estimated flag, count).
 - [ ] Check: `npm run lint`, `npm test`, `npm run build`.
 
-Visible after: nothing: the API carries the new numbers; the tab shows them with B52.2.
+Visible after: nothing: the API carries the new numbers; the tab shows them with B52.3.
 Needs you: nothing.
 
-### B52.2 Column and total on the Weeks tab
+### B52.2 Draw the column and the total
 
-- [ ] `Weeks.tsx` List: the column, the `~` and "left" forms, the footer total.
-- [ ] `styles.css`: the text-column alignment selector, the table's `min-width` if the
-  new column needs it.
+- [ ] Load the `claude-design` skill. On the project's canvas (see `AGENTS.md`), a page
+  "Unused value" with two boards of the Weeks tab as it is now (screenshots of the tab at
+  1280 × 720 and 390 px as the reference): option A, the tile and the column (the layout
+  above); option B, the column and a footer row of the Week list ("Total" in the row
+  head, the amount under the column), the tiles unchanged. Each at desktop and phone
+  width, light and dark, with a restarted week, an estimated week, a hit week, a week
+  without a value and the week in progress.
+
+Visible after: nothing in the app: the two boards on the canvas.
+Needs you: pick a board, or ask for changes (stops the run).
+
+### B52.3 Column and total on the Weeks tab
+
+- [ ] `Weeks.tsx`: the column, its "~", "left" and empty forms, and the total as the
+  chosen board draws it.
+- [ ] `weeks.css`: the cell's alignment and phone unit; retune the container-query
+  widths of the pills and the day strip and the projects' cap so the table still fits at
+  1280 × 720; option B only: a `<tfoot>` row in the phone's stacked `.cost-table`.
 - [ ] `Weeks.test.tsx`: AC4–AC7.
-- [ ] Screenshots for AC8, looked at in the main session.
+- [ ] Screenshots for AC8 next to the board pictures, looked at in the main session.
 - [ ] `CHANGELOG.md` Unreleased › Added: one line (load the `user-docs` skill).
-- [ ] Finish: delete B52 from `docs/backlog.md` and `docs/roadmap.md`, delete this plan.
+- [ ] Finish: move to `docs/decisions.md` the choices a reader would question (a hit week
+  is worth 0; list prices, not the billing cycle), delete B52 from `docs/backlog.md` and
+  `docs/roadmap.md`, delete this plan.
 - [ ] Check: `npm run lint`, `npm test`, `npm run build`.
 
-Visible after: the Week list on the Weeks tab has an "Unused value" column and a total row.
+Visible after: the Weeks tab has an "Unused value" column in the Week list and the
+total where the chosen board puts it.
 Needs you: look at the Weeks tab on your data and say whether the amounts look right
 (at the end).
