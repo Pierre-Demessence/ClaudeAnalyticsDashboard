@@ -11,7 +11,7 @@ import { dayKey } from '@/core/aggregate';
 import { PLAN_LABELS } from '@/core/plans';
 import { BlockedIcon } from '@/dashboard/BlockedIcon';
 import { isUniform } from '@/dashboard/costsData';
-import { formatDollars, formatInteger, formatPercent, formatUsd } from '@/dashboard/format';
+import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
 import { defaultView } from '@/dashboard/history';
 import { Pager } from '@/dashboard/Pager';
 import { RangeFrame } from '@/dashboard/RangePicker';
@@ -245,8 +245,8 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
   const uncappedTexts = uncappeds.map(uncapped => (uncapped ? uncappedText(uncapped.demand) : ''));
   // Empty on every row, a single one included; the same estimate on every row goes too.
   const showUncapped = uncappedTexts.some(text => text !== '') && !isUniform(uncappedTexts);
-  const showSource = !isUniform(weeks.map(week => week.source));
-  const showUnused = hasUnused(weeks);
+  // Like the estimate's: a column empty on every row goes.
+  const showUnused = weeks.some(week => unusedText(week) !== '');
   const bounds = heatBounds(weeks);
   const legend = heatLegend(bounds);
   return (
@@ -261,50 +261,52 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
             <tr>
               <th scope="col">Week</th>
               <th className="cost-bar" scope="col">
-                Cost per day
-                <InfoTip label="About cost per day">{`Each cell is the cost of 24 hours from the weekly reset (${resetText(weeks[0]!.start, timeZone)}), not of a calendar day.`}</InfoTip>
+                <span className="week-head">
+                  Cost per day
+                  <InfoTip label="About cost per day">{`Each cell is the cost of 24 hours from the weekly reset (${resetText(weeks[0]!.start, timeZone)}), not of a calendar day.`}</InfoTip>
+                </span>
               </th>
               <th className="week-left" scope="col">Peak</th>
               {showUncapped && (
                 <th scope="col">
-                  Without the limit
-                  <InfoTip label="About without the limit">The peak plus the hidden days, at your typical pace.</InfoTip>
+                  <span className="week-head">
+                    Without the limit
+                    <InfoTip label="About without the limit">The peak plus the hidden days, at your typical pace.</InfoTip>
+                  </span>
                 </th>
               )}
               {showUnused && (
                 <th scope="col">
-                  Unused value
-                  <InfoTip label="About unused value">{'What the weekly limit left unused at the reset was worth.\nThe week in progress: what its room left is worth.'}</InfoTip>
+                  <span className="week-head">
+                    Unused value
+                    <InfoTip label="About unused value">{'What the weekly limit left unused at the reset was worth.\nThe week in progress: what its room left is worth.'}</InfoTip>
+                  </span>
                 </th>
               )}
               <th scope="col">
-                Cost
-                <InfoTip label="About cost">API-equivalent cost of the week's Claude Code messages.</InfoTip>
+                <span className="week-head">
+                  Cost
+                  <InfoTip label="About cost">API-equivalent cost of the week's Claude Code messages.</InfoTip>
+                </span>
               </th>
               <th className="week-left" scope="col">
-                Sessions
-                <InfoTip label="About sessions">
-                  {'5-hour windows started in the week.\n'}
-                  <HitIcon size={13} />
-                  {` peak ≥ ${limitThreshold}%\n`}
-                  <BlockedIcon size={13} />
-                  {' blocked by a rate limit'}
-                </InfoTip>
+                <span className="week-head">
+                  Sessions
+                  <InfoTip label="About sessions">
+                    {'5-hour windows started in the week.\n'}
+                    <HitIcon size={13} />
+                    {` peak ≥ ${limitThreshold}%\n`}
+                    <BlockedIcon size={13} />
+                    {' blocked by a rate limit'}
+                  </InfoTip>
+                </span>
               </th>
-              <th scope="col">Messages</th>
               <th className="week-left" scope="col">Projects</th>
-              {showSource && (
-                <th className="week-left" scope="col">
-                  Source
-                  <InfoTip label="About source">The peak: from a reading, or estimated from transcripts.</InfoTip>
-                </th>
-              )}
             </tr>
           </thead>
           <tbody>
             {weeks.slice(start, end).map((week, index) => {
               const uncapped = uncappeds[start + index];
-              const percent = week.planPercent ?? week.percent;
               const flag = sessionsFlag(week);
               const counts = sessionsCounts(week);
               const headers = dayHeaders(week.start, timeZone);
@@ -345,11 +347,6 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                     <div className="week-peak">
                       <span className="week-peak-icon">{week.hit && <HitIcon />}</span>
                       <strong className="week-peak-text">{percentText(week)}</strong>
-                      <span className="week-track">
-                        {percent !== undefined && (
-                          <span className={week.hit ? 'week-bar hit' : week.percentEstimated ? 'week-bar estimated' : 'week-bar'} style={{ width: `${Math.min(percent, 100)}%` }} />
-                        )}
-                      </span>
                     </div>
                   </td>
                   {showUncapped && <td className="cost-meta week-uncapped cost-more" {...(uncapped ? tip(uncappedTip(week, uncapped, planFit.plan, timeZone)) : {})}>{uncappedTexts[start + index]}</td>}
@@ -374,9 +371,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                       </span>
                     )}
                   </td>
-                  <td className="cost-meta cost-messages cost-more" data-unit={week.messages === 1 ? 'message' : 'messages'}>{formatInteger(week.messages)}</td>
-                  <td className={showSource ? 'cost-meta week-projects cost-more' : 'cost-meta week-projects'} {...(week.projects.length > 0 ? tip(week.projects.map(p => p.path).join('\n')) : {})}>{projectsText(week)}</td>
-                  {showSource && <td className={week.source === 'estimated' ? 'cost-meta week-source muted' : 'cost-meta week-source'}>{week.source}</td>}
+                  <td className="cost-meta week-projects" {...(week.projects.length > 0 ? tip(week.projects.map(p => p.path).join('\n')) : {})}>{projectsText(week)}</td>
                 </tr>
               );
             })}
