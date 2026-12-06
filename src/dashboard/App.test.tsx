@@ -57,9 +57,9 @@ function plansSummary(): Summary {
   return { ...summary(), planFit };
 }
 
-/** The plan cards' text, which the what-if re-prices. */
-const planCards = () => Array.from(document.querySelectorAll('.fit-card'), card => card.textContent);
-const whatIf = () => screen.findByRole('group', { name: 'Share of Opus work moved to Sonnet' });
+/** The plan rows' text (table rows, or stacked rows on a phone), which the what-if re-prices. */
+const planRows = () => Array.from(document.querySelectorAll('.fit-table tbody tr, .fit-row'), row => row.textContent);
+const whatIf = () => screen.findByRole('group', { name: 'Share of work moved' });
 
 /** Answers `/api/range` like the server and everything else with the summary. */
 function serve(extra: (url: string) => Response | undefined = () => undefined) {
@@ -194,33 +194,34 @@ describe('app', () => {
     expect(screen.getByRole('link', { name: 'Costs' }).getAttribute('href')).toBe('#/costs?range=3months');
   });
 
-  it('puts the Plans what-if in the title row, where it re-prices the plan cards, and starts again from None on each visit', async () => {
+  it('puts the Plans what-if in the title row, where it re-prices the plan rows, and starts again from Opus on Sonnet, None moved, on each visit', async () => {
     location.hash = '#/plans';
     serve(url => (url.startsWith('/api/range') ? undefined : Response.json(plansSummary())));
     render(<App />);
     const toggle = await whatIf();
     expect(toggle.closest('.title-row')).toBeTruthy();
     expect(toggle.closest('.card')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'What if Opus ran on Sonnet?' })).toBeNull();
-    const before = planCards();
+    const before = planRows();
     expect(before).toHaveLength(3);
     fireEvent.click(within(toggle).getByRole('button', { name: 'All' }));
     expect(within(toggle).getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
-    expect(planCards()).not.toEqual(before);
-    expect(document.querySelector('.fit-best')!.textContent).toContain('All Opus work on Sonnet');
+    expect(planRows()).not.toEqual(before);
+    expect(document.querySelector('.whatif-usage')!.textContent).toMatch(/^Usage −\d+%$/);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Model it runs on' }), { target: { value: 'haiku' } });
 
     act(() => {
       location.hash = '#/weeks';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(screen.queryByRole('group', { name: 'Share of Opus work moved to Sonnet' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Share of work moved' })).toBeNull();
     act(() => {
       location.hash = '#/plans';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
     const again = await whatIf();
     expect(within(again).getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('true');
-    expect(planCards()).toEqual(before);
+    expect((screen.getByRole('combobox', { name: 'Model it runs on' }) as HTMLSelectElement).value).toBe('sonnet');
+    expect(planRows()).toEqual(before);
   });
 
   it('refreshes from the title row', async () => {
@@ -353,7 +354,7 @@ describe('app', () => {
       expect(await screen.findByRole('heading', { name: 'By project' })).toBeTruthy();
     });
 
-    it('puts the Plans what-if above the best plan, not in a title row, and it re-prices the plan cards', async () => {
+    it('puts the Plans what-if above the best plan, not in a title row, and it re-prices the plan rows', async () => {
       narrowWindow(true);
       location.hash = '#/plans';
       serve(url => (url.startsWith('/api/range') ? undefined : Response.json(plansSummary())));
@@ -363,9 +364,9 @@ describe('app', () => {
       expect(toggle.closest('.card')).toBeNull();
       const best = document.querySelector('.fit-best')!;
       expect(toggle.compareDocumentPosition(best) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      const before = planCards();
+      const before = planRows();
       fireEvent.click(within(toggle).getByRole('button', { name: 'All' }));
-      expect(planCards()).not.toEqual(before);
+      expect(planRows()).not.toEqual(before);
     });
 
     it('refreshes from the header and shows an error under it', async () => {

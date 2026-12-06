@@ -12,6 +12,7 @@ Noteworthy changes for users. The format follows
 - The Activity tab's session list shows how high a session that hit its 5-hour limit would have gone without it.
 - The Calibration tab shows the current week's own fit next to the overall one.
 - The Weeks tab shows what the weekly limit left unused at each reset was worth in plan money, per week and in total, and what the week in progress still has left.
+- The Plans tab's what-if moves the work of any model (Opus, Sonnet, Haiku or Fable) to any other, and shows the change in usage.
 
 ### Changed
 
@@ -29,7 +30,7 @@ Noteworthy changes for users. The format follows
 - The Overview shows each limit as a status tile and a reset tile, with your use left on each model beside them, and a new This week card with the week's cost, sessions and top projects. The model ratios are on the Calibration tab.
 - The Tokens tab is grouped as Output and context, Cost and Cache, with its cards in pairs. The output table groups its rows under Text and Tool calls, the cache chart is a line per day around the 90% mark with its figures in four tiles, and one card splits the cost between the main agent, by effort level with a shade per level, and its subagents.
 - The Weeks tab has summary tiles and a Peak per week bar chart with the median week and a short tooltip per week, which names the plan whose limit a restarted week hit. Its list fits its card on one line per row, and marks plan changes, usage resets and blocked sessions with small icons, their detail in a tooltip.
-- The Plans tab shows the best plan across the whole row, with a verdict only when it is not a plain fit, the Opus-on-Sonnet what-if in the title row (at the top on a phone), a card per plan with a mark at its limit, and a chart of each past week and the conversion check in the Weeks tab's style.
+- The Plans tab recommends the cheapest plan that rarely blocks you, judged by the hours a month its limits would have kept you waiting, not by the weeks over the limit. It shows the best plan, one table of the plans with the recommended plan and your plan tagged, and a chart of each past week and the conversion check in the Weeks tab's style.
 - Tooltips are shorter, and those that repeated what is already on screen are gone.
 - The Calibration tab draws the limit drift as dots on a scale zoomed around your usual ratio, shows the fit as two tiles, and leaves out the source and Claude Code share columns when every reading has the same.
 - The Calibration tab shows the collection status inside the Calibration card, and the readings table and its form take the whole width, so the "Weekly reset" field shows its full date and time.

@@ -1,6 +1,6 @@
 # B68 Plans tab rework: fit by time blocked, any-model what-if, one comparison table
 
-Status: B68.0 done (layout A and two menus chosen); B68.1 done, its screenshot check open in the main session; B68.2 done; next: B68.3.
+Status: B68.0 done (layout A and two menus chosen); B68.1 done, its screenshot check open in the main session; B68.2 done; B68.3 done, its screenshot check open in the main session and the plan's finish open until the user's review; finished, waiting for the user's review.
 
 ## Goal
 
@@ -186,20 +186,41 @@ Needs you: nothing.
 
 Depends on: B68.2.
 
-- [ ] `App.tsx`, `TitleRow.tsx`, `WhatIf.tsx`: the `whatIf` state, two menus, the usage slot.
-- [ ] `Plans.tsx`, `BestPlanCard.tsx`, `PlanTable.tsx` (delete `PlanFitCards.tsx`), `plans.css`.
-- [ ] `Plans.test.tsx`: AC5's lines, AC8's slots, AC10.
+- [x] `App.tsx`, `TitleRow.tsx`, `WhatIf.tsx`: the `whatIf` state, two menus, the usage slot.
+- [x] `Plans.tsx`, `BestPlanCard.tsx`, `PlanTable.tsx` (delete `PlanFitCards.tsx`), `plans.css`.
+- [x] `Plans.test.tsx`: AC5's lines, AC8's slots, AC10.
 - [ ] Browser check for AC8; screenshots for AC9 beside the board pictures, looked at in the
   main session.
-- [ ] `CHANGELOG.md` Unreleased: Changed (the recommendation by time blocked, the table) and
+- [x] `CHANGELOG.md` Unreleased: Changed (the recommendation by time blocked, the table) and
   Added (any pair of models in the what-if); load the `user-docs` skill.
 - [ ] Finish: in `docs/decisions.md`, replace "Plans tab: best plan by verdict, Opus as Sonnet at
   today's price" (fit by time blocked, 12 h and 48 h, measured hours on the plan a week ran on,
   readings on it) and fix the threshold entry's sentence on "a plan's weeks over"; delete B19 and
   B68 from `docs/backlog.md` and B68 from `docs/roadmap.md`; delete this plan.
-- [ ] Check: `npm run lint`, `npm test`, `npm run build`.
+- [x] Check: `npm run lint`, `npm test`, `npm run build`.
+
+Decided during the run: the usage slot shows the change in usage weighted by each compared week's demand
+(`usageChange` in `plansData.ts`), "Usage −28%" on the maintainer's data at All. Why: the plan says "average
+change" without the weights, and the tab's % are demand-based. Alternative: a plain mean of the weeks'
+`shifts`. Change: `usageChange`.
+
+Decided during the run: the "at least N%" text under an estimated typical or busiest week is a tooltip on its
+value (focus, hover, tap), and the best plan card has no "x% of Opus work on Sonnet" tag nor the what-if's info
+tip, since the title row already says the pair and the share and the board draws neither. Why: the board's
+table rows hold one line, and a second line would change a row's height with the what-if. Alternative: the
+minimum as a second line in the cell. Change: `Value` in `PlanTable.tsx`.
+
+Decided during the run: the best card's reserved lines are two lines high below 1100 px, not only on a phone
+(a one-line slot wraps in a narrow desktop window and would jump), and on a phone the "Saves / Costs" amount has
+its own reserved line under the plan name, since beside the name it wraps only when the best plan is not yours.
+Each phone card thus has one empty line more than the board when nothing is to say. The chart's legend keeps
+two lines on a phone for the same reason. Alternative: let those lines grow, as AC8 forbids. Change: `.fit-slot`,
+`.fit-action` and `.fit-legend` in `plans.css`.
 
 Visible after: the Plans tab as board A: the best-plan card, the table, the two-menu what-if,
 no jumps when it changes.
 Needs you: look at the tab on your data and say whether the recommendation and hours look
-right (at the end).
+right (at the end). Also say whether you accept two differences from board A: on a phone the
+"Saves / Costs" amount keeps a reserved line under the plan name (board A: the verdict line
+right under the name), and the what-if has no info tip saying the numbers are estimates
+(keep a short one next to the usage slot, or not) (at the end).

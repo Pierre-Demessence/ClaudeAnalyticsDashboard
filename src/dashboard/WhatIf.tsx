@@ -1,22 +1,36 @@
-import type { ShareKey } from '@/dashboard/plansData';
+import type { NamedFamily } from '@/core/family';
+import type { PlanFitInput } from '@/core/planFit';
+import type { ShareKey, WhatIfState } from '@/dashboard/plansData';
 
-import { SHARE_OPTIONS } from '@/dashboard/plansData';
-import { InfoTip } from '@/dashboard/Tip';
+import { NAMED_FAMILIES } from '@/core/family';
+import { FAMILY_LABELS, pairOf, SHARE_OPTIONS, targetsOf, usageChange, usageText, withFrom } from '@/dashboard/plansData';
 import { Toggle } from '@/dashboard/Toggle';
 import '@/dashboard/plans.css';
 
 interface Props {
-  value: ShareKey;
-  onChange: (value: ShareKey) => void;
+  input: PlanFitInput;
+  value: WhatIfState;
+  onChange: (value: WhatIfState) => void;
 }
 
-/** What if part of the Opus work ran on Sonnet: it re-prices the whole Plans tab. Sits in the title row, or atop the content on a phone. */
-export function WhatIf({ onChange, value }: Props) {
+/**
+ * What if a model's work ran on another model: it re-prices the whole Plans tab. Sits in the title row, or atop the
+ * content on a phone. The usage slot keeps its width when empty, so nothing around it moves.
+ */
+export function WhatIf({ input, onChange, value }: Props) {
+  const share = Number(value.share);
   return (
-    <div className="whatif">
-      <span className="whatif-label">What if Opus ran on Sonnet?</span>
-      <InfoTip label="About the what-if">Re-prices the whole tab with Sonnet prices for the moved share. Approximate.</InfoTip>
-      <Toggle label="Share of Opus work moved to Sonnet" onChange={onChange} options={SHARE_OPTIONS} value={value} />
+    <div className="whatif" role="group" aria-label="What-if">
+      <span className="whatif-label">What if</span>
+      <select aria-label="Model moved" onChange={e => onChange(withFrom(value, e.target.value as NamedFamily))} value={value.from}>
+        {NAMED_FAMILIES.map(family => <option key={family} value={family}>{FAMILY_LABELS[family]}</option>)}
+      </select>
+      <span className="whatif-label">ran on</span>
+      <select aria-label="Model it runs on" onChange={e => onChange({ ...value, to: e.target.value as NamedFamily })} value={value.to}>
+        {targetsOf(value.from).map(family => <option key={family} value={family}>{FAMILY_LABELS[family]}</option>)}
+      </select>
+      <Toggle<ShareKey> label="Share of work moved" onChange={next => onChange({ ...value, share: next })} options={SHARE_OPTIONS} value={value.share} />
+      <span className="whatif-usage">{usageText(share, usageChange(input, share, pairOf(value)))}</span>
     </div>
   );
 }

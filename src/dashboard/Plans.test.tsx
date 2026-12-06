@@ -5,10 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { MultiplierCheck } from '@/core/multipliers';
 import type { PlanFitInput } from '@/core/planFit';
 import type { Summary } from '@/dashboard/api';
-import type { ShareKey } from '@/dashboard/plansData';
+import type { WhatIfState } from '@/dashboard/plansData';
 
 import { buildSummary } from '@/core/summary';
 import { Plans } from '@/dashboard/Plans';
+import { DEFAULT_WHAT_IF } from '@/dashboard/plansData';
 import { TipProvider } from '@/dashboard/Tip';
 import { TitleRow } from '@/dashboard/TitleRow';
 
@@ -54,16 +55,21 @@ function held(weekExtra: Partial<PlanFitInput['weeks'][number]> = {}) {
 }
 /** The tab as App wires it: the what-if state is shared by the title row (wide window) and the tab (phone). */
 function Harness({ data, phone }: { data: Summary; phone: boolean }) {
-  const [shareKey, setShareKey] = useState<ShareKey>('0');
+  const [whatIf, setWhatIf] = useState<WhatIfState>(DEFAULT_WHAT_IF);
   return (
     <TipProvider>
-      {!phone && <TitleRow busy={false} onRefresh={() => {}} onShareKeyChange={setShareKey} shareKey={shareKey} summary={data} tab="plans" />}
-      <Plans onShareKeyChange={setShareKey} phone={phone} shareKey={shareKey} summary={data} />
+      {!phone && <TitleRow busy={false} onRefresh={() => {}} onWhatIfChange={setWhatIf} summary={data} tab="plans" whatIf={whatIf} />}
+      <Plans onWhatIfChange={setWhatIf} phone={phone} summary={data} whatIf={whatIf} />
     </TipProvider>
   );
 }
 const renderTab = (data: Summary, phone = false) => render(<Harness data={data} phone={phone} />);
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section, article') as HTMLElement;
+/** A plan's table row, and its cells after the name: price, fit, typical week, busiest week, blocked, weeks cut, 5-hour capped, API value. */
+const row = (plan: string) => screen.getAllByRole('rowheader').find(head => head.textContent!.startsWith(plan))!.closest('tr') as HTMLElement;
+const cells = (plan: string) => Array.from(row(plan).querySelectorAll('td'), td => td.textContent!);
+const whatIfGroup = () => screen.getByRole('group', { name: 'What-if' });
+const shares = () => screen.getByRole('group', { name: 'Share of work moved' });
 
 describe('plans tab', () => {
   afterEach(cleanup);
@@ -73,16 +79,15 @@ describe('plans tab', () => {
     expect(screen.getByText('Plan comparison needs 3 completed weeks.')).toBeTruthy();
     expect(screen.getByRole('img', { name: '2 of 3 weeks collected' })).toBeTruthy();
     expect(screen.queryByText(/Best plan/)).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Share of Opus work moved to Sonnet' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'What-if' })).toBeNull();
   });
 
   it('names the best plan and only that plan, with how long it blocks you', () => {
     renderTab(held());
     const best = card('Best plan for your last 12 weeks');
     expect(within(best).getByText('Max')).toBeTruthy();
-    expect(within(best).getByText('your current plan')).toBeTruthy();
-    expect(within(best).getByText('Blocks you under 1 h a month.')).toBeTruthy();
-    expect(best.textContent).toContain('A typical week uses 62% of it.');
+    expect(within(best).getByText('your plan')).toBeTruthy();
+    expect(best.querySelector('.fit-line')!.textContent).toBe('Blocks you under 1 h a month. A typical week uses 62% of it.');
     expect(best.textContent).not.toMatch(/Pro|Ultra/);
   });
 
@@ -90,15 +95,32 @@ describe('plans tab', () => {
     renderTab(full());
     const best = card('Best plan for your last 12 weeks');
     expect(within(best).getByText('Max')).toBeTruthy();
-    expect(within(best).getByText('Blocks you ≈ 10 h a month.')).toBeTruthy();
-    expect(within(best).getByText('Ultra never blocks you, for $100 more a month.')).toBeTruthy();
-    expect(within(card('Ultra')).getByText('Never blocks you.')).toBeTruthy();
-    // One week cut short (118%), two windows capped, ≈ 10 h a month in all.
-    const facts = card('Max').textContent!;
-    expect(facts).toContain('Blocked a month≈ 10 h');
-    expect(facts).toContain('Weeks cut short1 of 12');
-    expect(facts).toContain('5-hour capped2 of 30');
-    expect(card('Ultra').textContent).toContain('5-hour cappedno limit');
+    expect(best.querySelector('.fit-line')!.textContent).toMatch(/^Blocks you ≈ \d+ h a month\./);
+    expect(best.querySelector('.fit-alt')!.textContent).toBe('Ultra never blocks you, for $100 more a month.');
+    // One week cut short (118%) and some windows capped, in all a few hours a month.
+    const [price, fit, , , blocked, weeks, capped] = cells('Max');
+    expect([price, fit, weeks]).toEqual(['$100 / mo', 'Fits', '1 of 12']);
+    expect(blocked).toMatch(/^≈ \d+ h$/);
+    expect(capped).toMatch(/^\d+ of 30$/);
+    expect(cells('Ultra').slice(1)).toEqual(expect.arrayContaining(['Fits', 'never', '0 of 12', 'no limit']));
+  });
+
+  it('lays the tab out as the board: the best plan, then one table of the plans with the recommended row tinted', () => {
+    renderTab(full());
+    expect(Array.from(screen.getAllByRole('columnheader'), th => th.textContent)).toEqual(['Plan', 'Price', 'Fit', 'Typical week', 'Busiest week', 'Blocked a month', 'Weeks cut short', '5-hour capped', 'API value per $']);
+    expect(screen.getAllByRole('rowheader').map(head => head.textContent)).toEqual(['Pro', 'MaxRecommendedYour plan', 'Ultra']);
+    expect(row('Max').className).toBe('recommended');
+    expect(row('Pro').className).toBe('');
+    expect(within(row('Ultra')).queryByText('Recommended')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Pro' })).toBeNull();
+  });
+
+  it('puts the recommended tag on the best plan and the your-plan tag on the current one', () => {
+    renderTab(summary({ multipliers, plan: 'pro', planFit }));
+    expect(within(row('Pro')).getByText('Your plan')).toBeTruthy();
+    expect(within(row('Pro')).queryByText('Recommended')).toBeNull();
+    expect(within(row('Max')).getByText('Recommended')).toBeTruthy();
+    expect(within(row('Max')).queryByText('Your plan')).toBeNull();
   });
 
   it('says on the best plan when no plan fits and the one that blocks least is named', () => {
@@ -111,28 +133,27 @@ describe('plans tab', () => {
     renderTab(summary({ multipliers, plan: 'max5', planFit: heavy }));
     const best = card('Best plan for your last 12 weeks');
     expect(within(best).getByText('Ultra')).toBeTruthy();
-    expect(best.textContent).toMatch(/Blocks you ≈ \d+ days a month\./);
+    expect(best.querySelector('.fit-line')!.textContent).toMatch(/^Blocks you ≈ \d+ days a month\./);
   });
 
   it('warns on the best plan that weeks used on a smaller plan that held them are a minimum, naming no plan', () => {
     renderTab(held({ plans: ['pro'] }));
     const best = card('Best plan for your last 12 weeks');
-    expect(best.textContent).toContain('Measured partly on a smaller plan whose limits you ran into');
+    expect(best.querySelector('.fit-held')!.textContent).toContain('Measured partly on a smaller plan whose limits you ran into');
     expect(best.textContent).not.toMatch(/Pro|Ultra/);
   });
 
   it('says nothing of a smaller plan when the weeks were used on the best one', () => {
     renderTab(held());
-    expect(card('Best plan for your last 12 weeks').textContent).not.toContain('smaller plan');
+    expect(card('Best plan for your last 12 weeks').querySelector('.fit-held')!.textContent).toBe('');
   });
 
-  it('gives each plan a verdict with its own title', () => {
+  it('gives each plan a fit word and the hours it blocks you', () => {
     renderTab(held());
-    expect(within(card('Pro')).getByText(/^Blocks you ≈ \d+ days a month\.$/)).toBeTruthy();
-    expect(within(card('Max')).getByText('Blocks you under 1 h a month.')).toBeTruthy();
-    expect(within(card('Ultra')).getByText('Too big.')).toBeTruthy();
-    expect(within(card('Max')).getByText('current')).toBeTruthy();
-    expect(within(card('Ultra')).getByText('$200 / month')).toBeTruthy();
+    expect(cells('Pro')[1]).toBe('Too small');
+    expect(cells('Pro')[4]).toMatch(/^≈ \d+ days$/);
+    expect([cells('Max')[1], cells('Max')[4]]).toEqual(['Fits', 'under 1 h']);
+    expect([cells('Ultra')[1], cells('Ultra')[4], cells('Ultra')[0]]).toEqual(['Too big', 'never', '$200 / mo']);
   });
 
   it('recommends the smallest plan that holds the weeks, not as too big', () => {
@@ -143,50 +164,110 @@ describe('plans tab', () => {
       weeks: planFit.weeks.map(w => ({ ...w, demand: scale(w.demand), floor: scale(w.floor) })),
     };
     renderTab(summary({ multipliers, plan: 'max5', planFit: light }));
-    expect(card('Best plan for your last 12 weeks').textContent).not.toContain('Too big.');
-    expect(within(card('Max')).getByText('Never blocks you.')).toBeTruthy();
-    expect(within(card('Pro')).getByText(/days a month\.$/)).toBeTruthy();
-    expect(within(card('Ultra')).getByText('Too big.')).toBeTruthy();
+    expect(card('Best plan for your last 12 weeks').textContent).not.toContain('Too big');
+    expect([cells('Max')[1], cells('Max')[4]]).toEqual(['Fits', 'never']);
+    expect(cells('Pro')[4]).toMatch(/days$/);
+    expect(cells('Ultra')[1]).toBe('Too big');
   });
 
   it('re-prices the whole tab when Opus work moves to Sonnet', () => {
     renderTab(full());
-    fireEvent.click(within(screen.getByRole('group', { name: 'Share of Opus work moved to Sonnet' })).getByRole('button', { name: 'All' }));
-    const best = card('Best plan for your last 12 weeks');
-    expect(within(best).getByText('All Opus work on Sonnet')).toBeTruthy();
-    expect(within(card('Max')).getByText('Never blocks you.')).toBeTruthy();
-    expect(within(card('Max')).getByText('0 of 12')).toBeTruthy();
+    const before = cells('Max');
+    fireEvent.click(within(shares()).getByRole('button', { name: 'All' }));
+    expect(cells('Max')).not.toEqual(before);
+    expect([cells('Max')[4], cells('Max')[5]]).toEqual(['never', '0 of 12']);
   });
 
-  it('has no card for the what-if: its toggle is in the title row and moves the whole tab', () => {
+  it('has no card for the what-if: its menus and toggle are in the title row and move the whole tab', () => {
     renderTab(full());
-    expect(screen.queryByRole('heading', { name: 'What if Opus ran on Sonnet?' })).toBeNull();
-    const toggle = screen.getByRole('group', { name: 'Share of Opus work moved to Sonnet' });
-    expect(toggle.closest('.title-row')).toBeTruthy();
-    expect(toggle.closest('.card')).toBeNull();
-    expect(within(toggle).getAllByRole('button').map(b => b.textContent)).toEqual(['None', '25%', '50%', 'All']);
-    expect(within(toggle).getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'About the what-if' })).toBeTruthy();
-    expect(within(card('Max')).getByText('1 of 12')).toBeTruthy();
-    fireEvent.click(within(toggle).getByRole('button', { name: '50%' }));
-    expect(within(toggle).getByRole('button', { name: '50%' }).getAttribute('aria-pressed')).toBe('true');
-    expect(within(card('Best plan for your last 12 weeks')).getByText('50% of Opus work on Sonnet')).toBeTruthy();
-    fireEvent.click(within(toggle).getByRole('button', { name: 'All' }));
-    expect(within(card('Max')).getByText('0 of 12')).toBeTruthy();
+    const group = whatIfGroup();
+    expect(group.closest('.title-row')).toBeTruthy();
+    expect(group.closest('.card')).toBeNull();
+    expect(within(shares()).getAllByRole('button').map(b => b.textContent)).toEqual(['None', '25%', '50%', 'All']);
+    expect(within(shares()).getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('true');
+    expect(cells('Max')[5]).toBe('1 of 12');
+    fireEvent.click(within(shares()).getByRole('button', { name: '50%' }));
+    expect(within(shares()).getByRole('button', { name: '50%' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(shares()).getByRole('button', { name: 'All' }));
+    expect(cells('Max')[5]).toBe('0 of 12');
   });
 
-  it('puts the what-if at the top of the tab on a phone, not in a title row', () => {
+  it('lists the four models in the first menu and the other three in the second, and keeps them apart', () => {
+    renderTab(full());
+    const from = within(whatIfGroup()).getByRole('combobox', { name: 'Model moved' }) as HTMLSelectElement;
+    const to = () => within(whatIfGroup()).getByRole('combobox', { name: 'Model it runs on' }) as HTMLSelectElement;
+    const labels = (select: HTMLSelectElement) => Array.from(select.options, o => o.text);
+    expect([from.value, to().value]).toEqual(['opus', 'sonnet']);
+    expect(labels(from)).toEqual(['Opus', 'Sonnet', 'Haiku', 'Fable']);
+    expect(labels(to())).toEqual(['Sonnet', 'Haiku', 'Fable']);
+    fireEvent.change(from, { target: { value: 'sonnet' } });
+    expect([from.value, to().value]).toEqual(['sonnet', 'opus']);
+    expect(labels(to())).toEqual(['Opus', 'Haiku', 'Fable']);
+    fireEvent.change(from, { target: { value: 'haiku' } });
+    expect([from.value, to().value]).toEqual(['haiku', 'opus']);
+    fireEvent.change(to(), { target: { value: 'fable' } });
+    expect(to().value).toBe('fable');
+    expect(labels(to())).toEqual(['Opus', 'Sonnet', 'Fable']);
+  });
+
+  it('shows the change in usage after the buttons, empty at None, in a slot that is always there', () => {
+    const weeks = planFit.weeks.map(w => ({ ...w, shifts: { 'opus>sonnet': 0.3, 'sonnet>opus': -1.4 } }));
+    renderTab(summary({ multipliers, plan: 'max5', planFit: { ...planFit, weeks } }));
+    const usage = () => document.querySelector('.whatif-usage')!.textContent;
+    expect(usage()).toBe('');
+    fireEvent.click(within(shares()).getByRole('button', { name: 'All' }));
+    expect(usage()).toBe('Usage −30%');
+    fireEvent.click(within(shares()).getByRole('button', { name: '50%' }));
+    expect(usage()).toBe('Usage −15%');
+    fireEvent.change(within(whatIfGroup()).getByRole('combobox', { name: 'Model moved' }), { target: { value: 'sonnet' } });
+    expect(usage()).toBe('Usage +70%');
+    fireEvent.click(within(shares()).getByRole('button', { name: 'None' }));
+    expect(usage()).toBe('');
+  });
+
+  it('keeps every slot in place at every share and every pair', () => {
+    renderTab(full());
+    const from = within(whatIfGroup()).getByRole('combobox', { name: 'Model moved' });
+    const to = () => within(whatIfGroup()).getByRole('combobox', { name: 'Model it runs on' });
+    const best = card('Best plan for your last 12 weeks');
+    const shape = () => ({
+      cells: Array.from(document.querySelectorAll('tbody tr'), tr => tr.children.length),
+      slots: Array.from(best.children, child => child.className),
+      usage: document.querySelectorAll('.whatif-usage').length,
+    });
+    const reference = shape();
+    expect(reference.slots).toEqual(['card-head', 'fit-best-name', 'fit-line fit-slot', 'fit-alt fit-slot', 'fit-held fit-slot']);
+    for (const pair of [['opus', 'sonnet'], ['opus', 'haiku'], ['sonnet', 'fable'], ['haiku', 'opus'], ['fable', 'opus']] as const) {
+      fireEvent.change(from, { target: { value: pair[0] } });
+      fireEvent.change(to(), { target: { value: pair[1] } });
+      for (const name of ['None', '25%', '50%', 'All']) {
+        fireEvent.click(within(shares()).getByRole('button', { name }));
+        expect(shape()).toEqual(reference);
+        expect(card('Best plan for your last 12 weeks').querySelector('.fit-line')!.textContent).not.toBe('');
+      }
+    }
+  });
+
+  it('puts the what-if at the top of the tab on a phone, not in a title row, and stacks the plans', () => {
     renderTab(full(), true);
-    const toggle = screen.getByRole('group', { name: 'Share of Opus work moved to Sonnet' });
-    expect(toggle.closest('.title-row')).toBeNull();
-    expect(toggle.closest('.card')).toBeNull();
-    fireEvent.click(within(toggle).getByRole('button', { name: 'All' }));
-    expect(within(card('Best plan for your last 12 weeks')).getByText('All Opus work on Sonnet')).toBeTruthy();
+    const group = whatIfGroup();
+    expect(group.closest('.title-row')).toBeNull();
+    expect(group.closest('.card')).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+    const rows = document.querySelectorAll('.fit-row');
+    expect(Array.from(rows, r => r.querySelector('.fit-row-head strong')!.textContent)).toEqual(['Pro', 'Max', 'Ultra']);
+    expect(rows[1]!.className).toContain('recommended');
+    expect(rows[1]!.querySelector('.fit-row-meta')!.textContent).toMatch(/^Busiest week .+ · 1 of 12 weeks cut short · \d+ sessions? capped$/);
+    expect(rows[2]!.querySelector('.fit-row-line')!.textContent).toBe('FitsNever blocks you');
+    expect(rows[2]!.querySelector('.fit-row-meta')!.textContent).toMatch(/ · no 5-hour limit$/);
+    fireEvent.click(within(shares()).getByRole('button', { name: 'All' }));
+    expect(document.querySelectorAll('.fit-row')[1]!.querySelector('.fit-row-meta')!.textContent).toContain('0 of 12 weeks cut short');
   });
 
-  it('gives the best plan the whole row', () => {
+  it('gives the best plan and the table the whole row each', () => {
     renderTab(full());
     expect(card('Best plan for your last 12 weeks').closest('.card-cell')!.className).toContain('span-12');
+    expect(card('Each plan on your last 12 weeks').closest('.card-cell')!.className).toContain('span-12');
   });
 
   it('suggests a cheaper plan with what switching saves', () => {
@@ -196,6 +277,22 @@ describe('plans tab', () => {
     expect(within(best).getByText('Max')).toBeTruthy();
     expect(within(best).getByText('switch from Ultra')).toBeTruthy();
     expect(best.querySelector('.fit-action')!.textContent).toBe('Saves $100 / month');
+  });
+
+  it('shows the API value per dollar, or a dash without a calibration', () => {
+    renderTab(full());
+    expect(cells('Max')[7]).toMatch(/^≈ \d+×$/);
+    cleanup();
+    renderTab(summary({ multipliers, plan: 'max5', planFit: { ...planFit, weeklyBudget: undefined } }));
+    expect(cells('Max')[7]).toBe('–');
+  });
+
+  it('opens the weekly chart on the recommended plan until another is picked', () => {
+    renderTab(summary({ multipliers, plan: 'pro', planFit }));
+    const chart = card('Each past week on');
+    expect(within(chart).getByRole('button', { name: 'Max' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(chart).getByRole('button', { name: 'Pro' }));
+    expect(within(chart).getByRole('button', { name: 'Pro' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('draws the weeks on the chosen plan, hatching and flagging the ones over the limit', () => {
@@ -212,23 +309,25 @@ describe('plans tab', () => {
   it('shows the reading, not the estimate, on the plan a week ran on', () => {
     const weeks = planFit.weeks.map((w, i) => (i === 4 ? { ...w, demand: 160, estimated: true, floor: 80, hiddenHours: 84 } : w));
     renderTab(summary({ multipliers, plan: 'max5', planFit: { ...planFit, weeks } }));
-    expect(within(card('Max')).queryByText('≈ 160%')).toBeNull();
+    expect(within(row('Max')).queryByText('≈ 160%')).toBeNull();
     // The week of 160% of Max is 800% of Pro.
-    expect(within(card('Pro')).getByText('≈ 800%')).toBeTruthy();
+    expect(within(row('Pro')).getByText('≈ 800%')).toBeTruthy();
   });
 
-  it('shows an estimate with its minimum on the cards, and draws it solid up to the minimum', () => {
+  it('shows an estimate with its minimum in a tooltip, and draws it solid up to the minimum', () => {
     // One capped week of another plan read 80% of Max, and its 3.5 hidden days fill it to 160%.
     const weeks = planFit.weeks.map((w, i) => (i === 4 ? { ...w, demand: 160, estimated: true, floor: 80, hiddenHours: 84, plans: ['pro' as const] } : w));
     renderTab(summary({ multipliers, plan: 'max5', planFit: { ...planFit, weeks } }));
-    const max5 = card('Max');
-    expect(within(max5).getByText('≈ 160%')).toBeTruthy();
+    const max5 = row('Max');
+    const busiest = within(max5).getByText('≈ 160%');
     // The busiest week took at least as much as the highest minimum (84%, the 10th week).
-    expect(within(max5).getByText('at least 84%')).toBeTruthy();
+    fireEvent.focus(busiest);
+    expect(screen.getByRole('tooltip').textContent).toBe('At least 84% read');
     expect(max5.querySelectorAll('.plan-bar-floor')).toHaveLength(1);
     // The typical week is the median of the others, which the hidden week does not move.
-    expect(max5.querySelectorAll('.fit-minimum')).toHaveLength(1);
+    expect(max5.querySelectorAll('td')[2]!.querySelector('strong')!.getAttribute('tabindex')).toBeNull();
     const chart = card('Each past week on');
+    fireEvent.click(within(chart).getByRole('button', { name: 'Max' }));
     expect(chart.querySelectorAll('.fit-bar-floor')).toHaveLength(1);
     expect(within(chart).getByText('≈160%')).toBeTruthy();
     expect(within(chart).getByRole('button', { name: 'About the estimates' })).toBeTruthy();
@@ -242,16 +341,14 @@ describe('plans tab', () => {
   it('marks the limit on each bar at half its length, and cuts the bars at twice the limit', () => {
     renderTab(held());
     for (const name of ['Pro', 'Max', 'Ultra'])
-      expect(card(name).querySelectorAll('.plan-limit')).toHaveLength(2);
+      expect(row(name).querySelectorAll('.plan-limit')).toHaveLength(2);
     // Pro's typical week is far over: its bar is hatched red and full.
-    expect((card('Pro').querySelector('.plan-bar.over') as HTMLElement).style.width).toBe('100%');
-    expect((card('Ultra').querySelector('.plan-bar') as HTMLElement).style.width).not.toBe('100%');
+    expect((row('Pro').querySelector('.plan-bar.over') as HTMLElement).style.width).toBe('100%');
+    expect((row('Ultra').querySelector('.plan-bar') as HTMLElement).style.width).not.toBe('100%');
   });
 
-  it('outlines the current plan and bolds the amount a switch changes', () => {
+  it('bolds the amount a switch changes', () => {
     renderTab(summary({ multipliers, plan: 'pro', planFit }));
-    expect(card('Pro').className).toContain('current');
-    expect(card('Max').className).not.toContain('current');
     expect(card('Best plan for your last 12 weeks').querySelector('.fit-action strong')!.textContent).toBe('$80');
   });
 

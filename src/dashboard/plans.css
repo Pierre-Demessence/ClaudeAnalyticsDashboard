@@ -11,10 +11,6 @@
   margin-bottom: 0;
 }
 
-.fit-best .note {
-  margin: 0;
-}
-
 .fit-best-name {
   display: flex;
   flex-wrap: wrap;
@@ -33,6 +29,15 @@
   color: var(--text-secondary);
 }
 
+/* On a phone the amount of a switch takes its own line under the name, kept when empty: the card never changes height with the best plan. */
+@media (max-width: 767px) {
+  .fit-action {
+    flex-basis: 100%;
+    min-height: 22px;
+    line-height: 22px;
+  }
+}
+
 .fit-tag {
   padding: 1px 8px;
   border-radius: 999px;
@@ -43,12 +48,47 @@
   white-space: nowrap;
 }
 
-.fit-scenario {
+.fit-tag-solid {
   background: var(--accent);
   color: var(--accent-text);
 }
 
-/* The what-if: at the right of the title row, or atop the content on a phone. */
+/* The lines under the name keep their height when empty, two lines high where they may wrap: the card never moves with the what-if. */
+.fit-slot {
+  min-height: 2.8em;
+  margin: 0;
+  line-height: 1.4;
+}
+
+@media (min-width: 1100px) {
+  .fit-slot {
+    min-height: 1.4em;
+  }
+}
+
+.fit-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+}
+
+.fit-line svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.fit-alt {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.fit-held {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* The what-if: at the right of the title row, or atop the content on a phone. The menus and the usage have fixed widths, so nothing around them moves. */
 .whatif {
   display: flex;
   flex-wrap: wrap;
@@ -62,55 +102,223 @@
   font-weight: 600;
 }
 
-/* A plan's card: the current one is outlined. */
-.fit-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.fit-card.current {
-  border-color: var(--text-primary);
-  box-shadow: 0 2px 0 var(--edge);
-}
-
-.fit-card .card-head {
-  margin-bottom: 0;
-}
-
-.fit-card .card-head h2 {
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.fit-metric {
-  display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  align-items: center;
-  gap: 4px 12px;
-}
-
-.fit-metric .plan-track {
-  grid-column: 2;
-}
-
-.fit-value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 6px;
-  font-size: 20px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.fit-value strong {
+.whatif select {
+  width: 82px;
+  font-size: 13px;
   font-weight: 600;
 }
 
-.fit-minimum {
+.whatif-usage {
+  width: 12ch;
+  min-height: 20px;
+  line-height: 20px;
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Each plan: a table row, or a stacked row on a phone. */
+.table.fit-table {
+  min-width: 920px;
+  margin-top: 0;
+  table-layout: fixed;
+}
+
+.table.fit-table th,
+.table.fit-table td {
+  padding: 12px 6px;
+  vertical-align: middle;
+}
+
+.table.fit-table th:first-child {
+  padding-left: 12px;
+}
+
+.table.fit-table th:last-child,
+.table.fit-table td:last-child {
+  padding-right: 12px;
+}
+
+.table.fit-table td {
+  white-space: nowrap;
+}
+
+.table.fit-table thead th {
+  padding-block: 8px;
+  line-height: 1.3;
+  vertical-align: bottom;
+  white-space: normal;
+}
+
+.fit-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.fit-table th:nth-child(-n + 5),
+.fit-table td:nth-child(-n + 5) {
+  text-align: left;
+}
+
+.fit-table tbody th {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.fit-plan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.fit-price {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.fit-table tr.recommended > * {
+  background: var(--surface-1);
+}
+
+.fit-table tr.recommended > :first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.fit-table tr.recommended > :last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.fit-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.fit-word svg {
+  flex: none;
+}
+
+/* A stacked row says the word in ink: its icon carries the color. */
+.fit-row .fit-word {
+  color: var(--text-primary);
+}
+
+.fit-word-good {
+  color: var(--good-text);
+}
+
+.fit-word-tight {
+  color: var(--warning-text);
+}
+
+.fit-word-cap,
+.fit-word-big {
+  color: var(--critical-text);
+}
+
+.fit-blocked {
+  font-weight: 700;
+}
+
+.fit-blocked-cap {
+  color: var(--critical-text);
+}
+
+.fit-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fit-meter strong {
+  flex: none;
+  min-width: 3.6em;
+  font-weight: 400;
+}
+
+.fit-meter .plan-track {
+  flex: 1;
+  min-width: 40px;
+}
+
+.fit-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-inline: -12px;
+  padding: 12px;
+  border-radius: 10px;
+}
+
+.fit-row.recommended {
+  background: var(--surface-1);
+}
+
+.fit-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fit-row-head > strong {
+  font-size: 15px;
+}
+
+.fit-row-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.fit-row-typical {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.fit-row-typical > span:first-child {
+  flex: none;
+  width: 84px;
+}
+
+.fit-row-typical .fit-meter {
+  flex: 1;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fit-row-typical .fit-meter strong {
+  min-width: 3.4em;
+  font-weight: 500;
+}
+
+/* Two lines high, whatever the plan says: the row keeps its height. */
+.fit-row-meta {
+  min-height: 2.8em;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 /* A card's bar, 0 to 200% of the limit: the mark is the limit, a bar past it is red. */
@@ -151,33 +359,6 @@
   border-left: 2px solid var(--text-primary);
 }
 
-.fit-facts {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.fit-facts > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 4px;
-  border-top: 1px solid var(--grid);
-}
-
-.fit-facts dd {
-  margin: 0;
-  font-weight: 600;
-}
-
-/* Verdicts sit at the foot, so the three cards line up whatever the facts above hold. */
-.fit-card .verdict {
-  margin-top: auto;
-}
-
 /* Each past week: the Weeks chart's parts. The bars stop short of the right edge, where the limit's label sits. */
 /* Under `.fit-chart` so they beat the Weeks bar rules whichever stylesheet the bundle emits last. */
 .fit-chart .fit-bar-floor {
@@ -192,6 +373,13 @@
   display: inline-block;
   width: 16px;
   border-top: 1.5px solid var(--text-primary);
+}
+
+/* The legend lists the bars drawn, which the what-if changes: on a phone it keeps the two lines its four items take. */
+@media (max-width: 767px) {
+  .fit-legend {
+    min-height: calc(2lh + 4px);
+  }
 }
 
 @media (min-width: 768px) {

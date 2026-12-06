@@ -1,9 +1,12 @@
+import type { NamedFamily } from '@/core/family';
 import type { MultiplierCheck } from '@/core/multipliers';
 import type { FitVerdict, PlanFit, PlanFitInput } from '@/core/planFit';
+import type { ShiftPair } from '@/core/shifts';
 import type { Plan } from '@/core/types';
 import type { BoxKind } from '@/dashboard/VerdictBox';
 
 import { dayKey } from '@/core/aggregate';
+import { NAMED_FAMILIES } from '@/core/family';
 import { MIN_FIT_WEEKS, weekFloors, weekPercents } from '@/core/planFit';
 import { PLAN_LABELS, PLAN_PRICES, PLANS } from '@/core/plans';
 import { formatDay, formatDollars, formatPercent } from '@/dashboard/format';
@@ -14,14 +17,52 @@ export const CHART_CAP = 150;
 /** Whether there are enough weeks to compare plans; without them the tab has nothing for the what-if to re-price. */
 export const canCompare = (input: PlanFitInput) => input.weeks.length >= MIN_FIT_WEEKS;
 
-/** Shares of Opus work moved to Sonnet, as numbers in text so a `Toggle` can hold them. */
+/** Shares of a model's work moved to another, as numbers in text so a `Toggle` can hold them. */
 export type ShareKey = '0' | '0.25' | '0.5' | '1';
 export const SHARE_OPTIONS: [ShareKey, string][] = [['0', 'None'], ['0.25', '25%'], ['0.5', '50%'], ['1', 'All']];
 
-export const FIT_KIND: Record<FitVerdict, BoxKind> = { fits: 'good', tight: 'tight', tooBig: 'big', tooSmall: 'cap' };
+/** The what-if: `share` of the work of the `from` model family priced as the newest `to` model. */
+export interface WhatIfState {
+  from: NamedFamily;
+  share: ShareKey;
+  to: NamedFamily;
+}
 
-/** "50% of Opus work on Sonnet". */
-export const shareText = (share: number) => (share === 1 ? 'All Opus work on Sonnet' : `${formatPercent(share * 100)} of Opus work on Sonnet`);
+export const DEFAULT_WHAT_IF: WhatIfState = { from: 'opus', share: '0', to: 'sonnet' };
+
+export const FAMILY_LABELS: Record<NamedFamily, string> = { fable: 'Fable', haiku: 'Haiku', opus: 'Opus', sonnet: 'Sonnet' };
+
+/** The families a model can move to: every one but itself. */
+export const targetsOf = (from: NamedFamily): NamedFamily[] => NAMED_FAMILIES.filter(family => family !== from);
+
+export const pairOf = ({ from, to }: WhatIfState): ShiftPair => `${from}>${to}`;
+
+/** Picking the model that is the target as the source moves the target to Sonnet (Opus when the source is Sonnet). */
+export function withFrom(state: WhatIfState, from: NamedFamily): WhatIfState {
+  return { ...state, from, to: from === state.to ? (from === 'sonnet' ? 'opus' : 'sonnet') : state.to };
+}
+
+/**
+ * The change in usage the what-if makes, as a fraction: the weeks' demands weighted by their size, so a heavy week
+ * counts for more. Positive when the target is dearer than the source.
+ */
+export function usageChange(input: PlanFitInput, share: number, pair: ShiftPair): number {
+  const total = input.weeks.reduce((sum, week) => sum + week.demand, 0);
+  if (total <= 0)
+    return 0;
+  return -share * input.weeks.reduce((sum, week) => sum + week.demand * (week.shifts[pair] ?? 0), 0) / total;
+}
+
+/** "Usage −30%", "Usage +140%"; empty with nothing moved. */
+export function usageText(share: number, change: number): string {
+  if (share <= 0)
+    return '';
+  const rounded = Math.round(change * 100);
+  return `Usage ${rounded < 0 ? '−' : rounded > 0 ? '+' : ''}${Math.abs(rounded)}%`;
+}
+
+export const FIT_KIND: Record<FitVerdict, BoxKind> = { fits: 'good', tight: 'tight', tooBig: 'big', tooSmall: 'cap' };
+export const FIT_LABEL: Record<FitVerdict, string> = { fits: 'Fits', tight: 'Tight', tooBig: 'Too big', tooSmall: 'Too small' };
 
 /** Rounded down, so a busiest week just under half the limit never reads "50%". */
 const floored = (percent: number) => formatPercent(Math.floor(percent));
@@ -58,6 +99,24 @@ export function hoursText(hours: number): string {
 /** "Never blocks you", "Blocks you ≈ 1 h a month". */
 const blocksText = (blockedPerMonth: number) => (blockedPerMonth <= 0 ? 'Never blocks you' : `Blocks you ${hoursText(blockedPerMonth)} a month`);
 
+/** The phone row's blocked line: "Never blocks you", "Blocked ≈ 27 days a month". */
+export const blockedLine = (blockedPerMonth: number) => (blockedPerMonth <= 0 ? 'Never blocks you' : `Blocked ${hoursText(blockedPerMonth)} a month`);
+
+/** "2 of 10". */
+export const cutText = (fit: PlanFit, weeks: number) => `${fit.weeksCut} of ${weeks}`;
+
+/** "1 of 179", or "no limit" on a plan without a 5-hour limit. */
+export const cappedText = (fit: PlanFit, sessions: number) => (fit.sessionsCapped === undefined ? 'no limit' : `${fit.sessionsCapped} of ${sessions}`);
+
+/** The phone row's last line: the busiest week, the weeks cut short and the sessions capped. */
+export function metaText(fit: PlanFit, weeks: number): string {
+  const busiest = `Busiest week ${estimateText(fit.busiest, fit.busiestFloor).main}`;
+  const capped = fit.sessionsCapped === undefined
+    ? 'no 5-hour limit'
+    : `${fit.sessionsCapped} ${fit.sessionsCapped === 1 ? 'session' : 'sessions'} capped`;
+  return `${busiest} · ${cutText(fit, weeks)} weeks cut short · ${capped}`;
+}
+
 /** "≈ 13×", or a dash without a calibrated budget. */
 export const valueText = (ratio: number | undefined) => (ratio === undefined ? '–' : `≈ ${Math.round(ratio)}×`);
 
@@ -85,11 +144,11 @@ export function alternativeText(best: PlanFit, alternative: PlanFit): string {
  * A warning that the numbers are a minimum: a week used on a plan cheaper than `best` reached that plan's limit, so
  * the user may have held back to stay under it. Undefined when none did.
  */
-export function heldBackText(best: PlanFit, input: PlanFitInput, share: number): string | undefined {
+export function heldBackText(best: PlanFit, input: PlanFitInput, share: number, pair?: ShiftPair): string | undefined {
   const ranInto = PLANS.some((plan) => {
     if (PLAN_PRICES[plan] >= best.price)
       return false;
-    const percents = weekPercents(input, plan, share);
+    const percents = weekPercents(input, plan, share, pair);
     return input.weeks.some((week, i) => week.plans.includes(plan) && percents[i]! >= 100);
   });
   // Unnamed: the best plan's card names no other plan.
@@ -108,7 +167,7 @@ export interface SwitchAction {
 /** What the best plan means for the current one: a tag and, when it differs, what switching does to the bill. */
 export function switchText(best: PlanFit, current: PlanFit): { action?: SwitchAction; tag: string } {
   if (best.plan === current.plan)
-    return { tag: 'your current plan' };
+    return { tag: 'your plan' };
   const delta = best.price - current.price;
   return {
     tag: `switch from ${PLAN_LABELS[current.plan]}`,
@@ -139,10 +198,10 @@ export function daysText(hours: number): string {
   return `${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
-/** The weeks as bars on `plan`, with `share` of the Opus work moved to Sonnet. */
-export function chartBars(input: PlanFitInput, plan: Plan, share: number, timeZone: string): ChartBar[] {
-  const percents = weekPercents(input, plan, share);
-  const floors = weekFloors(input, plan, share);
+/** The weeks as bars on `plan`, with `share` of the work of `pair`'s source moved to its target. */
+export function chartBars(input: PlanFitInput, plan: Plan, share: number, timeZone: string, pair?: ShiftPair): ChartBar[] {
+  const percents = weekPercents(input, plan, share, pair);
+  const floors = weekFloors(input, plan, share, pair);
   return input.weeks.map((week, i) => {
     const percent = percents[i]!;
     const floor = floors[i]!;

@@ -4,7 +4,7 @@ import type { PlanFit, PlanFitInput } from '@/core/planFit';
 
 import { evaluatePlans } from '@/core/planFit';
 import { formatDay } from '@/dashboard/format';
-import { alternativeText, cardVerdict, chartBars, estimateText, heldBackText, hoursText, meterWidth, ratioPosition, ratioScale, ratioTicks, shareText, switchText, valueText } from '@/dashboard/plansData';
+import { alternativeText, blockedLine, cappedText, cardVerdict, chartBars, cutText, estimateText, heldBackText, hoursText, metaText, meterWidth, ratioPosition, ratioScale, ratioTicks, switchText, targetsOf, usageChange, usageText, valueText, withFrom } from '@/dashboard/plansData';
 
 const week = (i: number, demand: number, extra = {}) => ({ cost: 100, demand, estimated: false, floor: demand, hiddenHours: 0, hours: 168, plans: ['max5' as const], shifts: {}, start: new Date(Date.UTC(2026, 6, 10 + 7 * i, 7)).toISOString(), ...extra });
 const input: PlanFitInput = {
@@ -79,7 +79,7 @@ describe('heldBackText', () => {
 
 describe('switchText', () => {
   it('tags the current plan', () => {
-    expect(switchText(fits.max5, fits.max5)).toEqual({ tag: 'your current plan' });
+    expect(switchText(fits.max5, fits.max5)).toEqual({ tag: 'your plan' });
   });
 
   it('says what switching does to the monthly bill', () => {
@@ -143,9 +143,7 @@ describe('estimateText', () => {
 });
 
 describe('small texts', () => {
-  it('words the moved share and the API value', () => {
-    expect(shareText(0.25)).toBe('25% of Opus work on Sonnet');
-    expect(shareText(1)).toBe('All Opus work on Sonnet');
+  it('words the API value', () => {
     expect(valueText(12.6)).toBe('≈ 13×');
     expect(valueText(undefined)).toBe('–');
   });
@@ -171,5 +169,53 @@ describe('card bars and the ratio scale', () => {
 
   it('gives each chart bar its first day', () => {
     expect(chartBars(input, 'max5', 0, 'UTC')[0]!.date).toBe(formatDay('2026-07-10'));
+  });
+});
+
+describe('what-if', () => {
+  it('offers every model but the source as the target, and moves the target off a source picked as the same', () => {
+    expect(targetsOf('opus')).toEqual(['sonnet', 'haiku', 'fable']);
+    expect(targetsOf('fable')).toEqual(['opus', 'sonnet', 'haiku']);
+    const state = { from: 'opus' as const, share: '0.5' as const, to: 'sonnet' as const };
+    expect(withFrom(state, 'haiku')).toEqual({ from: 'haiku', share: '0.5', to: 'sonnet' });
+    expect(withFrom(state, 'sonnet')).toEqual({ from: 'sonnet', share: '0.5', to: 'opus' });
+    expect(withFrom({ ...state, from: 'sonnet', to: 'haiku' }, 'haiku')).toEqual({ from: 'haiku', share: '0.5', to: 'sonnet' });
+  });
+
+  it('averages the change in usage over the weeks, the bigger ones counting more', () => {
+    const weeks = [week(0, 100, { shifts: { 'opus>sonnet': 0.4 } }), week(1, 300, { shifts: { 'opus>sonnet': 0.2 } }), week(2, 100)];
+    const moved = { ...input, weeks };
+    expect(usageChange(moved, 1, 'opus>sonnet')).toBeCloseTo(-(40 + 60) / 500);
+    expect(usageChange(moved, 0.5, 'opus>sonnet')).toBeCloseTo(-(40 + 60) / 500 / 2);
+    expect(usageChange(moved, 1, 'sonnet>opus')).toBeCloseTo(0);
+    expect(usageChange({ ...input, weeks: [] }, 1, 'opus>sonnet')).toBe(0);
+  });
+
+  it('words the usage, empty with nothing moved, with a minus sign and a plus sign', () => {
+    expect(usageText(0, -0.3)).toBe('');
+    expect(usageText(1, -0.3)).toBe('Usage −30%');
+    expect(usageText(0.5, 1.4)).toBe('Usage +140%');
+    expect(usageText(0.25, 0.001)).toBe('Usage 0%');
+  });
+});
+
+describe('plan rows', () => {
+  it('words the blocked time of a phone row', () => {
+    expect(blockedLine(0)).toBe('Never blocks you');
+    expect(blockedLine(0.4)).toBe('Blocked under 1 h a month');
+    expect(blockedLine(100)).toBe('Blocked ≈ 4 days a month');
+  });
+
+  it('words the weeks cut short and the windows capped, or the lack of a 5-hour limit', () => {
+    expect(cutText({ ...fits.max5, weeksCut: 2 }, 10)).toBe('2 of 10');
+    expect(cappedText({ ...fits.max5, sessionsCapped: 1 }, 179)).toBe('1 of 179');
+    expect(cappedText({ ...fits.max5, sessionsCapped: undefined }, 179)).toBe('no limit');
+  });
+
+  it('puts the busiest week, the weeks cut and the windows capped on one line', () => {
+    const fit = { ...fits.max5, busiest: 100, busiestFloor: 100, weeksCut: 2 };
+    expect(metaText({ ...fit, sessionsCapped: 1 }, 10)).toBe('Busiest week 100% · 2 of 10 weeks cut short · 1 session capped');
+    expect(metaText({ ...fit, busiest: 582, busiestFloor: 400, sessionsCapped: 132 }, 10)).toBe('Busiest week ≈ 582% · 2 of 10 weeks cut short · 132 sessions capped');
+    expect(metaText({ ...fit, sessionsCapped: undefined }, 10)).toBe('Busiest week 100% · 2 of 10 weeks cut short · no 5-hour limit');
   });
 });

@@ -408,7 +408,7 @@ not hit.
 A week has its own threshold (setting, 98% by default, 50–100): 5% of a week is
 hours of budget, so a run is not stopped at once at 95%, but a week read at 98%
 is as good as spent. Only the Weeks tab's "hit" uses it (`weekHistory.ts`). The
-forecast, the "Limit reached" verdict and a plan's "weeks over" stay at 100%:
+forecast, the "Limit reached" verdict and the Plans tab's blocked hours stay at 100%:
 they predict or compare against the real wall, not the user's behaviour near it.
 
 A capped window's estimate without the limit (the Plans tab's, as on the Weeks tab) is
@@ -498,31 +498,47 @@ left there is not money left. Rejected: the billing cycle (credits for unused ti
 the billing day change what a month cost, not what a week of the plan is worth), and
 valuing a hit week's last points, which reads as money the user could have spent.
 
-## Plans tab: best plan by verdict, Opus as Sonnet at today's price
+## Plans tab: fit by time blocked, any model as any other at today's price
 
-Each plan gets one verdict from the finished weeks among the last 12 windows
-and the 5-hour sessions that started in them, converted with the advertised multipliers: **fits** (never at 100%,
-busiest week at least half the limit, or the smallest plan that holds the weeks), **close** (1 or 2 weeks over, and at most
-a tenth of the sessions), **too small**, **too big** (never over, busiest week
-under half, and the next cheaper plan fits or is close). A roomy plan whose next
-cheaper plan is too small, or Pro with nothing cheaper, fits "with room to grow"
-and says how many typical weeks it has room for: it is the smallest plan that
-holds the weeks, and the weeks were measured under the smaller plan's limits, so
-the user likely held back and will use more once they are lifted. Calling it too
-big would steer away from the only plan that works. The best plan ranks fits,
-close, too big, too small, then fewer weeks over, fewer sessions over, lower
-price; close beats too big because paying double to avoid one week at the limit
-is rarely right. When a week used on a plan cheaper than the best one went over
-that plan's limit, the best plan's card says the numbers may be a minimum,
-without naming that plan (the card names only the best one). The 50%
-bound and the other thresholds are named constants in `core/planFit.ts`.
+Each plan gets the hours a month its limits would have kept the user waiting
+(`blockedPerMonth`), not the number of weeks over the limit: a week at the limit an
+hour before its reset costs nothing worth paying for, one cut three days short does.
+A week that ran on one plan counts the hours from its real hit (the earlier of a
+weekly limit event and the first reading at 100% of the plan) to the end of the part
+it hit in; any other week, and every window, counts its estimate without the limit,
+length × (1 − 100 / estimate). A window counts only before its week ran out, so the
+same time is not counted twice. Measured hours are capped by the estimate at every
+share, so moving a quarter of the work can clear an hour blocked at the very end of
+a week, and the count does not jump at the first share. Rejected: weeks over the
+limit (a week touching the limit counted like one cut short, which steered to the
+dearest plan), and the Weeks tab's threshold (it marks the user's behaviour near the
+wall, not what a plan blocks), so hits are read at 100%.
 
-The Opus-to-Sonnet what-if re-prices each message's tokens at the newest Sonnet
-price (the work as it would run today, not on the Sonnet of its own
-generation). Each week and session carries `shift`, the share of its cost saved
-if all Opus ran on Sonnet, so any share between 0 and 1 is linear and the
-browser recomputes it without a server round trip. It assumes limits scale with
-API price across models, the least certain for Opus versus Sonnet.
+A plan **fits** at 12 h a month or less, is **tight** up to 48 h and **too small**
+above; it is **too big** when it fits, its busiest week stays under half the limit
+and the next cheaper plan fits. The best plan is the cheapest that fits, else the
+cheapest tight one, else the one blocking least; when it blocks an hour a month or
+more, the page names the cheapest dearer plan under an hour and the monthly
+difference. The smallest plan that holds the weeks fits even when roomy: the weeks
+were measured under the smaller plan's limits, so the user likely held back and will
+use more once they are lifted. Calling it too big would steer away from the only plan
+that works. When a week used on a plan cheaper than the best one reached that plan's
+limit, the best plan's line says the numbers may be a minimum, without naming that
+plan. On the plan a week ran on, the tab shows its reading (× (1 − share × shift)),
+not the estimate, so the busiest week of a plan that was hit reads 100%. The
+thresholds are named constants in `core/planFit.ts`. With 3 weeks compared, one
+long block weighs more than with 10; the minimum stays 3.
+
+The what-if re-prices each message's tokens at the newest model of the target family
+(the work as it would run today, not on the model of its own generation), for any
+ordered pair of Opus, Sonnet, Haiku and Fable. Each week and window the plan fit
+reads carries `shifts`, the share of its cost saved per pair (negative when the target
+is dearer), so any share between 0 and 1 is linear and the browser recomputes it
+without a server round trip. It ignores the Fable cap and assumes limits scale with
+API price across models, the least certain for Opus versus Sonnet. Every card, row
+and line of the tab keeps its place and height whatever the what-if says (reserved
+slots, fixed column and menu widths), so changing it never moves what is under the
+pointer.
 
 A week or session that hit its limit only shows what fit under it, so a plan's
 demand is `max(reading, % at the cutoff + hidden hours × pace)`. A week's pace is the

@@ -2,15 +2,15 @@ import { useState } from 'react';
 
 import type { Plan } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
-import type { ShareKey } from '@/dashboard/plansData';
+import type { WhatIfState } from '@/dashboard/plansData';
 
 import { alternativeTo, bestPlan, evaluatePlans, MIN_FIT_WEEKS } from '@/core/planFit';
 import { BestPlanCard } from '@/dashboard/BestPlanCard';
 import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { FitChart } from '@/dashboard/FitChart';
 import { MultipliersCard } from '@/dashboard/MultipliersCard';
-import { PlanFitCards } from '@/dashboard/PlanFitCards';
-import { alternativeText, canCompare, heldBackText } from '@/dashboard/plansData';
+import { alternativeText, canCompare, heldBackText, pairOf } from '@/dashboard/plansData';
+import { PlanTable } from '@/dashboard/PlanTable';
 import { VerdictBox } from '@/dashboard/VerdictBox';
 import { WhatIf } from '@/dashboard/WhatIf';
 import '@/dashboard/plans.css';
@@ -29,37 +29,41 @@ function NotEnoughHistory({ weeks }: { weeks: number }) {
 }
 
 interface Props {
-  /** On a phone the what-if toggle tops the content; otherwise the title row holds it. */
+  /** On a phone the what-if tops the content and the plans are stacked rows; otherwise the title row holds the what-if. */
   phone?: boolean;
-  shareKey: ShareKey;
   summary: Summary;
-  onShareKeyChange: (key: ShareKey) => void;
+  whatIf: WhatIfState;
+  onWhatIfChange: (whatIf: WhatIfState) => void;
 }
 
-export function Plans({ onShareKeyChange, phone, shareKey, summary }: Props) {
+export function Plans({ onWhatIfChange, phone, summary, whatIf }: Props) {
   const { multipliers, plan, planFit, timeZone } = summary;
-  const [chartPlan, setChartPlan] = useState<Plan>(plan);
-  const share = Number(shareKey);
+  // The chart opens on the recommended plan until another is picked.
+  const [pickedPlan, setPickedPlan] = useState<Plan>();
+  const share = Number(whatIf.share);
+  const pair = pairOf(whatIf);
 
   if (!canCompare(planFit))
     return <NotEnoughHistory weeks={planFit.weeks.length} />;
 
-  const fits = evaluatePlans(planFit, share);
+  const fits = evaluatePlans(planFit, share, pair);
   const best = bestPlan(fits);
   const current = fits.find(fit => fit.plan === plan)!;
   const alternative = alternativeTo(fits, best);
   return (
     <>
-      {phone && <WhatIf onChange={onShareKeyChange} value={shareKey} />}
+      {phone && <WhatIf input={planFit} onChange={onWhatIfChange} value={whatIf} />}
       <CardGrid>
         <Cell span={12}>
-          <BestPlanCard alternative={alternative && alternativeText(best, alternative)} best={best} current={current} heldBack={heldBackText(best, planFit, share)} input={planFit} share={share} />
+          <BestPlanCard alternative={alternative && alternativeText(best, alternative)} best={best} current={current} heldBack={heldBackText(best, planFit, share, pair)} input={planFit} />
+        </Cell>
+        <Cell span={12}>
+          <PlanTable current={current} fits={fits} input={planFit} phone={phone} recommended={best} />
         </Cell>
       </CardGrid>
-      <PlanFitCards current={current} fits={fits} input={planFit} />
       <CardGrid>
         <Cell span={8}>
-          <FitChart input={planFit} onPlanChange={setChartPlan} plan={chartPlan} share={share} timeZone={timeZone} />
+          <FitChart input={planFit} onPlanChange={setPickedPlan} pair={pair} plan={pickedPlan ?? best.plan} share={share} timeZone={timeZone} />
         </Cell>
         <Cell span={4}>
           <MultipliersCard multipliers={multipliers} />

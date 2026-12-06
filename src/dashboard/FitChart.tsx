@@ -1,4 +1,5 @@
 import type { PlanFitInput } from '@/core/planFit';
+import type { ShiftPair } from '@/core/shifts';
 import type { Plan } from '@/core/types';
 
 import { dayKey } from '@/core/aggregate';
@@ -15,8 +16,10 @@ import '@/dashboard/plans.css';
 
 interface Props {
   input: PlanFitInput;
+  /** The what-if's source and target. */
+  pair: ShiftPair;
   plan: Plan;
-  /** Share of Opus work moved to Sonnet. */
+  /** Share of the source's work moved to the target. */
   share: number;
   timeZone: string;
   onPlanChange: (plan: Plan) => void;
@@ -25,10 +28,10 @@ interface Props {
 const top = (percent: number) => `${100 - percent / CHART_CAP * 100}%`;
 
 /** The finished weeks, each as a % of the chosen plan's weekly limit; drawn with the Weeks tab's chart parts, so the two read alike. */
-export function FitChart({ input, onPlanChange, plan, share, timeZone }: Props) {
+export function FitChart({ input, onPlanChange, pair, plan, share, timeZone }: Props) {
   const tip = useTip();
   const { ref, width } = useWidth();
-  const bars = chartBars(input, plan, share, timeZone);
+  const bars = chartBars(input, plan, share, timeZone, pair);
   const perBar = width === undefined ? undefined : width / bars.length;
   const valueStep = labelStep(perBar, VALUE_WIDTH);
   const dateStep = labelStep(perBar, DATE_WIDTH);
@@ -78,7 +81,7 @@ export function FitChart({ input, onPlanChange, plan, share, timeZone }: Props) 
           </div>
         </div>
       </div>
-      <ul className="legend wk-legend">
+      <ul className="legend wk-legend fit-legend">
         {bars.some(b => !b.over && !b.estimated) && (
           <li>
             <span className="legend-swatch" />
