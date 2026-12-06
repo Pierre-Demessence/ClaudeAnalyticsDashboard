@@ -86,7 +86,7 @@ everyone. The rules that matter most in review:
 | --- | --- |
 | Changes what users see or do | `README.md`, if it describes it |
 | Is noteworthy for users | `CHANGELOG.md`, under Unreleased: one line saying what users see, plus any action they must take |
-| Reads a new file or field | The README's "Privacy" table |
+| Reads a new file or field | The README's "Privacy" table; for the usage endpoint, also `docs/technical/usage-endpoint.md` |
 | Completes a backlog item | Delete it from `docs/backlog.md` |
 | Finds a bug or idea you won't fix now | Add one line to `docs/backlog.md`, with the next `B<n>` ID |
 | Makes a choice someone would question | `docs/decisions.md` |

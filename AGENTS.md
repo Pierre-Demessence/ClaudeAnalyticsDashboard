@@ -74,7 +74,9 @@ Run lint, test and build before considering work done.
   `render` draws it with resvg, `fetch`, `dock`, `window` with the click and menu
   handling, `theme`, `autostart`, `log`, errors appended to `widget.log` in the
   install folder); `core/widget.ts` builds the API's answer.
-- `docs/` — `backlog.md`, `decisions.md`, `roadmap.md`, `plans/` (see "Docs"); `screenshots/` holds the README's
+- `docs/` — `backlog.md`, `decisions.md`, `roadmap.md`, `plans/` (see "Docs");
+  `technical/usage-endpoint.md` maps every field of the usage endpoint's answer (update it
+  when `endpoint.ts` reads another field or the answer changes); `screenshots/` holds the README's
   images: each tab in light and dark, Hide names on, 1280 px wide at 2× scale, cut
   below the last whole card.
 - `Dockerfile` — the one image, for both setups. `docker-compose.yml` — the
