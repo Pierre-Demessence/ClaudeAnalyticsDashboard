@@ -43,9 +43,11 @@ Overview's Weekly limit card and in the Calibration tab's readings.
   uniform), a reading without it showing `—`. Check: `Calibration.test.tsx`.
 - AC7 The readings table shows the weekly, 5-hour and cap cells with at most one decimal:
   22.6%, 40.3%, 11.4%; old whole readings show 23%. Check: `Calibration.test.tsx`.
-- AC8 A weekly or 5-hour % at 99.5 or more but under 100 shows as 99%, never 100%, on
-  the Overview, the status bar and the widget, since the limit is not reached yet.
-  Check: `format.test.ts`, `widget/src/view.rs` test.
+- AC8 A weekly or 5-hour % from 99 to under 100 shows one decimal, rounded down (99.6%,
+  99.96 → 99.9%), never 100%, on the Overview, the status bar and the widget: the limit is
+  not reached yet and the last point is worth reading closely. Under 99 and at 100 or more
+  it shows whole. Check: `format.test.ts`, `widget/src/view.rs` test, and the widget's
+  golden image with "~99.9%" fitting its slot.
 - AC9 Existing `snapshots.jsonl` lines (whole numbers, no `modelCaps`) load and count as
   before. Check: the existing summary and calibration tests pass unchanged.
 
@@ -94,10 +96,11 @@ Overview's Weekly limit card and in the Calibration tab's readings.
 
 ### B14.1 Draw the Fable row
 
-- [ ] Load the `claude-design` skill. One page "Fable cap" in the project canvas: the
-  Weekly limit card with the Fable row at 1280 px desktop and on a phone, light and
-  dark, and the readings table's cap column; values as the endpoint gives them (week
-  22.6%, Fable 11.4% of a 50% cap).
+- [x] Load the `claude-design` skill. One page "Fable cap" in the project canvas
+  (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-fable-cap>): screenshots of
+  the real app on real data with the row and column added, at 1280 × 720 and on a phone,
+  light and dark, and the readings table. Its note lists the binding parts and the
+  sample numbers.
 
 Visible after: the board in the canvas.
 Needs you: choose or correct the board (stops the run).
@@ -105,7 +108,7 @@ Needs you: choose or correct the board (stops the run).
 ### B67.2 Precise percentages
 
 - [ ] `parseUsageResponse` (`src/collector/endpoint.ts`): AC1, tests.
-- [ ] `types.ts` doc comments; `ReadingsCard.tsx` cell format (AC7); the 99.5–100 display
+- [ ] `types.ts` doc comments; `ReadingsCard.tsx` cell format (AC7); the 99–100 display
   (AC8) in `format.ts` and `widget/src/view.rs`; tests (`npm run widget:test` for Rust).
 - [ ] Docs: usage-endpoint.md, README Privacy row, CHANGELOG ("Weekly and 5-hour
   percentages are exact to one decimal, so they can read one point below claude.ai's"),
