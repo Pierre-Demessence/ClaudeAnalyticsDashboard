@@ -1,5 +1,7 @@
 # B52 Unused value per week
 
+Status: B52.1 and B52.2 done (option A chosen); next: B52.3.
+
 ## Goal
 
 The Weeks tab shows, for each week, what the part of the weekly limit left unused at the
@@ -32,8 +34,10 @@ shows what its room left is worth, not a loss.
   when only the week in progress has a value. Check: `Weeks.test.tsx` with more than 12
   weeks in a range.
 - AC8 WHEN the Weeks tab is shown, THE SYSTEM SHALL lay out the column and the total as on
-  the board chosen in B52.2, every existing tile, column and row kept as it is (the Week
-  list still fits a 1280 × 720 window without scrolling sideways). Check: screenshots at
+  the chosen board, canvas page "Unused value", board `UnusedA.dc.html` (frames embed
+  `UnusedWeeks.dc.html` with `option` a): the total as a fifth tile, which spans the card's
+  width on a phone; every existing tile, column and row kept as it is (the Week list still
+  fits a 1280 × 720 window, side menu included, without scrolling sideways). Check: screenshots at
   1280 × 720 and 390 px wide, light and dark, with a restarted week, an estimated week, a
   hit week and the week in progress in view, each compared side by side with a picture of
   the chosen board at the same size and theme (`claude-design` skill, Board pictures).
@@ -58,12 +62,13 @@ shows what its room left is worth, not a loss.
 - **Subscription start**: `prepareSummary` already returns it, and `summary.ts` and
   `ranged.ts` already destructure it for the plan fit; each passes it to its
   `buildWeekHistory` call too, so the default view and a range give the same numbers.
-- **UI** (`Weeks.tsx`), the recommended layout, drawn in B52.2 for the user to choose:
+- **UI** (`Weeks.tsx`), as on the chosen board (option A):
   - The total is a fifth tile of the Weeks summary card, "Unused value", after "Median
     cost": `formatDollars` (whole dollars, like "Median cost"), "~" when estimated, foot
     "over `<n>` weeks" ("over 1 week"), hint "What the weekly limit left unused at each
     reset was worth." A tile already sums the whole range, as the Costs tab's tiles do; a
-    footer row under the paged Week list would read as the page's total.
+    footer row under the paged Week list would read as the page's total. On a phone (two
+    tiles a row) the fifth tile spans both columns rather than sitting alone at half width.
   - The Week list's column "Unused value" sits after "Without the limit" and before
     "Cost", next to the peak it comes from and the other dollar figure. Cells use
     `formatUsd` like "Cost" ("$4.62", "~$4.62", "$30.00 left"), so they may not add up to
@@ -95,7 +100,7 @@ Needs you: nothing.
 
 ### B52.2 Draw the column and the total
 
-- [ ] Load the `claude-design` skill. On the project's canvas (see `AGENTS.md`), a page
+- [x] Load the `claude-design` skill. On the project's canvas (see `AGENTS.md`), a page
   "Unused value" with two boards of the Weeks tab as it is now (screenshots of the tab at
   1280 × 720 and 390 px as the reference): option A, the tile and the column (the layout
   above); option B, the column and a footer row of the Week list ("Total" in the row
@@ -106,22 +111,30 @@ Needs you: nothing.
 Visible after: nothing in the app: the two boards on the canvas.
 Needs you: pick a board, or ask for changes (stops the run).
 
+Decided: the user chose option A (`UnusedA.dc.html`); `UnusedB.dc.html` is titled Rejected.
+The boards draw the main column at 1280 px without the side menu: in a real 1280 × 720
+window the Week list card is about 960 px wide, so the existing columns are tightened to
+make room (B52.3's `weeks.css` item), and the board's column widths stand for that.
+Board pictures of option A (desktop 1280 and phone 390, light and dark) are in
+`C:/Users/pierr/AppData/Local/Temp/claude/s/183766264417/scratchpad/b52-boards/b52-a-*.png`;
+remake them by the skill's Board pictures steps if that folder is gone.
+
 ### B52.3 Column and total on the Weeks tab
 
-- [ ] `Weeks.tsx`: the column, its "~", "left" and empty forms, and the total as the
-  chosen board draws it.
-- [ ] `weeks.css`: the cell's alignment and phone unit; retune the container-query
-  widths of the pills and the day strip and the projects' cap so the table still fits at
-  1280 × 720; option B only: a `<tfoot>` row in the phone's stacked `.cost-table`.
+- [ ] `Weeks.tsx`: the column, its "~", "left" and empty forms, and the total tile.
+- [ ] `weeks.css`: the cell's alignment and phone unit; the fifth tile spanning the row
+  on a phone; retune the container-query widths of the pills and the day strip and the
+  projects' cap so the table still fits at 1280 × 720.
 - [ ] `Weeks.test.tsx`: AC4–AC7.
-- [ ] Screenshots for AC8 next to the board pictures, looked at in the main session.
+- [ ] Screenshots for AC8 side by side with the board pictures, looked at in the main
+  session.
 - [ ] `CHANGELOG.md` Unreleased › Added: one line (load the `user-docs` skill).
 - [ ] Finish: move to `docs/decisions.md` the choices a reader would question (a hit week
   is worth 0; list prices, not the billing cycle), delete B52 from `docs/backlog.md` and
   `docs/roadmap.md`, delete this plan.
 - [ ] Check: `npm run lint`, `npm test`, `npm run build`.
 
-Visible after: the Weeks tab has an "Unused value" column in the Week list and the
-total where the chosen board puts it.
+Visible after: the Weeks tab has an "Unused value" tile in its summary and an "Unused
+value" column in the Week list.
 Needs you: look at the Weeks tab on your data and say whether the amounts look right
 (at the end).
