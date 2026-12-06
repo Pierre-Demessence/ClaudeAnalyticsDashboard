@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B59
+Next ID: B61
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -13,6 +13,7 @@ New capabilities.
 - B1 `[multi-account]` Support several Claude accounts (e.g. a second Pro used when the first is limited). Not needed yet; brainstormed for when it is. Today everything assumes one: one `.credentials.json` read in `collect.ts:73`, snapshots and records carry no account, so a second account's readings would interleave with the first and corrupt calibration and forecasts. Design: one account per config folder (`CLAUDE_CONFIG_DIR`, the documented way; log out/in in one folder mixes transcripts, which carry no account id). Key each folder by `organizationUuid` from its `.credentials.json` (field exists; that it differs between two accounts is unverified until a second account is logged in). Tag records and snapshots with it, with a one-time migration tagging existing data as account 1 (back up the data dir first; `SCAN_FORMAT` bump last). Dashboard: an account picker scoping readings, windows, forecast and the Activity tab's 5-hour sessions. Pool calibration (and the 5-hour fit) across accounts of the same plan, never across plans; each point's cost must come from its own account's transcripts. Active pace is a property of the user and is probably pooled too. Open points: the second folder starts empty (global settings, plugins, skills, statusline must be copied or linked); the analytics hook must be installed in it and told which folder it runs for; the Docker container mounts only `~/.claude` and needs the second folder read-only; how the VS Code extension picks a config dir (how to set `CLAUDE_CONFIG_DIR` there) is unchecked and must be verified, since the extension is used daily.
 - B2 `[forensics]` Project drill-down page: a project's sessions, weekly cost and cache health, reached from the Costs tab's "By project".
 - B3 claude.ai vs Claude Code split per week from `claudeCodeShare` (only feeds the fit today). Design board: `Split.dc.html`.
+- B59 UI polish after the redesign: Weeks list width, Activity version labels, Tokens and Plans and Calibration layouts (`docs/plans/ui-polish.md`).
 - B56 Dashboard redesign: side menu, status bar, phone layout and the Tiles look on every tab (`docs/plans/dashboard-redesign.md`).
 
 ## Enhancements
@@ -21,6 +22,7 @@ Improvements to something that exists.
 
 ### Costs and Tokens
 
+- B60 Move "Model ratios" from the Tokens tab to Calibration: it says how each model's hours compare under the limit, which is calibration more than token use (`ModelRatios.tsx`).
 - B55 Subagents run by a workflow show as "Unknown" in "Who spends it" (85% of the subagents' cost in early December). `subagentType` (`src/collector/scan.ts`) reads the type only when the transcript's folder is `subagents`, but workflow subagents live in `subagents/workflows/<run>/`, beside a `.meta.json` that holds `agentType`. Fixing it needs a `SCAN_FORMAT` bump so old messages get their type.
 - B4 `[forensics]` Skill or command per conversation: a column in "Most expensive conversations" or the skills a conversation ran. `UsageRecord.skill` already holds it.
 - B5 Cost per git branch (`UsageRecord.gitBranch`); the Costs tab only shows each conversation's main branch.
