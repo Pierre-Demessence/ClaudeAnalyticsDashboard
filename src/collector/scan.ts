@@ -79,11 +79,14 @@ export function malformedLineCount(state: ScanState): number {
 
 /**
  * The type of the subagent a transcript belongs to, from the `<name>.meta.json`
- * Claude Code writes beside it. Undefined for a main transcript or a missing
- * or unreadable file.
+ * Claude Code writes beside it, in `subagents/` or, for a subagent a workflow
+ * ran, `subagents/workflows/<run>/`. Undefined for a main transcript or a
+ * missing or unreadable file.
  */
 async function subagentType(file: string): Promise<string | undefined> {
-  if (basename(dirname(file)) !== 'subagents')
+  const dir = dirname(file);
+  const inWorkflow = basename(dirname(dir)) === 'workflows' && basename(dirname(dirname(dir))) === 'subagents';
+  if (basename(dir) !== 'subagents' && !inWorkflow)
     return undefined;
   try {
     const meta = JSON.parse(await readFile(file.replace(/\.jsonl$/, '.meta.json'), 'utf8')) as { agentType?: unknown };

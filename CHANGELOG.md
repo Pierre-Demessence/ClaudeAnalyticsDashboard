@@ -40,6 +40,7 @@ Noteworthy changes for users. The format follows
 - Refresh is faster with many conversations. A conversation picked up again after more than 3 days shows its new messages within the hour.
 - The dashboard loads about five times faster, and a long history slows it far less.
 - A week whose readings stopped early at the weekly limit counts as a limit hit, instead of an estimated "~100%".
+- "Who spends it" names the type of subagents run by a workflow instead of "Unknown". The next refresh reads your conversations again once, which takes longer.
 
 ## [0.5.2]
 

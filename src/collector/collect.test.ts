@@ -116,6 +116,18 @@ describe('collect', () => {
     expect(await readFile(join(dataDir, 'messages-2026-10.jsonl'), 'utf8')).not.toContain('secret task');
   });
 
+  it('takes the type of a subagent run by a workflow from the metadata file beside its transcript', async () => {
+    const dir = join(claudeDir, 'projects', 'proj-a', 'session', 'subagents', 'workflows', 'wf_1');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'agent.jsonl'), JSON.stringify({ ...JSON.parse(assistantLine('m2', 10)), isSidechain: true }));
+    await writeFile(join(dir, 'agent.meta.json'), JSON.stringify({ agentType: 'reviewer', description: 'secret task' }));
+    await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
+
+    const store = new Store(dataDir);
+    expect((await store.loadRecords()).get('m2|req_m2')?.agentType).toBe('reviewer');
+    expect(await readFile(join(dataDir, 'messages-2026-10.jsonl'), 'utf8')).not.toContain('secret task');
+  });
+
   it('stores rate-limit hits as events, once, without their text', async () => {
     await writeFile(join(claudeDir, 'projects', 'proj-a', 's2.jsonl'), `${HIT_LINE}\n`);
     await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
@@ -378,6 +390,19 @@ describe('collect', () => {
       await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
 
       expect((await store.loadRecords()).get('m2|req_m2')?.agentType).toBe('Explore');
+    });
+
+    it('fills the agent type of records from a subagent a workflow ran', async () => {
+      const dir = join(claudeDir, 'projects', 'proj-a', 'session', 'subagents', 'workflows', 'wf_1');
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'agent.jsonl'), JSON.stringify({ ...JSON.parse(assistantLine('m3', 10)), isSidechain: true }));
+      await writeFile(join(dir, 'agent.meta.json'), JSON.stringify({ agentType: 'reviewer' }));
+      const store = await seedOldDataDir();
+      const stored = new Map([['m3|req_m3', { ...oldRecord('m3|req_m3', 10), sessionId: 's1', sidechain: true as const }]]);
+      await store.saveRecords(stored, ['2026-10']);
+      await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
+
+      expect((await store.loadRecords()).get('m3|req_m3')?.agentType).toBe('reviewer');
     });
 
     it('fills the agent id of subagent records imported without it', async () => {
