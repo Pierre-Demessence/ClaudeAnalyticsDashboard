@@ -714,3 +714,12 @@ does not change when a file inside grows), a larger thread pool (`UV_THREADPOOL_
 only halves the time: the mount serializes the calls), and the hook's payload naming the
 changed transcript (every user would have to reinstall the hook). `npm run collect` always
 scans in full.
+
+## `katex` overridden to 0.18 in `package.json`
+
+`katex` reaches the project only through the lint toolchain (`@antfu/eslint-config` →
+`@eslint/markdown` → `micromark-extension-math`, which asks for `^0.16.0`), and the 0.16 version
+that range resolves to carries an advisory that `npm audit` reports. Lint parses Markdown with the math
+syntax extension only and never renders math, so 0.18 changes nothing it uses. Remove the
+override once that chain asks for 0.18 or later. Rejected: `npm audit fix --force`, which
+downgrades `@antfu/eslint-config`; leaving the audit failing.
