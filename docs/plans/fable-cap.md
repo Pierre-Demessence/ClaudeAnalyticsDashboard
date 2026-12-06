@@ -155,3 +155,7 @@ Needs you: nothing.
 Visible after: the Overview's Weekly limit card shows the Fable cap after the next
 endpoint reading; the Calibration readings get a Fable cap column.
 Needs you: look at the Overview with your data after a reading (at the end).
+
+Decided during the run: the cap's series is found by matching the cap's display name to a series label in `dashboard/models.ts` (case-insensitive), and an unknown model takes the "Other" color. Why: the endpoint gives a display name, not a family key, and Fable's color is then `--series-4`, as the plan says. Alternative: map through `modelFamily`. Change it in `seriesOf` in `ModelCapRows.tsx`.
+Decided during the run: the size text spans the bar and % columns (`grid-column: 2 / -1`) so "Fable can use up to 50% of your week" stays on one line on a 390 px phone, as on the board. Change it in `.model-cap-note` in `overview.css`.
+Decided during the run: the row sits between the meter and the advice line (the board shows no advice in the Weekly card, so the order was not drawn). Change it by moving `ModelCapRows` in `LimitCard.tsx`.
