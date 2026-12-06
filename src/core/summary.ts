@@ -17,7 +17,6 @@ import type { PartPercent } from './restarts.ts';
 import type { FiveHourSpan, Sessions } from './sessions.ts';
 import type { WeekShare } from './share.ts';
 import type { ApiEvent, Plan, PlanPeriod, SessionInfo, Snapshot, UsageRecord } from './types.ts';
-import type { ValueForMoney } from './valueForMoney.ts';
 import type { WeekHistory } from './weekHistory.ts';
 
 import { activeHourlyPace, activeLeftByFamily, activeTimeLeft } from './activePace.ts';
@@ -42,7 +41,6 @@ import { createRecordIndex } from './recordIndex.ts';
 import { endedPartPercent, fiveHourRestartAt, partStartOf, windowParts } from './restarts.ts';
 import { buildSessions, DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShift } from './sessions.ts';
 import { typicalWeek, weeklyShares } from './share.ts';
-import { valueForMoney } from './valueForMoney.ts';
 import { buildWeekHistory, DEFAULT_WEEK_LIMIT_THRESHOLD } from './weekHistory.ts';
 import { recordWeekStarts, snapResets, weekBucketer, weekStarter, weekValidUntil, windowStartOf } from './weekWindows.ts';
 
@@ -175,8 +173,6 @@ export interface DashboardSummary {
   timeZone: string;
   /** Models without a known price; their cost counts as zero. */
   unknownModels: string[];
-  /** The usage at API prices against the plan's price; absent without cost. */
-  value?: ValueForMoney;
   /** Usage per weekly window (bucket = window start, ISO) and model. */
   weekly: UsageRow[];
   /** The last 12 weekly windows: final %, cost per day, sessions and projects. */
@@ -533,7 +529,6 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     throttleMinutes: input.throttleMinutes ?? 15,
     timeZone,
     unknownModels,
-    value: valueForMoney({ costBetween, dataStart: first, now, planHistory, subscriptionStart }),
     weekHistory,
     weekLimitThreshold,
     weekly,

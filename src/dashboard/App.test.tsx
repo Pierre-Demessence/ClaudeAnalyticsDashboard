@@ -156,7 +156,7 @@ describe('app', () => {
     render(<App />);
     await screen.findByRole('button', { name: 'Last 3 months' });
     expect(screen.getByRole('button', { name: 'Last 3 months' }).getAttribute('aria-pressed')).toBe('true');
-    await waitFor(() => expect(screen.getByText(/^Total/).textContent).toBe('Total $13'));
+    await waitFor(() => expect(document.querySelector('.tile-value')?.textContent).toBe('$13'));
     expect(fetch.mock.calls.filter(([url]) => url.startsWith('/api/range'))).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Weeks' }).getAttribute('href')).toBe('#/weeks?range=3months');
     expect(screen.getByRole('link', { name: 'Plans' }).getAttribute('href')).toBe('#/plans');

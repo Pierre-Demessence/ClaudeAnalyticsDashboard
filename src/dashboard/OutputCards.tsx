@@ -1,9 +1,7 @@
 import type { Breakdown } from '@/core/breakdown';
 
-import { formatDollars, formatPercent, formatTokens } from '@/dashboard/format';
+import { formatPercent, formatTokens } from '@/dashboard/format';
 import { TableScroll } from '@/dashboard/TableScroll';
-import { InfoTip } from '@/dashboard/Tip';
-import { useTip } from '@/dashboard/useTip';
 
 const percentOf = (part: number, whole: number) => (whole > 0 ? part / whole * 100 : 0);
 
@@ -93,73 +91,6 @@ export function OutputCard({ output }: { output: Breakdown['output'] }) {
         </table>
       </TableScroll>
       {untracked > 0 && <p className="note">Untracked: messages recorded before tool calls were kept.</p>}
-    </section>
-  );
-}
-
-/** Cost and output tokens per skill or slash command, with the rest under "No skill". */
-export function SkillCard({ breakdown }: { breakdown: Breakdown }) {
-  const tip = useTip();
-  const { noSkill, otherSkills, skills, total } = breakdown;
-  const hasSkills = skills.length > 0;
-  // "No skill" is most of the cost, so its bar would shrink every skill's: only the skills are drawn, scaled to the largest.
-  const rows = [
-    { name: 'No skill', cost: noSkill.cost, kind: 'no skill active', output: noSkill.output, scaled: false },
-    ...skills.map(skill => ({ ...skill, kind: skill.name.startsWith('/') ? 'slash command' : 'skill', scaled: true })),
-    ...(otherSkills.count > 0 ? [{ name: `Other (${otherSkills.count})`, cost: otherSkills.cost, kind: 'skills and commands', output: otherSkills.output, scaled: true }] : []),
-  ];
-  const largest = Math.max(...rows.filter(row => row.scaled).map(row => row.cost));
-
-  return (
-    <section className="card">
-      <div className="card-head">
-        <h2>By skill or command</h2>
-        <InfoTip label="About tokens and cost">Cost includes input and cache; tokens are output only.</InfoTip>
-        <span className="card-head-spacer" />
-        <span className="card-subtitle">{`${formatDollars(total.cost)} · ${formatTokens(breakdown.output.total)} output tokens`}</span>
-      </div>
-      <p className="note">A skill or slash command owns the messages after it until your next prompt. Subagents count under the skill their conversation was under when they ran.</p>
-      {!hasSkills
-        ? <p className="note">No skill or slash command in this period.</p>
-        : (
-            <TableScroll>
-              <table className="output-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Skill or command</th>
-                    <th scope="col">Relative size</th>
-                    <th scope="col">Output tokens</th>
-                    <th scope="col">Cost</th>
-                    <th scope="col">Share</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map(row => (
-                    <tr key={row.name}>
-                      <th scope="row" {...tip(row.name)}>
-                        {row.name}
-                        <small>{row.kind}</small>
-                      </th>
-                      <td className="output-bar-cell">
-                        {row.scaled && <span className="share-track"><span className="share-fill" style={{ width: `${percentOf(row.cost, largest)}%` }} /></span>}
-                      </td>
-                      <td>{formatTokens(row.output)}</td>
-                      <td><strong>{formatDollars(row.cost)}</strong></td>
-                      <td>{formatPercent(percentOf(row.cost, total.cost))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <th colSpan={2} scope="row">All messages</th>
-                    <td><strong>{formatTokens(breakdown.output.total)}</strong></td>
-                    <td><strong>{formatDollars(total.cost)}</strong></td>
-                    <td><strong>100%</strong></td>
-                  </tr>
-                </tfoot>
-              </table>
-            </TableScroll>
-          )}
     </section>
   );
 }

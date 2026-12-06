@@ -55,7 +55,7 @@ Run lint, test and build before considering work done.
 - `src/core/` — pure logic, no Node or DOM APIs: transcript parsing, events
   (rate-limit hits, overloads, compactions), output split by tool, context added per tool, pricing,
   aggregation, calibration, forecast, active pace, weekly share, week history,
-  cache anomalies, plans, restarts (a weekly window split where its usage restarted), plan fit, plan cost (`planCost.ts`: `subscriptionStartOf`, what a range costs on the plan), value for money, multipliers, breakdown, `buildSummary`,
+  cache anomalies, plans, restarts (a weekly window split where its usage restarted), plan fit, plan cost (`planCost.ts`: `subscriptionStartOf`, what a range costs on the plan), multipliers, breakdown, `buildSummary`,
   history ranges (`range.ts` resolves the picker's choice, `ranged.ts` builds the history
   tabs' views over one; both go through `prepareSummary` like `buildSummary`);
   `recordIndex.ts` sorts the records and prices them once per build.

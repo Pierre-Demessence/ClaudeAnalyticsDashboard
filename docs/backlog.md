@@ -43,7 +43,7 @@ Improvements to something that exists.
 
 ### Weeks
 
-- B52 Unused value per week: the plan's price per week (monthly list price × 12 / 52, prorated to the window's length when a restart cut it) × the weekly % left at the reset, as a column on the Weeks tab with the range's total. Only the all-models weekly limit counts: the 5-hour windows and the Fable cap (B14) sit inside it, so room left there is not money left. The current week shows the room still left, not a loss. Prices from `PLAN_PRICES` (USD list prices), as `src/core/valueForMoney.ts` does.
+- B52 Unused value per week: the plan's price per week (monthly list price × 12 / 52, prorated to the window's length when a restart cut it) × the weekly % left at the reset, as a column on the Weeks tab with the range's total. Only the all-models weekly limit counts: the 5-hour windows and the Fable cap (B14) sit inside it, so room left there is not money left. The current week shows the room still left, not a loss. Prices from `PLAN_PRICES` (USD list prices), as `src/core/planCost.ts` does.
 - B18 Show which plan the bar and % of a week from an earlier plan are on, without a label on every row: only the plan-change mark (on the week of the change) and the tooltips of its estimate and of the typical-week tick say so (`src/dashboard/Weeks.tsx`).
 
 ### Plans and what-if

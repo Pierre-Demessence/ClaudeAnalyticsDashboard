@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import type { PlanCost } from '@/core/planCost';
 import type { Range, RangeChoice, RangeContext } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
 import type { Summary } from '@/dashboard/api';
@@ -10,8 +11,11 @@ import { anonymizeRanged } from '@/dashboard/anonymize';
 import { loadRange } from '@/dashboard/api';
 import { defaultChoice, hasRange, useRangeChoice } from '@/dashboard/tabs';
 
-/** The sections the history tabs read: the summary's default windows or the views of a range (its plan cost and plan fit are not read yet). */
-export type History = Omit<RangedSummary, 'planCost' | 'planFit' | 'range'>;
+/** The sections the history tabs read: the summary's default windows or the views of a range (its plan fit is not read yet). */
+export interface History extends Omit<RangedSummary, 'planCost' | 'planFit' | 'range'> {
+  /** What the plan cost for the range's days; the summary's default windows have none. */
+  planCost?: PlanCost;
+}
 
 /** A history tab's data and the range controls. */
 export interface HistoryView {

@@ -1,0 +1,267 @@
+/* The Costs tab: the tiles row and the three tables, which stack as a title, a bar and a meta line on a phone. Tokens and tiles live in styles.css. */
+
+.cost-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cost-card .card-head,
+.cost-card .legend {
+  margin: 0;
+}
+
+.cost-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 1100px) {
+  .cost-tiles {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
+}
+
+.cost-scroll {
+  overflow-x: auto;
+}
+
+.cost-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cost-table th,
+.cost-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--grid);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cost-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.cost-table th:first-child,
+.cost-table th.cost-bar,
+.cost-table td.cost-bar {
+  text-align: left;
+}
+
+.cost-table thead th {
+  padding-bottom: 6px;
+  vertical-align: bottom;
+}
+
+.cost-table tbody th {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cost-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cost-table .cost-bar {
+  width: 100%;
+  min-width: 110px;
+}
+
+.cost-table .model-bar,
+.cost-table .share-track {
+  height: 12px;
+  border-radius: 4px;
+}
+
+.cost-table .share-track {
+  display: block;
+  background: var(--track);
+}
+
+.cost-table .share-fill {
+  border-radius: 4px;
+  background: var(--text-tertiary);
+}
+
+.cost-table td.cost-cost {
+  font-weight: 600;
+}
+
+/* "No skill" and the skills beyond the largest sit last, in a lighter ink. */
+.cost-muted > * {
+  color: var(--text-tertiary);
+}
+
+.conversation-table {
+  min-width: 760px;
+}
+
+/* The title takes what the figures leave, and the models bar a fixed share, as on the board. */
+.conversation-table th:first-child {
+  width: 100%;
+  min-width: 240px;
+  max-width: 0;
+}
+
+.conversation-table .cost-bar {
+  width: clamp(150px, 16vw, 320px);
+  min-width: 150px;
+}
+
+.cost-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.cost-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.cost-foot .pager {
+  margin-top: 0;
+}
+
+@media (max-width: 767px) {
+  .cost-scroll {
+    /* The heads stay for screen readers, out of the way. */
+    position: relative;
+    overflow-x: visible;
+  }
+
+  .cost-table,
+  .cost-table tbody {
+    display: block;
+  }
+
+  .conversation-table {
+    min-width: 0;
+  }
+
+  .cost-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  /* Row: the name and the cost, the bar under them, then one line of meta. */
+  .cost-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 5px 5px;
+    padding: 9px 0;
+    border-top: 1px solid var(--grid);
+  }
+
+  .cost-table tbody tr:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .cost-table th,
+  .cost-table td {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  /* The row head holds the name and the place; both become items of the row. */
+  .cost-table tbody th {
+    display: contents;
+  }
+
+  .cost-name {
+    flex: 1 1 0;
+    order: 1;
+    min-width: 0;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .cost-table td.cost-cost {
+    order: 2;
+  }
+
+  .cost-table td.cost-bar {
+    flex: 0 0 100%;
+    order: 3;
+    min-width: 0;
+  }
+
+  /* A row without a bar keeps an empty track, so its meta stays on its own line. */
+  .cost-table td.cost-bar:empty::before {
+    content: '';
+    display: block;
+    height: 12px;
+    border-radius: 4px;
+    background: var(--track);
+  }
+
+  .cost-place {
+    order: 4;
+  }
+
+  .cost-meta,
+  .cost-place {
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+
+  .cost-meta {
+    order: 5;
+  }
+
+  .cost-muted > * {
+    color: var(--text-tertiary);
+  }
+
+  /* The separator trails the item before it, so a wrapped line never starts with a dot. */
+  .cost-meta::after {
+    content: var(--unit, '') var(--dot, '');
+  }
+
+  .cost-place::after {
+    content: ' ·';
+  }
+
+  .cost-more {
+    --dot: ' ·';
+  }
+
+  .cost-of-cost {
+    --unit: ' of cost';
+  }
+
+  .cost-from-cache {
+    --unit: ' from cache';
+  }
+
+  .cost-output {
+    --unit: ' output tokens';
+  }
+
+  .cost-subagents {
+    --unit: ' subagents';
+  }
+
+  .cost-messages::after {
+    content: ' ' attr(data-unit) var(--dot, '');
+  }
+}

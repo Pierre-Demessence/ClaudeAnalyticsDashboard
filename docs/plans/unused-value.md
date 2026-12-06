@@ -38,7 +38,7 @@ shows what its room left is worth, not a loss.
 
 - **Only the weekly all-models limit counts.** The 5-hour windows and the Fable cap (B14)
   sit inside it: room left there is not money left. A doc comment on the function says so.
-- **List prices**, monthly × 12 / 52 per week, as `valueForMoney.ts` does without a billing
+- **List prices**, monthly × 12 / 52 per week, as `planCost.ts` does without a billing
   date: credits for unused time and the billing day do not change what a week of the plan
   is worth.
 - **Core** (`weekHistory.ts`): `WeekRow.unusedValue?: number` (USD) and

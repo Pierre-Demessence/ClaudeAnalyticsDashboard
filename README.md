@@ -27,8 +27,8 @@ limits, and shows where the usage goes. Nothing leaves your machine.
   Your weekly and 5-hour %, where they'll land at reset, and the active work time left.
 - **Budget pacing**\
   This week against an even pace, and the room left per day.
-- **Subscription vs API prices**\
-  What your plan saved you this billing cycle.
+- **Value for the price**\
+  What your usage would cost at API prices, against what your plan cost for the same days.
 - **Breakdowns**\
   By model, project, conversation, skill, subagent, tool and effort level.
 - **History**\

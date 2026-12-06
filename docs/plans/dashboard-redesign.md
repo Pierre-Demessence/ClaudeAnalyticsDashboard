@@ -1,6 +1,6 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
-Status: B56.1 to B56.5 done; next open item B56.6 Costs.
+Status: B56.1 to B56.6 done; next open item B56.7 Activity.
 
 ## Goal
 
@@ -301,10 +301,16 @@ cards, and delete the components and CSS it replaces. Each card's content and da
 
 ### B56.6 Costs
 
-- [ ] AC17 from `breakdown` and `planCost`; `ValueCard`, `valueForMoney.ts` and their tests removed.
+- [x] AC17 from `breakdown` and `planCost`; `ValueCard`, `valueForMoney.ts` and their tests removed.
 
 Visible after: Costs as on its board.
 Needs you: nothing.
+Decided during the run: the "(plan) for these days" and "Value for the price" tiles are left out when the range has no plan cost (before the first message or the subscription start), instead of showing "$0" or a dash; the dashboard's `History` gets an optional `planCost`, since the summary's default windows have none (the tab always reads a range, so it is there once the content shows). API value's line is the weekly % only for the current week (with "≈" for an estimate), else the cost a day over the days from the first message to now inside the range (`usageDays`). Change by editing `CostTiles` in `Costs.tsx`.
+Decided during the run: AC13 is applied to the two columns that can read alike on every row here, Cache (By project) and Subagents (conversations), through `isUniform` (`costsData.ts`; needs two rows or more, compared as the text shown). The other columns carry figures that differ by nature. Change by dropping the `showCache` and `showSubagents` conditions in `CostCards.tsx`.
+Decided during the run: the "All messages" total rows and the "skill / slash command / no skill active" lines under the names are dropped (the tiles and the names say them), the two explanation paragraphs of By skill or command join its InfoTip, and "Other skills (n)" keeps a bar beside "No skill" (no bar), both muted and last. `SkillCard` moves from `OutputCards.tsx` to `CostCards.tsx` with the other two cards of the tab.
+Decided during the run: the phone rows of the three tables are the board's (name and cost, the bar, a meta line) and the conversation row's meta line also carries the messages and the subagent share, which the board's phone row leaves out, so the phone loses no column the desktop has. A row without a bar (No skill) keeps an empty track so its meta stays on its own line. They are one CSS rule set in `costs.css` for the three tables, with `TableScroll` no longer used by this tab. Change by dropping the `.cost-messages` and `.cost-subagents` rules.
+Decided during the run: `Pager` takes an optional `text`, so the conversation card puts "1–10 of 20" at the left of its foot and the buttons at the right, as the board does, instead of the text between the buttons as the Activity session list does. `Summary.value` (the billing-cycle figures, read only by `ValueCard`) goes with `valueForMoney.ts`, so B56.12 need not remove it.
+Decided during the run: the README's "Subscription vs API prices" highlight became "Value for the price" in this item, since its card is gone; B56.12 still rewrites the rest of the README. The conversation row's phone separators trail the item before them (`.cost-more`), so a wrapped line never starts with a dot.
 
 ### B56.7 Activity
 
@@ -316,6 +322,7 @@ Needs you: nothing.
 ### B56.8 Tokens
 
 - [ ] AC19 from `breakdown`, `activity.cache`, `activity.messageCost`, `modelRatios`.
+  `CacheCard` still uses the `.stats` rules in `styles.css`: delete them with it.
 
 Visible after: Tokens as on its board.
 Needs you: nothing.

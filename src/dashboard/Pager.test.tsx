@@ -17,6 +17,11 @@ describe('pager', () => {
     expect(onNext).toHaveBeenCalledOnce();
     expect(onPrevious).not.toHaveBeenCalled();
   });
+
+  it('shows the buttons alone without a text', () => {
+    render(<Pager canNext canPrevious label="Pages" onNext={() => {}} onPrevious={() => {}} />);
+    expect(screen.getByRole('navigation', { name: 'Pages' }).querySelector('span')).toBeNull();
+  });
 });
 
 describe('usePage', () => {

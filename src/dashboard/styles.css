@@ -795,7 +795,7 @@ summary {
 
 /* Column heads: small uppercase labels, shared by every table. */
 .table thead th,
-.project-table thead th,
+.cost-table thead th,
 .output-table thead th {
   color: var(--text-secondary);
   font-size: 11px;
@@ -932,16 +932,6 @@ details .table {
   margin-top: 0;
 }
 
-/* Breakdown: every bar carries a $ or % label; model parts use the family patterns. */
-.breakdown-total {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-}
-
-.breakdown-total strong {
-  color: var(--text-primary);
-}
-
 /* Cards side by side on 12 columns; a cell's card fills the row height. */
 .card-grid {
   display: grid;
@@ -999,61 +989,6 @@ details .table {
   height: 100%;
   flex-basis: 0;
   min-width: 1px;
-}
-
-.project-table {
-  width: 100%;
-  margin-bottom: 12px;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.project-table th,
-.project-table td {
-  padding: 5px 6px;
-  text-align: right;
-}
-
-.project-table th:first-child {
-  max-width: 170px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-  font-weight: 400;
-}
-
-.project-table thead th:nth-child(2),
-.project-table td.project-bar {
-  text-align: left;
-}
-
-.project-table td.project-bar {
-  width: 100%;
-}
-
-/* On phones the model bar goes under the project name. */
-@media (max-width: 599px) {
-  .project-table tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 56px 48px 48px;
-    align-items: center;
-  }
-
-  .project-table th:first-child {
-    max-width: none;
-  }
-
-  .project-table thead th:nth-child(2) {
-    display: none;
-  }
-
-  .project-table td.project-bar {
-    grid-column: 1 / -1;
-    order: 1;
-    padding-top: 0;
-  }
 }
 
 .share-bars {
@@ -1220,28 +1155,6 @@ details .table {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-.conversation-table {
-  min-width: 760px;
-  margin-top: 0;
-}
-
-.conversation-table th[scope='row'] {
-  font-weight: 400;
-}
-
-.conversation-table td {
-  white-space: nowrap;
-}
-
-.conversation-table td.conversation-models {
-  width: 160px;
-}
-
-.conversation-models .model-bar {
-  height: 12px;
-  border-radius: 3px;
 }
 
 /* Usage tab: the heatmap uses one hue in steps; flagged bars are hatched, not just recolored. */
@@ -1423,21 +1336,6 @@ details .table {
 .stats span {
   color: var(--text-secondary);
   font-size: 13px;
-}
-
-.stats .value-saved strong {
-  color: var(--link);
-}
-
-.value-card .stats {
-  justify-content: center;
-  margin-bottom: 0;
-}
-
-@media (min-width: 900px) {
-  .value-card .stats {
-    column-gap: 56px;
-  }
 }
 
 .mini-bars,
