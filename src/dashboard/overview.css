@@ -210,12 +210,12 @@
 }
 
 .meter-projection {
-  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+  background: var(--hatch-estimate);
 }
 
 .meter-over {
   border-radius: 0 6px 6px 0;
-  background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
+  background: var(--hatch-limit);
 }
 
 .meter-label {
@@ -314,11 +314,11 @@
 }
 
 .meter-legend-swatch.projection {
-  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+  background: var(--hatch-estimate);
 }
 
 .meter-legend-swatch.over {
-  background: repeating-linear-gradient(45deg, var(--critical) 0 3px, var(--critical-bg) 3px 6px);
+  background: var(--hatch-limit);
 }
 
 /* Off-screen copies of the labels, measured to decide where each one fits. */

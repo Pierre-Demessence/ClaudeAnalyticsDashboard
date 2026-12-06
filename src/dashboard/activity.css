@@ -252,8 +252,7 @@
 .session-fill.capped,
 .session-peak-bar.capped,
 .legend-session.capped {
-  background-color: var(--critical-bg);
-  background-image: repeating-linear-gradient(-45deg, var(--critical) 0 3px, transparent 3px 7px);
+  background: var(--hatch-limit);
 }
 
 /* Above the "now" line, which would otherwise cut the in-progress window's % ("3|1%"); the block's own background under the chip keeps the line from showing through. */
@@ -360,7 +359,7 @@
 }
 
 .session-peak-bar.estimated {
-  background: repeating-linear-gradient(45deg, var(--accent-soft) 0 4px, var(--estimate-fill) 4px 8px);
+  background: var(--hatch-estimate);
 }
 
 .session-peak-icon {

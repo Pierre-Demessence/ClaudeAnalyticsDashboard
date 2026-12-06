@@ -129,11 +129,11 @@
 }
 
 .plan-bar.over {
-  background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
+  background: var(--hatch-limit);
 }
 
 .plan-bar.estimated {
-  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+  background: var(--hatch-estimate);
 }
 
 /* The minimum of an estimate is drawn solid over its hatched bar. */

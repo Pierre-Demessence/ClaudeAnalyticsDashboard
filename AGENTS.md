@@ -136,7 +136,9 @@ Run lint, test and build before considering work done.
 - Icons: Lucide (`lucide-react`), `aria-hidden` next to their text; never
   text symbols (✓ ! ▲ ⓘ) or emoji.
 - Charts: each model family has a fixed color slot (`dashboard/models.ts`), drawn
-  solid. Stripes mean only two things: red, over the limit; blue, an estimate.
+  solid. Stripes mean only two things: red, over the limit; blue, an estimate. Draw
+  them with `--hatch-limit` and `--hatch-estimate` (`styles.css`), never a gradient of
+  their own.
 - Tooltips: never the `title` attribute (slow to appear, absent on touch).
   Use `useTip()` (`dashboard/useTip.ts`; `TipProvider` in `Tip.tsx` owns the
   bubble), which works on hover, focus and tap, for chart value readouts and

@@ -42,6 +42,9 @@
   --warning-soft: #fbf0d9;
   --critical-soft: #fbe4e4;
   --critical-bg: #f3c9c9;
+  /* The only two hatchings: an estimate in thin blue, a hit or passed limit in bold red leaning the other way, so the two read apart before their color does. Declared once: :root resolves the colors of the active theme. */
+  --hatch-estimate: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+  --hatch-limit: repeating-linear-gradient(-45deg, var(--critical) 0 5px, var(--critical-bg) 5px 8px);
   /* Label background over a filled bar. */
   --chip: rgb(255 255 255 / 88%);
   /* Heatmap steps, one hue: darker = more. */
@@ -654,11 +657,11 @@ small {
 }
 
 .legend-swatch.over {
-  background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
+  background: var(--hatch-limit);
 }
 
 .legend-swatch.estimated {
-  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+  background: var(--hatch-estimate);
 }
 
 .chart {

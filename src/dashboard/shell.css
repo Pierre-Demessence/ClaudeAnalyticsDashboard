@@ -429,12 +429,11 @@
 }
 
 .mini-projected {
-  background-color: var(--estimate-fill);
-  background-image: repeating-linear-gradient(45deg, var(--series-1) 0 2px, transparent 2px 6px);
+  background: var(--hatch-estimate);
 }
 
 .mini-over {
-  background: repeating-linear-gradient(45deg, var(--critical) 0 3px, var(--critical-bg) 3px 6px);
+  background: var(--hatch-limit);
 }
 
 .mini-limit {

@@ -77,11 +77,11 @@
 }
 
 .wk-bar.estimated {
-  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+  background: var(--hatch-estimate);
 }
 
 .wk-bar.hit {
-  background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
+  background: var(--hatch-limit);
 }
 
 /* Opaque, so the limit line passes behind the figure of a bar close to it. */
@@ -289,11 +289,11 @@
 }
 
 .week-bar.estimated {
-  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+  background: var(--hatch-estimate);
 }
 
 .week-bar.hit {
-  background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
+  background: var(--hatch-limit);
 }
 
 .week-table td.week-uncapped,
