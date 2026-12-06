@@ -48,15 +48,18 @@
   color: var(--accent-text);
 }
 
-.fit-whatif {
+/* The what-if: at the right of the title row, or atop the content on a phone. */
+.whatif {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
 }
 
-.fit-whatif .card-head {
-  margin-bottom: 0;
+.whatif-label {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* A plan's card: the current one is outlined. */

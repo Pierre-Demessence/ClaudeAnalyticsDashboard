@@ -1,13 +1,16 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { MultiplierCheck } from '@/core/multipliers';
 import type { PlanFitInput } from '@/core/planFit';
 import type { Summary } from '@/dashboard/api';
+import type { ShareKey } from '@/dashboard/plansData';
 
 import { buildSummary } from '@/core/summary';
 import { Plans } from '@/dashboard/Plans';
 import { TipProvider } from '@/dashboard/Tip';
+import { TitleRow } from '@/dashboard/TitleRow';
 
 const NOW = Date.parse('2026-10-03T12:00:00Z');
 
@@ -48,7 +51,17 @@ function held(weekExtra: Partial<PlanFitInput['weeks'][number]> = {}) {
     planFit: { ...planFit, weeks: planFit.weeks.map(w => ({ ...w, ...w.demand > 100 ? { demand: 98, estimated: false, floor: 98 } : {}, ...weekExtra })) },
   });
 }
-const renderTab = (data: Summary) => render(<TipProvider><Plans summary={data} /></TipProvider>);
+/** The tab as App wires it: the what-if state is shared by the title row (wide window) and the tab (phone). */
+function Harness({ data, phone }: { data: Summary; phone: boolean }) {
+  const [shareKey, setShareKey] = useState<ShareKey>('0');
+  return (
+    <TipProvider>
+      {!phone && <TitleRow busy={false} onRefresh={() => {}} onShareKeyChange={setShareKey} shareKey={shareKey} summary={data} tab="plans" />}
+      <Plans onShareKeyChange={setShareKey} phone={phone} shareKey={shareKey} summary={data} />
+    </TipProvider>
+  );
+}
+const renderTab = (data: Summary, phone = false) => render(<Harness data={data} phone={phone} />);
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section, article') as HTMLElement;
 
 describe('plans tab', () => {
@@ -59,9 +72,10 @@ describe('plans tab', () => {
     expect(screen.getByText('Plan comparison needs 3 completed weeks.')).toBeTruthy();
     expect(screen.getByRole('img', { name: '2 of 3 weeks collected' })).toBeTruthy();
     expect(screen.queryByText(/Best plan/)).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Share of Opus work moved to Sonnet' })).toBeNull();
   });
 
-  it('names the best plan with its verdict, and only that plan', () => {
+  it('names the best plan and only that plan, with what keeps it from fitting', () => {
     renderTab(held());
     const best = card('Best plan for your last 12 weeks');
     expect(within(best).getByText('Max')).toBeTruthy();
@@ -76,8 +90,23 @@ describe('plans tab', () => {
     const best = card('Best plan for your last 12 weeks');
     expect(within(best).getByText('Ultra')).toBeTruthy();
     expect(within(best).getByText('switch from Max')).toBeTruthy();
-    expect(within(best).getByText('Fits every week and session.')).toBeTruthy();
+    expect(best.textContent).not.toContain('Fits every week and session.');
+    expect(within(card('Ultra')).getByText('Fits every week and session.')).toBeTruthy();
     expect(card('Max').textContent).toContain('Over the limit in 1 of 12 weeks and 2 of 30 sessions');
+  });
+
+  it('says on the best plan when even the biggest plan is only the nearest match', () => {
+    const scale = (d: number) => d * 4;
+    const heavy: PlanFitInput = {
+      ...planFit,
+      sessions: planFit.sessions.map(s => ({ ...s, demand: scale(s.demand), floor: scale(s.floor) })),
+      weeks: planFit.weeks.map(w => ({ ...w, demand: scale(w.demand), floor: scale(w.floor) })),
+    };
+    renderTab(summary({ multipliers, plan: 'max5', planFit: heavy }));
+    const best = card('Best plan for your last 12 weeks');
+    expect(within(best).getByText('Ultra')).toBeTruthy();
+    expect(within(best).getByText('Too small, but the nearest match.')).toBeTruthy();
+    expect(best.textContent).toContain('Over the limit in');
   });
 
   it('warns on the best plan that weeks used on a smaller plan that held them are a minimum, naming no plan', () => {
@@ -109,7 +138,7 @@ describe('plans tab', () => {
       weeks: planFit.weeks.map(w => ({ ...w, demand: scale(w.demand), floor: scale(w.floor) })),
     };
     renderTab(summary({ multipliers, plan: 'max5', planFit: light }));
-    expect(within(card('Best plan for your last 12 weeks')).getByText('Fits, with room to grow.')).toBeTruthy();
+    expect(card('Best plan for your last 12 weeks').textContent).not.toContain('Fits, with room to grow.');
     expect(within(card('Max')).getByText('Fits, with room to grow.')).toBeTruthy();
     expect(within(card('Pro')).getByText('Too small.')).toBeTruthy();
     expect(within(card('Ultra')).getByText('Too big.')).toBeTruthy();
@@ -117,12 +146,42 @@ describe('plans tab', () => {
 
   it('re-prices the whole tab when Opus work moves to Sonnet', () => {
     renderTab(full());
-    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Share of Opus work moved to Sonnet' })).getByRole('button', { name: 'All' }));
     const best = card('Best plan for your last 12 weeks');
     expect(within(best).getByText('All Opus work on Sonnet')).toBeTruthy();
-    expect(within(best).getByText('Fits every week and session.')).toBeTruthy();
     expect(within(card('Max')).getByText('Fits every week and session.')).toBeTruthy();
     expect(within(card('Max')).getByText('0 of 12')).toBeTruthy();
+  });
+
+  it('has no card for the what-if: its toggle is in the title row and moves the whole tab', () => {
+    renderTab(full());
+    expect(screen.queryByRole('heading', { name: 'What if Opus ran on Sonnet?' })).toBeNull();
+    const toggle = screen.getByRole('group', { name: 'Share of Opus work moved to Sonnet' });
+    expect(toggle.closest('.title-row')).toBeTruthy();
+    expect(toggle.closest('.card')).toBeNull();
+    expect(within(toggle).getAllByRole('button').map(b => b.textContent)).toEqual(['None', '25%', '50%', 'All']);
+    expect(within(toggle).getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'About the what-if' })).toBeTruthy();
+    expect(within(card('Max')).getByText('1 of 12')).toBeTruthy();
+    fireEvent.click(within(toggle).getByRole('button', { name: '50%' }));
+    expect(within(toggle).getByRole('button', { name: '50%' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(card('Best plan for your last 12 weeks')).getByText('50% of Opus work on Sonnet')).toBeTruthy();
+    fireEvent.click(within(toggle).getByRole('button', { name: 'All' }));
+    expect(within(card('Max')).getByText('0 of 12')).toBeTruthy();
+  });
+
+  it('puts the what-if at the top of the tab on a phone, not in a title row', () => {
+    renderTab(full(), true);
+    const toggle = screen.getByRole('group', { name: 'Share of Opus work moved to Sonnet' });
+    expect(toggle.closest('.title-row')).toBeNull();
+    expect(toggle.closest('.card')).toBeNull();
+    fireEvent.click(within(toggle).getByRole('button', { name: 'All' }));
+    expect(within(card('Best plan for your last 12 weeks')).getByText('All Opus work on Sonnet')).toBeTruthy();
+  });
+
+  it('gives the best plan the whole row', () => {
+    renderTab(full());
+    expect(card('Best plan for your last 12 weeks').closest('.card-cell')!.className).toContain('span-12');
   });
 
   it('suggests a cheaper plan with what switching saves', () => {

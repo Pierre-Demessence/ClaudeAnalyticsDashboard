@@ -2,6 +2,7 @@ import { CircleX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Summary } from '@/dashboard/api';
+import type { ShareKey } from '@/dashboard/plansData';
 
 import { Activity } from '@/dashboard/Activity';
 import { anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
@@ -35,6 +36,10 @@ export function App() {
   const tab = useTab();
   const phone = usePhone();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The Plans tab's what-if lives here: its toggle is in the title row, outside the tab's content. It starts again from None on each visit.
+  const [shareKey, setShareKey] = useState<ShareKey>('0');
+  if (tab !== 'plans' && shareKey !== '0')
+    setShareKey('0');
   const { choose: chooseTheme, theme } = useTheme();
   const { anonymous, toggle: toggleAnonymous } = useAnonymize();
   const shown = useMemo(() => summary && (anonymous ? anonymizeSummary(summary) : summary), [anonymous, summary]);
@@ -108,7 +113,7 @@ export function App() {
               {tab === 'costs' && <Costs summary={shown} view={view} />}
               {tab === 'tokens' && <Tokens summary={shown} view={view} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}
-              {tab === 'plans' && <Plans summary={shown} />}
+              {tab === 'plans' && <Plans onShareKeyChange={setShareKey} phone={phone} shareKey={shareKey} summary={shown} />}
               {tab === 'calibration' && (
                 <Calibration
                   busy={busy}
@@ -159,7 +164,7 @@ export function App() {
                 <div className="app-column">
                   {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
                   <main>
-                    <TitleRow busy={busy} onRefresh={refresh} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} />
+                    <TitleRow busy={busy} onRefresh={refresh} onShareKeyChange={setShareKey} shareKey={shareKey} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} />
                     {body}
                   </main>
                 </div>

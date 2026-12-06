@@ -65,7 +65,7 @@ one bar drawn in the button ink instead of a chart color.
     the top band.
   - Visible after: the Tokens tab in its new order, with no half-empty card.
   - Needs you: nothing.
-- [ ] B59.4 Plans
+- [x] B59.4 Plans
   - Best plan card: the verdict that repeats the best plan's own card ("Fits every week and
     session…") goes; the card keeps the plan, the switch pill, the price difference and the
     note on plans measured on a smaller one. It takes the whole row.

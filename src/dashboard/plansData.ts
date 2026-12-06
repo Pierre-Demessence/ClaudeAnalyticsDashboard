@@ -4,12 +4,16 @@ import type { Plan } from '@/core/types';
 import type { BoxKind } from '@/dashboard/VerdictBox';
 
 import { dayKey } from '@/core/aggregate';
-import { TOO_BIG_BELOW, weekFloors, weekPercents } from '@/core/planFit';
+import { MIN_FIT_WEEKS, TOO_BIG_BELOW, weekFloors, weekPercents } from '@/core/planFit';
 import { PLAN_LABELS, PLAN_PRICES, PLANS } from '@/core/plans';
 import { formatDay, formatDollars, formatPercent } from '@/dashboard/format';
 
 /** The chart's top, in % of the limit: taller bars are cut. */
 export const CHART_CAP = 150;
+
+/** Whether there are enough weeks to compare plans; without them the tab has nothing for the what-if to re-price. */
+export const canCompare = (input: PlanFitInput) => input.weeks.length >= MIN_FIT_WEEKS;
+
 /** Weeks over the limit up to which their dates are listed. */
 const LISTED_WEEKS = 3;
 
@@ -57,11 +61,11 @@ function roomText(typical: number): string {
 /** "≈ 13×", or a dash without a calibrated budget. */
 export const valueText = (ratio: number | undefined) => (ratio === undefined ? '–' : `≈ ${Math.round(ratio)}×`);
 
-/** "Over the limit in 1 of 12 weeks (7 Aug) and 2 of 30 sessions." */
-function overText(fit: PlanFit, input: PlanFitInput, timeZone: string, withDates: boolean): string {
+/** "Over the limit in 1 of 12 weeks (7 Aug) and 2 of 30 sessions." The few weeks over are dated when a time zone is given. */
+function overText(fit: PlanFit, input: PlanFitInput, timeZone?: string): string {
   const parts: string[] = [];
   if (fit.weeksOver > 0) {
-    const dates = withDates && fit.weeksOver <= LISTED_WEEKS ? ` (${fit.overWeeks.map(start => formatDay(dayKey(Date.parse(start), timeZone))).join(', ')})` : '';
+    const dates = timeZone && fit.weeksOver <= LISTED_WEEKS ? ` (${fit.overWeeks.map(start => formatDay(dayKey(Date.parse(start), timeZone))).join(', ')})` : '';
     parts.push(`${fit.weeksOver} of ${input.weeks.length} weeks${dates}`);
   }
   if (fit.sessionsOver > 0)
@@ -75,7 +79,7 @@ export interface VerdictText {
 }
 
 /** The verdict of one plan's card. */
-export function cardVerdict(fit: PlanFit, input: PlanFitInput, timeZone: string): VerdictText {
+export function cardVerdict(fit: PlanFit, input: PlanFitInput): VerdictText {
   const unused = Math.max(0, Math.round(100 - fit.typical));
   switch (fit.verdict) {
     case 'fits':
@@ -83,29 +87,25 @@ export function cardVerdict(fit: PlanFit, input: PlanFitInput, timeZone: string)
         ? { detail: `Room for ${roomText(fit.typical)} a typical week; the smallest plan that holds your weeks.`, title: 'Fits, with room to grow.' }
         : { detail: `A typical week leaves ${unused}% unused.`, title: 'Fits every week and session.' };
     case 'close':
-      return { detail: overText(fit, input, timeZone, false), title: 'Close.' };
+      return { detail: overText(fit, input), title: 'Close.' };
     case 'tooBig':
       return { detail: `Your busiest week used only ${flooredEstimate(fit.busiest, fit.busiestFloor)} of it; a typical week leaves ${unused}% unused.`, title: 'Too big.' };
     case 'tooSmall':
-      return { detail: overText(fit, input, timeZone, false), title: 'Too small.' };
+      return { detail: overText(fit, input), title: 'Too small.' };
   }
 }
 
-/** The verdict of the best plan, which names only that plan. */
-export function bestVerdict(fit: PlanFit, input: PlanFitInput, timeZone: string): VerdictText {
+/** What keeps the best plan from being a plain fit, which its own card already says: undefined when it fits. */
+export function bestVerdict(fit: PlanFit, input: PlanFitInput, timeZone: string): VerdictText | undefined {
   switch (fit.verdict) {
-    case 'fits': {
-      const uses = `A typical week uses ${estimateText(fit.typical, fit.typicalFloor).main} of it and your busiest week ${estimateText(fit.busiest, fit.busiestFloor).main}`;
-      return roomy(fit)
-        ? { detail: `${uses}: room for ${roomText(fit.typical)} a typical week.`, title: 'Fits, with room to grow.' }
-        : { detail: `${uses}.`, title: 'Fits every week and session.' };
-    }
+    case 'fits':
+      return undefined;
     case 'close':
-      return { detail: overText(fit, input, timeZone, true), title: 'Close.' };
+      return { detail: overText(fit, input, timeZone), title: 'Close.' };
     case 'tooBig':
       return { detail: `Your busiest week used only ${flooredEstimate(fit.busiest, fit.busiestFloor)} of it.`, title: 'More than you need.' };
     case 'tooSmall':
-      return { detail: overText(fit, input, timeZone, true), title: 'Too small, but the nearest match.' };
+      return { detail: overText(fit, input, timeZone), title: 'Too small, but the nearest match.' };
   }
 }
 

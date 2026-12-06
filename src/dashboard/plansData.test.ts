@@ -19,33 +19,38 @@ const big = { ...fits.max20, busiest: 29.5, busiestFloor: 29.5, typical: 14.625,
 
 describe('verdict texts', () => {
   it('describes each verdict of a card', () => {
-    expect(cardVerdict(fits.max5, input, 'UTC')).toEqual({ detail: 'Over the limit in 1 of 4 weeks and 1 of 20 sessions.', title: 'Close.' });
-    expect(cardVerdict(fits.pro, input, 'UTC').title).toBe('Too small.');
-    expect(cardVerdict(big, input, 'UTC')).toEqual({ detail: 'Your busiest week used only 29% of it; a typical week leaves 85% unused.', title: 'Too big.' });
-    expect(cardVerdict({ ...fits.max5, typical: 61, verdict: 'fits' }, input, 'UTC').detail).toBe('A typical week leaves 39% unused.');
+    expect(cardVerdict(fits.max5, input)).toEqual({ detail: 'Over the limit in 1 of 4 weeks and 1 of 20 sessions.', title: 'Close.' });
+    expect(cardVerdict(fits.pro, input).title).toBe('Too small.');
+    expect(cardVerdict(big, input)).toEqual({ detail: 'Your busiest week used only 29% of it; a typical week leaves 85% unused.', title: 'Too big.' });
+    expect(cardVerdict({ ...fits.max5, typical: 61, verdict: 'fits' }, input).detail).toBe('A typical week leaves 39% unused.');
   });
 
   it('gives the room to grow of a roomy plan that fits, in typical weeks rounded down', () => {
     const roomy = { ...fits.max5, busiest: 44, busiestFloor: 44, typical: 36, typicalFloor: 36, verdict: 'fits' as const };
-    expect(cardVerdict(roomy, input, 'UTC')).toEqual({ detail: 'Room for ≈ 2.7× a typical week; the smallest plan that holds your weeks.', title: 'Fits, with room to grow.' });
-    expect(bestVerdict(roomy, input, 'UTC')).toEqual({ detail: 'A typical week uses 36% of it and your busiest week 44%: room for ≈ 2.7× a typical week.', title: 'Fits, with room to grow.' });
-    expect(cardVerdict({ ...roomy, typical: 4 }, input, 'UTC').detail).toContain('≈ 25×');
+    expect(cardVerdict(roomy, input)).toEqual({ detail: 'Room for ≈ 2.7× a typical week; the smallest plan that holds your weeks.', title: 'Fits, with room to grow.' });
+    expect(cardVerdict({ ...roomy, typical: 4 }, input).detail).toContain('≈ 25×');
+  });
+
+  it('says nothing of a best plan that fits, which its own card says', () => {
+    expect(bestVerdict({ ...fits.max5, verdict: 'fits' }, input, 'UTC')).toBeUndefined();
+    expect(bestVerdict({ ...fits.max5, busiest: 44, busiestFloor: 44, typical: 36, typicalFloor: 36, verdict: 'fits' }, input, 'UTC')).toBeUndefined();
   });
 
   it('lists the dates of the few weeks over the limit for the best plan only', () => {
     expect(bestVerdict(fits.max5, input, 'UTC')).toEqual({ detail: 'Over the limit in 1 of 4 weeks (24 Jul) and 1 of 20 sessions.', title: 'Close.' });
     const many = { ...fits.max5, overWeeks: input.weeks.map(w => w.start), weeksOver: 4 };
-    expect(bestVerdict(many, input, 'UTC').detail).toBe('Over the limit in 4 of 4 weeks and 1 of 20 sessions.');
+    expect(bestVerdict(many, input, 'UTC')!.detail).toBe('Over the limit in 4 of 4 weeks and 1 of 20 sessions.');
+    expect(cardVerdict(fits.max5, input).detail).toBe('Over the limit in 1 of 4 weeks and 1 of 20 sessions.');
   });
 
   it('names what is wrong with a best plan that is not a clean fit', () => {
     expect(bestVerdict(big, input, 'UTC')).toEqual({ detail: 'Your busiest week used only 29% of it.', title: 'More than you need.' });
-    expect(bestVerdict({ ...fits.max5, verdict: 'tooSmall' }, input, 'UTC').title).toBe('Too small, but the nearest match.');
-    expect(bestVerdict({ ...fits.max5, busiest: 80, busiestFloor: 80, typical: 60, typicalFloor: 60, verdict: 'fits' }, input, 'UTC').detail).toBe('A typical week uses 60% of it and your busiest week 80%.');
+    expect(bestVerdict({ ...big, busiest: 49.6, busiestFloor: 49.6 }, input, 'UTC')!.detail).toBe('Your busiest week used only 49% of it.');
+    expect(bestVerdict({ ...fits.max5, verdict: 'tooSmall' }, input, 'UTC')!.title).toBe('Too small, but the nearest match.');
   });
 
   it('never rounds a busiest week just under half up to 50%', () => {
-    expect(bestVerdict({ ...big, busiest: 49.6, busiestFloor: 49.6 }, input, 'UTC').detail).toBe('Your busiest week used only 49% of it.');
+    expect(cardVerdict({ ...big, busiest: 49.6, busiestFloor: 49.6 }, input).detail).toBe('Your busiest week used only 49% of it; a typical week leaves 85% unused.');
   });
 });
 
@@ -135,8 +140,8 @@ describe('estimateText', () => {
   });
 
   it('marks the numbers of the verdicts that are estimates', () => {
-    expect(bestVerdict({ ...fits.max5, busiest: 80, busiestFloor: 60, typical: 60, typicalFloor: 60, verdict: 'fits' }, input, 'UTC').detail).toBe('A typical week uses 60% of it and your busiest week ≈ 80%.');
-    expect(cardVerdict({ ...big, busiestFloor: 20 }, input, 'UTC').detail).toContain('only ≈ 29% of it');
+    expect(cardVerdict({ ...big, busiest: 80, busiestFloor: 60 }, input).detail).toContain('only ≈ 80% of it');
+    expect(cardVerdict({ ...big, busiestFloor: 20 }, input).detail).toContain('only ≈ 29% of it');
   });
 });
 

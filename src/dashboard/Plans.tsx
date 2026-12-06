@@ -10,10 +10,9 @@ import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { FitChart } from '@/dashboard/FitChart';
 import { MultipliersCard } from '@/dashboard/MultipliersCard';
 import { PlanFitCards } from '@/dashboard/PlanFitCards';
-import { heldBackText, SHARE_OPTIONS } from '@/dashboard/plansData';
-import { InfoTip } from '@/dashboard/Tip';
-import { Toggle } from '@/dashboard/Toggle';
+import { canCompare, heldBackText } from '@/dashboard/plansData';
 import { VerdictBox } from '@/dashboard/VerdictBox';
+import { WhatIf } from '@/dashboard/WhatIf';
 import '@/dashboard/plans.css';
 
 function NotEnoughHistory({ weeks }: { weeks: number }) {
@@ -29,13 +28,20 @@ function NotEnoughHistory({ weeks }: { weeks: number }) {
   );
 }
 
-export function Plans({ summary }: { summary: Summary }) {
+interface Props {
+  /** On a phone the what-if toggle tops the content; otherwise the title row holds it. */
+  phone?: boolean;
+  shareKey: ShareKey;
+  summary: Summary;
+  onShareKeyChange: (key: ShareKey) => void;
+}
+
+export function Plans({ onShareKeyChange, phone, shareKey, summary }: Props) {
   const { multipliers, plan, planFit, timeZone } = summary;
-  const [shareKey, setShareKey] = useState<ShareKey>('0');
   const [chartPlan, setChartPlan] = useState<Plan>(plan);
   const share = Number(shareKey);
 
-  if (planFit.weeks.length < MIN_FIT_WEEKS)
+  if (!canCompare(planFit))
     return <NotEnoughHistory weeks={planFit.weeks.length} />;
 
   const fits = evaluatePlans(planFit, share);
@@ -43,22 +49,13 @@ export function Plans({ summary }: { summary: Summary }) {
   const current = fits.find(fit => fit.plan === plan)!;
   return (
     <>
+      {phone && <WhatIf onChange={onShareKeyChange} value={shareKey} />}
       <CardGrid>
-        <Cell span={8}>
+        <Cell span={12}>
           <BestPlanCard best={best} current={current} heldBack={heldBackText(best, planFit, share)} input={planFit} share={share} timeZone={timeZone} />
         </Cell>
-        <Cell span={4}>
-          <section className="card fit-whatif">
-            <div className="card-head">
-              <h2>What if Opus ran on Sonnet?</h2>
-              <InfoTip label="About the what-if">Re-prices the whole tab with Sonnet prices for the moved share. Approximate.</InfoTip>
-            </div>
-            <span className="card-subtitle">Share of Opus work moved to Sonnet</span>
-            <Toggle label="Share of Opus work moved to Sonnet" onChange={setShareKey} options={SHARE_OPTIONS} value={shareKey} />
-          </section>
-        </Cell>
       </CardGrid>
-      <PlanFitCards current={current} fits={fits} input={planFit} timeZone={timeZone} />
+      <PlanFitCards current={current} fits={fits} input={planFit} />
       <CardGrid>
         <Cell span={8}>
           <FitChart input={planFit} onPlanChange={setChartPlan} plan={chartPlan} share={share} timeZone={timeZone} />

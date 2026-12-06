@@ -28,10 +28,10 @@ function Action({ action: { after, amount, before } }: { action: SwitchAction })
   );
 }
 
-/** The plan that fits the last weeks best, and what switching to it does to the bill. It names no other plan. */
+/** The plan that fits the last weeks best, and what switching to it does to the bill. It names no other plan. It adds a verdict only when the plan is not a plain fit: a fit is already said by the plan's own card. */
 export function BestPlanCard({ best, current, heldBack, input, share, timeZone }: Props) {
-  const { action, tag } = switchText(best, current);
   const verdict = bestVerdict(best, input, timeZone);
+  const { action, tag } = switchText(best, current);
   return (
     <section className="card fit-best">
       <div className="card-head">
@@ -44,7 +44,7 @@ export function BestPlanCard({ best, current, heldBack, input, share, timeZone }
         <span className="card-head-spacer" />
         {action && <Action action={action} />}
       </div>
-      <VerdictBox detail={verdict.detail} kind={FIT_KIND[best.verdict]} title={verdict.title} />
+      {verdict && <VerdictBox detail={verdict.detail} kind={FIT_KIND[best.verdict]} title={verdict.title} />}
       {heldBack && <p className="note">{heldBack}</p>}
     </section>
   );

@@ -35,8 +35,8 @@ function Metric({ floor, label, percent }: { floor: number; label: string; perce
   );
 }
 
-function PlanCard({ fit, input, isCurrent, timeZone }: { fit: PlanFit; input: PlanFitInput; isCurrent: boolean; timeZone: string }) {
-  const verdict = cardVerdict(fit, input, timeZone);
+function PlanCard({ fit, input, isCurrent }: { fit: PlanFit; input: PlanFitInput; isCurrent: boolean }) {
+  const verdict = cardVerdict(fit, input);
   return (
     <article className={isCurrent ? 'card fit-card current' : 'card fit-card'}>
       <div className="card-head">
@@ -72,12 +72,12 @@ function PlanCard({ fit, input, isCurrent, timeZone }: { fit: PlanFit; input: Pl
 }
 
 /** Each plan's typical and busiest week, the weeks and sessions over its limit, and its verdict. */
-export function PlanFitCards({ current, fits, input, timeZone }: { current: PlanFit; fits: readonly PlanFit[]; input: PlanFitInput; timeZone: string }) {
+export function PlanFitCards({ current, fits, input }: { current: PlanFit; fits: readonly PlanFit[]; input: PlanFitInput }) {
   return (
     <CardGrid>
       {fits.map(fit => (
         <Cell key={fit.plan} span={4}>
-          <PlanCard fit={fit} input={input} isCurrent={fit.plan === current.plan} timeZone={timeZone} />
+          <PlanCard fit={fit} input={input} isCurrent={fit.plan === current.plan} />
         </Cell>
       ))}
     </CardGrid>

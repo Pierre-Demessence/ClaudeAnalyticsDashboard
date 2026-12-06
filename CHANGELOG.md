@@ -26,7 +26,7 @@ Noteworthy changes for users. The format follows
 - The Overview shows each limit as a status tile and a reset tile, with your use left on each model beside them, and a new This week card with the week's cost, sessions and top projects. The model ratios are on the Tokens tab only.
 - The Tokens tab is grouped as Output, Context and cache, Cost and Models. The cache chart shows a dot per day around the 90% mark, with its figures in four tiles, and the cost split of the main agent and its subagents sits in one card.
 - The Weeks tab has summary tiles and a Peak per week bar chart with how far a capped week would have gone without the limit and this week's projection. Its list marks plan changes, usage resets and blocked sessions with pills.
-- The Plans tab shows the best plan beside the Opus-on-Sonnet what-if, a card per plan with a mark at its limit, and a chart of each past week and the conversion check in the Weeks tab's style.
+- The Plans tab shows the best plan across the whole row, with a verdict only when it is not a plain fit, the Opus-on-Sonnet what-if in the title row (at the top on a phone), a card per plan with a mark at its limit, and a chart of each past week and the conversion check in the Weeks tab's style.
 - The Calibration tab draws the limit drift as dots on a scale zoomed around your usual ratio, shows the fit as two tiles, and leaves out the source and Claude Code share columns when every reading has the same.
 - The Calibration tab shows the collection status inside the Calibration card, and the readings table and its form take the whole width, so the "Weekly reset" field shows its full date and time.
 - On a phone, the Overview names the parts of each limit bar in a row under it, and the pacing chart fits the screen.
