@@ -59,6 +59,15 @@ describe('useHistoryView', () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
+  it('carries the plan fit of the range, and the summary plan fit before it arrives', async () => {
+    serve();
+    const { result } = renderHook(() => useHistoryView(summary, false, 'weeks'));
+    expect(result.current!.history.planFit).toBe(summary.planFit);
+    await waitFor(() => expect(result.current!.pending).toBe(false));
+    const range = result.current!.range!;
+    expect(result.current!.history.planFit).toEqual(buildRanged(input, { from: range.from, to: range.to }).planFit);
+  });
+
   it('gives each history tab its own preset', () => {
     serve();
     const preset = (tab: 'activity' | 'costs' | 'tokens' | 'weeks') => renderHook(() => useHistoryView(summary, false, tab)).result.current!.choice;

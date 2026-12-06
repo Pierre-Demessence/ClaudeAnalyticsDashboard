@@ -662,8 +662,7 @@ small {
   border-left: 2px dashed var(--text-primary);
 }
 
-/* Weeks percent bars and the Plans cards' bars. */
-.week-track,
+/* The Plans cards' bars. */
 .plan-track {
   position: relative;
   height: 18px;
@@ -671,7 +670,6 @@ small {
   background: var(--surface-0);
 }
 
-.week-bar,
 .plan-bar {
   position: absolute;
   inset: 0 auto 0 0;
@@ -679,33 +677,14 @@ small {
   background: var(--series-1);
 }
 
-.week-bar.hit,
 .plan-bar.over,
 .legend-swatch.over {
   background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
 }
 
-.week-bar.estimated,
 .plan-bar.estimated,
 .legend-swatch.estimated {
   background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
-}
-
-.week-typical {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  border-left: 2px dashed var(--text-primary);
-}
-
-.week-value {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.week-value .icon-inline {
-  margin: 0 0 0 4px;
 }
 
 .plan-track {
@@ -1152,39 +1131,13 @@ button.info-tip:active:not(:disabled) {
   transform: none;
 }
 
-/* Sessions tab: a dashed border marks an estimated window, hatching a hit limit. */
-.session-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-@media (min-width: 900px) {
-  .session-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.session-stats .card {
-  display: flex;
-  flex-direction: column;
-  padding: 16px 20px;
-}
-
-.session-stats strong {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-
-.session-stats span {
-  color: var(--text-secondary);
-  font-size: 13px;
+/* The "now" tag of a window or a week in progress. */
+.wk-now {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 99px;
+  font-size: 0.72rem;
 }
 
 .session-legend {
@@ -1667,267 +1620,6 @@ button.primary:hover:not(:disabled) {
   display: inline-block;
   width: 18px;
   border-top: 2px dashed var(--text-secondary);
-}
-/* Weeks tab: a week x day grid of costs, shaded in steps with the amount written in each cell. */
-.wk-grid {
-  display: grid;
-  gap: 4px;
-  margin-bottom: 12px;
-}
-
-.wk-row {
-  display: grid;
-  grid-template-columns: 8.5rem minmax(0, 1fr) 20.5rem;
-  align-items: center;
-  gap: 16px;
-}
-
-.wk-head {
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-}
-
-.wk-days,
-.wk-cells {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.wk-days span {
-  text-align: center;
-}
-
-.wk-label {
-  font-size: 0.9rem;
-  white-space: nowrap;
-}
-
-.wk-now {
-  margin-left: 6px;
-  padding: 1px 6px;
-  border: 1px solid var(--accent);
-  border-radius: 99px;
-  font-size: 0.72rem;
-}
-
-.wk-cell {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 34px;
-  border-radius: 5px;
-  font-size: 0.82rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.wk-cell.heat-0 {
-  background: var(--grid);
-  color: var(--text-secondary);
-  font-weight: 400;
-}
-
-.wk-cell.later {
-  border: 1px dashed var(--border);
-}
-
-.wk-cell.heat-1 {
-  color: var(--heat-ink-1);
-}
-
-.wk-cell.heat-2 {
-  color: var(--heat-ink-2);
-}
-
-.wk-cell.heat-3 {
-  color: var(--heat-ink-3);
-}
-
-.wk-cell.heat-4 {
-  color: var(--heat-ink-4);
-}
-
-.wk-cell.heat-5 {
-  color: var(--heat-ink-5);
-}
-
-/* The mini bar replaces the shading on a phone. */
-.wk-fill {
-  display: none;
-}
-
-/* The list below has these figures; the phone timeline carries them too. */
-.wk-meta {
-  display: none;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-}
-
-.wk-percent {
-  display: grid;
-  grid-template-columns: 4.5rem 5rem 3.3rem 5rem;
-  align-items: center;
-  gap: 8px;
-}
-
-.wk-percent .week-track {
-  height: 10px;
-}
-
-.wk-percent-head {
-  white-space: nowrap;
-}
-
-.wk-percent-head span:first-child {
-  grid-column: 1 / 4;
-  text-align: center;
-}
-
-.wk-flags {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-}
-
-.wk-flags .icon-inline {
-  margin: 0;
-}
-
-.wk-peak {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.wk-uncapped {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Under the median peak it is a sentence that wraps; only the timeline's column keeps it on one line. */
-.wk-percent .wk-uncapped {
-  white-space: nowrap;
-}
-
-.wk-blocked-mark {
-  display: inline-flex;
-  align-items: center;
-  font-weight: 600;
-}
-
-.wk-blocked-mark .icon-inline {
-  margin: 0 3px 0 0;
-}
-
-.wk-plan-change {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.wk-sessions-cell {
-  white-space: nowrap;
-}
-
-.wk-blocked-sessions,
-.wk-capped {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 8px;
-}
-
-.week-table {
-  min-width: 760px;
-  margin-top: 0;
-}
-
-.week-table th[scope='row'] {
-  font-weight: 400;
-  white-space: nowrap;
-}
-
-/* Text columns read from the left; numbers stay right-aligned. */
-.week-table :is(th, td):is(:nth-child(2), :nth-child(8)) {
-  text-align: left;
-}
-
-.legend-session.heat-1,
-.legend-session.heat-2,
-.legend-session.heat-3,
-.legend-session.heat-4,
-.legend-session.heat-5 {
-  width: 16px;
-  height: 12px;
-}
-
-@media (max-width: 799px) {
-  .wk-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 12px;
-  }
-
-  .wk-head {
-    display: none;
-  }
-
-  .wk-grid {
-    gap: 14px;
-  }
-
-  .wk-cells {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    align-items: end;
-    height: 52px;
-  }
-
-  .wk-meta {
-    display: block;
-    grid-column: 1 / -1;
-    grid-row: 4;
-  }
-
-  .wk-percent {
-    grid-template-columns: minmax(0, 1fr) 5rem 3.3rem 5rem;
-    grid-column: 1 / -1;
-    grid-row: 3;
-  }
-
-  .wk-cell,
-  .wk-cell[class*='heat-'] {
-    flex-direction: column;
-    justify-content: flex-end;
-    height: 100%;
-    background: none;
-    box-shadow: none;
-    color: var(--text-secondary);
-    font-size: 0.68rem;
-    font-weight: 400;
-  }
-
-  /* Shading steps do not apply to the mini bars. */
-  .session-legend .wk-legend-heat {
-    display: none;
-  }
-
-  .wk-cell.later {
-    border: 0;
-  }
-
-  .wk-fill {
-    display: block;
-    order: 2;
-    width: 100%;
-    min-height: 2px;
-    margin-top: 2px;
-    border-radius: 3px 3px 0 0;
-    background: var(--series-1);
-    opacity: 0.85;
-  }
 }
 
 /* Plans tab. */

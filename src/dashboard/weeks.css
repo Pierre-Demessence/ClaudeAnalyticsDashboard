@@ -1,0 +1,466 @@
+/* The Weeks tab: the Peak per week chart and the week list, which stacks like the Costs tables on a phone. Tokens and tiles live in styles.css, the table rules in costs.css. */
+
+/* The plot leaves room for the % scale at its left, the labels above its bars and the dates under them. */
+.wk-chart {
+  margin: 38px 0 28px 40px;
+}
+
+.wk-plot {
+  position: relative;
+  height: 230px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wk-tick {
+  position: absolute;
+  right: 100%;
+  padding-right: 8px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  transform: translateY(-50%);
+}
+
+.wk-limit,
+.wk-typical {
+  position: absolute;
+  right: 0;
+  left: 0;
+}
+
+.wk-limit {
+  border-top: 1.5px solid var(--text-primary);
+}
+
+.wk-typical {
+  border-top: 1.5px dashed var(--text-tertiary);
+}
+
+.wk-limit span,
+.wk-typical span {
+  position: absolute;
+  bottom: 3px;
+  font-size: 11.5px;
+}
+
+.wk-limit span {
+  right: 0;
+  font-weight: 600;
+}
+
+.wk-typical span {
+  left: 0;
+  padding-right: 4px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}
+
+/* The bars sit between the labels of the limit and of the typical week, which the lines carry at the edges. */
+.wk-bars {
+  position: absolute;
+  inset: 0 76px 0 64px;
+  display: flex;
+}
+
+/* A bar's column is the tooltip's target: it reaches the top of the plot, so the whole height answers. */
+.wk-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.wk-bar,
+.wk-over,
+.wk-projected {
+  position: absolute;
+  right: 14%;
+  left: 14%;
+}
+
+.wk-bar {
+  bottom: 0;
+  border-radius: 5px 5px 0 0;
+  background: var(--series-1);
+}
+
+.wk-bar.estimated {
+  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+}
+
+.wk-bar.hit {
+  background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
+}
+
+/* Where a week would have gone without the limit, and where the week in progress will end. */
+.wk-over,
+.wk-projected {
+  box-sizing: border-box;
+  border: 1.5px dashed var(--critical-text);
+  border-bottom: 0;
+  border-radius: 5px 5px 0 0;
+  background: var(--critical-soft);
+}
+
+.wk-projected {
+  border: 1.5px dotted var(--series-1);
+  border-bottom: 0;
+  background: none;
+}
+
+.wk-value {
+  position: absolute;
+  right: 0;
+  left: 0;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.wk-value > span {
+  display: inline-block;
+  padding: 0 1px;
+}
+
+.wk-value.hit {
+  color: var(--critical-text);
+}
+
+.wk-date {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  padding-top: 6px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.wk-date.now {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.wk-col:focus-visible {
+  outline-offset: 0;
+}
+
+/* The legend's marks that only this chart draws. */
+.wk-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wk-swatch-over,
+.wk-swatch-projected {
+  box-sizing: border-box;
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px dashed var(--critical-text);
+  border-radius: 3px;
+}
+
+.wk-swatch-projected {
+  border: 1.5px dotted var(--series-1);
+}
+
+.wk-swatch-typical {
+  display: inline-block;
+  width: 16px;
+  border-top: 1.5px dashed var(--text-tertiary);
+}
+
+/* The week list. */
+/* Wider than a 1280 px window leaves the card: the table scrolls inside it, as the other wide tables do. */
+.week-table {
+  min-width: 1120px;
+}
+
+.week-table :is(th, td) {
+  padding-inline: 6px;
+}
+
+.week-table thead th {
+  white-space: normal;
+}
+
+.week-table th.week-left {
+  text-align: left;
+}
+
+.cost-table.week-table tbody th {
+  max-width: none;
+}
+
+.week-table td.week-days {
+  width: 270px;
+  min-width: 250px;
+}
+
+.week-cells {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.week-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-cell.heat-0 {
+  background: var(--surface-1);
+  box-shadow: none;
+  color: var(--text-secondary);
+}
+
+.week-cell.heat-1 {
+  color: var(--heat-ink-1);
+}
+
+.week-cell.heat-2 {
+  color: var(--heat-ink-2);
+}
+
+.week-cell.heat-3 {
+  color: var(--heat-ink-3);
+}
+
+.week-cell.heat-4 {
+  color: var(--heat-ink-4);
+}
+
+.week-cell.heat-5 {
+  color: var(--heat-ink-5);
+}
+
+.week-cell.later {
+  border: 1px dashed var(--border);
+}
+
+.week-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--track);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.week-pill.crit {
+  background: var(--critical-soft);
+  color: var(--critical-text);
+}
+
+.week-pill .icon-inline {
+  margin: 0;
+}
+
+.week-table td.week-peak-cell {
+  width: 190px;
+  text-align: left;
+}
+
+.week-peak {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.week-peak-icon {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+}
+
+.week-peak-icon .icon-inline {
+  margin: 0;
+}
+
+.week-peak-text {
+  flex: none;
+  width: 48px;
+  font-weight: 400;
+}
+
+.week-track {
+  flex: 1 1 auto;
+  min-width: 48px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+.week-bar {
+  display: block;
+  height: 100%;
+  background: var(--text-tertiary);
+}
+
+.week-bar.estimated {
+  background: repeating-linear-gradient(45deg, var(--text-tertiary) 0 2px, transparent 2px 6px);
+}
+
+.week-bar.hit {
+  background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
+}
+
+.week-table td.week-uncapped,
+.week-table td.week-source.muted {
+  color: var(--text-secondary);
+}
+
+.week-table td.week-sessions,
+.week-table td.week-projects,
+.week-table td.week-source {
+  text-align: left;
+}
+
+/* The projects take what the figures leave and are cut with an ellipsis. */
+.week-table td.week-projects {
+  width: 100%;
+  min-width: 140px;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.week-sessions .week-pill {
+  margin-left: 6px;
+}
+
+.week-count {
+  display: inline-block;
+  min-width: 2ch;
+}
+
+.week-legend {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.week-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.week-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.week-swatch.heat-0 {
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--grid);
+}
+
+@media (max-width: 767px) {
+  .wk-chart {
+    margin: 36px 0 26px 34px;
+  }
+
+  /* No room for the labels of the lines: the scale and the legend say them. */
+  .wk-bars {
+    inset: 0;
+  }
+
+  .wk-limit span,
+  .wk-typical span,
+  .wk-value > span:nth-child(2) {
+    display: none;
+  }
+
+  .wk-plot {
+    height: 180px;
+  }
+
+  .week-table {
+    min-width: 0;
+  }
+
+  .week-table td:empty {
+    display: none;
+  }
+
+  /* The day strip is the row's bar; the peak keeps its text and icon, without a bar. */
+  .week-table td.week-days {
+    width: auto;
+    min-width: 0;
+  }
+
+  .week-pill {
+    margin-left: 6px;
+  }
+
+  .week-table td.week-peak-cell {
+    width: auto;
+  }
+
+  .week-peak {
+    display: inline-flex;
+    gap: 3px;
+  }
+
+  .week-peak-text {
+    width: auto;
+  }
+
+  .week-track {
+    display: none;
+  }
+
+  .week-peak-icon:empty {
+    display: none;
+  }
+
+  .week-peak-cell {
+    --unit: ' peak';
+    --dot: ' ·';
+  }
+
+  .week-uncapped {
+    --unit: ' without the limit';
+  }
+
+  .week-count::after {
+    content: ' ' attr(data-unit);
+  }
+
+  .week-sessions {
+    --unit: '';
+  }
+
+  .week-sessions .week-pill {
+    margin-left: 4px;
+  }
+
+  .week-table td.week-projects {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .week-table td.week-sessions {
+    white-space: normal;
+  }
+}

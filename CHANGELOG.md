@@ -24,6 +24,7 @@ Noteworthy changes for users. The format follows
 - On the Activity chart, Claude Code version labels that would overlap move to a second row.
 - The Overview shows each limit as a status tile and a reset tile, with your use left on each model beside them, and a new This week card with the week's cost, sessions and top projects. The model ratios are on the Tokens tab only.
 - The Tokens tab is grouped as Output, Context and cache, Cost and Models. The cache chart shows a dot per day around the 90% mark, with its figures in four tiles, and the cost split of the main agent and its subagents sits in one card.
+- The Weeks tab has summary tiles and a Peak per week bar chart with how far a capped week would have gone without the limit and this week's projection. Its list marks plan changes, usage resets and blocked sessions with pills.
 - On a phone, the Overview names the parts of each limit bar in a row under it, and the pacing chart fits the screen.
 - On a phone, the dashboard has a bottom bar with a More sheet, a range sheet and a My dashboard sheet, and long tables stack their rows.
 

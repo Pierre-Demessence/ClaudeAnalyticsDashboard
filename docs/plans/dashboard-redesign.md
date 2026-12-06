@@ -1,6 +1,6 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
-Status: B56.1 to B56.8 done; next open item B56.9 Weeks.
+Status: B56.1 to B56.9 done; next open item B56.10 Plans.
 
 ## Goal
 
@@ -338,10 +338,16 @@ Decided during the run: the outlier list and the cost card name the period only 
 
 ### B56.9 Weeks
 
-- [ ] AC20 from `weekHistory`, the range's `planFit`, `current.forecast`.
+- [x] AC20 from `weekHistory`, the range's `planFit`, `current.forecast`.
 
 Visible after: Weeks as on its board.
 Needs you: nothing.
+Decided during the run: the Peak per week chart is HTML (a column per week with positioned bars, outlines and labels, tooltips through `useTip`), not Recharts as the Design section says, for the reasons of B56.8's cache chart: one board of plain marks, tooltips testable in jsdom. Its scale is fixed at 150%, a bar or an estimate past it is cut there and its label keeps the real figure. A label that would not fit its bar is left out every n-th (measured width, `labelStep`) and, on a phone, shows the peak only; the arrow figures stay in the tooltip. Change by redrawing `PeakChart` with Recharts.
+Decided during the run: the typical week is one line at the median on the current plan, as the board draws it; a week that ran on another plan names its own equivalent in its tooltip (`typicalTick`), instead of the tick on every bar of the old list. The old timeline's per-week mark for restarts and blocked sessions moves to the list: the plan-change and usage-reset pills, and a sessions pill that counts weekly-limit hits as blocked (its tooltip says when). Change by adding the tick back in `List`.
+Decided during the run: `History` now carries the range's `planFit` (the summary's own on the default windows), so the median without the limit and every week's estimate follow the picked range, as B56.3 said. At 1280 px the week list is wider than its card (the board's nine columns need about 1120 px): it scrolls inside the card, as the other wide tables do, and fits from about 1450 px. Change by lowering `min-width` of `.week-table` and hiding a column.
+Decided during the run: AC13 hides Source when every week has the same one and Without the limit when no week has one or all read alike; the chart legend lists only the marks drawn. `useWidth` moved out of `PacingChart.tsx` to its own file since the chart now measures too.
+Decided during the run: a week that hit the limit keeps the hatched red fill in the chart and the list (the board's bars are solid red), since AC3 says never color alone, as in B56.7. Change by editing `.wk-bar.hit` and `.week-bar.hit` in `weeks.css`.
+Decided during the run: the old note that the day cells are 24 h blocks from the weekly reset sits in an InfoTip on the list's "Cost per day" head, which names the reset time ("Thu 07:00") of the newest week; the cell tooltip stays "Fri: $20.00".
 
 ### B56.10 Plans
 

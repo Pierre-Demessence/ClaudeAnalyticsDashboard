@@ -153,3 +153,57 @@ export function projectsText(week: WeekRow): string {
     return '–';
   return week.projectCount > 2 ? `${names.slice(0, 2).join(', ')} +${week.projectCount - 2}` : names.join(', ');
 }
+
+/** The chart's top, in % of the weekly limit: a bar or an estimate past it is cut there. */
+export const CHART_TOP = 150;
+
+/** "Wed 2 Dec" without its weekday: "2 Dec". */
+const dayOf = (iso: string, timeZone: string) => formatSessionDay(dayKey(Date.parse(iso), timeZone)).replace(/^\S+ /, '');
+
+/** "16 Sept – 9 Dec": from the first listed week's reset to the last one's. */
+export function weeksSpan(weeks: readonly WeekRow[], timeZone: string): string {
+  const [newest] = weeks;
+  const oldest = weeks.at(-1);
+  return newest && oldest ? `${dayOf(oldest.start, timeZone)} – ${dayOf(newest.end, timeZone)}` : '';
+}
+
+/** "2 Dec", the label under a bar. */
+export const barDate = dayOf;
+
+/** One week of the Peak per week chart. */
+export interface PeakBar {
+  /** How far a week that hid days would have gone, on the week's own plan. */
+  over?: number;
+  /** The week's peak % on its own plan; absent without a percent. */
+  peak?: number;
+  /** Where the week in progress is projected to end, when that is past its peak. */
+  projected?: number;
+  week: WeekRow;
+}
+
+/** The weeks oldest first, each with its estimate without the limit and, for the one in progress, the projection at its reset (`median`, on the current plan). */
+export function peakBars(weeks: readonly WeekRow[], planFit: PlanFitInput, median: number | undefined): PeakBar[] {
+  return [...weeks].reverse().map((week) => {
+    const peak = week.planPercent ?? week.percent;
+    const over = uncappedOf(planFit, week)?.demand;
+    const projected = week.inProgress && peak !== undefined && median !== undefined && median > peak ? median : undefined;
+    return { over, peak, projected, week };
+  });
+}
+
+/** "~38%", "98% → 134%": the peak and where it would have, or will, end. */
+export function barLabel({ over, peak, projected, week }: PeakBar): { arrow?: string; peak: string } | undefined {
+  if (peak === undefined)
+    return undefined;
+  const end = over ?? projected;
+  return { arrow: end === undefined ? undefined : `→ ${formatPercent(end)}`, peak: `${week.percentEstimated ? '~' : ''}${formatPercent(peak)}` };
+}
+
+/** Every how-many-th label fits when each bar is `perBar` px wide and a label needs `width` px; 1 when all fit. */
+export const labelStep = (perBar: number | undefined, width: number) => (perBar === undefined || perBar <= 0 ? 1 : Math.max(1, Math.ceil(width / perBar)));
+
+/** "2 hit the limit, 1 blocked"; empty when neither happened. Weekly-limit hits count as blocked, like the chart's tooltip. */
+export function sessionsFlag(week: WeekRow): string {
+  const blocked = week.blockedSessions + (week.limitHits?.length ?? 0);
+  return [week.cappedSessions > 0 && `${week.cappedSessions} hit the limit`, blocked > 0 && `${blocked} blocked`].filter(Boolean).join(', ');
+}

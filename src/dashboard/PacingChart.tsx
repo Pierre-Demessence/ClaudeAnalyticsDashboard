@@ -1,5 +1,3 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-
 import type { WindowForecast } from '@/core/forecast';
 import type { WeekPacing } from '@/core/pacing';
 
@@ -7,6 +5,7 @@ import { DAY_MS } from '@/core/calibration';
 import { PLAN_LABELS } from '@/core/plans';
 import { floorPercentPerDay, formatDateTime, formatPercent, formatPercentPerDay, formatWeekday, formatWeekdayTime } from '@/dashboard/format';
 import { scaleMax } from '@/dashboard/scale';
+import { useWidth } from '@/dashboard/useWidth';
 
 // Plot area inside the view box, as wide as the chart is drawn so the text keeps its size; labels use the margins.
 const LEFT = 44;
@@ -17,21 +16,6 @@ const RIGHT_MARGIN = 70;
 /** The view box's width before the chart has been measured (and where nothing can be: tests). */
 const FALLBACK_WIDTH = 1000;
 const MIN_WIDTH = 280;
-
-/** The width in px of the element behind `ref`, kept up to date; undefined until measured. */
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState<number>();
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === 'undefined')
-      return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry!.contentRect.width)));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, width };
-}
 
 interface Props {
   forecast?: WindowForecast;

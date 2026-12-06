@@ -11,8 +11,8 @@ import { anonymizeRanged } from '@/dashboard/anonymize';
 import { loadRange } from '@/dashboard/api';
 import { defaultChoice, hasRange, useRangeChoice } from '@/dashboard/tabs';
 
-/** The sections the history tabs read: the summary's default windows or the views of a range (its plan fit is not read yet). */
-export interface History extends Omit<RangedSummary, 'planCost' | 'planFit' | 'range'> {
+/** The sections the history tabs read: the summary's default windows or the views of a range. */
+export interface History extends Omit<RangedSummary, 'planCost' | 'range'> {
   /** What the plan cost for the range's days; the summary's default windows have none. */
   planCost?: PlanCost;
 }
@@ -50,6 +50,7 @@ export function defaultHistory(summary: Summary): History {
   return {
     activity: summary.activity,
     breakdown: summary.breakdown,
+    planFit: summary.planFit,
     sessions: summary.sessions,
     usage: { day: summary.daily, week: summary.weekly },
     weekHistory: summary.weekHistory,

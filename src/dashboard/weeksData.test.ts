@@ -4,7 +4,7 @@ import type { FitWeek, PlanFitInput } from '@/core/planFit';
 import type { WeekPart, WeekRow } from '@/core/weekHistory';
 
 import { chartBars } from '@/dashboard/plansData';
-import { dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, percentText, projectsText, resetText, restartTip, typicalTick, uncappedMedian, uncappedOf, uncappedText, uncappedTip } from '@/dashboard/weeksData';
+import { barDate, barLabel, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, peakBars, percentText, projectsText, resetText, restartTip, sessionsFlag, typicalTick, uncappedMedian, uncappedOf, uncappedText, uncappedTip, weeksSpan } from '@/dashboard/weeksData';
 
 function week(extra: Partial<WeekRow> = {}): WeekRow {
   return { blockedSessions: 0, cappedSessions: 0, cost: 0, days: [], end: '2026-10-08T05:00:00.000Z', messages: 0, projectCount: 0, projects: [], sessions: 0, source: 'reading', start: '2026-10-01T05:00:00.000Z', ...extra };
@@ -164,5 +164,57 @@ describe('restartTip', () => {
 
   it('explains a plan change without a reset', () => {
     expect(restartTip(week({ planChange: true }), 'max5', 'UTC')).toContain('without a usage reset');
+  });
+});
+
+describe('chart and list figures', () => {
+  const planFit = (weeks: FitWeek[]): PlanFitInput => ({ plan: 'pro', sessions: [], thisWeekSessions: [], weeks });
+  const fit = (extra: Partial<FitWeek> = {}): FitWeek => ({ cost: 0, demand: 134, estimated: true, floor: 98, hiddenHours: 40, plans: ['pro'], shift: 0, start: '2026-10-01T05:00:00.000Z', ...extra });
+
+  it('names the span from the oldest week\'s reset to the newest week\'s end, without weekdays', () => {
+    const weeks = [week({ end: '2026-10-08T05:00:00.000Z', start: '2026-10-01T05:00:00.000Z' }), week({ end: '2026-10-01T05:00:00.000Z', start: '2026-09-24T05:00:00.000Z' })];
+    expect(weeksSpan(weeks, 'UTC')).toBe('24 Sept – 8 Oct');
+    expect(weeksSpan([], 'UTC')).toBe('');
+    expect(barDate('2026-10-01T05:00:00.000Z', 'UTC')).toBe('1 Oct');
+  });
+
+  it('lists the bars oldest first, with the estimate of a week that hid days and the projection of the one in progress', () => {
+    const weeks = [
+      week({ inProgress: true, percent: 52, start: '2026-10-08T05:00:00.000Z' }),
+      week({ percent: 98, start: '2026-10-01T05:00:00.000Z' }),
+    ];
+    const bars = peakBars(weeks, planFit([fit()]), 132);
+    expect(bars.map(b => b.week.start)).toEqual(['2026-10-01T05:00:00.000Z', '2026-10-08T05:00:00.000Z']);
+    expect(bars[0]).toMatchObject({ over: 134, peak: 98 });
+    expect(bars[0]!.projected).toBeUndefined();
+    expect(bars[1]).toMatchObject({ peak: 52, projected: 132 });
+    expect(bars[1]!.over).toBeUndefined();
+  });
+
+  it('projects only past the peak, and only the week in progress', () => {
+    const weeks = [week({ inProgress: true, percent: 52 }), week({ percent: 40, start: '2026-09-24T05:00:00.000Z' })];
+    expect(peakBars(weeks, planFit([]), 30).map(b => b.projected)).toEqual([undefined, undefined]);
+    expect(peakBars(weeks, planFit([]), undefined).map(b => b.projected)).toEqual([undefined, undefined]);
+    expect(peakBars(weeks, planFit([]), 80).map(b => b.projected)).toEqual([undefined, 80]);
+  });
+
+  it('writes a bar\'s label with the estimate sign and where it would end', () => {
+    const [bar] = peakBars([week({ percent: 38, percentEstimated: true })], planFit([]), undefined);
+    expect(barLabel(bar!)).toEqual({ arrow: undefined, peak: '~38%' });
+    expect(barLabel({ over: 134, peak: 98, week: week() })).toEqual({ arrow: '→ 134%', peak: '98%' });
+    expect(barLabel({ week: week() })).toBeUndefined();
+  });
+
+  it('shows every label while the bars are wide enough, else every n-th', () => {
+    expect(labelStep(undefined, 50)).toBe(1);
+    expect(labelStep(60, 50)).toBe(1);
+    expect(labelStep(25, 50)).toBe(2);
+    expect(labelStep(10, 50)).toBe(5);
+  });
+
+  it('flags the sessions that hit the limit and the ones it blocked, weekly hits included', () => {
+    expect(sessionsFlag(week())).toBe('');
+    expect(sessionsFlag(week({ blockedSessions: 1, cappedSessions: 2 }))).toBe('2 hit the limit, 1 blocked');
+    expect(sessionsFlag(week({ limitHits: ['2026-10-02T00:00:00.000Z'] }))).toBe('1 blocked');
   });
 });

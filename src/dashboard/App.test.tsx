@@ -102,7 +102,7 @@ describe('app', () => {
       location.hash = '#/weeks';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(await screen.findByRole('heading', { name: /^Weekly usage, \d/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Peak per week' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Weeks' }).getAttribute('aria-current')).toBe('page');
     act(() => {
       location.hash = '#/calibration';
@@ -166,7 +166,7 @@ describe('app', () => {
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(screen.getByRole('button', { name: 'Last 3 months' }).getAttribute('aria-pressed')).toBe('true');
-    expect(await screen.findByRole('heading', { name: /^Weekly usage, \d/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Peak per week' })).toBeTruthy();
 
     // The picked range stays in the links while a tab without one is open.
     act(() => {
