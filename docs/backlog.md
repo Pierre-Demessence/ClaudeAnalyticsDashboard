@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B62
+Next ID: B63
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -13,8 +13,6 @@ New capabilities.
 - B1 `[multi-account]` Support several Claude accounts (e.g. a second Pro used when the first is limited). Not needed yet; brainstormed for when it is. Today everything assumes one: one `.credentials.json` read in `collect.ts:73`, snapshots and records carry no account, so a second account's readings would interleave with the first and corrupt calibration and forecasts. Design: one account per config folder (`CLAUDE_CONFIG_DIR`, the documented way; log out/in in one folder mixes transcripts, which carry no account id). Key each folder by `organizationUuid` from its `.credentials.json` (field exists; that it differs between two accounts is unverified until a second account is logged in). Tag records and snapshots with it, with a one-time migration tagging existing data as account 1 (back up the data dir first; `SCAN_FORMAT` bump last). Dashboard: an account picker scoping readings, windows, forecast and the Activity tab's 5-hour sessions. Pool calibration (and the 5-hour fit) across accounts of the same plan, never across plans; each point's cost must come from its own account's transcripts. Active pace is a property of the user and is probably pooled too. Open points: the second folder starts empty (global settings, plugins, skills, statusline must be copied or linked); the analytics hook must be installed in it and told which folder it runs for; the Docker container mounts only `~/.claude` and needs the second folder read-only; how the VS Code extension picks a config dir (how to set `CLAUDE_CONFIG_DIR` there) is unchecked and must be verified, since the extension is used daily.
 - B2 `[forensics]` Project drill-down page: a project's sessions, weekly cost and cache health, reached from the Costs tab's "By project".
 - B3 claude.ai vs Claude Code split per week from `claudeCodeShare` (only feeds the fit today). Design board: `Split.dc.html`.
-- B59 UI polish after the redesign: Weeks list width, Activity version labels, Tokens and Plans and Calibration layouts (`docs/plans/ui-polish.md`).
-- B56 Dashboard redesign: side menu, status bar, phone layout and the Tiles look on every tab (`docs/plans/dashboard-redesign.md`).
 
 ## Enhancements
 
@@ -102,6 +100,7 @@ estimates of when the result becomes judgeable, not limits in the code.
 
 ## Technical debt
 
+- B62 The README's pictures (`docs/screenshots/overview-*`, `plans-*`, `usage-*`, `breakdown-*`, `sessions-*`) show the look before the redesign, and the tour lists the seven tabs without pictures. Retake each tab in light and dark with Hide names on (they publish the maintainer's figures), delete the old files, put the pictures back in the README's tour, and name the seven tabs in the `docs/screenshots/` lines of `AGENTS.md` and `CONTRIBUTING.md`.
 - B42 `GET /api/summary` has no Origin/Host check: it relies on Vite's default `allowedHosts` and localhost-only CORS. Add an explicit check before ever exposing the server beyond loopback.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`collect.ts:73`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
 - B44 A collector killed mid-write (container stop, Ctrl+C) leaves its `*.tmp` file in the data dir for good: `writeAtomic` (`src/collector/store.ts`) removes it only when the write throws. Readers ignore it, but each is a whole month file (one of 3.6 MB seen). Sweep temp files older than an hour when the store opens.

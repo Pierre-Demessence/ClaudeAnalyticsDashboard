@@ -261,6 +261,22 @@ that wraps or overlaps reads worse than a key. "limit 100%" is placed last, in t
 the bar by the cap line, below it left of the line, else above with the other
 labels moved around it. A fixed spot collided with the range bracket.
 
+## Small charts drawn in HTML, Recharts for the usage bars only
+
+The cache, Peak per week, plan fit and Limit drift charts are plain positioned HTML (a column
+per day or week with its bars, dots, stems and labels), not Recharts: each has at most a few
+dozen points on a fixed scale, the boards draw them as plain marks, and their tooltips go
+through `useTip`, so they open on hover, focus and tap and can be tested in jsdom. Labels that
+would overlap are thinned by measured width (`labelStep`). Recharts stays for the Activity
+tab's usage bars (`UsageChart.tsx`), which need its axes, grid and stacking. Rejected:
+restyling Recharts' `Scatter` and `BarChart` to the boards, whose SVG tooltips need a mouse.
+
+## Phone and desktop shells chosen in JS
+
+The shell is picked by `usePhone` (a `matchMedia` at 767 px), not by CSS alone: the phone shell
+holds parts the desktop has not (bottom bar, sheets) and drops the status bar, so hiding one
+tree with a media query would mount both. Crossing 768 px remounts the page content.
+
 ## Weekly projection without a calibration: typical week, then trend
 
 Without a calibration, a week's own pace is noise for its first 12 hours, so the
