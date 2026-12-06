@@ -47,13 +47,15 @@ describe('reading windows', () => {
     expect(windows[0]!.peak).toBeUndefined();
   });
 
-  it('counts the limit as hit from the threshold up, from readings only', () => {
+  it('counts the limit as hit from the threshold up, read or estimated', () => {
     const readings = [snap('2026-10-02T09:00:00Z', '2026-10-02T12:50:00.000Z', 96)];
     expect(sessions([], readings).windows[0]!.capped).toBe(true);
     expect(sessions([], readings, { limitThreshold: 100 }).windows[0]!.capped).toBeUndefined();
-    // An estimate at 100% is not a reading.
-    expect(sessions([rec('2026-10-01T09:00:00Z')], [], { k: 10 }).windows[0]).toMatchObject({ peak: 100, peakEstimated: true });
-    expect(sessions([rec('2026-10-01T09:00:00Z')], [], { k: 10 }).windows[0]!.capped).toBeUndefined();
+    // An estimate at the limit counts like a reading; one under the threshold does not.
+    expect(sessions([rec('2026-10-01T09:00:00Z')], [], { k: 10 }).windows[0]).toMatchObject({ capped: true, peak: 100, peakEstimated: true });
+    const under = sessions([rec('2026-10-01T09:00:00Z')], [], { k: 1 }).windows[0]!;
+    expect(under.peak).toBeLessThan(95);
+    expect(under.capped).toBeUndefined();
   });
 });
 
@@ -81,10 +83,13 @@ describe('cap time', () => {
     expect(window).toMatchObject({ cappedAt: '2026-10-02T10:00:00.000Z', capPercent: 96 });
   });
 
-  it('is set by a hit on an estimated window, which stays uncapped', () => {
-    const window = fiveHourWindows({ ...base, hits: [hit('2026-10-02T10:00:00Z')], records: [rec('2026-10-02T08:00:00Z')], snapshots: [] })[0];
+  it('is set by a hit on an estimated window, apart from its peak counting as a hit', () => {
+    const input = { ...base, hits: [hit('2026-10-02T10:00:00Z')], records: [rec('2026-10-02T08:00:00Z')], snapshots: [] };
+    const window = fiveHourWindows(input)[0];
     expect(window).toMatchObject({ cappedAt: '2026-10-02T10:00:00.000Z', capPercent: 100, source: 'estimated' });
+    // Without a calibration it has no peak, so no hit.
     expect(window!.capped).toBeUndefined();
+    expect(fiveHourWindows({ ...input, k: 10 })[0]).toMatchObject({ capped: true, cappedAt: '2026-10-02T10:00:00.000Z', capPercent: 100, peak: 100 });
   });
 
   it('is absent for a window that never reached the limit', () => {

@@ -19,7 +19,7 @@ const SESSION_DAYS = 7;
 const RESET_MATCH_MS = 60_000;
 
 export interface FiveHourWindow {
-  /** A reading in the window reached the limit threshold. */
+  /** The window's peak, read or estimated (`peakEstimated`), reached the limit threshold. */
   capped?: true;
   /** ISO; the earlier of the first reading at the limit threshold and the first rate-limit hit: from there the limit hid the demand. */
   cappedAt?: string;
@@ -191,7 +191,7 @@ export function fiveHourSpans({ hits = [], index, k, limitThreshold, now, planHi
     .map((w): FiveHourSpan => {
       const peak = w.source === 'reading' ? w.peak : estimate(w);
       return {
-        capped: w.source === 'reading' && peak !== undefined && peak >= limitThreshold ? true : undefined,
+        capped: peak !== undefined && peak >= limitThreshold ? true : undefined,
         cappedAt: w.capAt === undefined ? undefined : new Date(w.capAt).toISOString(),
         capPercent: w.capPercent,
         cost: w.cost,

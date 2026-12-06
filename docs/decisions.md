@@ -398,9 +398,12 @@ topped up with an estimate; an estimated window's peak is `k × cost` from the
 5-hour calibration, converted to the plan the window ran on like a reading (`k` is
 fitted on the current plan), and shown with "~". Rejected: the transcript-only rebuild alone.
 
-A window "hit the limit" when a reading reached the limit threshold (setting,
+A window "hit the limit" when its peak reached the limit threshold (setting,
 95% by default, 50–100), not only 100%: close to the limit a new agent run
-stops almost at once, so the window is as good as spent. Estimates never count.
+stops almost at once, so the window is as good as spent. An estimated peak counts
+like a reading, as for the weeks: it is capped at the limit, and its "~" keeps the
+estimate visible. Rejected: readings only, which drew an estimated "~100%" window as
+not hit.
 
 A week has its own threshold (setting, 98% by default, 50–100): 5% of a week is
 hours of budget, so a run is not stopped at once at 95%, but a week read at 98%
@@ -449,8 +452,8 @@ its peak reaches the weekly threshold of its plan, read or estimated (a transcri
 estimate, a reading extended to the reset, the running week's estimate): a "~100%" bar
 drawn as not hit contradicts itself, and the estimate is capped at the limit, so at the
 threshold the transcripts alone already spent the week. The bar is drawn as a hit and its
-"~" keeps the estimate visible. Rejected: readings only, as for the 5-hour sessions,
-which left an estimated week at the limit blue and out of the count. A reading at 100% is
+"~" keeps the estimate visible. Rejected: readings only, which left an estimated
+week at the limit blue and out of the count. A reading at 100% is
 final however early, not an estimate. The day cells
 are fixed 24 h blocks from the reset, not calendar days: the reset is mid-day,
 and fixed blocks ignore DST. The Overview's "Past weeks" card was removed: the

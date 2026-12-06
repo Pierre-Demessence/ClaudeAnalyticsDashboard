@@ -32,7 +32,7 @@ Noteworthy changes for users. The format follows
 - The Calibration tab shows the collection status inside the Calibration card, and the readings table and its form take the whole width, so the "Weekly reset" field shows its full date and time.
 - On a phone, the Overview names the parts of each limit bar in a row under it, and the pacing chart fits the screen.
 - On a phone, the dashboard has a bottom bar with a More sheet, a range sheet and a My dashboard sheet, and long tables stack their rows.
-- The Weeks tab counts a week at its limit as a limit hit, in red, even when its peak is an estimate (shown with "~"). A week whose readings stopped early at 100% shows 100%, not "~100%".
+- The Weeks and Activity tabs count a week or a 5-hour session at its limit as a limit hit, in red, even when its peak is an estimate (shown with "~"). A week whose readings stopped early at 100% shows 100%, not "~100%".
 
 ### Fixed
 

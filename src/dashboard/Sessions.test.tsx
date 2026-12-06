@@ -70,6 +70,21 @@ describe('sessions tab', () => {
     expect(rows[0]!.querySelector('.session-peak-bar.capped')).toBeNull();
   });
 
+  it('draws an estimated session at the limit as a hit, its peak marked as an estimate', () => {
+    const data = summary([rec(30 * HOUR_MS)], [reading(28 * HOUR_MS, 97, -27 * HOUR_MS)]);
+    // The session read at 97%, as if estimated from the transcripts alone.
+    data.sessions.windows[0] = { ...data.sessions.windows[0]!, capped: true, peakEstimated: true, source: 'estimated' };
+    renderTab(data);
+    const row = within(card('Session list')).getAllByRole('row')[1]!;
+    expect(row.querySelector('.session-peak-bar.capped')).toBeTruthy();
+    expect(row.querySelector('.session-peak-bar.estimated')).toBeNull();
+    expect(row.querySelector('.session-peak-icon svg')).toBeTruthy();
+    expect(row.querySelector('.session-peak-text')!.textContent).toBe('~97%');
+    expect(card('5-hour sessions').querySelector('.session-block.estimated.capped')).toBeTruthy();
+    expect(tileValue('Hit the limit')).toBe('1');
+    expect(tipOf(within(tile('Hit the limit') as HTMLElement).getByRole('button', { name: 'About hit the limit' }))).toContain('measured or estimated (~) peak reached 95%');
+  });
+
   describe('today and now', () => {
     afterEach(() => vi.useRealTimers());
 

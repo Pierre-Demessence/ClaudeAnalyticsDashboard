@@ -91,7 +91,7 @@ function Tiles({ shown, summary }: { shown: Shown; summary: Summary }) {
       <Tile foot={daysScope(shown.count)} label="Sessions" value={stats.count} />
       <Tile
         foot={`${stats.blocked} blocked by a rate limit`}
-        hint={`A reading reached ${summary.limitThreshold}% (set in Settings).\nBlocked: Claude Code showed a rate-limit message.`}
+        hint={`Sessions whose measured or estimated (~) peak reached ${summary.limitThreshold}% (set in Settings).\nBlocked: Claude Code showed a rate-limit message.`}
         label="Hit the limit"
         tone={stats.capped > 0 ? 'cap' : undefined}
         value={(
@@ -313,7 +313,7 @@ function List({ shown, summary, view }: { shown: Shown; summary: Summary; view: 
                               <div className="session-peak">
                                 <span className="session-peak-text">{peakText(window)}</span>
                                 <span className="session-peak-track">
-                                  {window.peak !== undefined && <span className={`session-peak-bar${window.capped ? ' capped' : ''}${window.peakEstimated ? ' estimated' : ''}`} style={{ width: `${Math.min(window.peak, 100)}%` }} />}
+                                  {window.peak !== undefined && <span className={`session-peak-bar${window.capped ? ' capped' : window.peakEstimated ? ' estimated' : ''}`} style={{ width: `${Math.min(window.peak, 100)}%` }} />}
                                 </span>
                                 {/* Fixed slots right of the bar, so the icons line up whatever the % width. */}
                                 <span className="session-peak-icon">{window.capped && <CappedIcon />}</span>

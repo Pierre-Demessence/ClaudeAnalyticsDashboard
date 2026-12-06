@@ -44,7 +44,6 @@ Improvements to something that exists.
 
 - B18 Show which plan the bar and % of a week from an earlier plan are on, without a label on every row: only the plan-change mark (on the week of the change) and, for a restarted week that hit a limit, its tooltip say so (`src/dashboard/Weeks.tsx`).
 - B52 Unused value per week: the plan's price per week (monthly list price × 12 / 52, prorated to the window's length when a restart cut it) × the weekly % left at the reset, as a column on the Weeks tab with the range's total. Only the all-models weekly limit counts: the 5-hour windows and the Fable cap (B14) sit inside it, so room left there is not money left. The current week shows the room still left, not a loss. Prices from `PLAN_PRICES` (USD list prices), as `src/core/planCost.ts` does.
-- B65 An estimated 5-hour session at the limit (`~100%`) never counts as having hit it (`capped`, `src/core/sessions.ts`), while the Weeks tab counts an estimated week at its threshold as a hit. Decide whether the Activity tab's sessions follow the same rule.
 
 ### Plans and what-if
 
