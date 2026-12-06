@@ -1,10 +1,14 @@
 # Backlog
 
-Next ID: B70
+Next ID: B74
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
 orders the ones that are scheduled.
+
+Each item starts with a `B<n>` ID taken from the `Next ID:` line above, which is then
+incremented. IDs are never reused or renumbered, so a deleted item leaves a gap. Add
+a `file:line` pointer where it helps.
 
 ## Bugs
 
@@ -44,13 +48,14 @@ Improvements to something that exists.
 ### Forecast
 
 - B12 `[forecast]` Say which limit binds first (5-hour or weekly) and show a probability of hitting each, once B27's schedule-based forecast exists.
-- B14 `[forecast]` Read the usage endpoint's per-model weekly cap, which `parseUsageResponse` (`src/collector/endpoint.ts`) ignores: it reads only the 5-hour and weekly windows and the weekly breakdown. It is the `limits` entry of kind `weekly_scoped` (the Fable bar of Settings > Usage, "Fable: Up to 50% of your weekly limit") and its `weekly_scoped_shares` entry; fields in `docs/technical/usage-endpoint.md`. A cap inside the weekly limit, not an extra allowance. Match the entry by `kind` and `scope.model`, not by the name. A per-model cap would explain weeks of one plan disagreeing on the % per dollar.
 - B24 `[forecast]` Backtest the week's own ratio (`weekCalibration` in `prepareSummary`, `src/core/summary.ts`), used from the week's 3rd reading of 5% or more: a whole-percent reading at 5% is worth ±10%, and the endpoint takes 3 readings within half an hour. Compare it with the pooled ratio and with a blend that leans on the own ratio as the week's cost grows. Score each ratio on the next readings (the cost over the next hours × the ratio, against the real rise of the %), not on the final %: capped weeks end at 100% whatever the ratio, but their readings before the cap still count. The backtest has one method, so this needs a variant. Pro's 4 weeks had own ratios of 0.36, 0.41, 0.45 and 0.50 % per $, rising every week.
 - B27 Forecast stage 3 (expected active hours from a weekday × hour profile): build the profile (3 weeks of history) and score it against the flat pace with the backtest (about 3 more weeks). Plan: `docs/plans/forecast-accuracy.md`.
 - B28 Weekday-aware daily usage (weekends differ) for the forecast. Covered by stage 3 of `docs/plans/forecast-accuracy.md`.
 - B29 `[forensics]` Calibration cross-check from observed limit hits: the median cost of limit-hit windows is a capacity estimate, floored by the highest cost of a window that did not hit the limit; compare with the demand estimates of limit-hit weeks. Server overloads are stored (`events.jsonl`) but not shown anywhere.
 - B30 `[forensics]` Test the credit scheme cached in `~/.claude.json` (`tengu_amber_tally`: 5-hour credits 10000 / 50000 / 200000 for Pro / Max / Ultra, and credits per million tokens per model) against the readings: replay the usage under it with the backtest and compare its error with the API-price model. Unverified: units, which token types count, whether the flag is live. Opus 5.5 : Sonnet 5.5 : Haiku 4.5 is 1833 : 1250 : 833 there, against 4 : 2 : 1 by API output price.
-- B67 `[forecast]` Read the usage endpoint's `utilization_precise` (one decimal) in `parseUsageResponse` (`src/collector/endpoint.ts`), falling back to `utilization`: `utilization` is rounded up, not to the nearest (66.6 → 67, 8.8 → 9, 4.2 → 5), so every reading is on average about half a point high. That biases the % per dollar upward, most at low % (a week's first readings, B24). Old readings keep their whole numbers; check with the backtest whether the fit gains.
+- B69 `[forecast]` Check with the backtest (`npm run backtest`) whether the fit gains from the endpoint's one-decimal percentages, once 3 weeks of them are stored: whole readings are rounded up, about half a point high on average, which biases the % per dollar upward, most at low % (a week's first readings, B24). Older and manual readings keep their whole numbers.
+- B70 `[forecast]` The "If you only use Fable" time left (`activeLeftByFamily` in `src/core/activePace.ts`, `FamilyHours`) ignores the Fable cap: the weekly limit lasts that long, but Fable runs out of its own cap (`current.modelCaps`) first. Show the sooner of the two, or say which binds.
+- B71 `[forecast]` Check whether the Fable cap explains weeks of one plan disagreeing on the % per dollar (`fitRatio`, `src/core/calibration.ts`): compare the weeks' fit with the share of their cost on Fable, once the readings hold caps for a few weeks.
 
 ### Weeks
 
@@ -99,5 +104,5 @@ moves to its kind's section once the data it waits for exists.
 
 - B58 The summary still carries default windows for `activity`, `breakdown`, `sessions`, `daily` and `weekly` (`buildSummary`, `src/core/summary.ts`) that only fill the history tabs' placeholder while their first range loads (`defaultHistory`, `src/dashboard/history.ts`; `RangeFrame` shows "Loading…" instead of the content) and the tests built on `defaultView`. Every `/api/summary` poll computes them for nothing. Drop them: `HistoryView.history` is absent while pending, each tab renders its content through `RangeFrame` once it has data, `anonymizeSummary` masks only what the summary keeps, and the tests move to `viewOver` (`src/dashboard/rangeTesting.ts`); check the gain with `npm run bench`.
 - B62 The README's pictures (`docs/screenshots/overview-*`, `plans-*`, `usage-*`, `breakdown-*`, `sessions-*`) show the look before the redesign, and the tour lists the seven tabs without pictures. Retake each tab in light and dark with Hide names on (they publish the maintainer's figures), delete the old files, put the pictures back in the README's tour, and name the seven tabs in the `docs/screenshots/` lines of `AGENTS.md` and `CONTRIBUTING.md`.
-- B66 `AGENTS.md` is 287 lines, above the ~200 the Claude Code docs give for reliable adherence, and every request loads it whole: move how parts behave into the docs it points to, keeping where things are, commands, conventions and invariants.
-- B69 The summary build grows with the whole history, not the weeks shown: `npm run bench` takes about 0.4 s on 153k messages and about 1.5–1.7 s with `--extra-months 24` (1.8M), and the server builds one per page load, per widget poll and each minute. Find which steps of `buildSummary` (`src/core/summary.ts`) read every record and bound them to the windows shown (B58 is one).
+- B72 The dev server's memory climbed to 3.9 GB over 11 hours while it and the Docker container re-read every transcript at each run. Watch it for a few hours with both running; if it still climbs, find whether the record cache (`src/collector/recordCache.ts`) or kept summaries leak, or whether it is heap Node does not return.
+- B73 The summary build grows with the whole history, not the weeks shown: `npm run bench` takes about 0.4 s on 153k messages and about 1.5–1.7 s with `--extra-months 24` (1.8M), and the server builds one per page load, per widget poll and each minute. Find which steps of `buildSummary` (`src/core/summary.ts`) read every record and bound them to the windows shown (B58 is one).

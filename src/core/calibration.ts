@@ -4,6 +4,8 @@ export const HOUR_MS = 3_600_000;
 export const FIVE_HOURS_MS = 5 * HOUR_MS;
 export const DAY_MS = 24 * HOUR_MS;
 export const WEEK_MS = 7 * DAY_MS;
+/** Readings older than this get a warning icon by the number, and no model caps. */
+export const STALE_WARNING_MS = 6 * HOUR_MS;
 
 /** Utilization comes in whole percents; below this, rounding dominates. */
 const MIN_PERCENT_FOR_FIT = 5;

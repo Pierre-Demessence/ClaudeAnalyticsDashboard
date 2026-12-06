@@ -29,14 +29,14 @@ function rec(ago: number, extra: Partial<UsageRecord> = {}): UsageRecord {
   return { cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, cwd: 'S:\\Dev\\app', input: 0, key: ts + JSON.stringify(extra), model: 'claude-opus-5-5', output: 1_000_000, project: 'p', sessionId: 's1', ts, ...extra };
 }
 
-function inputOf(records: UsageRecord[]): SummaryInput {
+function inputOf(records: UsageRecord[], weekly = 42): SummaryInput {
   const resetsAt = new Date(NOW + 3 * DAY_MS).toISOString();
   return {
     endpointEnabled: true,
     now: NOW,
     planHistory: [],
     records,
-    snapshots: [{ source: 'endpoint', ts: new Date(NOW - 10 * 60_000).toISOString(), weekly: 42, weeklyResetsAt: resetsAt }],
+    snapshots: [{ source: 'endpoint', ts: new Date(NOW - 10 * 60_000).toISOString(), weekly, weeklyResetsAt: resetsAt }],
     timeZone: 'UTC',
     titles: { s1: { title: 'Build the tab' } },
   };
@@ -70,6 +70,12 @@ describe('costs tab', () => {
       expect(plan).toMatch(/^Subscription cost≈ \$\d{2,} days? of Pro$/);
       expect(ratio).toMatch(/^Value for the price[\d.]+×API value ÷ subscription cost$/);
       expect(conversations).toBe('Conversations23 messages');
+    });
+
+    it('never reads 100% of the weekly limit before the limit', () => {
+      const { summary, view } = viewOver(inputOf(records, 99.6), WEEK);
+      render(<Costs summary={summary} view={view} />, { wrapper: TipProvider });
+      expect(tiles()[0]).toMatch(/99\.6% of the weekly limit$/);
     });
 
     it('gives the cost a day for a range that is not the current week', () => {

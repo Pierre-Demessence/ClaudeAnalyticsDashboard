@@ -108,7 +108,7 @@ mod tests {
             offline: false,
             view: Some(WidgetView {
                 five_hour: row(96.0, 95.0, true, 45 * 60_000),
-                weekly: row(61.5, 98.0, true, 30 * HOUR),
+                weekly: row(99.96, 98.0, true, 30 * HOUR),
             }),
         }
     }

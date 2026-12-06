@@ -47,10 +47,14 @@ export async function collect(options: CollectOptions): Promise<CollectResult> {
   let status: Status = {};
   try {
     status = await store.loadStatus();
-    const [records, events, scanState, sessions, settings] = await Promise.all([
+    const scanState = await store.loadScanState();
+    // Writing its own format over a newer one would make the newer collector re-read
+    // every transcript at its next run, back and forth (an unrebuilt Docker image).
+    if (scanState.format > SCAN_FORMAT)
+      throw new Error(`The data dir was written by a newer version of the collector (scan format ${scanState.format}, this one reads ${SCAN_FORMAT}): update or rebuild this copy`);
+    const [records, events, sessions, settings] = await Promise.all([
       options.loadRecords ? options.loadRecords() : store.loadRecords(),
       store.loadEvents(),
-      store.loadScanState(),
       store.loadSessions(),
       store.loadSettings(),
     ]);

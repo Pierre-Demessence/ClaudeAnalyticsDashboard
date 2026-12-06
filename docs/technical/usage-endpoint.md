@@ -28,20 +28,20 @@ field the collector starts reading is added to the README's "Privacy" table.
 
 | Field | Holds | Status | Read |
 | --- | --- | --- | --- |
-| `five_hour.utilization`, `utilization_precise` | % of the 5-hour session limit used ("Current session") | confirmed | `utilization` → `fiveHour` (`_precise` unread, B67) |
+| `five_hour.utilization`, `utilization_precise` | % of the 5-hour session limit used ("Current session") | confirmed | `utilization_precise`, else `utilization` → `fiveHour` |
 | `five_hour.resets_at` | When the session window ends | confirmed | → `fiveHourResetsAt` |
-| `seven_day.utilization`, `utilization_precise` | % of the weekly all-models limit used ("This week") | confirmed | `utilization` → `weekly`; required (`_precise` unread, B67) |
+| `seven_day.utilization`, `utilization_precise` | % of the weekly all-models limit used ("This week") | confirmed | `utilization_precise`, else `utilization` → `weekly`; required (either one) |
 | `seven_day.resets_at` | When the week ends | confirmed | → `weeklyResetsAt`; required |
 | `five_hour.*`, `seven_day.*`: `limit_dollars`, `used_dollars`, `remaining_dollars`, `locked_reason` | Null. Likely a limit set in dollars, and why a limit is locked | inferred | no |
-| `limits[]` | One entry per bar of Settings > Usage, in the page's order | confirmed | no (B14) |
-| `limits[].kind` | `session`, `weekly_all` or `weekly_scoped` (a cap on one model inside the week) | confirmed | no |
+| `limits[]` | One entry per bar of Settings > Usage, in the page's order | confirmed | the `weekly_scoped` entries → `modelCaps` |
+| `limits[].kind` | `session`, `weekly_all` or `weekly_scoped` (a cap on one model inside the week) | confirmed | `weekly_scoped` picks the caps |
 | `limits[].group` | `session` or `weekly`: which window the entry resets with | confirmed | no |
-| `limits[].percent`, `percent_precise` | % of that entry's own limit used; for `weekly_scoped`, of the model's cap, not of the week | confirmed | no |
+| `limits[].percent`, `percent_precise` | % of that entry's own limit used; for `weekly_scoped`, of the model's cap, not of the week | confirmed | a scoped entry's `percent_precise`, else `percent` → `modelCaps[].percent` |
 | `limits[].resets_at` | The entry's reset time, the same as its window's | confirmed | no |
-| `limits[].scope` | Null, or what a scoped cap applies to: `model` (`display_name` `Fable`, `id` null) and `surface` (null) | confirmed for `model` | no |
+| `limits[].scope` | Null, or what a scoped cap applies to: `model` (`display_name` `Fable`, `id` null) and `surface` (null) | confirmed for `model` | `model.display_name` → `modelCaps[].model` |
 | `limits[].severity` | `normal` at low use; likely another value near the limit (unseen) | inferred | no |
 | `limits[].is_active` | True on the session entry only, with both limits far from full; meaning unknown | unknown | no |
-| `weekly_scoped_shares[]` | One per scoped cap: `limit_index` (its entry in `limits`), `used_percent_of_weekly` (its use as a % of the weekly limit, the lighter start of the weekly bar; likely rounded up), `allowance_percent_of_weekly` (the cap's size: 50 for Fable on Max) | confirmed | no (B14) |
+| `weekly_scoped_shares[]` | One per scoped cap: `limit_index` (its entry in `limits`), `used_percent_of_weekly` (its use as a % of the weekly limit, the lighter start of the weekly bar; likely rounded up), `allowance_percent_of_weekly` (the cap's size: 50 for Fable on Max) | confirmed | `allowance_percent_of_weekly` of the entry whose `limit_index` is the cap's index in `limits` → `modelCaps[].allowance` |
 | `seven_day_opus`, `seven_day_sonnet` | Null. Per-model weekly windows, replaced by `limits` | inferred | no |
 | `seven_day_oauth_apps`, `seven_day_cowork`, `seven_day_omelette`, `omelette_promotional` | Null. Separate weekly windows for other apps and products | inferred | no |
 

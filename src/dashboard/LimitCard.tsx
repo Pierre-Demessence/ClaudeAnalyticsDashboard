@@ -6,10 +6,12 @@ import { useId, useState } from 'react';
 import type { FamilyActiveLeft } from '@/core/activePace';
 import type { Family } from '@/core/family';
 import type { WindowForecast } from '@/core/forecast';
+import type { ModelCap } from '@/core/types';
 
 import { FamilyHours } from '@/dashboard/FamilyHours';
 import { formatCountdown, formatDuration, formatResets } from '@/dashboard/format';
 import { Meter } from '@/dashboard/Meter';
+import { ModelCapRows } from '@/dashboard/ModelCapRows';
 import { Tile } from '@/dashboard/Tile';
 import { InfoTip } from '@/dashboard/Tip';
 import { limitAdvice, limitVerdict, statusFoot, statusLabel } from '@/dashboard/verdict';
@@ -62,6 +64,8 @@ interface Props {
   /** The percent is an estimate: it reads "≈" and the head explains it. */
   estimated: boolean;
   forecast?: WindowForecast;
+  /** Weekly caps on single models, each drawn as a row under the meter. */
+  modelCaps?: readonly ModelCap[];
   /** ISO time or ms. */
   now: number;
   /** Under 768 px: the meter names its parts in a row under the bar. */
@@ -80,7 +84,7 @@ interface Props {
  * the meter, and what to do when the cap is expected. The weekly and the 5-hour card
  * share this structure so their parts line up side by side.
  */
-export function LimitCard({ activeLeftByFamily, activeLeftMs, currentFamily, estimated, forecast, now, phone, resetsAt, roomPerDay, title, used, usedPerDay, warning, window }: Props) {
+export function LimitCard({ activeLeftByFamily, activeLeftMs, currentFamily, estimated, forecast, modelCaps, now, phone, resetsAt, roomPerDay, title, used, usedPerDay, warning, window }: Props) {
   const verdict = limitVerdict({ forecast, used });
   const advice = limitAdvice({ kind: verdict.kind, roomPerDay, used, usedPerDay, window });
   const items = activeLeftByFamily ?? [];
@@ -117,6 +121,7 @@ export function LimitCard({ activeLeftByFamily, activeLeftMs, currentFamily, est
         </div>
       )}
       <Meter estimated={estimated} forecast={forecast} legend={phone} used={used} />
+      {modelCaps && <ModelCapRows caps={modelCaps} />}
       {advice && (
         <p className="limit-advice">
           <VerdictIcon kind="cap" />

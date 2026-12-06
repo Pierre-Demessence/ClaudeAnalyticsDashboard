@@ -75,12 +75,11 @@ export function percentText(week: WeekRow): string {
   return `${week.percentEstimated ? '~' : ''}${formatPercent(percent)}`;
 }
 
-/** "$4.62", "~$4.62" when estimated, "$30.00 left" for the week in progress, empty without a value. */
+/** "$4.62", "~$4.62" when estimated; empty without a value or when it rounds to $0.00. */
 export function unusedText(week: WeekRow): string {
-  if (week.unusedValue === undefined)
+  if (week.unusedValue === undefined || week.unusedValue < 0.005)
     return '';
-  const amount = `${week.unusedEstimated ? '~' : ''}${formatUsd(week.unusedValue)}`;
-  return week.inProgress ? `${amount} left` : amount;
+  return `${week.unusedEstimated ? '~' : ''}${formatUsd(week.unusedValue)}`;
 }
 
 /** The Weeks tile's total: whole dollars, "~" when estimated; "–" when only the week in progress has a value. */

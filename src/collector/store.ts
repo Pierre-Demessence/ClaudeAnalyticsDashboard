@@ -31,6 +31,22 @@ export interface StoredScanState {
   format: number;
 }
 
+/**
+ * The scan state keyed with '/', as `scanTranscripts` writes it; a stored one may hold '\' keys from a
+ * Windows collector. Of two entries for one file, the one read further wins: every line before its offset is imported.
+ */
+function withSlashKeys(files: ScanState): ScanState {
+  const result: ScanState = {};
+  for (const [key, entry] of Object.entries(files)) {
+    const id = key.replaceAll('\\', '/');
+    const other = result[id];
+    // An entry from before offsets existed has none: any real offset beats it.
+    if (!other || (entry.offset ?? -1) > (other.offset ?? -1))
+      result[id] = entry;
+  }
+  return result;
+}
+
 /** The endpoint is opt-in: nothing reads Claude Code's credentials until the user turns it on. */
 export const DEFAULT_SETTINGS: Settings = { endpointEnabled: false, limitThreshold: DEFAULT_LIMIT_THRESHOLD, planHistory: [], throttleMinutes: 15, weekLimitThreshold: DEFAULT_WEEK_LIMIT_THRESHOLD };
 
@@ -267,8 +283,8 @@ export class Store {
     // Format 1 was the bare per-file map. A collector still on format 1 (an
     // unrebuilt Docker image) adds per-file keys at the top level: drop them.
     if (typeof stored.format !== 'number')
-      return { files: stored as ScanState, format: 1 };
-    return { files: (stored as StoredScanState).files, format: stored.format };
+      return { files: withSlashKeys(stored as ScanState), format: 1 };
+    return { files: withSlashKeys((stored as StoredScanState).files), format: stored.format };
   }
 
   async saveScanState(state: StoredScanState): Promise<void> {

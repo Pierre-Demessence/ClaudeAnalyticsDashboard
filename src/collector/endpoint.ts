@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { EndpointError, Snapshot } from '../core/types.ts';
+import type { EndpointError, ModelCap, Snapshot } from '../core/types.ts';
 
 const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 /** Skip tokens this close to expiry; Claude Code refreshes them, never us. */
@@ -62,31 +62,76 @@ export function roundToMinute(iso: string): string | undefined {
 interface Window {
   resets_at?: unknown;
   utilization?: unknown;
+  /** One decimal where `utilization` is rounded up to a whole number. */
+  utilization_precise?: unknown;
+}
+
+interface RawLimit {
+  kind?: unknown;
+  percent?: unknown;
+  percent_precise?: unknown;
+  scope?: { model?: { display_name?: unknown } | null } | null;
 }
 
 interface RawUsage {
   five_hour?: Window | null;
+  limits?: unknown;
   seven_day?: Window | null;
   seven_day_breakdown?: { rows?: { key?: unknown; percent?: unknown }[] } | null;
+  weekly_scoped_shares?: unknown;
+}
+
+const isNumber = (value: unknown): value is number => typeof value === 'number';
+
+/**
+ * The caps on one model inside the week. Entries are matched by kind and scope, never by
+ * position or name; a size is read from the shares entry pointing at the cap's index in `limits`.
+ */
+function parseModelCaps(usage: RawUsage | null): ModelCap[] {
+  if (!Array.isArray(usage?.limits))
+    return [];
+  const shares = Array.isArray(usage.weekly_scoped_shares)
+    ? usage.weekly_scoped_shares as { allowance_percent_of_weekly?: unknown; limit_index?: unknown }[]
+    : [];
+  const caps: ModelCap[] = [];
+  (usage.limits as (RawLimit | null)[]).forEach((limit, index) => {
+    if (limit?.kind !== 'weekly_scoped')
+      return;
+    const model = asString(limit.scope?.model?.display_name);
+    const percent = [limit.percent_precise, limit.percent].find(isNumber);
+    if (!model || percent === undefined)
+      return;
+    const allowance = shares.find(share => share?.limit_index === index)?.allowance_percent_of_weekly;
+    caps.push(isNumber(allowance) ? { allowance, model, percent } : { model, percent });
+  });
+  return caps;
+}
+
+/** The window's precise percentage, else its whole one; each window falls back on its own. */
+function windowPercent(window: Window | null | undefined) {
+  return [window?.utilization_precise, window?.utilization].find((value): value is number => typeof value === 'number');
 }
 
 /** Turns an endpoint response into a snapshot; undefined if the shape changed. */
 export function parseUsageResponse(body: unknown, ts: string): Snapshot | undefined {
   const usage = body as RawUsage | null;
-  const weekly = usage?.seven_day?.utilization;
+  const weekly = windowPercent(usage?.seven_day);
   const weeklyResetsAt = roundToMinute(asString(usage?.seven_day?.resets_at) ?? '');
-  if (typeof weekly !== 'number' || !weeklyResetsAt)
+  if (weekly === undefined || !weeklyResetsAt)
     return undefined;
 
   const snapshot: Snapshot = { source: 'endpoint', ts, weekly, weeklyResetsAt };
-  const fiveHour = usage?.five_hour?.utilization;
-  if (typeof fiveHour === 'number') {
+  const fiveHour = windowPercent(usage?.five_hour);
+  if (fiveHour !== undefined) {
     snapshot.fiveHour = fiveHour;
     snapshot.fiveHourResetsAt = roundToMinute(asString(usage?.five_hour?.resets_at) ?? '');
   }
   const share = usage?.seven_day_breakdown?.rows?.find(row => row.key === 'claude_code')?.percent;
   if (typeof share === 'number')
     snapshot.claudeCodeShare = share;
+  const modelCaps = parseModelCaps(usage);
+  if (modelCaps.length > 0)
+    snapshot.modelCaps = modelCaps;
   return snapshot;
 }
 

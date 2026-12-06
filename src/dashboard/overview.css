@@ -321,6 +321,55 @@
   background: var(--hatch-limit);
 }
 
+/* A model's weekly cap under the meter: name, bar of the cap used, %; its size under the bar. */
+.model-caps {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.model-cap {
+  display: contents;
+}
+
+.model-cap-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.model-cap-track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.model-cap-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.model-cap-percent {
+  font-size: 14px;
+  text-align: right;
+}
+
+.model-cap-note {
+  grid-column: 2 / -1;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
 /* Off-screen copies of the labels, measured to decide where each one fits. */
 /* Inline-block: a ResizeObserver reports no size for inline boxes. */
 .meter-measure .meter-label {

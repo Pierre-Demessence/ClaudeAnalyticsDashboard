@@ -18,6 +18,16 @@ const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
 const relative = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
 
 export const formatPercent = (value: number) => `${percent.format(value)}%`;
+/** A reading as stored, with at most one decimal: "22.6%", and "23%" for a whole one. */
+export const formatReadingPercent = (value: number) => `${percentFine.format(value)}%`;
+/**
+ * A window's used share: whole, except from 99 to under 100, where it keeps one decimal rounded
+ * down ("99.9%"), so a window that has not reached its limit never reads 100%.
+ */
+export function formatLimitPercent(value: number) {
+  // The epsilon keeps a float like 99.6 * 10 = 995.9999… from losing a tenth.
+  return value >= 99 && value < 100 ? formatReadingPercent(Math.floor(value * 10 + 1e-9) / 10) : formatPercent(value);
+}
 /** A daily share of a limit in running text: "12% a day", with one decimal under 10 ("3.4% a day"). */
 export const formatPercentPerDay = (value: number) => `${(value < 10 ? percentFine : percent).format(value)}% a day`;
 /** A room left per day rounded down to what `formatPercentPerDay` shows, so the advice errs on the safe side. */

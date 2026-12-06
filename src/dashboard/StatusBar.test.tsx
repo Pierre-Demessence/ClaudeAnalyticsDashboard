@@ -70,6 +70,15 @@ describe('status bar', () => {
     expect(onRefresh).toHaveBeenCalledOnce();
   });
 
+  it('reads one decimal, rounded down, from 99% to under 100%, never 100%', () => {
+    renderBar(summary({ fiveHour: 99.96, weekly: 99.6 }));
+    expect(screen.getByRole('img', { name: /^Weekly limit 99\.6% used/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: '5-hour session 99.9% used' })).toBeTruthy();
+    const bar = document.querySelector('.status-bar')!;
+    expect(bar.textContent).toContain('99.6%');
+    expect(bar.textContent).toContain('99.9%');
+  });
+
   it('leaves out the projection and the verdict without a forecast', () => {
     const data = summary();
     renderBar({ ...data, current: { ...data.current!, forecast: undefined } });

@@ -16,9 +16,6 @@ interface VerdictInput {
   used: number;
 }
 
-/** Readings older than this get a warning icon by the number. */
-export const STALE_WARNING_MS = 6 * 3_600_000;
-
 const ROOM_REST = 'to last until the reset.';
 
 /** "Use under 22% a day": the weekly room left a day; undefined when none is left. */

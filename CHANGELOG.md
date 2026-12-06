@@ -11,11 +11,13 @@ Noteworthy changes for users. The format follows
 - The taskbar widget records in `widget.log` why it shows offline.
 - The Activity tab's session list shows how high a session that hit its 5-hour limit would have gone without it.
 - The Calibration tab shows the current week's own fit next to the overall one.
+- The Weekly limit card shows the Fable cap, and the Calibration tab's readings get a Fable cap column.
 - The Weeks tab shows what the weekly limit left unused at each reset was worth in plan money, per week and in total, and what the week in progress still has left.
 - The Plans tab's what-if moves the work of any model (Opus, Sonnet, Haiku or Fable) to any other, and shows the change in usage.
 
 ### Changed
 
+- Weekly and 5-hour percentages are exact to one decimal, so they can read one point below claude.ai's.
 - The dashboard has a new look: new colors in light and dark, the Figtree font, and restyled cards, buttons and toggles.
 - Charts fill each model with a plain color instead of a pattern, and Fable is magenta. Stripes only mark an estimate (thin blue) or a limit hit (bold red, slanted the opposite way to the blue).
 - The Overview gives the week's room left in % of the limit a day, with your pace so far, instead of dollars.
@@ -25,6 +27,7 @@ Noteworthy changes for users. The format follows
 - Usage, Breakdown and Sessions are regrouped as Activity (usage, heatmap, sessions), Costs (what it cost) and Tokens (where the tokens go).
 - Each history tab opens on its own date range, and the Default choice is gone.
 - The Weeks tab's week list marks a week in progress, a usage reset or a plan change with an icon only; its tooltip names it.
+- The Weeks tab's week list drops the Messages and Source columns and the bar beside each peak, leaves an unused value of $0.00 empty, greys the week in progress's value instead of adding "left", and fits a 1280 px window without scrolling sideways.
 - The Activity tab's 5-hour figures and session list follow the seven days shown on its timeline, ten sessions a page.
 - The Activity chart marks a Claude Code upgrade with a dashed line, and the version shows when you point at that day. The When you work heatmap fills its card's height.
 - The Overview shows each limit as a status tile and a reset tile, with your use left on each model beside them, and a new This week card with the week's cost, sessions and top projects. The model ratios are on the Calibration tab.
@@ -45,6 +48,8 @@ Noteworthy changes for users. The format follows
 - Refresh is faster with many conversations. A conversation picked up again after more than 3 days shows its new messages within the hour.
 - The dashboard loads about five times faster, and a long history slows it far less.
 - "Who spends it" names the type of subagents run by a workflow instead of "Unknown". The next refresh reads your conversations again once, which takes longer.
+- The Docker dashboard and the npm one sharing your data on Windows no longer keep reading every conversation again, which kept a CPU core or more busy.
+- An older Docker image or npm package sharing your data with a newer one stops collecting and says to update it, instead of slowing both down.
 
 ## [0.5.2]
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { floorPercentPerDay, formatCountdown, formatDuration, formatPercentPerDay, formatResets, formatTokens, formatUsd, formatUsdShort } from '@/dashboard/format';
+import { floorPercentPerDay, formatCountdown, formatDuration, formatLimitPercent, formatPercentPerDay, formatReadingPercent, formatResets, formatTokens, formatUsd, formatUsdShort } from '@/dashboard/format';
 
 describe('formatCountdown', () => {
   const now = Date.parse('2026-10-02T12:00:00Z');
@@ -63,6 +63,29 @@ describe('formatUsd', () => {
   it('writes "$", not "US$"', () => {
     expect(formatUsd(1234.5)).toBe('$1,234.50');
     expect(formatUsdShort(40.4)).toBe('$40');
+  });
+});
+
+describe('formatReadingPercent', () => {
+  it('keeps at most one decimal', () => {
+    expect(formatReadingPercent(22.6)).toBe('22.6%');
+    expect(formatReadingPercent(23)).toBe('23%');
+  });
+});
+
+describe('formatLimitPercent', () => {
+  it('shows one decimal rounded down from 99 to under 100, never 100%', () => {
+    expect(formatLimitPercent(99.6)).toBe('99.6%');
+    expect(formatLimitPercent(99.96)).toBe('99.9%');
+    expect(formatLimitPercent(99.999)).toBe('99.9%');
+    expect(formatLimitPercent(99)).toBe('99%');
+  });
+
+  it('shows a whole number under 99 and from 100', () => {
+    expect(formatLimitPercent(98.6)).toBe('99%');
+    expect(formatLimitPercent(42.4)).toBe('42%');
+    expect(formatLimitPercent(100)).toBe('100%');
+    expect(formatLimitPercent(104.7)).toBe('105%');
   });
 });
 

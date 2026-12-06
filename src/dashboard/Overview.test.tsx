@@ -254,6 +254,45 @@ describe('overview', () => {
     expect(weeklyCard().querySelector('.meter-legend')).toBeNull();
   });
 
+  describe('the model cap', () => {
+    const readAt = new Date(NOW - HOUR_MS).toISOString();
+
+    it('shows a row under the weekly meter, with the cap used and its size', () => {
+      render(<Overview summary={summary({ modelCaps: { caps: [{ allowance: 50, model: 'Fable', percent: 6.4 }], readAt } })} />);
+      const card = weeklyCard();
+      const row = card.querySelector('.model-cap')!;
+      expect(row.textContent).toContain('Fable cap');
+      expect(within(card).getByRole('img', { name: 'Fable cap 6% used' })).toBeTruthy();
+      expect(row.querySelector('.model-cap-percent')!.textContent).toBe('6%');
+      expect(row.querySelector<HTMLElement>('.model-cap-fill')!.style.width).toBe('6.4%');
+      expect(row.querySelector<HTMLElement>('.model-cap-fill')!.style.background).toBe('var(--series-4)');
+      expect(within(card).getByText('Fable can use up to 50% of your week')).toBeTruthy();
+      expect(card.querySelector('.meter')!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(sessionCard().querySelector('.model-cap')).toBeNull();
+    });
+
+    it('leaves out the size text without an allowance', () => {
+      render(<Overview summary={summary({ modelCaps: { caps: [{ model: 'Fable', percent: 6 }], readAt } })} />);
+      expect(weeklyCard().querySelector('.model-cap-percent')!.textContent).toBe('6%');
+      expect(weeklyCard().querySelector('.model-cap-note')).toBeNull();
+    });
+
+    it('draws one row for each cap', () => {
+      render(<Overview summary={summary({ modelCaps: { caps: [{ allowance: 50, model: 'Fable', percent: 6 }, { allowance: 30, model: 'Opus', percent: 40 }], readAt } })} />);
+      expect(weeklyCard().querySelectorAll('.model-cap')).toHaveLength(2);
+    });
+
+    it('draws the bar of a model with no series in the Other color', () => {
+      render(<Overview summary={summary({ modelCaps: { caps: [{ allowance: 20, model: 'Mystery', percent: 10 }], readAt } })} />);
+      expect(weeklyCard().querySelector<HTMLElement>('.model-cap-fill')!.style.background).toBe('var(--series-5)');
+    });
+
+    it('leaves the card unchanged without a cap', () => {
+      render(<Overview summary={summary()} />);
+      expect(weeklyCard().querySelector('.model-caps')).toBeNull();
+    });
+  });
+
   it('leaves the model ratios to the Tokens tab', () => {
     render(<Overview summary={summary()} />);
     expect(screen.queryByText(/In your usage/)).toBeNull();

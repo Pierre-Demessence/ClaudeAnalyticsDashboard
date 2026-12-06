@@ -251,8 +251,13 @@
   margin: 0;
 }
 
+/* A head that wraps keeps its info icon at the right of both lines, centered on them. */
+.week-head {
+  display: inline-flex;
+  align-items: center;
+}
+
 .week-table td.week-peak-cell {
-  width: 190px;
   text-align: left;
 }
 
@@ -278,31 +283,7 @@
   font-weight: 400;
 }
 
-.week-track {
-  flex: 1 1 auto;
-  min-width: 32px;
-  height: 12px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--track);
-}
-
-.week-bar {
-  display: block;
-  height: 100%;
-  background: var(--series-1);
-}
-
-.week-bar.estimated {
-  background: var(--hatch-estimate);
-}
-
-.week-bar.hit {
-  background: var(--hatch-limit);
-}
-
-.week-table td.week-uncapped,
-.week-table td.week-source.muted {
+.week-table td.week-uncapped {
   color: var(--text-secondary);
 }
 
@@ -317,14 +298,13 @@
 }
 
 .week-table td.week-sessions,
-.week-table td.week-projects,
-.week-table td.week-source {
+.week-table td.week-projects {
   text-align: left;
 }
 
 /* The projects' cap follows the card, as the names' in the Costs tables, so the figures keep their room; the tooltip lists them all. */
 .week-table td.week-projects {
-  max-width: clamp(56px, calc(25cqi - 180px), 300px);
+  max-width: clamp(100px, calc(25cqi - 60px), 300px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -397,10 +377,6 @@
     gap: 5px;
   }
 
-  .week-track {
-    min-width: 24px;
-  }
-
   .week-sessions .week-pill {
     gap: 4px;
     margin-left: 4px;
@@ -431,7 +407,6 @@
     display: none;
   }
 
-  /* The day strip is the row's bar; the peak keeps its text and icon, without a bar. */
   .week-table td.week-days {
     width: auto;
     min-width: 0;
@@ -441,10 +416,6 @@
     margin-left: 6px;
   }
 
-  .week-table td.week-peak-cell {
-    width: auto;
-  }
-
   .week-peak {
     display: inline-flex;
     gap: 3px;
@@ -452,10 +423,6 @@
 
   .week-peak-text {
     width: auto;
-  }
-
-  .week-track {
-    display: none;
   }
 
   .week-peak-icon:empty {
@@ -475,8 +442,9 @@
     --unit: ' unused';
   }
 
+  /* No column head on a phone: the week in progress says its value is the room left. */
   .week-unused.left {
-    --unit: '';
+    --unit: ' left';
   }
 
   .week-count::after {

@@ -6,7 +6,7 @@ import type { Snapshot } from '@/core/types';
 import type { ManualReading, Summary } from '@/dashboard/api';
 
 import { isUniform } from '@/dashboard/costsData';
-import { formatDateTime } from '@/dashboard/format';
+import { formatDateTime, formatReadingPercent } from '@/dashboard/format';
 import { toLocalInput } from '@/dashboard/planPeriods';
 import { TableScroll } from '@/dashboard/TableScroll';
 import { InfoTip } from '@/dashboard/Tip';
@@ -23,11 +23,16 @@ const FIRST_ROWS = 10;
 const MORE_ROWS = 20;
 
 const percentOrDash = (value: number | undefined) => (value === undefined ? '—' : `${Math.round(value)}%`);
+const readingOrDash = (value: number | undefined) => (value === undefined ? '—' : formatReadingPercent(value));
 
 interface Columns {
+  /** The models whose cap % differs between readings, one column each. */
+  caps: readonly string[];
   share: boolean;
   source: boolean;
 }
+
+const capOf = (reading: Snapshot, model: string) => reading.modelCaps?.find(cap => cap.model === model)?.percent;
 
 function ReadingRow({ busy, columns, onDelete, reading }: { busy: boolean; columns: Columns; onDelete: (ts: string) => void; reading: Snapshot }) {
   const time = formatDateTime(reading.ts);
@@ -35,8 +40,9 @@ function ReadingRow({ busy, columns, onDelete, reading }: { busy: boolean; colum
     <tr>
       <td>{time}</td>
       {columns.source && <td className={reading.source === 'manual' ? 'cal-left' : 'cal-left cal-muted'}>{reading.source}</td>}
-      <td className="cal-strong">{`${reading.weekly}%`}</td>
-      <td>{percentOrDash(reading.fiveHour)}</td>
+      <td className="cal-strong">{formatReadingPercent(reading.weekly)}</td>
+      {columns.caps.map(model => <td key={model}>{readingOrDash(capOf(reading, model))}</td>)}
+      <td>{readingOrDash(reading.fiveHour)}</td>
       {columns.share && <td>{percentOrDash(reading.claudeCodeShare)}</td>}
       <td>
         {reading.source === 'manual' && (
@@ -70,7 +76,9 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
   const resetsAt = editedResetsAt ?? (summary.current ? toLocalInput(summary.current.resetsAt) : '');
   const { readings } = summary.limits;
   // A column reading alike on every reading tells nothing apart.
+  const models = [...new Set(readings.flatMap(reading => reading.modelCaps?.map(cap => cap.model) ?? []))];
   const columns: Columns = {
+    caps: models.filter(model => !isUniform(readings.map(reading => readingOrDash(capOf(reading, model))))),
     share: !isUniform(readings.map(reading => percentOrDash(reading.claudeCodeShare))),
     source: !isUniform(readings.map(reading => reading.source)),
   };
@@ -105,6 +113,7 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
                   <th>Time</th>
                   {columns.source && <th className="cal-left">Source</th>}
                   <th>Weekly</th>
+                  {columns.caps.map(model => <th key={model}>{`${model} cap`}</th>)}
                   <th>5-hour</th>
                   {columns.share && <th>Claude Code share</th>}
                   <th><span className="visually-hidden">Actions</span></th>

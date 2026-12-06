@@ -1,4 +1,4 @@
-import { formatPercent } from '@/dashboard/format';
+import { formatLimitPercent, formatPercent } from '@/dashboard/format';
 import { scaleMax } from '@/dashboard/scale';
 
 /** Room a label needs around its text to sit inside a segment, in px. */
@@ -64,7 +64,7 @@ interface Span {
 /** Whether two spans come closer than the label gap. */
 const overlaps = (a: Span, b: Span) => a.left < b.right + LABEL_GAP && b.left < a.right + LABEL_GAP;
 
-const usedText = ({ estimated, used }: MeterInput) => `used ${estimated ? '≈ ' : ''}${formatPercent(used)}`;
+const usedText = ({ estimated, used }: MeterInput) => `used ${estimated ? '≈ ' : ''}${formatLimitPercent(used)}`;
 const overLegend = (median: number) => `+${formatPercent(median - 100)} over the limit`;
 const projectionText = (median?: number) => median === undefined ? undefined : `projected ${formatPercent(median)}`;
 /** Drawn after a warning icon; the measured width includes it. */

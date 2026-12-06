@@ -620,6 +620,10 @@ small {
 }
 
 .pacing-value {
+  /* A halo in the card's color keeps the text readable where a line crosses it. */
+  stroke: var(--surface-2);
+  stroke-width: 4px;
+  paint-order: stroke;
   fill: var(--link);
   font-size: 12px;
   font-weight: 600;

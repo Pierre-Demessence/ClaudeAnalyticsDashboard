@@ -147,6 +147,7 @@ once you turn it on.
 | `~/.claude/projects/**/*.meta.json` | A subagent's type, never its description. | Every collector run |
 | `~/.claude.json` (or `~/.claude/.claude.json`) | `subscriptionCreatedAt` only (the day your subscription started, unless the plan history sets it), never the email or account ids. | Every collector run |
 | `~/.claude/.credentials.json` | The OAuth access token, its expiry, the plan type and rate-limit tier. | Only with the usage endpoint on |
+| The usage endpoint's answer | The weekly and 5-hour percentages with their reset times, Claude Code's share of the week, and the weekly caps on single models (name, % used, size). Nothing else in it is kept. | Only with the usage endpoint on |
 | `~/.claude/settings.json` | Read and edited, with a backup, to add the hook. | Only when you run `setup` or `install-hook --apply` |
 
 The token is held in memory, sent only to

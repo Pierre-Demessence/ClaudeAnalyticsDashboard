@@ -74,6 +74,19 @@ describe('scanTranscripts', () => {
     expect(Object.values(state)[0]!.offset).toBeGreaterThan(firstOffset);
   });
 
+  it('keys the scan state with / on every OS, so a Docker and a Windows collector share it', async () => {
+    const subagent = join(claudeDir, 'projects', 'proj', 'session', 'subagents', 'agent-1.jsonl');
+    await mkdir(join(subagent, '..'), { recursive: true });
+    await writeFile(file, line('a'));
+    await writeFile(subagent, line('b'));
+    await scanTranscripts(claudeDir, records, state);
+    expect(Object.keys(state).sort()).toEqual(['proj/session.jsonl', 'proj/session/subagents/agent-1.jsonl']);
+
+    // Entries written by the other OS are found: nothing is read again.
+    const result = await scanTranscripts(claudeDir, records, state, {}, new Map(), { full: false });
+    expect(result.filesRead).toBe(0);
+  });
+
   it('re-reads a file whose state entry predates offsets', async () => {
     await writeFile(file, line('a'));
     await scanTranscripts(claudeDir, records, state);
@@ -434,7 +447,7 @@ describe('scanTranscripts between full scans', () => {
 
   it('lists the session folder of a main transcript with no state entry, and still leaves its old files alone', async () => {
     await seedOldAndNew();
-    delete state[join('proj', 'old.jsonl')];
+    delete state['proj/old.jsonl'];
     vi.mocked(readdir).mockClear();
     vi.mocked(stat).mockClear();
 
@@ -484,7 +497,7 @@ describe('scanTranscripts between full scans', () => {
   it('skips a transcript gone from the disk without failing', async () => {
     await seedOldAndNew();
     // A state entry whose file is gone: nothing lists it, so the run never meets it.
-    state[join('proj', 'deleted.jsonl')] = { malformed: 0, mtimeMs: Date.now(), offset: 10 };
+    state['proj/deleted.jsonl'] = { malformed: 0, mtimeMs: Date.now(), offset: 10 };
     await appendFile(path('proj', 'new.jsonl'), line('grown'));
     await write(path('proj', 'vanishing.jsonl'), line('vanishing'));
     gone.path = path('proj', 'vanishing.jsonl');

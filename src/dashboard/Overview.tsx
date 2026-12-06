@@ -2,14 +2,13 @@ import type { ReactNode } from 'react';
 
 import type { Summary } from '@/dashboard/api';
 
-import { FIVE_HOURS_MS } from '@/core/calibration';
+import { FIVE_HOURS_MS, STALE_WARNING_MS } from '@/core/calibration';
 import { endpointResultText } from '@/dashboard/endpoint';
 import { formatRelative } from '@/dashboard/format';
 import { LimitCard, LimitHead } from '@/dashboard/LimitCard';
 import { PacingChart } from '@/dashboard/PacingChart';
 import { ThisWeekCard } from '@/dashboard/ThisWeekCard';
 import { useNow } from '@/dashboard/useNow';
-import { STALE_WARNING_MS } from '@/dashboard/verdict';
 import '@/dashboard/overview.css';
 import { VerdictBox } from '@/dashboard/VerdictBox';
 
@@ -74,6 +73,7 @@ export function Overview({ phone, summary }: { phone?: boolean; summary: Summary
                 currentFamily={summary.currentFamily}
                 estimated={current.estimatedNow !== undefined}
                 forecast={current.forecast}
+                modelCaps={current.modelCaps?.caps}
                 now={now}
                 phone={phone}
                 resetsAt={current.resetsAt}

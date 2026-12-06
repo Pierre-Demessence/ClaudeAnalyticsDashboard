@@ -5,7 +5,7 @@ import { PLAN_LABELS } from '@/core/plans';
 import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { ConversationCard, ProjectCard, SkillCard } from '@/dashboard/CostCards';
 import { ratioText, usageDays } from '@/dashboard/costsData';
-import { formatDollars, formatInteger, formatPercent } from '@/dashboard/format';
+import { formatDollars, formatInteger, formatLimitPercent } from '@/dashboard/format';
 import { defaultView } from '@/dashboard/history';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { Tile } from '@/dashboard/Tile';
@@ -23,7 +23,7 @@ function CostTiles({ summary, view }: { summary: Summary; view: HistoryView }) {
   const usage = usageDays(view.range, view.ctx);
   let valueFoot: string | undefined;
   if (weeklyPercent !== undefined)
-    valueFoot = `${current?.estimatedNow !== undefined ? '≈ ' : ''}${formatPercent(weeklyPercent)} of the weekly limit`;
+    valueFoot = `${current?.estimatedNow !== undefined ? '≈ ' : ''}${formatLimitPercent(weeklyPercent)} of the weekly limit`;
   else if (usage > 0)
     valueFoot = `${formatDollars(total.cost / usage)} a day`;
 
