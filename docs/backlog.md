@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B72
+Next ID: B73
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -103,3 +103,4 @@ moves to its kind's section once the data it waits for exists.
 - B58 The summary still carries default windows for `activity`, `breakdown`, `sessions`, `daily` and `weekly` (`buildSummary`, `src/core/summary.ts`) that only fill the history tabs' placeholder while their first range loads (`defaultHistory`, `src/dashboard/history.ts`; `RangeFrame` shows "Loading…" instead of the content) and the tests built on `defaultView`. Every `/api/summary` poll computes them for nothing. Drop them: `HistoryView.history` is absent while pending, each tab renders its content through `RangeFrame` once it has data, `anonymizeSummary` masks only what the summary keeps, and the tests move to `viewOver` (`src/dashboard/rangeTesting.ts`); check the gain with `npm run bench`.
 - B62 The README's pictures (`docs/screenshots/overview-*`, `plans-*`, `usage-*`, `breakdown-*`, `sessions-*`) show the look before the redesign, and the tour lists the seven tabs without pictures. Retake each tab in light and dark with Hide names on (they publish the maintainer's figures), delete the old files, put the pictures back in the README's tour, and name the seven tabs in the `docs/screenshots/` lines of `AGENTS.md` and `CONTRIBUTING.md`.
 - B66 `AGENTS.md` is 287 lines, above the ~200 the Claude Code docs give for reliable adherence, and every request loads it whole: move how parts behave into the docs it points to, keeping where things are, commands, conventions and invariants.
+- B72 The dev server (`npm run dev`) spends about a minute of 1.5 CPU threads on each dashboard reload (`GET /api/summary` every 5 minutes, `RELOAD_MS` in `src/dashboard/App.tsx`), while the once-a-minute collector run (`collectWhileOpen`, `src/server/api.ts`) costs almost nothing; its memory also climbs (450 to 730 MB over one reload, 3.9 GB after 11 hours, peaks of 12% of a 32-thread CPU). Time the reload's parts with `npm run bench` to find the slow step (B58 removes part of it), and check whether the memory growth is a leak (the record cache, `src/collector/recordCache.ts`, or summaries kept alive) or heap Node does not return.
