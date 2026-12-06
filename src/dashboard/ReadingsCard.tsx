@@ -137,7 +137,7 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
           Claude Code share % (optional)
           <input max="100" min="0" onChange={e => setShare(e.target.value)} step="1" type="number" value={share} />
         </label>
-        <label>
+        <label className="cal-reset">
           Weekly reset
           <input onChange={e => setEditedResetsAt(e.target.value)} required type="datetime-local" value={resetsAt} />
         </label>

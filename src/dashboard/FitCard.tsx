@@ -5,6 +5,7 @@ import type { Summary } from '@/dashboard/api';
 
 import { WEEK_MS } from '@/core/calibration';
 import { PLAN_LABELS, WEEKLY_MULTIPLIERS } from '@/core/plans';
+import { CollectionFacts } from '@/dashboard/CollectionFacts';
 import { Tile } from '@/dashboard/Tile';
 import { InfoTip } from '@/dashboard/Tip';
 import '@/dashboard/calibration.css';
@@ -19,7 +20,7 @@ function multiplierSentence(plan: Plan, from: Plan): string {
     : `${PLAN_LABELS[plan]} is 1/${1 / ratio} of ${PLAN_LABELS[from]}`;
 }
 
-/** The fit that turns API-equivalent cost into a % of the limit. */
+/** The fit that turns API-equivalent cost into a % of the limit, then what the last collector run did. */
 export function FitCard({ summary }: { summary: Summary }) {
   const { calibration, fiveHourCalibration, generatedAt, plan, unknownModels } = summary;
   const weeks = calibration ? Math.ceil((Date.parse(generatedAt) - Date.parse(calibration.from)) / WEEK_MS) : 0;
@@ -68,6 +69,7 @@ export function FitCard({ summary }: { summary: Summary }) {
             </>
           )
         : <p className="note">Needs at least 3 readings of 5% or more on the current plan.</p>}
+      <CollectionFacts summary={summary} />
       {unknownModels.length > 0 && (
         <p className="status-bad">
           <CircleAlert aria-hidden="true" className="icon-inline" size={16} />

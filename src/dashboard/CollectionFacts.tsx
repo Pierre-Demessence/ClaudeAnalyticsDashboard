@@ -21,12 +21,11 @@ function EndpointStatus({ summary }: { summary: Summary }) {
   );
 }
 
-/** What the last collector run did. */
-export function CollectionCard({ summary }: { summary: Summary }) {
+/** What the last collector run did, as the lines at the end of the Calibration card. */
+export function CollectionFacts({ summary }: { summary: Summary }) {
   const { status } = summary;
   return (
-    <section className="card cal-card">
-      <h2>Collection</h2>
+    <>
       <dl className="facts">
         <dt>Usage endpoint</dt>
         <dd>
@@ -49,6 +48,6 @@ export function CollectionCard({ summary }: { summary: Summary }) {
           <span>{`Last run failed: ${status.lastError}`}</span>
         </p>
       )}
-    </section>
+    </>
   );
 }

@@ -211,6 +211,31 @@ describe('calibration tab', () => {
   });
 
   describe('collection', () => {
+    it('lists the collection lines in the Calibration card, after the fit, with no Collection card', () => {
+      const fit = { from: new Date(NOW - 5 * DAY).toISOString(), k: 0.1, n: 6, rmse: 1 };
+      renderTab(summary({ calibration: fit, status: { endpointResult: 'ok', messages: 12 } }));
+      expect(screen.queryByRole('heading', { name: 'Collection' })).toBeNull();
+      expect(screen.getAllByRole('heading', { name: 'Calibration' })).toHaveLength(1);
+      const card = screen.getByRole('heading', { name: 'Calibration' }).closest('section')!;
+      const text = card.textContent!;
+      expect(text.indexOf('Per $100')).toBeLessThan(text.indexOf('Readings used'));
+      expect(text.indexOf('Readings used')).toBeLessThan(text.indexOf('Usage endpoint'));
+      expect(within(card).getByText('Messages imported')).toBeTruthy();
+    });
+
+    it('keeps the collection lines when the fit has too few readings', () => {
+      renderTab();
+      const card = screen.getByRole('heading', { name: 'Calibration' }).closest('section')!;
+      expect(within(card).getByText(/Needs at least 3 readings/)).toBeTruthy();
+      expect(within(card).getByText('Usage endpoint')).toBeTruthy();
+    });
+
+    it('gives the readings card a row of its own, beside no other card', () => {
+      renderTab();
+      const readings = screen.getByRole('heading', { name: 'Readings' }).closest('section')!;
+      expect(readings.closest('.card-grid')).toBeNull();
+    });
+
     it('shows a failed run as a notice, and malformed lines only when there are some', () => {
       renderTab(summary({ status: { endpointResult: 'http-429', lastError: 'EACCES', malformedLines: 3, messages: 31_204 } }));
       expect(screen.getByText(/Last run failed: EACCES/)).toBeTruthy();

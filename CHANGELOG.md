@@ -28,6 +28,7 @@ Noteworthy changes for users. The format follows
 - The Weeks tab has summary tiles and a Peak per week bar chart with how far a capped week would have gone without the limit and this week's projection. Its list marks plan changes, usage resets and blocked sessions with pills.
 - The Plans tab shows the best plan beside the Opus-on-Sonnet what-if, a card per plan with a mark at its limit, and a chart of each past week and the conversion check in the Weeks tab's style.
 - The Calibration tab draws the limit drift as dots on a scale zoomed around your usual ratio, shows the fit as two tiles, and leaves out the source and Claude Code share columns when every reading has the same.
+- The Calibration tab shows the collection status inside the Calibration card, and the readings table and its form take the whole width, so the "Weekly reset" field shows its full date and time.
 - On a phone, the Overview names the parts of each limit bar in a row under it, and the pacing chart fits the screen.
 - On a phone, the dashboard has a bottom bar with a More sheet, a range sheet and a My dashboard sheet, and long tables stack their rows.
 

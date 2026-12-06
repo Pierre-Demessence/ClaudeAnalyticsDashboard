@@ -1,4 +1,4 @@
-/* The Calibration tab: the drift chart, the fit's facts, the readings and plan tables and their forms. Tokens, tiles and the base table rules live in styles.css. */
+/* The Calibration tab: the drift chart, the fit and collection facts, the readings and plan tables and their forms. Tokens, tiles and the base table rules live in styles.css. */
 
 .cal-card {
   display: flex;
@@ -327,7 +327,8 @@ button.row-action.critical {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .cal-form button {
+  .cal-form button,
+  .cal-reset {
     grid-column: 1 / -1;
   }
 }

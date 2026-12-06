@@ -1,7 +1,6 @@
 import type { ManualReading, SettingsUpdate, Summary } from '@/dashboard/api';
 
 import { CardGrid, Cell } from '@/dashboard/CardGrid';
-import { CollectionCard } from '@/dashboard/CollectionCard';
 import { DriftCard } from '@/dashboard/DriftCard';
 import { FitCard } from '@/dashboard/FitCard';
 import { PlanHistoryCard } from '@/dashboard/PlanHistoryCard';
@@ -16,7 +15,7 @@ interface Props {
   onSaveSettings: (settings: SettingsUpdate) => Promise<boolean>;
 }
 
-/** Limit drift and the fit, the readings beside the collection status, then the plan history. */
+/** Limit drift beside the calibration and collection status, then the readings, then the plan history, each on its own row. */
 export function Calibration({ busy, onAddReading, onDeleteReading, onSaveSettings, summary }: Props) {
   return (
     <>
@@ -28,14 +27,7 @@ export function Calibration({ busy, onAddReading, onDeleteReading, onSaveSetting
           <FitCard summary={summary} />
         </Cell>
       </CardGrid>
-      <CardGrid>
-        <Cell span={8}>
-          <ReadingsCard busy={busy} onAddReading={onAddReading} onDeleteReading={onDeleteReading} summary={summary} />
-        </Cell>
-        <Cell span={4}>
-          <CollectionCard summary={summary} />
-        </Cell>
-      </CardGrid>
+      <ReadingsCard busy={busy} onAddReading={onAddReading} onDeleteReading={onDeleteReading} summary={summary} />
       <PlanHistoryCard busy={busy} onSaveSettings={onSaveSettings} summary={summary} />
     </>
   );

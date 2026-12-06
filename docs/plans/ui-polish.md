@@ -74,7 +74,7 @@ one bar drawn in the button ink instead of a chart color.
     the tab's content on a phone.
   - Visible after: one card less on Plans, the what-if toggle in the title row.
   - Needs you: nothing.
-- [ ] B59.5 Calibration
+- [x] B59.5 Calibration
   - The "Calibration" and "Collection" cards merge into one card titled "Calibration", the
     tiles first, then the fit lines, then the collection lines; it sits beside "Limit drift".
   - "Readings" takes the whole row, so its "Add a reading" form shows the full "Weekly reset"
