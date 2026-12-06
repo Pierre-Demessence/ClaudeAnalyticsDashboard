@@ -83,7 +83,7 @@ describe('app', () => {
     expect(document.querySelector('.brand')!.textContent).toBe(brand.name);
     expect(document.querySelector('.status-bar')).toBeNull();
     // 95 % after 4 days: the trend fallback crosses the cap before reset.
-    expect(screen.getByText(/^Likely to hit the limit/)).toBeTruthy();
+    expect(screen.getByText('Cap likely')).toBeTruthy();
     expect(screen.getByRole('button', { name: /My dashboard/ }).textContent).toContain('Pro plan');
   });
 

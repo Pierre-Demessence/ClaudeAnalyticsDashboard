@@ -104,7 +104,7 @@ export function App() {
       {shown && view
         ? (
             <>
-              {tab === 'overview' && <Overview summary={shown} />}
+              {tab === 'overview' && <Overview phone={phone} summary={shown} />}
               {tab === 'activity' && <Activity summary={shown} view={view} />}
               {tab === 'costs' && <Costs summary={shown} view={view} />}
               {tab === 'tokens' && <Tokens summary={shown} view={view} />}

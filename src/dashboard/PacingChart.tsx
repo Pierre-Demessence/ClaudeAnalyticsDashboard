@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+
 import type { WindowForecast } from '@/core/forecast';
 import type { WeekPacing } from '@/core/pacing';
 
@@ -6,11 +8,30 @@ import { PLAN_LABELS } from '@/core/plans';
 import { floorPercentPerDay, formatDateTime, formatPercent, formatPercentPerDay, formatWeekday, formatWeekdayTime } from '@/dashboard/format';
 import { scaleMax } from '@/dashboard/scale';
 
-// Plot area inside the 1000 × 240 view box; labels use the margins.
+// Plot area inside the view box, as wide as the chart is drawn so the text keeps its size; labels use the margins.
 const LEFT = 44;
-const RIGHT = 930;
 const TOP = 20;
-const BOTTOM = 200;
+const BOTTOM = 240;
+const HEIGHT = 280;
+const RIGHT_MARGIN = 70;
+/** The view box's width before the chart has been measured (and where nothing can be: tests). */
+const FALLBACK_WIDTH = 1000;
+const MIN_WIDTH = 280;
+
+/** The width in px of the element behind `ref`, kept up to date; undefined until measured. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number>();
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === 'undefined')
+      return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry!.contentRect.width)));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, width };
+}
 
 interface Props {
   forecast?: WindowForecast;
@@ -28,9 +49,12 @@ interface Props {
  * on its own plan's %, and the actual line, the even pace and the projection start at 0 there.
  */
 export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
+  const measured = useWidth();
+  const width = Math.max(MIN_WIDTH, measured.width || FALLBACK_WIDTH);
+  const right = width - RIGHT_MARGIN;
   const { earlier, from, points, restart, roomPerDay, to, usedPerDay } = pacing;
   const top = scaleMax([100, usedNow, forecast?.high ?? 0, ...(earlier ?? []).flatMap(part => part.points.map(p => p.percent))]);
-  const x = (at: number) => LEFT + (Math.min(Math.max(at, from), to) - from) / (to - from) * (RIGHT - LEFT);
+  const x = (at: number) => LEFT + (Math.min(Math.max(at, from), to) - from) / (to - from) * (right - LEFT);
   const y = (percent: number) => BOTTOM - Math.min(percent, top) / top * (BOTTOM - TOP);
   const grid = [0, 25, 50, 75, 100, ...(top > 100 ? [top] : [])];
   const days = Array.from({ length: Math.round((to - from) / DAY_MS) }, (_, i) => from + i * DAY_MS);
@@ -50,7 +74,7 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
   const evenLabelAt = evenFrom + evenAt * (to - evenFrom);
   // The restart label sits right of its line under the limit line, or left of it near the right edge.
   const restartX = restart && x(restart.at);
-  const restartLeft = restartX !== undefined && restartX > RIGHT - 170;
+  const restartLeft = restartX !== undefined && restartX > right - 170;
   const restartLabel = restart && (restart.plan === restart.previousPlan
     ? `usage reset ${formatWeekdayTime(restart.at)}`
     : `${PLAN_LABELS[restart.plan]} from ${formatWeekdayTime(restart.at)}`);
@@ -79,19 +103,19 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
           </span>
         )}
       </div>
-      <div className="pacing-scroll">
-        <svg aria-label="Weekly usage so far against an even pace, with the projection to reset" className="pacing-chart" role="img" viewBox="0 0 1000 240">
+      <div className="pacing-scroll" ref={measured.ref}>
+        <svg aria-label="Weekly usage so far against an even pace, with the projection to reset" className="pacing-chart" role="img" viewBox={`0 0 ${width} ${HEIGHT}`}>
           {grid.map(p => (
             <g key={p}>
-              <line className="pacing-grid" x1={LEFT} x2={RIGHT} y1={y(p)} y2={y(p)} />
+              <line className="pacing-grid" x1={LEFT} x2={right} y1={y(p)} y2={y(p)} />
               <text className="pacing-axis" textAnchor="end" x={LEFT - 6} y={y(p) + 4}>{formatPercent(p)}</text>
             </g>
           ))}
           {days.map(day => (
             <text className="pacing-axis" key={day} textAnchor="middle" x={x(day + DAY_MS / 2)} y={BOTTOM + 22}>{formatWeekday(day)}</text>
           ))}
-          <line className="pacing-limit" x1={LEFT} x2={RIGHT} y1={y(100)} y2={y(100)} />
-          <text className="pacing-label-strong" textAnchor="end" x={RIGHT} y={y(100) - 6}>limit</text>
+          <line className="pacing-limit" x1={LEFT} x2={right} y1={y(100)} y2={y(100)} />
+          <text className="pacing-label-strong" textAnchor="end" x={right} y={y(100) - 6}>limit</text>
           {forecast && (
             <polygon className="pacing-band" points={`${nowX},${nowY} ${x(to)},${y(forecast.high)} ${x(to)},${y(forecast.low)}`} />
           )}
@@ -113,7 +137,7 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
           <text className="pacing-label-strong" x={nowX + 4} y={BOTTOM - 4}>now</text>
           <circle className="pacing-dot" cx={nowX} cy={nowY} r="5" />
           <text className="pacing-value" textAnchor={labelBefore ? 'end' : 'start'} x={labelBefore ? nowX - 8 : nowX + 8} y={labelY}>{`actual ${formatPercent(usedNow)}`}</text>
-          {forecast && <text className="pacing-value" x={RIGHT + 6} y={y(forecast.median) + 4}>{formatPercent(forecast.median)}</text>}
+          {forecast && <text className="pacing-value" x={right + 6} y={y(forecast.median) + 4}>{formatPercent(forecast.median)}</text>}
         </svg>
       </div>
       <ul className="legend">

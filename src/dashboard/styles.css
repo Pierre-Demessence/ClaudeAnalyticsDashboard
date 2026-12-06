@@ -308,6 +308,85 @@ small {
   min-width: 0;
 }
 
+/* A figure on the inner color: a small uppercase label, a large value and a line under it. */
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 8px 9px;
+  border-radius: 8px;
+  background: var(--surface-1);
+  text-align: center;
+}
+
+.tile-label {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.tile-value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 6px;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.tile-foot {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.tile-good {
+  background: var(--good-soft);
+}
+
+.tile-tight {
+  background: var(--warning-soft);
+}
+
+.tile-cap {
+  background: var(--critical-soft);
+}
+
+.tile-good .tile-value,
+.tile-good .tile-foot {
+  color: var(--good-text);
+}
+
+.tile-tight .tile-value,
+.tile-tight .tile-foot {
+  color: var(--warning-text);
+}
+
+.tile-cap .tile-value,
+.tile-cap .tile-foot {
+  color: var(--critical-text);
+}
+
+.tile-good .tile-foot,
+.tile-tight .tile-foot,
+.tile-cap .tile-foot {
+  font-weight: 600;
+}
+
+.tile-pair,
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .error {
   margin: 0;
   padding: 12px 16px;
@@ -315,139 +394,6 @@ small {
   border-radius: 8px;
   background: var(--critical-soft);
   color: var(--critical-text);
-}
-
-/* Meter: filled = used, hatched = projection, striped = past the limit, bracket = likely range. */
-.meter {
-  position: relative;
-  margin-bottom: 16px;
-}
-
-.meter-labels {
-  position: relative;
-  height: 22px;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.meter-outside,
-.meter-cap-label {
-  position: absolute;
-  top: 0;
-  white-space: nowrap;
-}
-
-/* Underlined in the bar's color: ties a label above the bar to its segment. */
-.meter-outside {
-  border-bottom: 2px solid var(--series-1);
-}
-
-.meter-outside-over {
-  border-bottom-color: var(--critical);
-}
-
-.meter-track {
-  position: relative;
-  height: 32px;
-  border-radius: 6px;
-  background: var(--grid);
-}
-
-.meter-fill,
-.meter-projection,
-.meter-over {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-}
-
-.meter-fill {
-  border-radius: 6px 0 0 6px;
-  background: var(--series-1);
-  color: #fff;
-}
-
-.meter-projection {
-  justify-content: center;
-  background: repeating-linear-gradient(45deg, var(--accent-soft) 0 6px, transparent 6px 10px);
-}
-
-.meter-over {
-  justify-content: center;
-  border-radius: 0 6px 6px 0;
-  background: repeating-linear-gradient(-45deg, var(--critical) 0 3px, transparent 3px 7px);
-}
-
-.meter-label {
-  margin: 0 6px;
-  padding: 0 4px;
-  white-space: nowrap;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.meter-projection .meter-label,
-.meter-over .meter-label {
-  border-radius: 4px;
-  background: var(--surface-1);
-}
-
-.meter-cap {
-  position: absolute;
-  top: -6px;
-  bottom: -6px;
-  width: 0;
-  margin-left: -3px;
-  border-left: 3px solid var(--text-primary);
-}
-
-.meter-range-row {
-  position: relative;
-  height: 30px;
-  margin-top: 4px;
-}
-
-.meter-range {
-  position: absolute;
-  top: 0;
-  height: 8px;
-  border: 2px solid var(--text-secondary);
-  border-top: 0;
-}
-
-.meter-range-row .meter-cap-label {
-  top: 10px;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.meter-range-label {
-  position: absolute;
-  top: 10px;
-  white-space: nowrap;
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-}
-
-/* Off-screen copies of the labels, measured to decide where each one fits. */
-/* Inline-block: a ResizeObserver reports no size for inline boxes. */
-.meter-measure .meter-label {
-  display: inline-block;
-}
-
-.meter-measure {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
-  pointer-events: none;
-  white-space: nowrap;
 }
 
 /* Icons: Lucide, colored by status; their shape and the text next to them carry the meaning. */
@@ -494,154 +440,16 @@ small {
   flex-grow: 1;
 }
 
-.overview-limits {
-  display: grid;
-  gap: 20px;
-}
-
-@media (min-width: 900px) {
-  .overview-limits {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.limit-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-/* Status band: a large color area, paired with the verdict's icon and text. */
-.card-good {
-  border-top: 6px solid var(--good);
-}
-
-.card-tight {
-  border-top: 6px solid var(--warning);
-}
-
-.card-cap {
-  border-top: 6px solid var(--critical);
-}
-
-.limit-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-}
-
-.limit-head h2 {
-  margin: 0;
-}
-
-.limit-resets {
-  color: var(--text-secondary);
-  font-size: 0.85rem;
-}
-
-.limit-number-row {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.limit-active {
-  color: var(--text-secondary);
-  font-size: 0.95rem;
-}
-
-/* One line comparing models; each term carries its pattern swatch as well as its name. */
-.model-ratio {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  margin: 0;
-  font-size: 0.95rem;
-}
-
-.model-ratio-lead {
-  color: var(--text-secondary);
-}
-
-.ratio-term,
 .ratio-family {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.ratio-term {
-  font-weight: 600;
-}
-
 /* The two model columns are names, not numbers. */
 .ratio-table th:nth-child(-n + 2),
 .ratio-table td:nth-child(-n + 2) {
   text-align: left;
-}
-
-/* Active use left per model: the family of the latest message gets a thicker border and a "last used" label, not just a color. */
-.family-hours-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-}
-
-.family-hours-lead {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-}
-
-.family-hours {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.9rem;
-}
-
-.family-hours li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.family-hours li.current {
-  padding: 2px 9px;
-  border: 2px solid var(--text-primary);
-}
-
-.family-current {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--text-secondary);
-}
-
-.limit-number {
-  font-size: 2.75rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
-/* Dimmed with a warning icon next to it: the number is an estimate, not a reading. */
-.limit-number.dim {
-  opacity: 0.6;
-}
-
-.limit-card .meter {
-  margin-bottom: 0;
 }
 
 .verdict {
@@ -702,7 +510,7 @@ small {
   font-size: 0.95rem;
 }
 
-/* Below this width the chart's text would be too small: the chart scrolls sideways instead. */
+/* The chart is drawn as wide as this box; below its minimum width it scrolls sideways instead. */
 .pacing-scroll {
   overflow-x: auto;
 }
@@ -710,7 +518,7 @@ small {
 .pacing-chart {
   display: block;
   width: 100%;
-  min-width: 640px;
+  min-width: 280px;
   height: auto;
 }
 

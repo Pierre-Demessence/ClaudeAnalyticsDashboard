@@ -1,6 +1,6 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
-Status: B56.1 to B56.4 done; next open item B56.5 Overview.
+Status: B56.1 to B56.5 done; next open item B56.6 Costs.
 
 ## Goal
 
@@ -283,12 +283,17 @@ Decided during the run: the phone or desktop shell is chosen in JS (`usePhone`, 
 
 ### B56.5 Overview
 
-- [ ] AC15, AC16 in `Overview.tsx`, `Meter.tsx`, `meterLayout.ts` (legend row), `FamilyHours.tsx`
+- [x] AC15, AC16 in `Overview.tsx`, `Meter.tsx`, `meterLayout.ts` (legend row), `FamilyHours.tsx`
   (the grid), a `ThisWeekCard`; `ModelRatioLine` leaves Overview.
 
 Visible after: Overview as on the board, desktop and phone.
 Needs you: open the dashboard and judge the look, the shell and Overview on your data, desktop
 and phone, before the other tabs follow it (stops the run).
+Decided during the run: the status tile's line under its title is the cap time ("around today, 21:12"), "before the reset" for a cap without a time, else "lasts the window" on both cards, as AC15 words it (the board's weekly card says "lasts the week" only in its code). The old verdict line's "a busy pace could reach N%" is gone: the meter's "likely a–b%" already says it. A window without a forecast shows "Not enough history" in the tile and today's "The first projection comes after a few readings." as a line under the meter. Change by editing `statusFoot` and `LimitCard.tsx`.
+Decided during the run: the 5-hour card shows "Slow down or switch to a lighter model." under its meter when a cap is expected and the limit is not reached yet, the line the board's code holds (today the 5-hour card had no advice); both "≈ " prefixes on the use-left time stay, as today, though the board's weekly sample has none. Change by editing `limitAdvice` and the use-left tile in `LimitCard.tsx`.
+Decided during the run: the use-left tile puts the per-model grid beside its figure only when the card's content is 490 px or wider (a 1920 px window, three cards a row); narrower cards, 1280 px included, stack it under the figure, since two model cells a row do not fit the longest times ("101 h 16 min") in 460 px. The alternative, side by side at every width, clips them. Change by moving the `@container` breakpoints in `overview.css`.
+Decided during the run: the pacing chart draws in a view box as wide as its own box (a `ResizeObserver`), so its text keeps one size from a phone to a 1920 px window and it fits at 390 px; the plot is taller (280 box, 240 baseline) to match the board. The alternative, a fixed 1000-unit box scaled to the card, makes its text twice the board's size on a wide window and scrolls on a phone. Change by fixing `width` in `PacingChart.tsx`. Its "Room left" line stays: the advice line only appears when a cap is expected.
+Decided during the run: `Overview` takes `phone` from `App` (it already holds `usePhone`) to switch the meter to its legend row, rather than calling `matchMedia` in the card, so the card renders without a browser media query in tests. Change by calling `usePhone` in `LimitCard`.
 
 Items B56.6–B56.11 each build one tab to its criterion, apply AC13 and AC14 to its tables and
 cards, and delete the components and CSS it replaces. Each card's content and data are in

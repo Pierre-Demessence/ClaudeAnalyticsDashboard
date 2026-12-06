@@ -35,10 +35,18 @@ export interface Segment {
   width: number;
 }
 
+/** One entry of the legend row a narrow meter shows under its bar instead of labels beside its segments. */
+export interface LegendItem {
+  key: OutsideLabel['key'];
+  text: string;
+}
+
 export interface MeterLayout {
   capAt: number;
   /** The "limit 100%" label: left in px, above or below the bar. */
   capLabel?: { left: number; row: 'bottom' | 'top' };
+  /** Only in legend mode: what each segment is, in the bar's order. */
+  legend?: LegendItem[];
   outside: OutsideLabel[];
   over?: Segment;
   projection?: Segment;
@@ -57,6 +65,7 @@ interface Span {
 const overlaps = (a: Span, b: Span) => a.left < b.right + LABEL_GAP && b.left < a.right + LABEL_GAP;
 
 const usedText = ({ estimated, used }: MeterInput) => `used ${estimated ? '≈ ' : ''}${formatPercent(used)}`;
+const overLegend = (median: number) => `+${formatPercent(median - 100)} over the limit`;
 const projectionText = (median?: number) => median === undefined ? undefined : `projected ${formatPercent(median)}`;
 /** Drawn after a warning icon; the measured width includes it. */
 export const overText = (median?: number) => median !== undefined && median > 100 ? `+${formatPercent(median - 100)}` : undefined;
@@ -65,8 +74,10 @@ function rangeText({ high, low }: MeterInput): string | undefined {
   return low !== undefined && high !== undefined && high > low ? `likely ${formatPercent(low).slice(0, -1)}–${formatPercent(high)}` : undefined;
 }
 
-/** Every label the layout may measure, so they can be rendered once off-screen. */
-export function meterTexts(input: MeterInput): string[] {
+/** Every label the layout may measure, so they can be rendered once off-screen. A legend row needs the limit label only. */
+export function meterTexts(input: MeterInput, legend = false): string[] {
+  if (legend)
+    return [CAP_LABEL];
   return [usedText(input), projectionText(input.median), overText(input.median), rangeText(input), CAP_LABEL]
     .filter((text): text is string => text !== undefined);
 }
@@ -75,8 +86,9 @@ export function meterTexts(input: MeterInput): string[] {
  * Positions of the meter's segments and labels. Each segment label goes inside
  * its segment when it fits, else on the row above the bar, left to right
  * without overlapping; the "limit 100%" label takes a free spot by the cap line.
+ * With `legend`, the segments get no labels: `legend` names them, for the row a narrow bar shows under it.
  */
-export function meterLayout(input: MeterInput, { labelPx, trackPx }: Measure): MeterLayout {
+export function meterLayout(input: MeterInput, { labelPx, trackPx }: Measure, legend = false): MeterLayout {
   const { high, low, median, used } = input;
   const max = scaleMax([used, median ?? 0, high ?? 0]);
   const share = (value: number) => Math.max(0, Math.min(value, max)) / max;
@@ -107,6 +119,16 @@ export function meterLayout(input: MeterInput, { labelPx, trackPx }: Measure): M
     const labelWidth = labelPx(range);
     const centre = (left + width / 2) * trackPx;
     layout.range = { label: range, labelLeft: Math.max(0, Math.min(trackPx - labelWidth, centre - labelWidth / 2)), left, width };
+  }
+
+  // A narrow bar is too short for labels beside its segments: a legend row under it names each one.
+  if (legend) {
+    layout.legend = segments.map(({ key, text }) => ({
+      key,
+      text: key === 'over' ? overLegend(median!) : key === 'projection' && range ? `${text} (${range})` : text,
+    }));
+    layout.capLabel = { left: Math.max(0, capX - capWidth), row: 'top' };
+    return layout;
   }
 
   const placeLabels = (avoid?: Span) => {

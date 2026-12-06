@@ -1,11 +1,13 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { CurrentWeek, FiveHourSession } from '@/core/summary';
+import type { WeekRow } from '@/core/weekHistory';
 import type { Summary } from '@/dashboard/api';
 
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
 import { buildSummary } from '@/core/summary';
+import { anonymizeSummary } from '@/dashboard/anonymize';
 import { Overview } from '@/dashboard/Overview';
 import { TipProvider } from '@/dashboard/Tip';
 
@@ -35,30 +37,62 @@ function summary(current: Partial<CurrentWeek> | null = {}, extra: Partial<Summa
 }
 
 const weeklyCard = () => screen.getByRole('heading', { name: 'Weekly limit' }).closest('section')!;
+/** The used % as the meter prints it (jsdom has no layout, so it sits above the bar; the off-screen copies used to measure labels are skipped). */
+const usedLabel = () => weeklyCard().querySelector('.meter-outside, .meter-fill')!.textContent;
+const sessionCard = () => screen.getByRole('heading', { name: '5-hour session' }).closest('section')!;
 
 describe('overview', () => {
   // Testing Library only cleans up automatically with Vitest globals, which this project does not use.
   afterEach(cleanup);
 
-  it('shows a fine week with a green band and verdict', () => {
+  it('shows a fine week as an on-track tile, with the used % on the meter', () => {
     render(<Overview summary={summary()} />);
-    expect(weeklyCard().className).toContain('card-good');
-    expect(weeklyCard().textContent).toContain('40%');
-    expect(screen.getByText('You should last the week.').closest('p')!.className).toContain('verdict-good');
+    const status = within(weeklyCard()).getByText('On track').closest('.tile')!;
+    expect(status.className).toContain('tile-good');
+    expect(status.textContent).toContain('At this pace');
+    expect(status.textContent).toContain('lasts the window');
+    expect(usedLabel()).toBe('used 40%');
+    expect(weeklyCard().querySelector('.limit-advice')).toBeNull();
+  });
+
+  it('shows when the next reset is, in a tile of its own', () => {
+    render(<Overview summary={summary()} />);
+    const resets = within(weeklyCard()).getByText('Resets').closest('.tile')!;
+    expect(resets.textContent).toContain('in 3 d');
   });
 
   it('marks a tight week and an expected cap', () => {
     render(<Overview summary={summary({ forecast: { high: 99, low: 80, median: 90, method: 'calibrated' } })} />);
-    expect(weeklyCard().className).toContain('card-tight');
+    expect(within(weeklyCard()).getByText('Tight').closest('.tile')!.className).toContain('tile-tight');
     cleanup();
     render(<Overview summary={summary({ forecast: { capAt: NOW + DAY_MS, high: 140, low: 110, median: 120, method: 'calibrated' }, pacing: { from: NOW - 4 * DAY_MS, points: [], roomPerDay: 22, to: NOW + 3 * DAY_MS, usedPerDay: 31 } })} />);
-    expect(weeklyCard().className).toContain('card-cap');
-    expect(screen.getByText(/Use under 22% a day/).textContent).toContain('So far: 31% a day.');
+    const status = within(weeklyCard()).getByText('Cap likely').closest('.tile')!;
+    expect(status.className).toContain('tile-cap');
+    expect(status.textContent).toContain('around');
+    const advice = weeklyCard().querySelector('.limit-advice')!;
+    expect(advice.querySelector('strong')!.textContent).toBe('Use under 22% a day');
+    expect(advice.textContent).toContain('to last until the reset. So far: 31% a day.');
   });
 
-  it('dims a stale estimate and explains it on demand', () => {
+  it('gives a 5-hour window expected to hit its limit a line of advice, and none once it is reached', () => {
+    const window = (percent: number): FiveHourSession => ({ forecast: { high: 140, low: 110, median: 120, method: 'calibrated' }, percent, readAt: new Date(NOW - HOUR_MS).toISOString(), resetsAt: new Date(NOW + 2 * HOUR_MS).toISOString() });
+    render(<Overview summary={summary({}, { fiveHourSession: window(60) })} />);
+    expect(within(sessionCard()).getByText('Slow down or switch to a lighter model.')).toBeTruthy();
+    cleanup();
+    render(<Overview summary={summary({}, { fiveHourSession: window(100) })} />);
+    expect(within(sessionCard()).getByText('Limit reached')).toBeTruthy();
+    expect(sessionCard().querySelector('.limit-advice')).toBeNull();
+  });
+
+  it('says there is not enough history when there is no projection', () => {
+    render(<Overview summary={summary({ forecast: undefined })} />);
+    expect(within(weeklyCard()).getByText('Not enough history').closest('.tile')!.className).not.toMatch(/tile-(good|tight|cap)/);
+    expect(weeklyCard().querySelector('.limit-advice')!.textContent).toContain('The first projection comes after a few readings.');
+  });
+
+  it('marks a stale estimate on the meter and explains it on demand', () => {
     render(<Overview summary={summary({ estimatedNow: 64, readAt: new Date(NOW - 2 * DAY_MS).toISOString() }, { status: { endpointResult: 'expired' } })} />);
-    expect(screen.getByText('≈ 64%').className).toContain('dim');
+    expect(usedLabel()).toBe('used ≈ 64%');
     const button = screen.getByRole('button', { name: 'Why this number is an estimate' });
     expect(screen.queryByText(/Last reading 2 days ago/)).toBeNull();
     fireEvent.click(button);
@@ -78,14 +112,14 @@ describe('overview', () => {
 
   it('shows a new week without a reading as a plain 0 %', () => {
     render(<Overview summary={summary({ weekly: 0, withoutReading: true })} />);
-    expect(weeklyCard().textContent).toContain('0%');
+    expect(usedLabel()).toBe('used 0%');
     expect(screen.queryByRole('button', { name: 'Why this number is an estimate' })).toBeNull();
   });
 
   it('says there is not enough history without a current week', () => {
     render(<Overview summary={summary(null)} />);
     expect(screen.getByText('Not enough history yet.')).toBeTruthy();
-    expect(weeklyCard().className).not.toMatch(/card-(good|tight|cap)/);
+    expect(weeklyCard().querySelector('.tile')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Budget pacing this week' })).toBeNull();
   });
 
@@ -114,17 +148,19 @@ describe('overview', () => {
       resetsAt: new Date(NOW + 2 * HOUR_MS).toISOString(),
     };
     render(<Overview summary={summary({}, { fiveHourSession })} />);
-    expect(screen.getByText('No cap expected this session.')).toBeTruthy();
+    const status = within(sessionCard()).getByText('On track').closest('.tile')!;
+    expect(status.className).toContain('tile-good');
+    expect(status.textContent).toContain('lasts the window');
   });
 
-  it('shows the active use left next to each number, only when known', () => {
+  it('shows the active use left in a tile of each card, only when known', () => {
     const fiveHourSession: FiveHourSession = { activeLeftMs: 50 * 60_000, percent: 30, readAt: new Date(NOW - HOUR_MS).toISOString(), resetsAt: new Date(NOW + 2 * HOUR_MS).toISOString() };
     render(<Overview summary={summary({ activeLeftMs: 3.5 * HOUR_MS }, { fiveHourSession })} />);
-    expect(weeklyCard().textContent).toContain('≈ 3 h 30 min of active use left');
-    expect(screen.getByRole('heading', { name: '5-hour session' }).closest('section')!.textContent).toContain('≈ 50 min of active use left');
+    expect(within(weeklyCard()).getByText('Use left').closest('.use-left-main')!.textContent).toContain('≈ 3 h 30 min');
+    expect(within(sessionCard()).getByText('Use left').closest('.use-left-main')!.textContent).toContain('≈ 50 min');
     cleanup();
     render(<Overview summary={summary()} />);
-    expect(screen.queryByText(/of active use left/)).toBeNull();
+    expect(screen.queryByText('Use left')).toBeNull();
   });
 
   it('shows the active use left per model family on each card, with the family in use', () => {
@@ -167,5 +203,59 @@ describe('overview', () => {
     cleanup();
     render(<Overview summary={summary({ pacing: { from: NOW - 4 * DAY_MS, points: [], roomPerDay: 10, to: NOW + 3 * DAY_MS }, weekly: 100 })} />);
     expect(screen.queryByText(/Room left/)).toBeNull();
+  });
+
+  describe('the week in progress', () => {
+    const row: WeekRow = {
+      blockedSessions: 0,
+      cappedSessions: 0,
+      cost: 120,
+      days: [],
+      end: RESETS,
+      inProgress: true,
+      messages: 300,
+      projectCount: 1,
+      projects: [{ name: 'SecretProject', cost: 120, path: '/work/secret' }],
+      sessions: 3,
+      source: 'reading',
+      start: new Date(NOW - 4 * DAY_MS).toISOString(),
+    };
+    const withWeek = () => {
+      const base = summary({ activeMs: 90 * 60_000 });
+      return { ...base, weekHistory: { stats: { blocked: 0, hit: 0 }, weeks: [row] } };
+    };
+
+    it('sits beside the two limit cards, from the in-progress row and the active time', () => {
+      render(<Overview summary={withWeek()} />, { wrapper: TipProvider });
+      const card = screen.getByRole('heading', { name: 'This week' }).closest('section')!;
+      expect(card.parentElement).toBe(weeklyCard().parentElement);
+      expect(within(card).getByText('API value').closest('.tile')!.textContent).toContain('$120');
+      expect(within(card).getByText('Active time').closest('.tile')!.textContent).toContain('1 h 30 min');
+      expect(card.textContent).toContain('SecretProject');
+    });
+
+    it('shows no names with Hide names on', () => {
+      render(<Overview summary={anonymizeSummary(withWeek())} />, { wrapper: TipProvider });
+      expect(document.body.textContent).not.toContain('SecretProject');
+      expect(screen.getByText('Project 1')).toBeTruthy();
+    });
+
+    it('says so when the week has no messages yet', () => {
+      render(<Overview summary={summary()} />, { wrapper: TipProvider });
+      expect(screen.getByText('No messages this week yet.')).toBeTruthy();
+    });
+  });
+
+  it('names the meter parts in a legend row on a phone, and not beside the bar', () => {
+    render(<Overview phone summary={summary()} />);
+    expect([...weeklyCard().querySelectorAll('.meter-legend li')].map(li => li.textContent)).toEqual(['used 40%', 'projected 60% (likely 50–70%)']);
+    cleanup();
+    render(<Overview summary={summary()} />);
+    expect(weeklyCard().querySelector('.meter-legend')).toBeNull();
+  });
+
+  it('leaves the model ratios to the Tokens tab', () => {
+    render(<Overview summary={summary()} />);
+    expect(screen.queryByText(/In your usage/)).toBeNull();
   });
 });

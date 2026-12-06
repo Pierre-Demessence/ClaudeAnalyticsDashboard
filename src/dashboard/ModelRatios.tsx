@@ -22,37 +22,6 @@ function FamilyName({ family }: { family: Family }) {
   );
 }
 
-/** How many hours of each lighter model equal an hour of the heaviest one, as a single line. */
-export function ModelRatioLine({ ratios }: { ratios: readonly ModelRatio[] }) {
-  const heaviest = ratios[0]?.from;
-  const chain = ratios.filter(r => r.from === heaviest).sort((a, b) => a.hours - b.hours);
-  if (heaviest === undefined || chain.length === 0)
-    return null;
-  const rough = chain.some(r => r.lowConfidence);
-  return (
-    <p className="model-ratio">
-      <span className="model-ratio-lead">In your usage</span>
-      <span className="ratio-term">
-        <span>{`1 h of ${seriesOf(heaviest).label}`}</span>
-        <Swatch series={seriesOf(heaviest)} />
-      </span>
-      {chain.map(r => (
-        <span className="ratio-term" key={r.to}>
-          <span>{`≈ ${hours(r.hours)} h of ${seriesOf(r.to).label}`}</span>
-          <Swatch series={seriesOf(r.to)} />
-        </span>
-      ))}
-      {rough && <span className="secondary">(rough)</span>}
-      <InfoTip label="About these ratios">
-        {rough
-          ? 'This ratio is rough: the models were used on few of the same days, so the work each one did differs more. The Tokens tab has the details.'
-          : 'How long the limit lasts on each model compared with the heaviest one, in your usage of the last 4 weeks. The Tokens tab has the ranges and the split by price and tokens.'}
-      </InfoTip>
-      <a href="#/tokens">Details</a>
-    </p>
-  );
-}
-
 /** Every measured pair: the hours, their range, and why: price per token times tokens per active hour. */
 export function ModelRatiosCard({ ratios }: { ratios: readonly ModelRatio[] }) {
   return (

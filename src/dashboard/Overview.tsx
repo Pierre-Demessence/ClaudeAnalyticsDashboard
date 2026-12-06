@@ -1,102 +1,22 @@
 import type { ReactNode } from 'react';
 
-import { TriangleAlert } from 'lucide-react';
-import { useId, useState } from 'react';
-
-import type { FamilyActiveLeft } from '@/core/activePace';
-import type { Family } from '@/core/family';
-import type { WindowForecast } from '@/core/forecast';
 import type { Summary } from '@/dashboard/api';
 
 import { FIVE_HOURS_MS } from '@/core/calibration';
 import { endpointResultText } from '@/dashboard/endpoint';
-import { FamilyHours } from '@/dashboard/FamilyHours';
-import { formatCountdown, formatDateTime, formatDuration, formatPercent, formatRelative } from '@/dashboard/format';
-import { Meter } from '@/dashboard/Meter';
-import { ModelRatioLine } from '@/dashboard/ModelRatios';
+import { formatRelative } from '@/dashboard/format';
+import { LimitCard, LimitHead } from '@/dashboard/LimitCard';
 import { PacingChart } from '@/dashboard/PacingChart';
-import { InfoTip } from '@/dashboard/Tip';
+import { ThisWeekCard } from '@/dashboard/ThisWeekCard';
 import { useNow } from '@/dashboard/useNow';
-import { useTip } from '@/dashboard/useTip';
-import { limitVerdict, STALE_WARNING_MS } from '@/dashboard/verdict';
+import { STALE_WARNING_MS } from '@/dashboard/verdict';
+import '@/dashboard/overview.css';
 import { VerdictBox } from '@/dashboard/VerdictBox';
-
-/** Warning icon by an estimated number; its explanation shows on hover, focus or click (touch), and closes on leave, blur or Escape. */
-function EstimateWarning({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <span className="estimate-warning">
-      <button
-        aria-controls={id}
-        aria-expanded={open}
-        aria-label="Why this number is an estimate"
-        className="icon-button round"
-        onBlur={() => setOpen(false)}
-        // Click only opens: hover or focus already opened it, and a toggle would close it on that same click or tap.
-        onClick={() => setOpen(true)}
-        onFocus={() => setOpen(true)}
-        onKeyDown={e => e.key === 'Escape' && setOpen(false)}
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
-        type="button"
-      >
-        <TriangleAlert aria-hidden="true" className="icon-warning" size={18} />
-      </button>
-      {open && <span className="popover" id={id} role="status">{children}</span>}
-    </span>
-  );
-}
-
-interface LimitCardProps {
-  /** Active use left if only one model family were used. */
-  activeLeftByFamily?: readonly FamilyActiveLeft[];
-  /** Active use (ms) left before the limit, shown next to the number. */
-  activeLeftMs?: number;
-  /** Family of the latest message. */
-  currentFamily?: Family;
-  /** Number dimmed with a warning icon explaining why it is an estimate. */
-  estimated: boolean;
-  forecast?: WindowForecast;
-  /** ISO time or ms. */
-  now: number;
-  resetsAt: number | string;
-  roomPerDay?: number;
-  title: string;
-  used: number;
-  usedPerDay?: number;
-  warning?: ReactNode;
-  window: 'fiveHour' | 'week';
-}
-
-function LimitCard({ activeLeftByFamily, activeLeftMs, currentFamily, estimated, forecast, now, resetsAt, roomPerDay, title, used, usedPerDay, warning, window }: LimitCardProps) {
-  const tip = useTip();
-  const verdict = limitVerdict({ forecast, now, resetsAt, roomPerDay, used, usedPerDay, window });
-  return (
-    <section className={`card limit-card card-${verdict.kind}`}>
-      <div className="limit-head">
-        <h2>{title}</h2>
-        <span className="limit-resets" {...tip(`Resets ${formatDateTime(resetsAt)}`)}>{`resets ${formatCountdown(resetsAt, now)}`}</span>
-      </div>
-      <div className="limit-number-row">
-        <span className={warning ? 'limit-number dim' : 'limit-number'}>
-          {`${estimated ? '≈ ' : ''}${formatPercent(used)}`}
-        </span>
-        {estimated && <InfoTip label="About this estimate">Last reading plus the usage seen in transcripts since.</InfoTip>}
-        {warning && <EstimateWarning>{warning}</EstimateWarning>}
-        {activeLeftMs !== undefined && <span className="limit-active">{`≈ ${formatDuration(activeLeftMs)} of active use left`}</span>}
-      </div>
-      {activeLeftByFamily && <FamilyHours current={currentFamily} items={activeLeftByFamily} />}
-      <Meter estimated={estimated} forecast={forecast} used={used} />
-      <VerdictBox detail={verdict.detail} kind={verdict.kind} title={verdict.title} />
-    </section>
-  );
-}
 
 function EmptyCard({ children, title }: { children: ReactNode; title: string }) {
   return (
     <section className="card limit-card">
-      <div className="limit-head"><h2>{title}</h2></div>
+      <LimitHead title={title} />
       {children}
     </section>
   );
@@ -135,10 +55,11 @@ function weeklyWarning(summary: Summary, now: number): ReactNode {
   );
 }
 
-export function Overview({ summary }: { summary: Summary }) {
+export function Overview({ phone, summary }: { phone?: boolean; summary: Summary }) {
   const now = useNow();
   const current = summary.current;
   const fiveHour = summary.fiveHourSession;
+  const thisWeek = summary.weekHistory.weeks.find(week => week.inProgress);
   // A manual reading has no reset time: it counts for 5 hours from when it was taken.
   const fiveHourResetsAt = fiveHour && (fiveHour.resetsAt ? Date.parse(fiveHour.resetsAt) : Date.parse(fiveHour.readAt) + FIVE_HOURS_MS);
 
@@ -154,6 +75,7 @@ export function Overview({ summary }: { summary: Summary }) {
                 estimated={current.estimatedNow !== undefined}
                 forecast={current.forecast}
                 now={now}
+                phone={phone}
                 resetsAt={current.resetsAt}
                 roomPerDay={current.pacing.roomPerDay}
                 title="Weekly limit"
@@ -190,6 +112,7 @@ export function Overview({ summary }: { summary: Summary }) {
                 estimated={fiveHour.estimatedNow !== undefined}
                 forecast={fiveHour.forecast}
                 now={now}
+                phone={phone}
                 resetsAt={fiveHourResetsAt!}
                 title="5-hour session"
                 used={fiveHour.estimatedNow ?? fiveHour.percent}
@@ -203,8 +126,8 @@ export function Overview({ summary }: { summary: Summary }) {
                   : <VerdictBox detail="A new 5-hour window starts with your next message." kind="info" title="No session in progress." />}
               </EmptyCard>
             )}
+        <ThisWeekCard activeMs={current?.activeMs} row={thisWeek} />
       </div>
-      <ModelRatioLine ratios={summary.modelRatios} />
       {current && <PacingChart forecast={current.forecast} now={now} pacing={current.pacing} usedNow={current.estimatedNow ?? current.weekly} />}
     </>
   );

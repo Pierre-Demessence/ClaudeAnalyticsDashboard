@@ -69,7 +69,7 @@ describe('pacing chart', () => {
       expect(Number(even.getAttribute('x1'))).toBe(restartX);
       // 0% sits on the bottom of the plot.
       expect(firstY).toBe(Number(even.getAttribute('y1')));
-      expect(firstY).toBe(200);
+      expect(firstY).toBe(240);
     });
   });
 
@@ -80,5 +80,31 @@ describe('pacing chart', () => {
       expect(container.textContent).toMatch(/usage reset \w{3} \d{2}:\d{2}/);
       expect(getByText('before the reset')).toBeTruthy();
     });
+  });
+
+  it('draws as wide as its box, so the text keeps its size', () => {
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      callback: (entries: { contentRect: { width: number } }[]) => void;
+
+      constructor(callback: (entries: { contentRect: { width: number } }[]) => void) {
+        this.callback = callback;
+      }
+
+      disconnect() {}
+      observe() {
+        this.callback([{ contentRect: { width: 360 } }]);
+      }
+
+      unobserve() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const { container } = renderChart(whole, 50);
+      expect(container.querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 360 280');
+      expect(Number(container.querySelector('.pacing-limit')!.getAttribute('x2'))).toBe(360 - 70);
+    }
+    finally {
+      globalThis.ResizeObserver = original;
+    }
   });
 });

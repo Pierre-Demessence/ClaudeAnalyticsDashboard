@@ -31,4 +31,19 @@ describe('meter', () => {
     const { container } = render(<Meter estimated={false} measure={measure} used={0} />);
     expect(container.querySelector('.meter-outside')?.textContent).toBe('used 0%');
   });
+
+  it('names the segments in a row under the bar when asked, with no label beside them', () => {
+    const { container } = render(
+      <Meter estimated={false} forecast={{ high: 142, low: 124, median: 132, method: 'calibrated' }} legend measure={measure} used={52} />,
+    );
+    expect([...container.querySelectorAll('.meter-legend li')].map(li => li.textContent)).toEqual([
+      'used 52%',
+      'projected 132% (likely 124–142%)',
+      '+32% over the limit',
+    ]);
+    expect(container.querySelector('.meter-fill')?.textContent).toBe('');
+    expect(container.querySelector('.meter-outside')).toBeNull();
+    expect(container.querySelector('.meter-range')).not.toBeNull();
+    expect(container.querySelector('.meter-range-label')).toBeNull();
+  });
 });

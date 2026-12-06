@@ -1,0 +1,413 @@
+/* The Overview: the limit cards (status, use left, meter), the week in progress and the pacing chart's frame. Tokens and tiles live in styles.css. */
+
+.overview-limits {
+  display: grid;
+  gap: 20px;
+}
+
+@media (min-width: 900px) {
+  .overview-limits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Under 1440 px the week in progress takes a full row under the two limit cards. */
+  .overview-limits > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1440px) {
+  .overview-limits {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .overview-limits > :nth-child(3) {
+    grid-column: auto;
+  }
+}
+
+.limit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  container-type: inline-size;
+}
+
+.limit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.limit-head h2 {
+  margin: 0;
+}
+
+.limit-head .icon-button {
+  width: 24px;
+  height: 24px;
+  box-shadow: none;
+}
+
+/* Use left and, beside it, the use left on each model alone; the model of the latest message is outlined. */
+.use-left {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  align-items: center;
+  padding: 10px 14px 10px 8px;
+  border-radius: 8px;
+  background: var(--surface-1);
+}
+
+.use-left:not(:has(.use-left-main)) {
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: 14px;
+}
+
+.use-left-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-right: 8px;
+  text-align: center;
+}
+
+.use-left-main .tile-value {
+  white-space: nowrap;
+}
+
+.use-left-main .tile-foot {
+  text-wrap: balance;
+}
+
+.family-hours-side {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.use-left:not(:has(.use-left-main)) .family-hours-side {
+  padding-left: 0;
+  border-left: 0;
+}
+
+/* Side by side only when the card is wide enough for two model cells a row. */
+@container (max-width: 489px) {
+  .use-left {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .family-hours-side {
+    padding: 8px 0 0 6px;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}
+
+/* A phone's two cells a row are about 145px each: just room for the longest time. */
+@container (max-width: 359px) {
+  .use-left {
+    padding-right: 8px;
+  }
+
+  .family-hours li {
+    gap: 4px;
+    padding: 3px 5px;
+    font-size: 12.5px;
+  }
+}
+
+.family-hours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.family-hours li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.family-hours li strong,
+.family-lasts {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.family-lasts {
+  color: var(--text-secondary);
+}
+
+.family-hours li.current {
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1.5px var(--text-primary);
+}
+
+/* Meter: filled = used, hatched = projection, striped = past the limit, bracket = likely range. */
+.meter {
+  position: relative;
+}
+
+.meter-labels {
+  position: relative;
+  height: 22px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.meter-outside,
+.meter-cap-label {
+  position: absolute;
+  top: 0;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.meter-outside {
+  color: var(--text-secondary);
+}
+
+.meter-outside-over {
+  color: var(--critical-text);
+}
+
+.meter-track {
+  position: relative;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--track);
+}
+
+.meter-fill,
+.meter-projection,
+.meter-over {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.meter-fill {
+  border-radius: 6px 0 0 6px;
+  background: var(--series-1);
+  color: #fff;
+}
+
+.meter-projection {
+  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+}
+
+.meter-over {
+  border-radius: 0 6px 6px 0;
+  background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
+}
+
+.meter-label {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.meter-fill .meter-label {
+  padding: 0;
+}
+
+.meter-projection .meter-label {
+  background: var(--surface-2);
+}
+
+.meter-over .meter-label {
+  background: var(--critical-soft);
+  color: var(--critical-text);
+}
+
+.meter-cap {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 0;
+  margin-left: -1px;
+  border-left: 2px solid var(--text-primary);
+}
+
+.meter-range-row {
+  position: relative;
+  height: 30px;
+  margin-top: 4px;
+}
+
+.meter-range {
+  position: absolute;
+  top: 0;
+  height: 7px;
+  border: 2px solid var(--text-primary);
+  border-top: 0;
+}
+
+.meter-range-row .meter-cap-label {
+  top: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.meter-range-label {
+  position: absolute;
+  top: 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* A narrow bar names its segments in a row under it. */
+.meter-with-legend .meter-range-row {
+  height: 9px;
+}
+
+.meter-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.meter-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.meter-legend-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.meter-legend-swatch.used {
+  background: var(--series-1);
+}
+
+.meter-legend-swatch.projection {
+  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 7px);
+}
+
+.meter-legend-swatch.over {
+  background: repeating-linear-gradient(45deg, var(--critical) 0 3px, var(--critical-bg) 3px 6px);
+}
+
+/* Off-screen copies of the labels, measured to decide where each one fits. */
+/* Inline-block: a ResizeObserver reports no size for inline boxes. */
+.meter-measure .meter-label {
+  display: inline-block;
+}
+
+.meter-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* What to do about an expected cap, or why there is no projection: pinned to the card's foot so both cards end alike. */
+.limit-advice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: auto 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--grid);
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.limit-advice svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.limit-advice strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* The week in progress. */
+.top-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.top-projects ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.top-projects li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 13.5px;
+}
+
+.top-project-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  border-radius: 6px;
+  background: var(--row-bar);
+}
+
+.top-project-name {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-project-cost {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}

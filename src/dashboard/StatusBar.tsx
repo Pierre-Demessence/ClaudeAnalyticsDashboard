@@ -71,7 +71,7 @@ function WeeklyPart({ current, now }: { current?: CurrentWeek; now: number }) {
   const stale = !current.withoutReading && now - Date.parse(current.readAt) > STALE_WARNING_MS;
   const estimated = current.estimatedNow !== undefined;
   const { forecast } = current;
-  const verdict = limitVerdict({ forecast, now, resetsAt: current.resetsAt, roomPerDay: current.pacing.roomPerDay, used, usedPerDay: current.pacing.usedPerDay, window: 'week' });
+  const verdict = limitVerdict({ forecast, used });
   const capText = verdict.kind === 'cap' && used < 100 && forecast?.capAt !== undefined ? ` · ${formatResets(forecast.capAt, now)}` : '';
   const advice = verdict.kind === 'cap' && used < 100 ? roomAdvice(current.pacing.roomPerDay) : undefined;
   return (

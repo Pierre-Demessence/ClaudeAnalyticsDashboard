@@ -1,0 +1,137 @@
+import type { ReactNode } from 'react';
+
+import { Info, TriangleAlert } from 'lucide-react';
+import { useId, useState } from 'react';
+
+import type { FamilyActiveLeft } from '@/core/activePace';
+import type { Family } from '@/core/family';
+import type { WindowForecast } from '@/core/forecast';
+
+import { FamilyHours } from '@/dashboard/FamilyHours';
+import { formatCountdown, formatDuration, formatResets } from '@/dashboard/format';
+import { Meter } from '@/dashboard/Meter';
+import { Tile } from '@/dashboard/Tile';
+import { InfoTip } from '@/dashboard/Tip';
+import { limitAdvice, limitVerdict, statusFoot, statusLabel } from '@/dashboard/verdict';
+import { VerdictIcon } from '@/dashboard/VerdictBox';
+
+/** Warning icon by an estimated number; its explanation shows on hover, focus or click (touch), and closes on leave, blur or Escape. */
+function EstimateWarning({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <span className="estimate-warning">
+      <button
+        aria-controls={id}
+        aria-expanded={open}
+        aria-label="Why this number is an estimate"
+        className="icon-button round"
+        onBlur={() => setOpen(false)}
+        // Click only opens: hover or focus already opened it, and a toggle would close it on that same click or tap.
+        onClick={() => setOpen(true)}
+        onFocus={() => setOpen(true)}
+        onKeyDown={e => e.key === 'Escape' && setOpen(false)}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        type="button"
+      >
+        <TriangleAlert aria-hidden="true" className="icon-warning" size={18} />
+      </button>
+      {open && <span className="popover" id={id} role="status">{children}</span>}
+    </span>
+  );
+}
+
+/** The title row of a card in the Overview's limit row: its name, with what to know before trusting a number. */
+export function LimitHead({ children, title }: { children?: ReactNode; title: string }) {
+  return (
+    <div className="limit-head">
+      <h2>{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+interface Props {
+  /** Active use left if only one model family were used. */
+  activeLeftByFamily?: readonly FamilyActiveLeft[];
+  /** Active use (ms) left before the limit. */
+  activeLeftMs?: number;
+  /** Family of the latest message. */
+  currentFamily?: Family;
+  /** The percent is an estimate: it reads "≈" and the head explains it. */
+  estimated: boolean;
+  forecast?: WindowForecast;
+  /** ISO time or ms. */
+  now: number;
+  /** Under 768 px: the meter names its parts in a row under the bar. */
+  phone?: boolean;
+  resetsAt: number | string;
+  roomPerDay?: number;
+  title: string;
+  used: number;
+  usedPerDay?: number;
+  warning?: ReactNode;
+  window: 'fiveHour' | 'week';
+}
+
+/**
+ * One limit window: its status and reset, the active use left (overall and per model),
+ * the meter, and what to do when the cap is expected. The weekly and the 5-hour card
+ * share this structure so their parts line up side by side.
+ */
+export function LimitCard({ activeLeftByFamily, activeLeftMs, currentFamily, estimated, forecast, now, phone, resetsAt, roomPerDay, title, used, usedPerDay, warning, window }: Props) {
+  const verdict = limitVerdict({ forecast, used });
+  const advice = limitAdvice({ kind: verdict.kind, roomPerDay, used, usedPerDay, window });
+  const items = activeLeftByFamily ?? [];
+  return (
+    <section className="card limit-card">
+      <LimitHead title={title}>
+        {estimated && <InfoTip label="About this estimate">Last reading plus the usage seen in transcripts since.</InfoTip>}
+        {warning && <EstimateWarning>{warning}</EstimateWarning>}
+      </LimitHead>
+      <div className="tile-pair">
+        <Tile
+          foot={statusFoot({ forecast, now, used })}
+          label="At this pace"
+          tone={verdict.kind}
+          value={(
+            <>
+              <VerdictIcon kind={verdict.kind} size={20} />
+              {statusLabel(verdict.kind, used)}
+            </>
+          )}
+        />
+        <Tile foot={formatResets(resetsAt, now)} label="Resets" value={formatCountdown(resetsAt, now)} />
+      </div>
+      {(activeLeftMs !== undefined || items.length > 0) && (
+        <div className="use-left">
+          {activeLeftMs !== undefined && (
+            <div className="use-left-main">
+              <span className="tile-label">Use left</span>
+              <span className="tile-value">{`≈ ${formatDuration(activeLeftMs)}`}</span>
+              <span className="tile-foot">of active use, at your pace</span>
+            </div>
+          )}
+          <FamilyHours current={currentFamily} items={items} />
+        </div>
+      )}
+      <Meter estimated={estimated} forecast={forecast} legend={phone} used={used} />
+      {advice && (
+        <p className="limit-advice">
+          <VerdictIcon kind="cap" />
+          <span>
+            <strong>{advice.lead}</strong>
+            {advice.rest && ` ${advice.rest}`}
+          </span>
+        </p>
+      )}
+      {verdict.kind === 'info' && (
+        <p className="limit-advice">
+          <Info aria-hidden="true" className="icon-info" size={18} />
+          <span>{verdict.detail}</span>
+        </p>
+      )}
+    </section>
+  );
+}
