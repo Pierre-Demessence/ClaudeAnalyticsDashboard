@@ -38,8 +38,8 @@ copy; it asks the Docker dashboard, which runs the version it was built from.
 | `npm run dev` | Dashboard with hot reload. |
 | `npm run dashboard` | Build and open the dashboard (`vite preview`). |
 | `npm run collect` | Run the collector once (`-- --force` skips the endpoint throttle). |
-| `npm run backtest` | Replay the forecasts on your data and score them. |
-| `npm run bench` | Time building the summary on your data (`-- --extra-months 12` adds history; `-- --now <iso> --out <file>` saves the results to compare two versions). |
+| `npm run backtest` | Replay the forecasts on your data and score them against the final % (`-- --weeks 8 --step-hours 6`). |
+| `npm run bench` | Time building the summary, the widget view and a 4-week range on your data (`-- --extra-months 12` adds copied older history; `-- --now <iso> --out <file>` saves the results as JSON, in UTC or `--tz`, to compare two versions byte for byte). |
 | `npm run hook:install` | Print the hook for the Docker dashboard (`-- --apply` adds it). |
 | `npm run docker:up` | Build and (re)start the always-on Docker dashboard. |
 | `npm run image:check` | Build the Docker image and run it from `docker/compose.yaml` on temp dirs. |
@@ -92,7 +92,8 @@ everyone. The rules that matter most in review:
 | Completes a backlog item | Delete it from `docs/backlog.md` |
 | Finds a bug or idea you won't fix now | Add one line to `docs/backlog.md`, with the next `B<n>` ID |
 | Makes a choice someone would question | `docs/decisions.md` |
-| Changes commands, layout or conventions | `AGENTS.md` |
+| Changes how the stored data, Docker setups, widget or release work | The matching doc in `docs/technical/` |
+| Changes commands, layout or conventions | `AGENTS.md` (at most 200 lines: details go in `docs/technical/`) |
 
 Docs describe how things are now: no "previously", dates or changelog lines;
 git keeps the history. The full rules are in the "Docs" section of `AGENTS.md`.

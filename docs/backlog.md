@@ -6,6 +6,10 @@ Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
 orders the ones that are scheduled.
 
+Each item starts with a `B<n>` ID taken from the `Next ID:` line above, which is then
+incremented. IDs are never reused or renumbered, so a deleted item leaves a gap. Add
+a `file:line` pointer where it helps.
+
 ## Bugs
 
 Something that exists and shows a wrong number or fails.
@@ -102,5 +106,4 @@ moves to its kind's section once the data it waits for exists.
 
 - B58 The summary still carries default windows for `activity`, `breakdown`, `sessions`, `daily` and `weekly` (`buildSummary`, `src/core/summary.ts`) that only fill the history tabs' placeholder while their first range loads (`defaultHistory`, `src/dashboard/history.ts`; `RangeFrame` shows "Loading…" instead of the content) and the tests built on `defaultView`. Every `/api/summary` poll computes them for nothing. Drop them: `HistoryView.history` is absent while pending, each tab renders its content through `RangeFrame` once it has data, `anonymizeSummary` masks only what the summary keeps, and the tests move to `viewOver` (`src/dashboard/rangeTesting.ts`); check the gain with `npm run bench`.
 - B62 The README's pictures (`docs/screenshots/overview-*`, `plans-*`, `usage-*`, `breakdown-*`, `sessions-*`) show the look before the redesign, and the tour lists the seven tabs without pictures. Retake each tab in light and dark with Hide names on (they publish the maintainer's figures), delete the old files, put the pictures back in the README's tour, and name the seven tabs in the `docs/screenshots/` lines of `AGENTS.md` and `CONTRIBUTING.md`.
-- B66 `AGENTS.md` is 287 lines, above the ~200 the Claude Code docs give for reliable adherence, and every request loads it whole: move how parts behave into the docs it points to, keeping where things are, commands, conventions and invariants.
 - B72 Two collectors on one data dir (the Docker container on Linux and `npm run dev` on Windows) undo each other's work: their runs re-read every transcript (about 10 GB: a minute of 1.5 CPU threads on the host, a minute or more at 100–170% in the container) and rewrite every month file, and the dev server's memory climbs with them. Two causes: the scan state's keys use the OS's path separator (`relative` in `scanTranscripts`, `src/collector/scan.ts`), so each side finds none of the other's entries; and `collect` (`src/collector/collect.ts`) writes its own `SCAN_FORMAT` even over a newer stored one, so a container built before a format bump sets it back and the newer side re-reads everything at its next run. A resumed read of lines the other side already merged may also count their tool calls and result sizes twice (`mergeRecord`, `src/core/transcript.ts`; inferred, not checked). Fix: store the keys with `/` (normalizing the stored ones when loaded), make a collector older than the stored format skip its run with a `lastError`, then measure the dev server's memory again before treating it as a leak. Building the summary is not the cost (`npm run bench`: 0.7 s, a 28-day range 0.4 s).
