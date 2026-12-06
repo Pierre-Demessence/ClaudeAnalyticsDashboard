@@ -282,6 +282,77 @@ describe('buildSummary', () => {
     });
   });
 
+  describe('model caps', () => {
+    const windowStart = Date.parse(RESET) - 7 * DAY_MS;
+    const caps = [{ allowance: 50, model: 'Fable', percent: 11.4 }];
+    const other = [{ allowance: 50, model: 'Fable', percent: 5 }];
+    const current = (snapshots: Snapshot[], planHistory: PlanPeriod[] = []) =>
+      buildSummary({ endpointEnabled: true, now: NOW, planHistory, records, snapshots, timeZone: 'UTC' }).current!;
+    const earlier = snap(windowStart + DAY_MS, 10, RESET);
+
+    it('holds the caps of the latest endpoint reading with its time', () => {
+      const read = snap(NOW - HOUR_MS, 20, RESET, { modelCaps: caps });
+      expect(current([earlier, read]).modelCaps).toEqual({ caps, readAt: read.ts });
+    });
+
+    it('is absent when no reading has caps, as with readings stored before them', () => {
+      expect(current([earlier, snap(NOW - HOUR_MS, 20, RESET)]).modelCaps).toBeUndefined();
+    });
+
+    it('is not hidden by a newer manual reading', () => {
+      const read = snap(NOW - 2 * HOUR_MS, 20, RESET, { modelCaps: caps });
+      const manual = snap(NOW - HOUR_MS, 21, RESET, { source: 'manual' });
+      expect(current([earlier, read, manual]).modelCaps).toEqual({ caps, readAt: read.ts });
+    });
+
+    it('is absent when the newest endpoint reading has none, though an older one had', () => {
+      const withCaps = snap(NOW - 2 * HOUR_MS, 20, RESET, { modelCaps: caps });
+      expect(current([earlier, withCaps, snap(NOW - HOUR_MS, 21, RESET)]).modelCaps).toBeUndefined();
+    });
+
+    it('takes the newest of several readings with caps', () => {
+      const read = snap(NOW - HOUR_MS, 21, RESET, { modelCaps: other });
+      expect(current([earlier, snap(NOW - 2 * HOUR_MS, 20, RESET, { modelCaps: caps }), read]).modelCaps).toEqual({ caps: other, readAt: read.ts });
+    });
+
+    it('is absent from a reading under an earlier plan, after a restart', () => {
+      // Pro until 3 hours ago, Max 5x since: the capped reading is of the part before the restart.
+      const planHistory: PlanPeriod[] = [
+        { from: '2026-09-01T00:00:00.000Z', plan: 'pro', source: 'manual' },
+        { from: new Date(NOW - 3 * HOUR_MS).toISOString(), plan: 'max5', source: 'manual' },
+      ];
+      const before = snap(NOW - 4 * HOUR_MS, 40, RESET, { modelCaps: caps });
+      const after = snap(NOW - HOUR_MS, 3, RESET, { source: 'manual' });
+      const summary = current([earlier, before, after], planHistory);
+      expect(summary.parts).toHaveLength(2);
+      expect(summary.modelCaps).toBeUndefined();
+      // A capped reading of the running part shows.
+      const capped = snap(NOW - HOUR_MS, 3, RESET, { modelCaps: other });
+      expect(current([earlier, before, capped], planHistory).modelCaps).toEqual({ caps: other, readAt: capped.ts });
+    });
+
+    it('is absent from a stale reading', () => {
+      const stale = snap(NOW - 7 * HOUR_MS, 20, RESET, { modelCaps: caps });
+      expect(current([earlier, stale]).modelCaps).toBeUndefined();
+      const fresh = snap(NOW - 5 * HOUR_MS, 20, RESET, { modelCaps: caps });
+      expect(current([earlier, fresh]).modelCaps).toEqual({ caps, readAt: fresh.ts });
+      // Exactly 6 h is still fresh, like the warning icon.
+      const edge = snap(NOW - 6 * HOUR_MS, 20, RESET, { modelCaps: caps });
+      expect(current([earlier, edge]).modelCaps).toEqual({ caps, readAt: edge.ts });
+    });
+
+    it('is absent in a new week, whatever the week before held', () => {
+      const lastReset = '2026-10-14T20:00:00.000Z';
+      const lastStart = Date.parse(lastReset) - 7 * DAY_MS;
+      // Enough readings of the week before for a calibration, so the new week shows without a reading of its own.
+      const lastWeek = [1, 2, 3, 4].map(d => snap(lastStart + d * DAY_MS, d * 10, lastReset, d === 4 ? { modelCaps: caps } : {}));
+      expect(current(lastWeek).withoutReading).toBe(true);
+      expect(current(lastWeek).modelCaps).toBeUndefined();
+      // The new week's first reading has none yet, while the week before still lists them.
+      expect(current([...lastWeek, snap(NOW - HOUR_MS, 2, RESET)]).modelCaps).toBeUndefined();
+    });
+  });
+
   describe('right after a plan change', () => {
     const windowStart = Date.parse(RESET) - 7 * DAY_MS;
     const history: PlanPeriod[] = [

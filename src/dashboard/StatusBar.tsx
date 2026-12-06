@@ -3,12 +3,12 @@ import { CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import type { CurrentWeek, FiveHourSession } from '@/core/summary';
 import type { Summary } from '@/dashboard/api';
 
-import { FIVE_HOURS_MS } from '@/core/calibration';
+import { FIVE_HOURS_MS, STALE_WARNING_MS } from '@/core/calibration';
 import { formatLimitPercent, formatPercent, formatRelative, formatResets } from '@/dashboard/format';
 import { LastReading, RefreshButton } from '@/dashboard/Refresh';
 import { useNow } from '@/dashboard/useNow';
 import { useTip } from '@/dashboard/useTip';
-import { limitVerdict, roomAdvice, STALE_WARNING_MS, statusLabel } from '@/dashboard/verdict';
+import { limitVerdict, roomAdvice, statusLabel } from '@/dashboard/verdict';
 
 interface MiniMeterProps {
   label: string;

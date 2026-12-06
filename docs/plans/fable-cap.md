@@ -1,6 +1,6 @@
 # B67 + B14 Exact percentages and the Fable cap
 
-Status: B14.2 done and committed; next open item is B14.3 The cap in the summary.
+Status: B14.3 done and committed; next open item is B14.4 Build the Fable row and column.
 
 ## Goal
 
@@ -137,8 +137,8 @@ Needs you: nothing.
 
 ### B14.3 The cap in the summary
 
-- [ ] `CurrentWeek.modelCaps` in `summary.ts`; tests for AC4 and AC9.
-- [ ] lint, test, build.
+- [x] `CurrentWeek.modelCaps` in `summary.ts`; tests for AC4 and AC9.
+- [x] lint, test, build.
 
 Visible after: nothing: the summary carries it, no screen shows it yet.
 Needs you: nothing.

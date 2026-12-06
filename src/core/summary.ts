@@ -16,7 +16,7 @@ import type { RecordIndex } from './recordIndex.ts';
 import type { PartPercent } from './restarts.ts';
 import type { FiveHourSpan, Sessions } from './sessions.ts';
 import type { WeekShare } from './share.ts';
-import type { ApiEvent, Plan, PlanPeriod, SessionInfo, Snapshot, UsageRecord } from './types.ts';
+import type { ApiEvent, ModelCap, Plan, PlanPeriod, SessionInfo, Snapshot, UsageRecord } from './types.ts';
 import type { WeekHistory } from './weekHistory.ts';
 
 import { activeHourlyPace, activeLeftByFamily, activeTimeLeft } from './activePace.ts';
@@ -24,7 +24,7 @@ import { activeByFamily, familyPaces, sumActiveMs } from './activeTime.ts';
 import { buildActivity } from './activity.ts';
 import { aggregateIndexed, dailyCostSeriesIndexed, dayKey, startOfDay } from './aggregate.ts';
 import { buildBreakdown } from './breakdown.ts';
-import { calibrationPoints, DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibrationPoints, HOUR_MS, WEEK_MS } from './calibration.ts';
+import { calibrationPoints, DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibrationPoints, HOUR_MS, STALE_WARNING_MS, WEEK_MS } from './calibration.ts';
 import { dedupeHits, hitScope } from './events.ts';
 import { familyOf } from './family.ts';
 import { forecastWindow } from './forecast.ts';
@@ -110,6 +110,8 @@ export interface CurrentWeek {
   /** Weekly % now, estimated from usage since a stale reading. */
   estimatedNow?: number;
   forecast?: WindowForecast;
+  /** The weekly caps on single models, from the newest endpoint reading of the week when it has them and is fresh; no estimate between readings. */
+  modelCaps?: { caps: ModelCap[]; readAt: string };
   /** How the weekly % built up this week, and the daily room left. */
   pacing: WeekPacing;
   /** When the usage restarted inside the window: each part's % on its own plan, the running one last. */
@@ -247,6 +249,19 @@ function borrowedFit(fitOn: (plan: Plan) => Calibration | undefined, plan: Plan,
       return { ...fit, borrowedFrom: period.plan, k, rmse };
   }
   return undefined;
+}
+
+/**
+ * The caps of the newest endpoint reading in the latest reading's window and part of the week (a manual reading
+ * carries none and does not hide fresh ones), when that reading has caps and is not stale.
+ */
+function currentModelCaps(snapshots: readonly Snapshot[], latest: Snapshot, startOf: (snapshot: Snapshot) => number, now: number): CurrentWeek['modelCaps'] {
+  const reset = Date.parse(latest.weeklyResetsAt);
+  const part = startOf(latest);
+  const newest = snapshots.findLast(s => s.source === 'endpoint' && Date.parse(s.weeklyResetsAt) === reset && startOf(s) === part);
+  if (!newest?.modelCaps || now - Date.parse(newest.ts) > STALE_WARNING_MS)
+    return undefined;
+  return { caps: newest.modelCaps, readAt: newest.ts };
 }
 
 /** The part of the summary that does not depend on a range. */
@@ -404,6 +419,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
         activeMs: sumActiveMs(activeByFamily(index.between(windowFrom, now), windowFrom, now)),
         estimatedNow,
         forecast,
+        modelCaps: withoutReading ? undefined : currentModelCaps(snapshots, latest, startOf, now),
         readAt: latest.ts,
         resetsAt: withoutReading ? resetsAtIso : latest.weeklyResetsAt,
         source: latest.source,
