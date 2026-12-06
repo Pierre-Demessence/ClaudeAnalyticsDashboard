@@ -16,9 +16,11 @@ page says how to make a pull request easy to merge.
 
 ## Setup
 
-Requires Node ≥ 22.18. The taskbar widget also needs Windows, Rust
-(`mise install`) and a running dashboard to poll (the Docker one behind Traefik, or
-the npm package's on port 4747); its tests run without them.
+Requires Node ≥ 22.18 and npm ≥ 11.15 (Node 22 comes with npm 10, which reads
+the lockfile differently: `npm install --global npm@^11.15.0`). The taskbar widget
+also needs Windows, Rust (`mise install`) and a running dashboard to poll (the
+Docker one behind Traefik, or the npm package's on port 4747); its tests run
+without them.
 
 ```sh
 npm install
