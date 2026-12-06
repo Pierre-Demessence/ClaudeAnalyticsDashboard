@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { DAY_MS, HOUR_MS } from './calibration.ts';
-import { buildSummary } from './summary.ts';
+import { sessionStats } from './sessions.ts';
+import { buildSummary, prepareSummary } from './summary.ts';
 
 const NOW = Date.parse('2026-10-20T12:00:00Z');
 const RESET = '2026-10-21T20:00:00.000Z';
@@ -31,7 +32,7 @@ describe('buildSummary', () => {
     // Each reading: d × 10 % against d × $20 → k = 0.5 %/$.
     expect(summary.calibration?.k).toBeCloseTo(0.5, 1);
     expect(summary.current?.forecast?.method).toBe('calibrated');
-    expect(summary.weeks).toEqual([]);
+    expect(prepareSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' }).weeks).toEqual([]);
   });
 
   describe('with a plan change in a week', () => {
@@ -58,13 +59,15 @@ describe('buildSummary', () => {
         snap(Date.parse('2026-10-07T19:00:00Z'), 40, '2026-10-07T20:00:00.000Z'),
         snap(Date.parse('2026-10-14T19:00:00Z'), 5, '2026-10-14T20:00:00.000Z'),
       ];
-      const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: upgradeTo(Date.parse('2026-10-10T00:00:00Z')), records, snapshots, timeZone: 'UTC' });
-      expect(summary.weeks.map(w => w.planChange)).toEqual([undefined, true]);
+      const input = { endpointEnabled: true, now: NOW, planHistory: upgradeTo(Date.parse('2026-10-10T00:00:00Z')), records, snapshots, timeZone: 'UTC' };
+      const summary = buildSummary(input);
+      const { weeks } = prepareSummary(input);
+      expect(weeks.map(w => w.planChange)).toEqual([undefined, true]);
       expect(summary.weekHistory.weeks.filter(w => w.planChange).map(w => w.end)).toEqual(['2026-10-14T20:00:00.000Z']);
       expect(summary.planFit.weeks.map(w => w.start)).toEqual(['2026-09-30T20:00:00.000Z', '2026-10-07T20:00:00.000Z']);
       expect(summary.weekHistory.weeks.find(w => w.planChange)?.parts?.map(part => part.plan)).toEqual(['pro', 'max5']);
       // The restarted week: no Pro reading (an estimated 0) and 5% on Max.
-      expect(summary.weeks.map(w => w.percent)).toEqual([40, 5]);
+      expect(weeks.map(w => w.percent)).toEqual([40, 5]);
     });
   });
 
@@ -73,9 +76,9 @@ describe('buildSummary', () => {
       snap(Date.parse('2026-10-07T19:00:00Z'), 40, '2026-10-07T20:00:00.000Z'),
       snap(Date.parse('2026-10-14T19:00:00Z'), 60, '2026-10-14T20:00:00.000Z'),
     ];
-    const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' });
-    expect(summary.weeks.map(w => w.percent)).toEqual([40, 60]);
-    expect(summary.current).toBeUndefined();
+    const input = { endpointEnabled: true, now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' };
+    expect(prepareSummary(input).weeks.map(w => w.percent)).toEqual([40, 60]);
+    expect(buildSummary(input).current).toBeUndefined();
   });
 
   it('takes reset times a minute apart for one window, so a drop between them restarts it', () => {
@@ -84,11 +87,12 @@ describe('buildSummary', () => {
       snap(Date.parse('2026-10-14T10:00:00Z'), 100, '2026-10-14T20:00:00.000Z'),
       snap(Date.parse('2026-10-14T12:00:00Z'), 3, '2026-10-14T19:59:00.000Z'),
     ];
-    const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' });
-    expect(summary.weeks).toHaveLength(1);
-    expect(summary.weeks[0]).toMatchObject({ percent: 103, resetsAt: '2026-10-14T20:00:00.000Z' });
-    expect(summary.weeks[0]!.parts?.map(part => part.percent)).toEqual([100, 3]);
-    expect(summary.rangeBasis.resets).toEqual([Date.parse('2026-10-14T20:00:00.000Z')]);
+    const input = { endpointEnabled: true, now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' };
+    const { weeks } = prepareSummary(input);
+    expect(weeks).toHaveLength(1);
+    expect(weeks[0]).toMatchObject({ percent: 103, resetsAt: '2026-10-14T20:00:00.000Z' });
+    expect(weeks[0]!.parts?.map(part => part.percent)).toEqual([100, 3]);
+    expect(buildSummary(input).rangeBasis.resets).toEqual([Date.parse('2026-10-14T20:00:00.000Z')]);
   });
 
   it('feeds the Plans tab with the completed weeks and the multiplier checks', () => {
@@ -528,7 +532,7 @@ describe('buildSummary', () => {
     expect(summary.sessions.windows[0]).toMatchObject({ inProgress: true, peak: 20, source: 'reading', start: '2026-10-20T10:00:00.000Z' });
     // Yesterday's $20 at k = 0.5 %/$.
     expect(summary.sessions.windows[1]).toMatchObject({ peak: 10, peakEstimated: true, source: 'estimated' });
-    expect(buildSummary({ ...input, limitThreshold: 20 }).sessions.stats.capped).toBe(1);
+    expect(sessionStats(buildSummary({ ...input, limitThreshold: 20 }).sessions.windows).capped).toBe(1);
   });
 
   it('places the rate-limit hits of the transcripts in their 5-hour windows and weeks', () => {
@@ -546,7 +550,7 @@ describe('buildSummary', () => {
     const summary = buildSummary({ endpointEnabled: true, events, now: NOW, planHistory: [], records: [...records, rec(at('10:00'))], snapshots, timeZone: 'UTC' });
 
     expect(summary.sessions.windows[0]!.limitHits).toEqual([new Date(at('12:00')).toISOString()]);
-    expect(summary.sessions.stats.blocked).toBe(1);
+    expect(sessionStats(summary.sessions.windows).blocked).toBe(1);
     expect(summary.weekHistory.weeks[0]).toMatchObject({ blockedSessions: 1, limitHits: [new Date(at('12:10')).toISOString()] });
   });
 
@@ -653,8 +657,10 @@ describe('buildSummary', () => {
   });
 
   it('works without any data', () => {
-    const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [], snapshots: [], timeZone: 'UTC' });
-    expect(summary).toMatchObject({ current: undefined, daily: [], weekly: [], weeks: [] });
+    const input = { endpointEnabled: true, now: NOW, planHistory: [], records: [], snapshots: [], timeZone: 'UTC' };
+    const summary = buildSummary(input);
+    expect(summary).toMatchObject({ current: undefined, daily: [], weekly: [] });
+    expect(prepareSummary(input).weeks).toEqual([]);
     expect(summary.activity.cache.week).toBeUndefined();
     expect(summary.activity.heatmap.cells.flat().every(v => v === 0)).toBe(true);
   });

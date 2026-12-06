@@ -40,7 +40,7 @@ limits, and shows where the usage goes. Nothing leaves your machine.
 - **Costs no usage**\
   It never calls Claude, so it uses no tokens and doesn't count toward your limits.
 - **Private by design**\
-  Never stores message content; anonymize mode for screenshots.
+  Never stores message content; Hide names for screenshots.
 - **Accessible**\
   Light and dark themes, colorblind-friendly charts (every series has a texture).
 
@@ -95,50 +95,26 @@ imports your transcripts every minute (no hook needed) and restarts with Docker.
 ### Limit readings
 
 The forecasts need your current % of each limit, set in the Calibration tab:
-type in what `/usage` shows from time to time, or turn on the usage endpoint
-(opt-in; Claude Code's undocumented endpoint, called with your login token, see
+type in what `/usage` shows from time to time, or turn on the usage endpoint in
+Settings (opt-in; Claude Code's undocumented endpoint, called with your login token, see
 [Privacy](#privacy)), which reads the same numbers every 15 minutes. Everything
 else works without readings.
 
 ## Tour
 
-<table>
-  <tr>
-    <td width="50%">
-      <b>Usage</b>: API-equivalent cost per day by model, Claude Code upgrades marked, when you work, cache efficiency.
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/usage-dark.png">
-        <img alt="Usage tab" src="docs/screenshots/usage-light.png">
-      </picture>
-    </td>
-    <td width="50%">
-      <b>Breakdown</b>: where the usage goes, by project, skill, subagent, effort, tool and conversation.
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/breakdown-dark.png">
-        <img alt="Breakdown tab" src="docs/screenshots/breakdown-light.png">
-      </picture>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <b>Sessions</b>: your 5-hour windows on a timeline, with its peak and the rate limits hit.
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sessions-dark.png">
-        <img alt="Sessions tab" src="docs/screenshots/sessions-light.png">
-      </picture>
-    </td>
-    <td width="50%">
-      <b>Plans</b>: which plan would have fit your recent weeks, and what it would cost.
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/plans-dark.png">
-        <img alt="Plans tab" src="docs/screenshots/plans-light.png">
-      </picture>
-    </td>
-  </tr>
-</table>
+Seven tabs, in a side menu:
 
-Also: **Weeks** (the last 12 weekly windows, day by day) and **Calibration**
-(limit readings, settings and how well the forecasts fit them).
+- **Overview:** both limits with their projection at reset, the room left a day, and this week's cost and top projects.
+- **Activity:** API-equivalent cost per day by model with Claude Code upgrades marked, when you work, and your 5-hour sessions on a timeline with the rate limits hit.
+- **Costs:** what your usage would cost at API prices against what your plan cost for the same days, by project, skill and conversation.
+- **Tokens:** where the tokens go: output by tool and effort level, context and cache efficiency, subagents and model ratios.
+- **Weeks:** each weekly window day by day, with its peak, the limit hits and the usage without the limit.
+- **Plans:** which plan would have fit your recent weeks, and what it would cost.
+- **Calibration:** your limit readings, how well the forecasts fit them, and your plan history.
+
+Activity, Costs, Tokens and Weeks show the dates picked in the title row. Your plan,
+Settings, Hide names and the theme are in the menu at the foot of the side menu.
+On a narrow window the tabs move to a bottom bar.
 
 ## Taskbar widget (Windows)
 
@@ -169,7 +145,7 @@ once you turn it on.
 | --- | --- | --- |
 | `~/.claude/projects/**/*.jsonl` | Token counts, model, session and subagent ids, working directory, branch, tool names and sizes, skill and slash command names, conversation titles, and the times of rate-limit hits, overloads and compactions. Never message content or tool inputs. | Every collector run |
 | `~/.claude/projects/**/*.meta.json` | A subagent's type, never its description. | Every collector run |
-| `~/.claude.json` (or `~/.claude/.claude.json`) | `subscriptionCreatedAt` only (the billing day, unless the plan history sets it), never the email or account ids. | Every collector run |
+| `~/.claude.json` (or `~/.claude/.claude.json`) | `subscriptionCreatedAt` only (the day your subscription started, unless the plan history sets it), never the email or account ids. | Every collector run |
 | `~/.claude/.credentials.json` | The OAuth access token, its expiry, the plan type and rate-limit tier. | Only with the usage endpoint on |
 | `~/.claude/settings.json` | Read and edited, with a backup, to add the hook. | Only when you run `setup` or `install-hook --apply` |
 
@@ -178,8 +154,8 @@ The token is held in memory, sent only to
 refreshed. The whole client is [`src/collector/endpoint.ts`](src/collector/endpoint.ts).
 The Docker setup listens on `127.0.0.1` only and mounts `~/.claude` read-only.
 
-The eye button in the header masks project names, paths, branches and
-conversation titles, for sharing screenshots like the ones above.
+Hide names, in the menu at the foot of the side menu, masks project names, paths,
+branches and conversation titles, for sharing screenshots.
 
 ## Good to know
 

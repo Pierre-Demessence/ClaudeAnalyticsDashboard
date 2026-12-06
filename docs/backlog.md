@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B58
+Next ID: B59
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -10,8 +10,8 @@ orders the ones that are scheduled.
 
 New capabilities.
 
-- B1 `[multi-account]` Support several Claude accounts (e.g. a second Pro used when the first is limited). Not needed yet; brainstormed for when it is. Today everything assumes one: one `.credentials.json` read in `collect.ts:73`, snapshots and records carry no account, so a second account's readings would interleave with the first and corrupt calibration and forecasts. Design: one account per config folder (`CLAUDE_CONFIG_DIR`, the documented way; log out/in in one folder mixes transcripts, which carry no account id). Key each folder by `organizationUuid` from its `.credentials.json` (field exists; that it differs between two accounts is unverified until a second account is logged in). Tag records and snapshots with it, with a one-time migration tagging existing data as account 1 (back up the data dir first; `SCAN_FORMAT` bump last). Dashboard: an account picker scoping readings, windows, forecast and the Sessions calendar. Pool calibration (and the 5-hour fit) across accounts of the same plan, never across plans; each point's cost must come from its own account's transcripts. Active pace is a property of the user and is probably pooled too. Open points: the second folder starts empty (global settings, plugins, skills, statusline must be copied or linked); the analytics hook must be installed in it and told which folder it runs for; the Docker container mounts only `~/.claude` and needs the second folder read-only; how the VS Code extension picks a config dir (how to set `CLAUDE_CONFIG_DIR` there) is unchecked and must be verified, since the extension is used daily.
-- B2 `[forensics]` Project drill-down page: a project's sessions, weekly cost and cache health, reached from Breakdown's "By project".
+- B1 `[multi-account]` Support several Claude accounts (e.g. a second Pro used when the first is limited). Not needed yet; brainstormed for when it is. Today everything assumes one: one `.credentials.json` read in `collect.ts:73`, snapshots and records carry no account, so a second account's readings would interleave with the first and corrupt calibration and forecasts. Design: one account per config folder (`CLAUDE_CONFIG_DIR`, the documented way; log out/in in one folder mixes transcripts, which carry no account id). Key each folder by `organizationUuid` from its `.credentials.json` (field exists; that it differs between two accounts is unverified until a second account is logged in). Tag records and snapshots with it, with a one-time migration tagging existing data as account 1 (back up the data dir first; `SCAN_FORMAT` bump last). Dashboard: an account picker scoping readings, windows, forecast and the Activity tab's 5-hour sessions. Pool calibration (and the 5-hour fit) across accounts of the same plan, never across plans; each point's cost must come from its own account's transcripts. Active pace is a property of the user and is probably pooled too. Open points: the second folder starts empty (global settings, plugins, skills, statusline must be copied or linked); the analytics hook must be installed in it and told which folder it runs for; the Docker container mounts only `~/.claude` and needs the second folder read-only; how the VS Code extension picks a config dir (how to set `CLAUDE_CONFIG_DIR` there) is unchecked and must be verified, since the extension is used daily.
+- B2 `[forensics]` Project drill-down page: a project's sessions, weekly cost and cache health, reached from the Costs tab's "By project".
 - B3 claude.ai vs Claude Code split per week from `claudeCodeShare` (only feeds the fit today). Design board: `Split.dc.html`.
 - B56 Dashboard redesign: side menu, status bar, phone layout and the Tiles look on every tab (`docs/plans/dashboard-redesign.md`).
 
@@ -19,32 +19,32 @@ New capabilities.
 
 Improvements to something that exists.
 
-### Breakdown
+### Costs and Tokens
 
 - B55 Subagents run by a workflow show as "Unknown" in "Who spends it" (85% of the subagents' cost in early December). `subagentType` (`src/collector/scan.ts`) reads the type only when the transcript's folder is `subagents`, but workflow subagents live in `subagents/workflows/<run>/`, beside a `.meta.json` that holds `agentType`. Fixing it needs a `SCAN_FORMAT` bump so old messages get their type.
 - B4 `[forensics]` Skill or command per conversation: a column in "Most expensive conversations" or the skills a conversation ran. `UsageRecord.skill` already holds it.
-- B5 Cost per git branch (`UsageRecord.gitBranch`); the Breakdown tab only shows each conversation's main branch.
+- B5 Cost per git branch (`UsageRecord.gitBranch`); the Costs tab only shows each conversation's main branch.
 - B6 `[forensics]` Carrying cost per tool ("where input goes"). Every API call is billed for the whole context, so a tool's input cost is an attribution, not a measurement: assume each result stays in the context for the rest of the conversation, so cost = tokens added × later turns × cache-read price, cut short by compaction. A dollar figure per tool, but a model, not an observation. The sizes per result are stored (`UsageRecord.context`, shown in "Where context grows"); the later turns and compactions are not tied to a result yet.
 - B7 Calibrate `CHARS_PER_TOKEN` (`src/core/contextAdded.ts:4`): 4 is the older tokenizer's rule of thumb, and Anthropic documents about 30% more tokens for the same text from Claude Opus 4.7 on, so "Where context grows" likely reads a quarter low. Measure it on the data: a tool result's characters against the growth of the next main-thread prompt (input, cache reads and writes), per model if the two tokenizers differ.
 
 ### History ranges
 
 - B8 Compare two periods side by side, or show deltas against the previous period.
-- B9 Ranges on the Calibration tab (drift beyond 12 weeks) and on Model ratios.
+- B9 Ranges on the Calibration tab (drift beyond 12 weeks) and on the Tokens tab's Model ratios.
 - B10 Export a range (CSV).
 
 ### Forecast
 
 - B11 `[forecast]` Carry the uncertainty of `k` into the weekly forecast band, so a weakly calibrated plan shows a wider band; check it once B26's weeks exist. On the 5-hour forecast it moved "final in range" only from 34% to 38% over 58 windows, so measure the gain before building it. Count distinct readings, not all of them: the endpoint repeats the same (%, cost) point while the PC idles, so about two thirds of the points are repeats and would overstate the evidence. The fit itself barely moves without them (`k` 2.2% higher on Pro, 0.2% on Max).
 - B12 `[forecast]` Say which limit binds first (5-hour or weekly) and show a probability of hitting each, once the scheduled forecast exists.
-- B13 `[forecast]` Show the current week's own ratio (`CurrentWeek.weekCalibration`) on the Fit card, which shows only the pooled one while the week's forecast, pacing and active time use the week's own.
+- B13 `[forecast]` Show the current week's own ratio (`CurrentWeek.weekCalibration`) on the Calibration tab's Fit card, which shows only the pooled one while the week's forecast, pacing and active time use the week's own.
 - B14 `[forecast]` Check whether the usage endpoint's answer holds per-model weekly windows (`seven_day_opus`, `seven_day_sonnet`) that `src/collector/endpoint.ts:76` ignores: it reads only `seven_day` and its breakdown. A per-model limit would explain weeks of one plan disagreeing on the % per dollar. Max and Ultra also have a weekly Fable limit: Settings > Usage on a Max account shows it as a third bar, "Fable: Up to 50% of your weekly limit", with its own % used and the weekly reset time, so a cap inside the weekly limit, not an extra allowance. Its field in the answer is unknown.
 - B17 `[forecast]` Active time per family (`activeByFamily`, `src/core/activeTime.ts:41`) gives each gap to the message that ends it, so subagent bursts (Explore on Haiku) take active time from the Opus main thread: the Opus-only pace reads high, the Haiku one low, and the model ratios inherit it. Measure the share of active time credited to subagent messages; if it is large, build the timeline from main-thread messages and give each subagent's cost to the main thread's family.
 
 ### Weeks
 
 - B52 Unused value per week: the plan's price per week (monthly list price × 12 / 52, prorated to the window's length when a restart cut it) × the weekly % left at the reset, as a column on the Weeks tab with the range's total. Only the all-models weekly limit counts: the 5-hour windows and the Fable cap (B14) sit inside it, so room left there is not money left. The current week shows the room still left, not a loss. Prices from `PLAN_PRICES` (USD list prices), as `src/core/planCost.ts` does.
-- B18 Show which plan the bar and % of a week from an earlier plan are on, without a label on every row: only the plan-change mark (on the week of the change) and the tooltips of its estimate and of the typical-week tick say so (`src/dashboard/Weeks.tsx`).
+- B18 Show which plan the bar and % of a week from an earlier plan are on, without a label on every row: only the plan-change pill (on the week of the change) and the tooltips of its estimate and of the typical-week line say so (`src/dashboard/Weeks.tsx`).
 
 ### Plans and what-if
 
@@ -103,4 +103,5 @@ estimates of when the result becomes judgeable, not limits in the code.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`collect.ts:73`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
 - B44 A collector killed mid-write (container stop, Ctrl+C) leaves its `*.tmp` file in the data dir for good: `writeAtomic` (`src/collector/store.ts`) removes it only when the write throws. Readers ignore it, but each is a whole month file (one of 3.6 MB seen). Sweep temp files older than an hour when the store opens.
 - B53 Refresh fails at once with "A collector run is already in progress" when another run holds the lock (`POST /collect`, `src/server/api.ts`): the timer starts one every minute and the hook one after each response, each holding it for seconds, so a press often lands on one. A container stopped mid-run (`docker:up`) also leaves its lock, refusing every Refresh for 2 minutes (`STALE_MS`, `src/collector/lock.ts`). Wait for the running run to finish, then force the endpoint call, instead of answering 409.
+- B58 The summary still carries default windows for `activity`, `breakdown`, `sessions`, `daily` and `weekly` (`buildSummary`, `src/core/summary.ts`) that only fill the history tabs' placeholder while their first range loads (`defaultHistory`, `src/dashboard/history.ts`; `RangeFrame` shows "Loading…" instead of the content) and the tests built on `defaultView`. Every `/api/summary` poll computes them for nothing. Drop them: `HistoryView.history` is absent while pending, each tab renders its content through `RangeFrame` once it has data, `anonymizeSummary` masks only what the summary keeps, and the tests move to `viewOver` (`src/dashboard/rangeTesting.ts`); check the gain with `npm run bench`.
 - B57 `npm audit --audit-level=moderate` reports 18 vulnerabilities (1 critical, 1 high, 12 moderate, 4 low), all in dev tooling (`eslint` and its `minimatch` chain, `@typescript-eslint/*`, `zod`); `npm audit --omit=dev` finds none. They are not in the published package or the bundle. Update the dev dependencies the release-age gate allows; never `npm audit fix --force`. `dashboard-redesign` AC26 expects the audit to pass.

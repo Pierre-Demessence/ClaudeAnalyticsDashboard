@@ -179,8 +179,6 @@ export interface DashboardSummary {
   weekHistory: WeekHistory;
   /** Weekly % from which a week counts as having hit the limit. */
   weekLimitThreshold: number;
-  /** Final % of every completed window with readings. */
-  weeks: WeekShare[];
 }
 
 /** A 5-hour reading is stale once its window reset; manual readings have no reset time, so they last 5 hours. */
@@ -532,6 +530,5 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     weekHistory,
     weekLimitThreshold,
     weekly,
-    weeks,
   };
 }

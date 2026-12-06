@@ -205,7 +205,7 @@ describe('range and details', () => {
   });
 
   it('summarizes the windows, medians leaving out the one in progress', () => {
-    const { stats } = sessions(
+    const { windows } = sessions(
       [
         rec('2026-09-30T08:00:00Z'), // $20, estimated
         rec('2026-10-01T08:00:00Z', { output: 3_000_000 }), // $60, inside the reading window below
@@ -218,11 +218,11 @@ describe('range and details', () => {
       ],
     );
     // Windows: 30 Sep estimated, 1 Oct reading (97%), 2 Oct reading (41%, no message), 3 Oct reading in progress (99%).
-    expect(stats).toEqual({ blocked: 0, capped: 2, count: 4, medianCost: 40, medianPeak: 69 });
+    expect(sessionStats(windows)).toEqual({ blocked: 0, capped: 2, count: 4, medianCost: 40, medianPeak: 69 });
   });
 
   it('has no medians without windows', () => {
-    expect(sessions([]).stats).toEqual({ blocked: 0, capped: 0, count: 0, medianCost: undefined, medianPeak: undefined });
+    expect(sessionStats(sessions([]).windows)).toEqual({ blocked: 0, capped: 0, count: 0, medianCost: undefined, medianPeak: undefined });
   });
 });
 
@@ -299,10 +299,10 @@ describe('observed limit hits', () => {
   const readingWindow = [snap('2026-10-02T09:00:00Z', '2026-10-02T12:50:00.000Z', 80)];
 
   it('puts a hit in the window its reset time ends, apart from the inferred cap', () => {
-    const { stats, windows } = sessions([rec('2026-10-02T09:00:00Z')], readingWindow, { hits: [hit('2026-10-02T12:20:00Z', { resetsAt: '2026-10-02T12:50:00.000Z' })] });
+    const { windows } = sessions([rec('2026-10-02T09:00:00Z')], readingWindow, { hits: [hit('2026-10-02T12:20:00Z', { resetsAt: '2026-10-02T12:50:00.000Z' })] });
     expect(windows[0]).toMatchObject({ limitHits: ['2026-10-02T12:20:00Z'] });
     expect(windows[0]!.capped).toBeUndefined();
-    expect(stats.blocked).toBe(1);
+    expect(sessionStats(windows).blocked).toBe(1);
   });
 
   it('puts a hit in the window holding its time when no window ends at its reset time', () => {
@@ -311,9 +311,9 @@ describe('observed limit hits', () => {
   });
 
   it('ignores a hit that falls in no window, and leaves other windows unmarked', () => {
-    const { stats, windows } = sessions([rec('2026-10-02T09:00:00Z')], readingWindow, { hits: [hit('2026-09-29T10:00:00Z')] });
+    const { windows } = sessions([rec('2026-10-02T09:00:00Z')], readingWindow, { hits: [hit('2026-09-29T10:00:00Z')] });
     expect(windows[0]!.limitHits).toBeUndefined();
-    expect(stats.blocked).toBe(0);
+    expect(sessionStats(windows).blocked).toBe(0);
   });
 });
 
@@ -321,7 +321,7 @@ describe('over a range', () => {
   const range = { from: Date.parse('2026-09-13T22:00:00Z'), to: Date.parse('2026-09-16T22:00:00Z') };
 
   it('lists the local days of the range, newest first, and the windows overlapping it', () => {
-    const { days, stats, windows } = sessions([
+    const { days, windows } = sessions([
       rec('2026-09-12T10:00:00Z'), // before the range
       rec('2026-09-14T10:00:00Z'),
       rec('2026-09-15T20:00:00Z'),
@@ -329,7 +329,7 @@ describe('over a range', () => {
     ], [], { range });
     expect(days).toEqual(['2026-09-16', '2026-09-15', '2026-09-14']);
     expect(windows.map(w => w.start)).toEqual(['2026-09-15T20:00:00.000Z', '2026-09-14T10:00:00.000Z']);
-    expect(stats.count).toBe(2);
+    expect(windows).toHaveLength(2);
   });
 
   it('keeps a window that begins before the range and ends in it', () => {
@@ -349,10 +349,9 @@ describe('over a range', () => {
   });
 
   it('is empty before the first message', () => {
-    const { days, stats, windows } = sessions([rec('2026-09-28T10:00:00Z')], [], { range: { from: Date.parse('2026-01-01T00:00:00Z'), to: Date.parse('2026-01-03T00:00:00Z') } });
+    const { days, windows } = sessions([rec('2026-09-28T10:00:00Z')], [], { range: { from: Date.parse('2026-01-01T00:00:00Z'), to: Date.parse('2026-01-03T00:00:00Z') } });
     expect(days).toHaveLength(3);
     expect(windows).toEqual([]);
-    expect(stats.count).toBe(0);
   });
 });
 

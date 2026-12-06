@@ -75,7 +75,7 @@ everyone. The rules that matter most in review:
 - **Accessible charts.** Never carry meaning by color alone (pair it with a
   pattern, icon or text), check both light and dark themes, and use `useTip()`
   instead of the `title` attribute.
-- **Anonymize mode.** A new field showing a project, path, branch or
+- **Hide names.** A new field showing a project, path, branch or
   conversation title goes through `anonymizeSummary` (`anonymizeRanged` for the
   history tabs).
 - **Tests.** Logic in `src/core/` gets unit tests next to it; a bug fix starts
@@ -115,7 +115,7 @@ git keeps the history. The full rules are in the "Docs" section of `AGENTS.md`.
    (`fix(dashboard): …`, `feat(collector): …`).
 3. Fill in the pull request template: a short summary of what changed and why,
    and a test plan (what you ran, what you checked by hand). For UI changes, add
-   screenshots in light and dark, with anonymize mode on if they show your
+   screenshots in light and dark, with Hide names on if they show your
    projects.
 
 ### Using an AI agent

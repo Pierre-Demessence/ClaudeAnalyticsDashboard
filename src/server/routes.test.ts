@@ -173,9 +173,9 @@ describe('api routes', () => {
     const store = new Store(process.env.CCA_DATA_DIR!);
     const ts = new Date(Date.now() - 30_000).toISOString();
     await store.saveEvents(new Map([['hit-1', { key: 'hit-1', kind: 'limit', limitType: 'five_hour', ts }]]));
-    const summary = await (await fetch(`${base}/summary`)).json() as { sessions: { stats: { blocked: number }; windows: { limitHits?: string[] }[] } };
+    const summary = await (await fetch(`${base}/summary`)).json() as { sessions: { windows: { limitHits?: string[] }[] } };
     expect(summary.sessions.windows[0]?.limitHits).toEqual([ts]);
-    expect(summary.sessions.stats.blocked).toBe(1);
+    expect(summary.sessions.windows.filter(w => w.limitHits).length).toBe(1);
   });
 
   describe('range', () => {

@@ -3,7 +3,7 @@ import type { WindowForecast } from '@/core/forecast';
 import { TIGHT_FROM } from '@/core/forecast';
 import { floorPercentPerDay, formatPercentPerDay, formatResets } from '@/dashboard/format';
 
-/** Drives the verdict icon, the card's color band and the verdict box's tint. */
+/** Drives the verdict icon and the tint of the status tile or verdict box. */
 export type VerdictKind = 'cap' | 'good' | 'info' | 'tight';
 
 export interface Verdict {

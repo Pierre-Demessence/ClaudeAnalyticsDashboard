@@ -48,11 +48,12 @@ export interface FiveHourWindow {
 /** A window's place and totals; `withProjects` adds the projects and the Sonnet shift, the costly part. */
 export type FiveHourSpan = Omit<FiveHourWindow, 'projects' | 'shift'>;
 
+/** Medians leave out the window in progress; the cost median also leaves out windows without Claude Code messages. */
+export interface SessionStats { blocked: number; capped: number; count: number; medianCost?: number; medianPeak?: number }
+
 export interface Sessions {
   /** The local days of the range, newest first (the last 7 without one), plus tomorrow while the window in progress runs into it. */
   days: string[];
-  /** Medians leave out the window in progress; the cost median also leaves out windows without Claude Code messages. */
-  stats: { blocked: number; capped: number; count: number; medianCost?: number; medianPeak?: number };
   /** Windows overlapping the range, newest first. */
   windows: FiveHourWindow[];
 }
@@ -269,7 +270,7 @@ export function sessionTailCosts(sessions: readonly FiveHourSpan[], elapsedMs: n
 }
 
 /** The counts and medians of `windows`; the medians leave out the window in progress. */
-export function sessionStats(windows: readonly FiveHourSpan[]): Sessions['stats'] {
+export function sessionStats(windows: readonly FiveHourSpan[]): SessionStats {
   const done = windows.filter(w => !w.inProgress);
   return {
     blocked: windows.filter(w => w.limitHits).length,
@@ -300,7 +301,6 @@ export function buildSessions(args: SessionsInput & Indexed & { spans?: readonly
   const runsIntoTomorrow = last === today && shown.some(w => w.inProgress && Date.parse(w.end) > startOfDay(tomorrow, timeZone));
   return {
     days: runsIntoTomorrow ? [tomorrow, ...days] : days,
-    stats: sessionStats(shown),
     windows: shown,
   };
 }

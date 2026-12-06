@@ -222,18 +222,32 @@ publishes no image; the image, unlike the npm version, goes live without the 2FA
 
 ## Tabs as hash links, no router
 
-The dashboard's tabs are `<a href="#/usage">` links read by `useTab()`: the back
+The dashboard's tabs are `<a href="#/overview">` links read by `useTab()`: the back
 button and bookmarks work, and the dev/preview server needs no fallback route.
-A router library was rejected as a dependency for five static views.
+A router library was rejected as a dependency for seven static views.
 
 ## Theme: `data-theme` on `<html>`, dark values written twice
 
 With no choice stored, the stylesheet follows `prefers-color-scheme`; a choice
-in the header is stored in `localStorage` and set as `data-theme`. CSS cannot
+in the user menu is stored in `localStorage` and set as `data-theme`. CSS cannot
 share one block between a media query and an attribute selector, so the dark
 variables appear twice in `styles.css`; a preprocessor was not worth it. An
 inline script in `index.html` applies a stored theme before the first paint,
 since a React effect would paint the other theme first.
+
+## Base UI for behavior, our own CSS for the look, Figtree from the bundle
+
+The menu, dialogs, bottom sheets (Drawer, with swipe to close), toasts and switch are Base UI
+(`@base-ui/react`): unstyled and accessible, one tree-shaken package, a devDependency
+bundled into `dist/` like React, so the package keeps an empty `dependencies`. The look is
+the project's own CSS from the chosen "Tiles, revised" tokens. Rejected: shadcn/ui, which
+needs Tailwind and copies Tailwind-styled code the chosen look would restyle anyway, a second
+styling system for parts Base UI already gives; Radix, Base UI's predecessor by the same team;
+a styled kit (MUI, Mantine), whose look fights the chosen one. `useTip` stays: it already
+opens on hover, focus and tap, as the tooltip rule asks.
+
+The font, Figtree, comes from `@fontsource-variable/figtree` (OFL), bundled into `dist/`:
+a CDN would send a request off the loopback host, which the privacy promise rules out.
 
 ## Meter labels measured, not estimated
 
@@ -241,7 +255,9 @@ Each meter label goes inside its segment when the segment is wide enough, else
 on the row above the bar. Widths come from off-screen copies of the labels and
 the track, watched by one `ResizeObserver`, so the choice holds at phone width
 and after font loads; a character-count estimate was rejected as wrong for
-proportional fonts. "limit 100%" is placed last, in the first free spot: above
+proportional fonts. Under 768 px the labels leave the bar: a row under it names its
+parts (used, likely range, limit), since a 390 px bar has no room for them and a label
+that wraps or overlaps reads worse than a key. "limit 100%" is placed last, in the first free spot: above
 the bar by the cap line, below it left of the line, else above with the other
 labels moved around it. A fixed spot collided with the range bracket.
 
@@ -293,13 +309,13 @@ transcripts show nothing since the start, else the calibrated cost since the
 start, shown as an estimate. claude.ai use stays unseen until the first reading;
 a plain 0 % was preferred over marking it `≈`.
 
-## Limit card status: color band and tinted verdict
+## Limit status: a tinted tile with an icon and a bold title
 
-Each limit card has a 6 px top band and a tinted verdict box in the verdict's
-color (green, orange, red). A thin colored border was rejected: with
-deuteranomaly small colored areas are hard to tell apart. The verdict's icon
-shape and text carry the same meaning. A stale reading does not change the
-color; a warning icon by the number explains it.
+Each limit card's status tile ("Cap likely", "Tight", "On track") is tinted in the verdict's
+color (red, amber, green) and carries its own icon (triangle, alert circle, check circle). A
+thin colored border was rejected: with deuteranomaly small colored areas are hard to tell
+apart. The icon shape and the title carry the same meaning as the color. A stale reading
+does not change the color; a warning icon by the number explains it.
 
 ## Session metadata on every record, titles per session
 
@@ -324,35 +340,37 @@ repeats the re-read. Records whose transcripts are gone keep their fields.
 
 ## A conversation's project is the directory it started in
 
-The Breakdown counts every message of a conversation, subagents included,
+The Costs tab counts every message of a conversation, subagents included,
 under the working directory of its first message, drive letter lower-cased.
 Claude Code moves into subfolders mid-conversation (seen: `node_modules\…`,
 `docs\plans\done`), so each message's own directory scattered one project into
 junk rows. The transcript folder name was rejected: it is lossy (spaces and
 dots become `-`) and only serves as a fallback for records without a directory.
 
-## Breakdown fetched on demand through `/api/range`
+## History tabs fetched on demand through `/api/range`
 
-The summary carries the Breakdown for the default window only. Any other range
-is computed by `/api/range` from the stored data: measuring all time on every
-poll for a view opened rarely was wasted work, and a range is picked by the
+Activity, Costs, Tokens and Weeks read a range that `/api/range` computes from the
+stored data, their own preset when none is picked: measuring all time on every
+poll for views opened rarely was wasted work, and a range is picked by the
 user, so a loading state per pick is acceptable. A conversation that straddles
 the range start is ranked and measured by its messages inside the range only.
 
-## Usage tab: upgrades by highest version, outliers from $1
+## Activity and Tokens: upgrades by highest version, outliers from $1
 
 An upgrade is a local day on which the highest Claude Code version seen so far
 rose: several surfaces run at once (the Python SDK stayed on 2.1.281 while VS
 Code ran 2.1.287), so comparing each message with the previous one would mark
 false downgrades and upgrades. Markers are dashed lines at the start of the
-day's bar, with the version written to the right of the line's top.
+day's bar, with the version written to the right of the line's top. A label that would
+overlap the previous one moves to a second row, and is left out when it fits neither
+(the day's tooltip names the version).
 
 A message is an outlier from $1, a fixed amount rather than a percentile,
 because it reads plainly and matches what the data shows: the costliest
 messages are 1-hour cache rewrites of 200k–550k tokens after a pause. The cause
 names the largest cost component and the pause when it outlived that cache.
 
-## Sessions tab: windows anchored on readings, peaks kept apart
+## 5-hour sessions: windows anchored on readings, peaks kept apart
 
 A reading's `fiveHourResetsAt` places its 5-hour window exactly; messages
 outside every reading window open estimated windows (first message + 5 h), cut
@@ -376,7 +394,7 @@ forecast, the "Limit reached" verdict and a plan's "weeks over" stay at 100%:
 they predict or compare against the real wall, not the user's behaviour near it.
 
 A capped window's estimate without the limit (the Plans tab's, as on the Weeks tab) is
-shown in the Session list only, never on the timeline: the blocks are narrow and cut at
+shown in the Activity tab's session list only, never on the timeline: the blocks are narrow and cut at
 midnight, so a second number crowds their label, and the list carries it in full. A
 finished window of the week in progress gets it too, by the same method, in a list of its
 own (`thisWeekSessions`): it neither sets a pace nor counts in a plan's verdict, which
@@ -402,20 +420,21 @@ touched.
 ## Weeks tab: windows follow the readings, estimates never hit
 
 The Weeks tab lists the last 12 weekly windows, cut where `weekStartFor` cuts
-them (the first reset after a message), so its weeks match the Usage tab's
+them (the first reset after a message), so its weeks match the Activity tab's
 weekly chart. A week's peak % is its last reading, shown on the plan of that week
 (`planPercent`): a Pro week at its limit reads 100% on a full bar beside the Max
-weeks, its estimate without the limit is on Pro too, and the typical-week tick sits
-where the median falls on Pro. No row names its plan, since a label on every row is
-too much: the plan-change mark flags the week of the change, and the tooltips of the
-estimate and of the tick name the plans. The median peak, the typical week and the
+weeks, its estimate without the limit is on Pro too, and the typical-week line sits
+where the median falls on the current plan; a week that ran on another plan names its own
+equivalent in its tooltip. No row names its plan, since a label on every row is
+too much: the plan-change pill flags the week of the change, and the tooltips of the
+estimate and of the typical-week line name the plans. The median peak, the typical week and the
 Plans tab stay on the current plan (`percent`). Rejected: every row converted to the
 current plan, even with the old plan's limit marked on the bar; the rows compare at a
 glance, but a week spent to its limit reads 20% on a fifth of a bar. A completed
 week without a reading gets `k × cost` (capped at the limit of the plan it ran on, its
 90% pressure point read on that plan too, shown with "~"). A week "hit the limit" only
 from a final reading at the weekly threshold of its plan: a transcript estimate, or a
-reading extended from before the reset, never counts, as on the Sessions tab. The day cells
+reading extended from before the reset, never counts, as for the 5-hour sessions. The day cells
 are fixed 24 h blocks from the reset, not calendar days: the reset is mid-day,
 and fixed blocks ignore DST. The Overview's "Past weeks" card was removed: the
 tab shows the same windows with more. A week whose usage restarted shows the
@@ -600,21 +619,23 @@ single figure because the image dimensions would mean decoding base64. A
 The figure is what a result added, not what it cost: charging it for every later
 turn in the context is the carrying-cost model left in the backlog.
 
-## Subscription cost from the billing date, not prorated
+## Plan cost: prorated per day, from the subscription start
 
-The Usage card sets what was charged against the usage of the same cycle: the
-list price on each billing date, the day of the month the subscription started,
-at the plan active then. Rejected: prorating the price over the days with data,
-which reads $6 for a $20 Pro plan ten days into a cycle; it remains the fallback
-without the date. Assumes monthly billing and list prices, in dollars before VAT.
+The Costs tab sets a range's API value against what the plan cost for the same days: each
+local day counts a seventh of the weekly list price (the monthly price × 12 / 52) of the plan
+active on it, from the latest of the range's start, the first message and the subscription
+start, to the range's end or now. A plan change applies from the next local day. Prorating by
+day makes the figure follow the picker (a week costs a week, "All time" the whole history) and
+needs no rule for upgrades. Assumes list prices, in dollars before VAT.
 
-"All time" counts only the cycles that end after the first imported message:
-Claude Code deletes transcripts after `cleanupPeriodDays` (30 by default), so a
-subscription older than that would set every charge since it began against one
-month of usage. The cycle the first message falls in keeps its whole charge.
-Rejected: prorating that cycle from the first message, since nothing tells deleted
-transcripts from days without usage, and a new subscription's first cycle would
-lose the days before its first message.
+Rejected: charging the list price on each billing date, which the "Subscription vs API prices" card did. A range of
+a few days then held none or a whole month, and an upgrade needed the invoice's rules (a new
+cycle at the new plan's full price less a credit for the unused time, found from an invoice;
+a downgrade assumed to wait for the next billing date). Days before the first message are
+not counted either: Claude Code deletes transcripts after `cleanupPeriodDays` (30 by default),
+so a subscription older than that would set every charge since it began against one month of
+usage. Rejected: counting from the subscription start alone, since nothing tells deleted
+transcripts from days without usage.
 
 The start is the first plan period's when it was set by hand, else
 `oauthAccount.subscriptionCreatedAt` in `~/.claude.json`, which can predate the
@@ -622,13 +643,6 @@ first payment (a failed one sets it). A detected first period only marks when th
 collector first saw the plan. The plan history's starts are editable, so it is
 the one place to correct; a separate subscription-date setting was rejected as a
 second source for the same fact.
-
-An upgrade follows Anthropic's invoice: it starts a new cycle there and then, at
-the new plan's full price less a credit for the unused time of the plan paid for,
-and later billing dates count from it. Rejected: keeping the billing day and
-charging the price difference for the rest of the cycle, which an invoice
-disproved. A downgrade is assumed to wait for the next billing date and refund
-nothing (not checked against an invoice).
 
 ## The taskbar widget is a native Rust process drawing an SVG
 
