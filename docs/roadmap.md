@@ -6,7 +6,6 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-- **B52**: unused value per week on the Weeks tab (`docs/plans/unused-value.md`).
 - **B27**: forecast accuracy, stage 3 (`docs/plans/forecast-accuracy.md`).
 
 ## Waiting for data

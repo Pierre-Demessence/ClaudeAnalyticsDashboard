@@ -597,6 +597,13 @@ describe('unused value', () => {
     expect(weeks({ shares: [mixed], snapshots: [snap(2)] }).stats.unusedValue!.estimated).toBeUndefined();
   });
 
+  it('flags a week\'s own value as estimated by the same rule as the total', () => {
+    const { weeks: rows } = weeks({ shares: [share(1, 40), share(2, 90, { estimated: true }), share(3, 99, { estimated: true })], snapshots: [snap(1), snap(2), snap(3)] });
+    expect([1, 2, 3].map(n => row(rows, n).unusedEstimated)).toEqual([undefined, true, undefined]);
+    const mixed = share(2, 100, { estimated: true, parts: [{ estimated: true as const, percent: 99, plan: 'max5' as const, start: iso(weekStart(2)) }, { percent: 5, plan: 'max5' as const, start: iso(weekStart(2) + 3 * DAY_MS) }] });
+    expect(row(weeks({ shares: [mixed], snapshots: [snap(2)] }).weeks, 2).unusedEstimated).toBeUndefined();
+  });
+
   it('values the room left of the window in progress, and leaves it out of the total', () => {
     const { stats, weeks: rows } = weeks({ current: { resetsAt: iso(START + WEEK_MS), weekly: 30 }, shares: [share(1, 40)], snapshots: [snap(1)] });
     expect(rows[0]).toMatchObject({ inProgress: true });

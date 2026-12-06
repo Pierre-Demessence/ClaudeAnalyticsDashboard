@@ -486,6 +486,18 @@ pace and reads a short window as mostly hidden (so the parts stay in one week, e
 with its own observed and hidden time); converting the earlier part on the pacing chart,
 which would draw a Pro week at a fifth of its height instead of what the Pro limit read.
 
+## Unused value: list prices, a week that hit is worth nothing
+
+The Weeks tab values the weekly limit left unused at each reset at the list price of
+the plan the week ran on (`PLAN_PRICES × 12 / 52` a week, each part of a restarted
+week prorated to its length), times the % left. A week that reached the hit threshold
+is worth exactly 0, even when its reading stopped short of 100%: Claude Code blocks
+before the reading reaches 100%, so that last bit could not be used. Only the weekly
+all-models limit counts: the 5-hour windows and the Fable cap sit inside it, so room
+left there is not money left. Rejected: the billing cycle (credits for unused time and
+the billing day change what a month cost, not what a week of the plan is worth), and
+valuing a hit week's last points, which reads as money the user could have spent.
+
 ## Plans tab: best plan by verdict, Opus as Sonnet at today's price
 
 Each plan gets one verdict from the finished weeks among the last 12 windows

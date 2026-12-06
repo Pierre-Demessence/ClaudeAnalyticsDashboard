@@ -275,6 +275,56 @@ describe('weeks tab', () => {
     expect(tipOf(within(tile('Hit the limit') as HTMLElement).getByRole('button', { name: 'About hit the limit' }))).toContain('measured or estimated (~) peak reached 98%');
   });
 
+  describe('unused value', () => {
+    const unusedCells = () => listRows().map(row => row.querySelector('.week-unused')!);
+
+    it('values each week in its column: $0.00 for a hit, empty without a %, the room left of the week in progress', () => {
+      renderTab(summary(records, snapshots));
+      expect(within(card('Week list')).getByRole('columnheader', { name: /Unused value/ })).toBeTruthy();
+      // Pro: $20 a month, so $4.62 a week; 60% of it is left in the week in progress.
+      expect(unusedCells().map(cell => cell.textContent)).toEqual(['$2.77 left', '$0.00', '']);
+      expect(unusedCells()[0]!.className).toContain('left');
+      expect(unusedCells()[1]!.className).not.toContain('left');
+    });
+
+    it('totals the finished weeks in a tile, leaving out the week in progress', () => {
+      renderTab(summary(records, snapshots));
+      expect(value('Unused value')).toBe('$0');
+      expect(tile('Unused value').querySelector('.tile-foot')!.textContent).toBe('over 1 week');
+      expect(tipOf(within(tile('Unused value') as HTMLElement).getByRole('button', { name: 'About unused value' }))).toBe('What the weekly limit left unused at each reset was worth.');
+    });
+
+    it('shows a dash in the tile when only the week in progress has a value', () => {
+      renderTab(summary(records, [snapshots[1]!]));
+      expect(unusedCells().map(cell => cell.textContent)).toEqual(['$2.77 left', '', '']);
+      expect(value('Unused value')).toBe('–');
+      expect(tile('Unused value').querySelector('.tile-foot')).toBeNull();
+    });
+
+    it('shows neither the column nor the tile when no week has a value', () => {
+      renderTab(summary(records));
+      expect(within(card('Week list')).queryByRole('columnheader', { name: /Unused value/ })).toBeNull();
+      expect(document.querySelector('.week-unused')).toBeNull();
+      expect(tile('Unused value')).toBeUndefined();
+    });
+
+    it('marks an estimated value with "~", in its cell and in the total', () => {
+      renderTab(summary([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 90, '2026-09-17T07:00:00.000Z')]));
+      // ~90% of a Pro week left: $0.46.
+      expect(listRows()[1]!.querySelector('.week-unused')!.textContent).toBe('~$0.46');
+      expect(value('Unused value')).toBe('~$0');
+    });
+
+    it('shows a hit week as $0.00 without "~", even when its peak is estimated', () => {
+      const data = summary(records, snapshots);
+      const week = data.weekHistory.weeks[1]!;
+      data.weekHistory.weeks[1] = { ...week, hit: true, percentEstimated: true, source: 'estimated' };
+      renderTab(data);
+      expect(unusedCells()[1]!.textContent).toBe('$0.00');
+      expect(value('Unused value')).toBe('$0');
+    });
+  });
+
   it('writes the cost of each day, empty after now', () => {
     renderTab(summary(records, snapshots));
     const cells = [...listRows()[0]!.querySelectorAll('.week-cell')];
@@ -454,6 +504,18 @@ describe('weeks tab over a range', () => {
     renderOver({ from: '2026-09-01', kind: 'custom', to: '2026-10-02' });
     expect(screen.queryByRole('navigation', { name: 'Week list pages' })).toBeNull();
     expect(document.querySelector('.week-uncapped')).toBeNull();
+  });
+
+  it('totals the unused value of every finished week of the range, not only the page shown', () => {
+    // A 50% reading 11 hours before each Thursday 07:00 reset; the last one in the window in progress.
+    const resets = Array.from({ length: 18 }, (_, i) => Date.parse('2026-06-11T07:00:00Z') + i * 7 * 86_400_000);
+    const snapshots = resets.map(reset => reading(new Date(Math.min(reset - 11 * 3_600_000, NOW - 3_600_000)).toISOString(), 50, new Date(reset).toISOString()));
+    const { summary: data, view } = viewOver({ ...input, snapshots }, { from: '2026-06-01', kind: 'custom', to: '2026-10-02' });
+    render(<TipProvider><Weeks summary={data} view={view} /></TipProvider>);
+    expect(listRows()).toHaveLength(12);
+    // 17 finished Pro weeks, half of $4.62 each.
+    expect(value('Unused value')).toBe('$39');
+    expect(tile('Unused value').querySelector('.tile-foot')!.textContent).toBe('over 17 weeks');
   });
 
   it('says so when the range holds no window', () => {

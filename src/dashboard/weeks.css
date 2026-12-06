@@ -130,6 +130,13 @@
   border-top: 1.5px dashed var(--text-tertiary);
 }
 
+/* Two tiles a row leave the fifth alone: it takes the whole row. */
+@media (max-width: 1099px) {
+  .weeks-tiles > :nth-child(5) {
+    grid-column: 1 / -1;
+  }
+}
+
 /* The week list. */
 .week-table :is(th, td) {
   padding-inline: 5px;
@@ -214,7 +221,7 @@
 }
 
 /* In a card too narrow for the figures and the words, the week's pills keep their icon and the label stays for screen readers. */
-@container (400px <= width <= 1040px) {
+@container (400px <= width <= 1240px) {
   .week-pill-label {
     position: absolute;
     width: 1px;
@@ -229,7 +236,7 @@
   }
 }
 
-/* The day strip is narrow in the same cards, a little beyond the pills' limit. */
+/* The day strip is at its narrowest in a smaller card. */
 @container (400px <= width <= 1070px) {
   .week-cell {
     font-size: 10px;
@@ -301,6 +308,11 @@
   color: var(--text-secondary);
 }
 
+/* The week in progress: room left, not a loss. */
+.week-table td.week-unused.left {
+  color: var(--text-secondary);
+}
+
 /* Wide enough for its head to wrap on two lines. */
 .week-table td.week-uncapped {
   min-width: 92px;
@@ -314,7 +326,7 @@
 
 /* The projects' cap follows the card, as the names' in the Costs tables, so the figures keep their room; the tooltip lists them all. */
 .week-table td.week-projects {
-  max-width: clamp(90px, calc(25cqi - 150px), 300px);
+  max-width: clamp(56px, calc(25cqi - 180px), 300px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -357,6 +369,45 @@
 .week-swatch.heat-0 {
   background: var(--surface-1);
   box-shadow: inset 0 0 0 1px var(--grid);
+}
+
+/* A 1280 px window's card: every column tightens a little so the list fits without scrolling sideways. */
+@container (400px <= width <= 1100px) {
+  .week-table :is(th, td) {
+    padding-inline: 4px;
+  }
+
+  .cost-name .week-pill {
+    margin-left: 3px;
+    padding-inline: 2px;
+  }
+
+  .week-table td.week-days {
+    min-width: 190px;
+  }
+
+  .week-cells {
+    gap: 2px;
+  }
+
+  /* Still wide enough for its head on two lines, with the narrower padding. */
+  .week-table td.week-uncapped {
+    min-width: 89px;
+  }
+
+  .week-peak {
+    gap: 5px;
+  }
+
+  .week-track {
+    min-width: 24px;
+  }
+
+  .week-sessions .week-pill {
+    gap: 4px;
+    margin-left: 4px;
+    padding-inline: 5px;
+  }
 }
 
 @media (max-width: 767px) {
@@ -420,6 +471,14 @@
 
   .week-uncapped {
     --unit: ' without the limit';
+  }
+
+  .week-unused {
+    --unit: ' unused';
+  }
+
+  .week-unused.left {
+    --unit: '';
   }
 
   .week-count::after {

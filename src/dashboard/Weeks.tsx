@@ -21,7 +21,7 @@ import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
 import { useWidth } from '@/dashboard/useWidth';
-import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, PEAK_TICKS, percentText, projectsText, resetText, restartTip, sessionsCounts, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, uncappedTip, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, PEAK_TICKS, percentText, projectsText, resetText, restartTip, sessionsCounts, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, uncappedTip, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
 import '@/dashboard/costs.css';
 import '@/dashboard/weeks.css';
 
@@ -36,6 +36,9 @@ const ResetIcon = ({ size = 14 }: { size?: number }) => <RotateCcw aria-hidden="
 /** A week whose usage restarted: a plan change, or a reset without one. */
 const isRestarted = (week: WeekRow) => week.planChange || week.parts;
 const isReset = (week: WeekRow) => !week.planChange && week.parts;
+
+/** Some week of the whole range has an unused value: the tile and the column show. */
+const hasUnused = (weeks: readonly WeekRow[]) => weeks.some(week => week.unusedValue !== undefined);
 
 /** Rows per page of the week list. */
 const LIST_ROWS = 12;
@@ -98,9 +101,10 @@ function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): ReactNo
 function Tiles({ summary, view }: { summary: Summary; view: HistoryView }) {
   const { planFit, weekHistory: { stats, weeks } } = view.history;
   const uncapped = uncappedMedian(planFit, stats.medianPercent);
+  const unused = stats.unusedValue;
   return (
     <section aria-label="Weeks summary" className="card">
-      <div className="tile-grid tile-row">
+      <div className="tile-grid tile-row weeks-tiles">
         <Tile foot={weeksSpan(weeks, summary.timeZone)} label="Weeks" value={weeks.length} />
         <Tile
           foot={`${stats.blocked} blocked by a rate limit`}
@@ -124,6 +128,14 @@ function Tiles({ summary, view }: { summary: Summary; view: HistoryView }) {
           label="Median cost"
           value={stats.medianCost === undefined ? '–' : formatDollars(stats.medianCost)}
         />
+        {hasUnused(weeks) && (
+          <Tile
+            foot={unused && `over ${unused.weeks} ${unused.weeks === 1 ? 'week' : 'weeks'}`}
+            hint="What the weekly limit left unused at each reset was worth."
+            label="Unused value"
+            value={unusedTotalText(stats)}
+          />
+        )}
       </div>
     </section>
   );
@@ -224,6 +236,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
   // Empty on every row, a single one included; the same estimate on every row goes too.
   const showUncapped = uncappedTexts.some(text => text !== '') && !isUniform(uncappedTexts);
   const showSource = !isUniform(weeks.map(week => week.source));
+  const showUnused = hasUnused(weeks);
   const bounds = heatBounds(weeks);
   const legend = heatLegend(bounds);
   return (
@@ -246,6 +259,12 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                 <th scope="col">
                   Without the limit
                   <InfoTip label="About without the limit">The peak plus the hidden days, at your typical pace.</InfoTip>
+                </th>
+              )}
+              {showUnused && (
+                <th scope="col">
+                  Unused value
+                  <InfoTip label="About unused value">{'What the weekly limit left unused at the reset was worth.\nThe week in progress: what its room left is worth.'}</InfoTip>
                 </th>
               )}
               <th scope="col">
@@ -324,6 +343,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                     </div>
                   </td>
                   {showUncapped && <td className="cost-meta week-uncapped cost-more" {...(uncapped ? tip(uncappedTip(week, uncapped, planFit.plan, timeZone)) : {})}>{uncappedTexts[start + index]}</td>}
+                  {showUnused && <td className={week.inProgress ? 'cost-meta week-unused cost-more left' : 'cost-meta week-unused cost-more'}>{unusedText(week)}</td>}
                   <td className="cost-cost">{formatUsd(week.cost)}</td>
                   <td className="cost-meta week-sessions cost-more">
                     <span className="week-count" data-unit={week.sessions === 1 ? 'session' : 'sessions'}>{week.sessions}</span>

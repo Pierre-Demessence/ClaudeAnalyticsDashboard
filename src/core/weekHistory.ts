@@ -88,6 +88,8 @@ export interface WeekRow {
   start: string;
   /** ISO; the oldest imported message, for a week estimated from transcripts that started before it: the time before it is unseen. */
   transcriptsFrom?: string;
+  /** `unusedValue` is above 0 and comes from a % that is not a final reading: it is shown with "~". */
+  unusedEstimated?: true;
   /**
    * USD the weekly limit left unused at the reset, at the list price of the plan the week ran on (see `unusedValueOf`);
    * for the window in progress, what the room left in its running part is worth. Absent without a % to take it from.
@@ -236,7 +238,6 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
     }
   }
 
-  const values = new Map<WeekRow, { amount: number; estimated: boolean }>();
   const rows = shown.map((start): WeekRow => {
     const end = start + WEEK_MS;
     const week = building.get(start)!;
@@ -352,13 +353,14 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
     const value = unusedValueOf(row, subscriptionStart);
     if (value) {
       row.unusedValue = value.amount;
-      values.set(row, value);
+      if (value.estimated)
+        row.unusedEstimated = true;
     }
     return row;
   });
 
   const done = rows.filter(w => !w.inProgress);
-  const doneValues = done.map(w => values.get(w)).filter(value => value !== undefined);
+  const doneValues = done.filter(w => w.unusedValue !== undefined);
   return {
     weeks: rows,
     stats: {
@@ -366,7 +368,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       hit: rows.filter(w => w.hit).length,
       medianCost: median(done.filter(w => w.messages > 0).map(w => w.cost)),
       medianPercent: median(done.filter(w => w.percent !== undefined).map(w => w.percent!)),
-      ...doneValues.length > 0 && { unusedValue: { amount: doneValues.reduce((sum, value) => sum + value.amount, 0), ...doneValues.some(value => value.estimated) && { estimated: true as const }, weeks: doneValues.length } },
+      ...doneValues.length > 0 && { unusedValue: { amount: doneValues.reduce((sum, w) => sum + w.unusedValue!, 0), ...doneValues.some(w => w.unusedEstimated) && { estimated: true as const }, weeks: doneValues.length } },
     },
   };
 }

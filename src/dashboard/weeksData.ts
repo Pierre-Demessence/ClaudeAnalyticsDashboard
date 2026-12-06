@@ -1,12 +1,12 @@
 import type { FitWeek, PlanFitInput } from '@/core/planFit';
 import type { Plan } from '@/core/types';
-import type { WeekRow } from '@/core/weekHistory';
+import type { WeekHistory, WeekRow } from '@/core/weekHistory';
 
 import { dayKey } from '@/core/aggregate';
 import { DAY_MS } from '@/core/calibration';
 import { evaluatePlans } from '@/core/planFit';
 import { convertWeekly, PLAN_LABELS } from '@/core/plans';
-import { formatDollars, formatPercent } from '@/dashboard/format';
+import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
 import { daysText, differs } from '@/dashboard/plansData';
 import { formatSessionDay, formatTime } from '@/dashboard/sessionsData';
 
@@ -73,6 +73,20 @@ export function percentText(week: WeekRow): string {
   if (percent === undefined)
     return '–';
   return `${week.percentEstimated ? '~' : ''}${formatPercent(percent)}`;
+}
+
+/** "$4.62", "~$4.62" when estimated, "$30.00 left" for the week in progress, empty without a value. */
+export function unusedText(week: WeekRow): string {
+  if (week.unusedValue === undefined)
+    return '';
+  const amount = `${week.unusedEstimated ? '~' : ''}${formatUsd(week.unusedValue)}`;
+  return week.inProgress ? `${amount} left` : amount;
+}
+
+/** The Weeks tile's total: whole dollars, "~" when estimated; "–" when only the week in progress has a value. */
+export function unusedTotalText(stats: WeekHistory['stats']): string {
+  const total = stats.unusedValue;
+  return total ? `${total.estimated ? '~' : ''}${formatDollars(total.amount)}` : '–';
 }
 
 /**
