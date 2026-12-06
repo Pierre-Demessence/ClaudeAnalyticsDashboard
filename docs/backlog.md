@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B64
+Next ID: B65
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -104,3 +104,4 @@ estimates of when the result becomes judgeable, not limits in the code.
 - B53 Refresh fails at once with "A collector run is already in progress" when another run holds the lock (`POST /collect`, `src/server/api.ts`): the timer starts one every minute and the hook one after each response, each holding it for seconds, so a press often lands on one. A container stopped mid-run (`docker:up`) also leaves its lock, refusing every Refresh for 2 minutes (`STALE_MS`, `src/collector/lock.ts`). Wait for the running run to finish, then force the endpoint call, instead of answering 409.
 - B58 The summary still carries default windows for `activity`, `breakdown`, `sessions`, `daily` and `weekly` (`buildSummary`, `src/core/summary.ts`) that only fill the history tabs' placeholder while their first range loads (`defaultHistory`, `src/dashboard/history.ts`; `RangeFrame` shows "Loading…" instead of the content) and the tests built on `defaultView`. Every `/api/summary` poll computes them for nothing. Drop them: `HistoryView.history` is absent while pending, each tab renders its content through `RangeFrame` once it has data, `anonymizeSummary` masks only what the summary keeps, and the tests move to `viewOver` (`src/dashboard/rangeTesting.ts`); check the gain with `npm run bench`.
 - B62 The README's pictures (`docs/screenshots/overview-*`, `plans-*`, `usage-*`, `breakdown-*`, `sessions-*`) show the look before the redesign, and the tour lists the seven tabs without pictures. Retake each tab in light and dark with Hide names on (they publish the maintainer's figures), delete the old files, put the pictures back in the README's tour, and name the seven tabs in the `docs/screenshots/` lines of `AGENTS.md` and `CONTRIBUTING.md`.
+- B64 `CLAUDE.md` holds only `@AGENTS.md`: delete it, since Claude Code reads `AGENTS.md` only in a folder without a `CLAUDE.md`, and one file is one place to edit.
