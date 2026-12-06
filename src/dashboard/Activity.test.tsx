@@ -63,6 +63,8 @@ describe('activity tab', () => {
     const heatmap = card('When you work');
     const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][at.getUTCDay()];
     expect(heatmap.querySelector('.heatmap-busiest')!.textContent).toBe(`Busiest: ${weekday} 14:00–15:00`);
+    // The busiest hour and the scale share the card's foot.
+    expect(heatmap.querySelector('.heatmap-foot')!.textContent).toBe(`Busiest: ${weekday} 14:00–15:00lessmore`);
     const cells = heatmap.querySelectorAll('.heatmap-cells .heat-cell');
     expect(cells).toHaveLength(7 * 24);
     expect(tipOf(cells[0]!)).toMatch(/^Mon 00:00 · .+ per day on average$/);
@@ -91,11 +93,11 @@ describe('activity tab over a range', () => {
     return render(<TipProvider><Activity summary={data} view={view} /></TipProvider>);
   };
 
-  it('keeps a bar per day for a short range, and names the range in the card', () => {
+  it('keeps a bar per day for a short range, and names the unit in the card', () => {
     renderOver([rec(5 * DAY_MS), rec(40 * DAY_MS)], { back: 0, kind: 'preset', preset: '4weeks' });
     expect(screen.getByRole('heading', { name: 'Daily usage by model' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Day' })).toBeTruthy();
-    expect(card('Daily usage by model').querySelector('.card-subtitle')!.textContent).toMatch(/^\d+ \w+ – \d+ \w+ \d{4}, API-equivalent dollars$/);
+    expect(card('Daily usage by model').querySelector('.card-subtitle')!.textContent).toBe('API-equivalent dollars');
   });
 
   it('offers only weekly windows beyond 62 days', () => {
@@ -113,6 +115,7 @@ describe('activity tab over a range', () => {
 
   it('shows the 5-hour sessions of the range under the heatmap', () => {
     renderOver([rec(5 * DAY_MS)], { back: 0, kind: 'preset', preset: '4weeks' });
-    expect(screen.getByRole('heading', { name: /^5-hour sessions/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '5-hour sessions' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Session list' })).toBeTruthy();
   });
 });

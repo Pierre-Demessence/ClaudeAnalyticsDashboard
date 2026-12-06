@@ -20,6 +20,8 @@ Noteworthy changes for users. The format follows
 - The tabs sit in a side menu with a status bar for your limits, and your plan, Hide names, the theme and Settings are in a menu at its foot. Settings opens as a dialog and confirms a save with a short message.
 - Usage, Breakdown and Sessions are regrouped as Activity (usage, heatmap, sessions), Costs (what it cost) and Tokens (where the tokens go).
 - Each history tab opens on its own date range, and the Default choice is gone.
+- The Activity tab's 5-hour figures and session list follow the seven days shown on its timeline, ten sessions a page.
+- On the Activity chart, Claude Code version labels that would overlap move to a second row.
 - The Overview shows each limit as a status tile and a reset tile, with your use left on each model beside them, and a new This week card with the week's cost, sessions and top projects. The model ratios are on the Tokens tab only.
 - On a phone, the Overview names the parts of each limit bar in a row under it, and the pacing chart fits the screen.
 - On a phone, the dashboard has a bottom bar with a More sheet, a range sheet and a My dashboard sheet, and long tables stack their rows.

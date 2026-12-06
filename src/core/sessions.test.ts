@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SessionsInput } from './sessions.ts';
+import type { FiveHourSpan, SessionsInput } from './sessions.ts';
 import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { createCostIndex } from './aggregate.ts';
 import { createRecordIndex } from './recordIndex.ts';
-import { buildSessions, finishedSessions, fiveHourSpans, fiveHourWindows, sessionTailCosts, withProjects, withShift } from './sessions.ts';
+import { buildSessions, finishedSessions, fiveHourSpans, fiveHourWindows, sessionStats, sessionTailCosts, withProjects, withShift } from './sessions.ts';
 
 /** $20 of Opus 5.5 output by default. */
 function rec(ts: string, extra: Partial<UsageRecord> = {}): UsageRecord {
@@ -391,5 +391,23 @@ describe('spans and details', () => {
     const index = createRecordIndex(records);
     const given = buildSessions({ ...input, index, spans: fiveHourSpans({ ...input, index }), timeZone: 'Europe/Paris' });
     expect(given).toEqual(buildSessions({ ...input, timeZone: 'Europe/Paris' }));
+  });
+});
+
+describe('sessionStats', () => {
+  const window = (extra: Partial<FiveHourSpan> = {}): FiveHourSpan => ({ cost: 10, end: '2026-10-01T05:00:00.000Z', messages: 1, peak: 40, source: 'reading', start: '2026-10-01T00:00:00.000Z', ...extra });
+
+  it('counts the windows and takes the medians of the finished ones', () => {
+    const stats = sessionStats([window({ cost: 10, peak: 20 }), window({ cost: 30, peak: 60 }), window({ cost: 999, inProgress: true, peak: 99 }), window({ capped: true, cost: 50, limitHits: ['2026-10-01T03:00:00.000Z'], peak: 100 })]);
+    expect(stats).toEqual({ blocked: 1, capped: 1, count: 4, medianCost: 30, medianPeak: 60 });
+  });
+
+  it('leaves the medians out for windows that give none: estimated, or without messages', () => {
+    const stats = sessionStats([window({ messages: 0, peak: undefined }), window({ peakEstimated: true, source: 'estimated' })]);
+    expect(stats).toMatchObject({ count: 2, medianCost: 10, medianPeak: undefined });
+  });
+
+  it('is empty for no window', () => {
+    expect(sessionStats([])).toEqual({ blocked: 0, capped: 0, count: 0, medianCost: undefined, medianPeak: undefined });
   });
 });

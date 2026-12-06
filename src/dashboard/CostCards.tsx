@@ -172,7 +172,7 @@ export function ConversationCard({ breakdown, view }: { breakdown: Breakdown; vi
       </div>
       <ModelLegend byModels={conversations.map(c => c.byModel)} />
       {pages > 1 && (
-        <div className="cost-foot">
+        <div className="card-foot">
           <span>{`${start + 1}–${end} of ${conversations.length}`}</span>
           <Pager canNext={page < pages - 1} canPrevious={page > 0} label="Conversation pages" onNext={() => setPage(page + 1)} onPrevious={() => setPage(page - 1)} />
         </div>

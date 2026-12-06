@@ -29,7 +29,7 @@ function CostTiles({ summary, view }: { summary: Summary; view: HistoryView }) {
 
   return (
     <section aria-label="Costs summary" className="card">
-      <div className="tile-grid cost-tiles">
+      <div className="tile-grid tile-row">
         <Tile foot={valueFoot} label="API value" value={formatDollars(total.cost)} />
         {planCost && planCost.cost > 0 && (
           <Tile foot={days(planCost.days)} label={`${planCost.plan ? PLAN_LABELS[planCost.plan] : 'Plan'} for these days`} value={`≈ ${formatDollars(planCost.cost)}`} />

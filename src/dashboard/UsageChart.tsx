@@ -9,11 +9,18 @@ import type { Bucket, Metric, Period } from '@/dashboard/usageData';
 
 import { familyOf } from '@/core/family';
 import { formatTokens, formatUsd, formatUsdShort } from '@/dashboard/format';
-import { rangeText } from '@/dashboard/history';
 import { SERIES } from '@/dashboard/models';
 import { Legend, Swatch } from '@/dashboard/Patterns';
 import { Toggle } from '@/dashboard/Toggle';
-import { toBuckets } from '@/dashboard/usageData';
+import { labelRows, labelWidth, toBuckets } from '@/dashboard/usageData';
+
+/** The plot's left edge (the Y axis' width) and the right margin, in px: where a bar's line stands is computed from them. */
+const AXIS_WIDTH = 64;
+const RIGHT_MARGIN = 16;
+/** The chart's width before it has been measured (and where nothing can be: tests). */
+const FALLBACK_WIDTH = 700;
+/** Height of one row of upgrade labels, in px. */
+const LABEL_ROW = 15;
 
 /** Families in the bars' bottom-to-top order, then the total and any upgrade. */
 export function UsageTooltip({ active, format, payload }: Pick<TooltipContentProps<number, string>, 'active' | 'payload'> & { format: (value: number) => string }) {
@@ -41,13 +48,20 @@ export function UsageTooltip({ active, format, payload }: Pick<TooltipContentPro
   );
 }
 
-/** Upgrade label, at the top of its line and starting right of it. */
-function UpgradeLabel({ version, viewBox }: { version: string; viewBox?: { x?: number; y?: number } }) {
+/** Upgrade label above the plot, starting right of its line; a label of the second row has its line drawn up to it. */
+function UpgradeLabel({ row, version, viewBox }: { row: number; version: string; viewBox?: { x?: number; y?: number } }) {
   const x = viewBox?.x ?? 0;
   const y = viewBox?.y ?? 0;
-  return <text className="upgrade-label" dominantBaseline="hanging" x={x + 4} y={y + 2}>{version}</text>;
+  const baseline = y - 4 - row * LABEL_ROW;
+  return (
+    <g className="upgrade-label">
+      {row > 0 && <line x1={x} x2={x} y1={baseline - 10} y2={y} />}
+      <text x={x + 4} y={baseline}>{version}</text>
+    </g>
+  );
 }
 
+/** Daily or weekly usage per model family, with the Claude Code upgrades marked on their day. */
 export function UsageChart({ view }: { view: HistoryView }) {
   const { activity, usage } = view.history;
   const [chosen, setChosen] = useState<Period>('day');
@@ -60,14 +74,18 @@ export function UsageChart({ view }: { view: HistoryView }) {
   const series = SERIES.filter(s => families.has(s.family));
   const format = metric === 'cost' ? formatUsd : formatTokens;
   const unit = metric === 'cost' ? 'API-equivalent dollars' : 'tokens';
+  const [measured, setMeasured] = useState<number>();
+  // Each upgrade label sits right of its line: one that would run into the previous moves to the second row.
+  const plotWidth = (measured ?? FALLBACK_WIDTH) - AXIS_WIDTH - RIGHT_MARGIN;
+  const upgrades = data.flatMap((bucket, index) => (bucket.upgrade ? [{ bucket, x: AXIS_WIDTH + (index + 0.5) * plotWidth / data.length + 4 }] : []));
+  const rowOf = new Map(labelRows(upgrades.map(({ bucket, x }) => ({ width: labelWidth(bucket.upgrade!), x }))).flatMap((row, i) => (row === undefined ? [] : [[upgrades[i]!.bucket.bucket, row] as const])));
+  const labelRowCount = rowOf.size === 0 ? 0 : Math.max(...rowOf.values()) + 1;
 
   return (
     <section className="card">
       <div className="card-head">
         <h2>{period === 'day' ? 'Daily usage by model' : 'Weekly usage by model'}</h2>
-        <span className="card-subtitle">
-          {period === 'day' ? `${rangeText(view, 'last 35 days')}, ${unit}` : `${view.range ? `${rangeText(view, '')}, ` : ''}per weekly window, ${unit}`}
-        </span>
+        <span className="card-subtitle">{period === 'day' ? unit : `per weekly window, ${unit}`}</span>
         <span className="card-head-spacer" />
         <div className="controls">
           <Toggle label="Unit" onChange={setMetric} options={[['cost', 'Dollars'], ['tokens', 'Tokens']]} value={metric} />
@@ -79,11 +97,11 @@ export function UsageChart({ view }: { view: HistoryView }) {
         : (
             <>
               <div className="chart" role="img" aria-label={`Usage ${period === 'day' ? 'per day' : 'per week'} by model family`}>
-                <ResponsiveContainer height={280} width="100%">
-                  <BarChart data={data} margin={{ bottom: 0, left: 0, right: 16, top: 8 }}>
+                <ResponsiveContainer height={280 + labelRowCount * LABEL_ROW} onResize={width => setMeasured(Math.round(width))} width="100%">
+                  <BarChart data={data} margin={{ bottom: 0, left: 0, right: RIGHT_MARGIN, top: 8 + labelRowCount * LABEL_ROW }}>
                     <CartesianGrid stroke="var(--grid)" vertical={false} />
-                    <XAxis dataKey="label" minTickGap={12} stroke="var(--text-secondary)" tickLine={false} />
-                    <YAxis stroke="var(--text-secondary)" tickFormatter={(v: number) => (metric === 'cost' ? formatUsdShort(v) : formatTokens(v))} tickLine={false} width={64} />
+                    <XAxis dataKey="label" minTickGap={12} stroke="var(--text-secondary)" tick={{ fontSize: 12 }} tickLine={false} />
+                    <YAxis stroke="var(--text-secondary)" tick={{ fontSize: 12 }} tickFormatter={(v: number) => (metric === 'cost' ? formatUsdShort(v) : formatTokens(v))} tickLine={false} width={AXIS_WIDTH} />
                     <Tooltip
                       content={props => <UsageTooltip active={props.active} format={format} payload={props.payload} />}
                       cursor={{ fill: 'var(--hover)' }}
@@ -106,7 +124,7 @@ export function UsageChart({ view }: { view: HistoryView }) {
                     {data.filter(bucket => bucket.upgrade).map(bucket => (
                       <ReferenceLine
                         key={bucket.bucket}
-                        label={<UpgradeLabel version={bucket.upgrade!} />}
+                        label={rowOf.has(bucket.bucket) ? <UpgradeLabel row={rowOf.get(bucket.bucket)!} version={bucket.upgrade!} /> : undefined}
                         position="start"
                         stroke="var(--text-secondary)"
                         strokeDasharray="4 3"
@@ -116,13 +134,14 @@ export function UsageChart({ view }: { view: HistoryView }) {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <Legend series={series} />
-              {data.some(bucket => bucket.upgrade) && (
-                <p className="note legend-note">
-                  <span aria-hidden="true" className="legend-upgrade" />
-                  Claude Code upgrade
-                </p>
-              )}
+              <Legend series={series}>
+                {upgrades.length > 0 && (
+                  <li>
+                    <span aria-hidden="true" className="legend-upgrade" />
+                    Claude Code upgrade
+                  </li>
+                )}
+              </Legend>
             </>
           )}
     </section>

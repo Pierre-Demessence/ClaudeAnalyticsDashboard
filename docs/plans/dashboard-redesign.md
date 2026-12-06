@@ -1,6 +1,6 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
-Status: B56.1 to B56.6 done; next open item B56.7 Activity.
+Status: B56.1 to B56.7 done; next open item B56.8 Tokens.
 
 ## Goal
 
@@ -314,10 +314,14 @@ Decided during the run: the README's "Subscription vs API prices" highlight beca
 
 ### B56.7 Activity
 
-- [ ] AC18 from `usage`, `activity.heatmap`, `activity.upgrades`, `sessions`.
+- [x] AC18 from `usage`, `activity.heatmap`, `activity.upgrades`, `sessions`.
 
 Visible after: Activity as on its board.
 Needs you: nothing.
+Decided during the run: the tiles and the session list read the windows touching the 7 days the timeline shows (`windowsOnDays`, `sessionStats` extracted in `core/sessions.ts` so the figures are the ones `buildSessions` gives), not `sessions.stats`, which keeps counting the whole range; B56.12 can drop that field. The list returns to its first page when the timeline moves. A range of 7 days or fewer has no timeline pager, as before, since the title row's picker already names the dates.
+Decided during the run: a Claude Code version label that fits neither of the two rows above the plot (the line stays, the day's tooltip names the version) is left out, instead of printing over its neighbours: on a phone with 11 upgrades in 4 weeks the labels otherwise overlap whatever the row. Label widths are estimated from the character count (`labelWidth`) and the lines' positions from the measured chart width, since Recharts gives no label its neighbours. Change by giving `labelRows` a third row (`UPGRADE_ROWS`).
+Decided during the run: AC13 hides the "Without the limit" column too when it is empty on every row (a single row included) or the same on all, and Source when all rows (two or more, as in Costs) have the same one; the heatmap's foot follows its grid, and a phone's timeline blocks drop their icons and the hour row shows every second label; the phone rows of the list are the Costs ones (window and cost, then a meta line) with the peak as text and icons, no bar, and the messages and source kept in the meta so no column is lost. `.cost-tiles` and `.cost-foot` became `.tile-row` and `.card-foot` in `styles.css`, since the Activity cards use them too. The heatmap card's subtitle and the chart's drop the date range, which the title row's picker already says.
+Decided during the run: the timeline blocks take the board's look (neutral border for a reading, dashed for an estimate, red for a hit limit, fill in the estimate blue) but keep the hatched red fill for a hit limit and the hatched blue bar of an estimated peak in the list, since AC3 says never color alone.
 
 ### B56.8 Tokens
 

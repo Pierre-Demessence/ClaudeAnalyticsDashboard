@@ -268,6 +268,18 @@ export function sessionTailCosts(sessions: readonly FiveHourSpan[], elapsedMs: n
   return sessions.map(w => costBetween(Date.parse(w.start) + elapsedMs, Date.parse(w.end)));
 }
 
+/** The counts and medians of `windows`; the medians leave out the window in progress. */
+export function sessionStats(windows: readonly FiveHourSpan[]): Sessions['stats'] {
+  const done = windows.filter(w => !w.inProgress);
+  return {
+    blocked: windows.filter(w => w.limitHits).length,
+    capped: windows.filter(w => w.capped).length,
+    count: windows.length,
+    medianCost: median(done.filter(w => w.messages > 0).map(w => w.cost)),
+    medianPeak: median(done.filter(w => w.source === 'reading' && w.peak !== undefined).map(w => w.peak!)),
+  };
+}
+
 /** The 5-hour windows of a range, or of the last 7 local days. */
 export function buildSessions(args: SessionsInput & Indexed & { spans?: readonly FiveHourSpan[] }): Sessions {
   const { index = createRecordIndex(args.records), range, spans, timeZone, ...input } = args;
@@ -286,16 +298,9 @@ export function buildSessions(args: SessionsInput & Indexed & { spans?: readonly
 
   const tomorrow = new Date(today + DAY_MS).toISOString().slice(0, 10);
   const runsIntoTomorrow = last === today && shown.some(w => w.inProgress && Date.parse(w.end) > startOfDay(tomorrow, timeZone));
-  const done = shown.filter(w => !w.inProgress);
   return {
     days: runsIntoTomorrow ? [tomorrow, ...days] : days,
+    stats: sessionStats(shown),
     windows: shown,
-    stats: {
-      blocked: shown.filter(w => w.limitHits).length,
-      capped: shown.filter(w => w.capped).length,
-      count: shown.length,
-      medianCost: median(done.filter(w => w.messages > 0).map(w => w.cost)),
-      medianPeak: median(done.filter(w => w.source === 'reading' && w.peak !== undefined).map(w => w.peak!)),
-    },
   };
 }

@@ -7,7 +7,7 @@ import type { WeekRow } from '@/core/weekHistory';
 
 import { HOUR_MS, WEEK_MS } from '@/core/calibration';
 import { buildPlanFitInput } from '@/core/planFit';
-import { formatSessionDay, formatSpan, nowMark, peakText, projectsText, timelineRows, uncappedSessionOf, uncappedSessionTip } from '@/dashboard/sessionsData';
+import { formatSessionDay, formatSpan, nowMark, peakText, projectsText, timelineRows, uncappedSessionOf, uncappedSessionTip, windowsOnDays } from '@/dashboard/sessionsData';
 
 function win(start: string, end: string, extra: Partial<FiveHourWindow> = {}): FiveHourWindow {
   return { cost: 0, end, messages: 0, projects: [], source: 'reading', start, ...extra };
@@ -211,5 +211,34 @@ describe('uncappedSessionOf', () => {
       expect(uncappedSessionTip(capped, fit, 'pro', 'UTC')).toBe('At least 100%: 3 h 0 min after the limit at 09:00 were filled at your typical pace.');
       expect(uncappedSessionTip({ ...capped, cappedAt: undefined }, fit, 'pro', 'UTC')).toBe('At least 100%: 3 h 0 min after the limit were filled at your typical pace.');
     });
+  });
+});
+
+describe('windowsOnDays', () => {
+  const windows = [
+    win('2026-10-03T08:00:00.000Z', '2026-10-03T13:00:00.000Z'),
+    win('2026-10-02T22:00:00.000Z', '2026-10-03T03:00:00.000Z'),
+    win('2026-10-02T08:00:00.000Z', '2026-10-02T13:00:00.000Z'),
+    win('2026-10-01T08:00:00.000Z', '2026-10-01T13:00:00.000Z'),
+  ];
+  const starts = (days: string[], timeZone = 'UTC') => windowsOnDays(windows, days, timeZone).map(w => w.start.slice(5, 13));
+
+  it('keeps the windows that touch the days, in the order given', () => {
+    expect(starts(['2026-10-02', '2026-10-01'])).toEqual(['10-02T22', '10-02T08', '10-01T08']);
+  });
+
+  it('keeps a window that runs over midnight for the day it ends on', () => {
+    expect(starts(['2026-10-03'])).toEqual(['10-03T08', '10-02T22']);
+  });
+
+  it('reads the days in the time zone given', () => {
+    // 22:00 UTC on the 2nd is 00:00 on the 3rd in Paris (UTC+2): the window opens on the 3rd there.
+    expect(starts(['2026-10-02'], 'Europe/Paris')).toEqual(['10-02T08']);
+    expect(starts(['2026-10-03'], 'Europe/Paris')).toEqual(['10-03T08', '10-02T22']);
+    expect(starts(['2026-10-01'], 'Europe/Paris')).toEqual(['10-01T08']);
+  });
+
+  it('is empty without days', () => {
+    expect(windowsOnDays(windows, [], 'UTC')).toEqual([]);
   });
 });

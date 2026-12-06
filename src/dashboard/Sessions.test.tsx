@@ -37,8 +37,9 @@ function summary(records: UsageRecord[], snapshots: Snapshot[] = [], limitThresh
 }
 
 const renderTab = (data: Summary) => render(<TipProvider><Sessions summary={data} /></TipProvider>);
-/** A label of the summary cards, not the legend that repeats it. */
-const stat = (label: string) => within(screen.getByRole('region', { name: 'Sessions summary' })).getByText(label);
+/** The summary tile named `label`. */
+const tile = (label: string) => [...within(screen.getByRole('group', { name: 'Sessions summary' })).getAllByText(label, { selector: '.tile-label' })][0]!.closest('.tile')!;
+const tileValue = (label: string) => tile(label).querySelector('.tile-value')!.textContent;
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!;
 
 describe('sessions tab', () => {
@@ -46,19 +47,21 @@ describe('sessions tab', () => {
 
   it('shows empty states without any window', () => {
     renderTab(summary([]));
-    expect(within(card('5-hour sessions, last 7 days')).getByText('No 5-hour session in the last 7 days.')).toBeTruthy();
+    expect(within(card('5-hour sessions')).getByText('No 5-hour session in the last 7 days.')).toBeTruthy();
     expect(within(card('Session list')).getByText('No 5-hour session in the last 7 days.')).toBeTruthy();
-    expect(screen.getAllByText('–')).toHaveLength(2);
+    expect(screen.queryByRole('group', { name: 'Sessions summary' })).toBeNull();
   });
 
   it('names the threshold and flags the windows that hit it', () => {
     // A finished window 30 h ago read at 97%, and the one in progress (resets in 2 h) at 40%.
     renderTab(summary([rec(30 * HOUR_MS), rec(2 * HOUR_MS, { cwd: 'S:\\Dev\\tool', sessionId: 's2' })], [reading(28 * HOUR_MS, 97, -27 * HOUR_MS), reading(HOUR_MS, 40, 2 * HOUR_MS)]));
-    expect(stat('peak ≥ 95%')).toBeTruthy();
+    expect(tileValue('Hit the limit')).toBe('1');
+    expect(tile('Hit the limit').className).toContain('tile-cap');
+    expect(tipOf(within(tile('Hit the limit') as HTMLElement).getByRole('button', { name: 'About hit the limit' }))).toContain('reached 95%');
     const rows = within(card('Session list')).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain('in progress');
-    expect(card('5-hour sessions, last 7 days').querySelectorAll('.session-label .wk-now')).toHaveLength(1);
+    expect(card('5-hour sessions').querySelectorAll('.session-label .wk-now')).toHaveLength(1);
     expect(rows[0]!.textContent).toContain('tool');
     expect(rows[1]!.textContent).toContain('97%');
     expect(rows[1]!.querySelector('.session-peak-bar.capped')).toBeTruthy();
@@ -73,7 +76,7 @@ describe('sessions tab', () => {
     it('names today and marks the current time on its row', () => {
       vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
       renderTab(summary([rec(30 * HOUR_MS)]));
-      const timeline = card('5-hour sessions, last 7 days');
+      const timeline = card('5-hour sessions');
       const today = timeline.querySelector('.session-day.today')!;
       expect(today.textContent).toBe('Sat 3 Octtoday');
       expect(timeline.querySelectorAll('.session-day-relative')).toHaveLength(1);
@@ -90,7 +93,7 @@ describe('sessions tab', () => {
       vi.useFakeTimers({ now: late, toFake: ['Date'] });
       const data = { ...buildSummary({ endpointEnabled: true, events: [], now: late, planHistory: [], records: [rec(-9.5 * HOUR_MS)], snapshots: [], timeZone: 'UTC' }), status: {} };
       renderTab(data);
-      const days = [...card('5-hour sessions, last 7 days').querySelectorAll('.session-day')].map(day => day.textContent);
+      const days = [...card('5-hour sessions').querySelectorAll('.session-day')].map(day => day.textContent);
       expect(days.slice(0, 2)).toEqual(['Sun 4 Octtomorrow', 'Sat 3 Octtoday']);
       expect(days).toHaveLength(8);
     });
@@ -98,7 +101,8 @@ describe('sessions tab', () => {
 
   it('follows a custom threshold', () => {
     renderTab(summary([rec(HOUR_MS)], [reading(HOUR_MS, 40, 2 * HOUR_MS)], 50));
-    expect(stat('peak ≥ 50%')).toBeTruthy();
+    expect(tipOf(within(tile('Hit the limit') as HTMLElement).getByRole('button', { name: 'About hit the limit' }))).toContain('reached 50%');
+    expect(screen.getByText('peak ≥ 50%')).toBeTruthy();
   });
 
   it('marks estimated windows and gives each block a tooltip', () => {
@@ -106,14 +110,14 @@ describe('sessions tab', () => {
     const [row] = within(card('Session list')).getAllByRole('row').slice(1);
     expect(row!.textContent).toContain('estimated');
     expect(row!.textContent).toContain('–');
-    const block = card('5-hour sessions, last 7 days').querySelector('.session-block.estimated')!;
+    const block = card('5-hour sessions').querySelector('.session-block.estimated')!;
     // The block shows the peak and the source: the tooltip leaves them out.
     expect(tipOf(block)).toBe('Fri 2 Oct · 06:00–11:00 · $20.00\n1 messages');
   });
 
   it('dims the other windows while one is focused', () => {
     renderTab(summary([rec(30 * HOUR_MS), rec(2 * HOUR_MS, { sessionId: 's2' })]));
-    const blocks = [...card('5-hour sessions, last 7 days').querySelectorAll('.session-block')];
+    const blocks = [...card('5-hour sessions').querySelectorAll('.session-block')];
     expect(blocks).toHaveLength(2);
     fireEvent.focus(blocks[0]!);
     expect(blocks.map(block => block.classList.contains('dimmed'))).toEqual([false, true]);
@@ -135,12 +139,12 @@ describe('sessions tab', () => {
     it('counts the blocked windows apart from the ones that reached the threshold', () => {
       blockedTab();
       expect(screen.getByText('1 blocked by a rate limit')).toBeTruthy();
-      expect(stat('peak ≥ 95%').previousElementSibling!.textContent).toBe('0');
+      expect(tileValue('Hit the limit')).toBe('0');
     });
 
     it('marks the block and the list row with an icon and the time, and names the hit in the tooltip', () => {
       blockedTab();
-      const timeline = card('5-hour sessions, last 7 days');
+      const timeline = card('5-hour sessions');
       expect(timeline.querySelectorAll('.session-label .icon-blocked')).toHaveLength(1);
       expect(tipOf(timeline.querySelector('.session-block')!)).toContain('Rate limit hit at 11:00');
       const [row] = within(card('Session list')).getAllByRole('row').slice(1);
@@ -170,28 +174,28 @@ describe('sessions tab over a range', () => {
     return render(<TipProvider><Sessions summary={data} view={view} /></TipProvider>);
   };
 
-  it('names the range and counts its sessions', () => {
+  it('counts the sessions of the 7 days shown, and the list holds the same ones', () => {
     renderOver();
-    expect(screen.getByRole('heading', { name: '5-hour sessions, 1 Sept – 30 Sept 2026' })).toBeTruthy();
-    expect(stat('sessions, 1 Sept – 30 Sept 2026').previousElementSibling!.textContent).toBe('30');
+    expect(tileValue('Sessions')).toBe('7');
+    expect(tile('Sessions').querySelector('.tile-foot')!.textContent).toBe('in these 7 days');
+    const rows = within(card('Session list')).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(7);
+    expect(rows[0]!.textContent).toContain('Wed 30 Sept');
+    expect(rows[6]!.textContent).toContain('Thu 24 Sept');
+    expect(card('Session list').querySelector('.card-subtitle')!.textContent).toBe('7 sessions');
   });
 
-  it('pages the session list by 25, newest first', () => {
+  it('follows the chart to the days it moves to', () => {
     renderOver();
-    const list = card('Session list');
-    expect(within(list).getAllByRole('row')).toHaveLength(26);
-    expect(within(list).getAllByRole('row')[1]!.textContent).toContain('Wed 30 Sept');
-    expect(within(list).getByRole('navigation', { name: 'Session list pages' }).textContent).toBe('Page 1 of 2');
-    expect((within(list).getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(within(list).getByRole('button', { name: 'Next page' }));
-    expect(within(list).getAllByRole('row')).toHaveLength(6);
-    expect(within(list).getByRole('navigation', { name: 'Session list pages' }).textContent).toBe('Page 2 of 2');
-    expect((within(list).getByRole('button', { name: 'Next page' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(card('5-hour sessions')).getByRole('button', { name: 'Previous page' }));
+    const rows = within(card('Session list')).getAllByRole('row').slice(1);
+    expect(rows.map(row => row.querySelector('th')!.textContent!.slice(0, 11))).toEqual(['Wed 23 Sept', 'Tue 22 Sept', 'Mon 21 Sept', 'Sun 20 Sept', 'Sat 19 Sept', 'Fri 18 Sept', 'Thu 17 Sept']);
+    expect(tileValue('Sessions')).toBe('7');
   });
 
   it('pages the block chart by 7 days, going back in time with the left button', () => {
     renderOver();
-    const chart = card('5-hour sessions, 1 Sept – 30 Sept 2026');
+    const chart = card('5-hour sessions');
     const rows = () => [...chart.querySelectorAll('.session-day')].map(day => day.textContent);
     expect(rows()).toHaveLength(7);
     expect(rows()[0]).toBe('Wed 30 Sept');
@@ -233,7 +237,8 @@ describe('sessions tab estimate without the limit', () => {
   it('writes the estimate of a capped session after its peak, with a tooltip', () => {
     renderTab(withFits(summary(records, snapshots), windows => [fitOf(cappedOf(windows).start)]));
     const headers = within(card('Session list')).getAllByRole('columnheader').map(th => th.textContent);
-    expect(headers.slice(4)).toEqual(['Peak', 'Without the limit', 'Source']);
+    // Both windows come from a reading: the source says nothing apart.
+    expect(headers.slice(4)).toEqual(['Peak', 'Without the limit']);
     expect(screen.getByRole('button', { name: 'About without the limit' })).toBeTruthy();
     expect(cells().map(cell => cell.textContent)).toEqual(['', '≈ 160%']);
     expect(tipOf(cells()[1]!)).toBe('At least 100%: 2 h 30 min after the limit at 07:00 were filled at your typical pace.');
@@ -257,17 +262,18 @@ describe('sessions tab estimate without the limit', () => {
 
   it('leaves the cell empty when the estimate equals the peak', () => {
     renderTab(withFits(summary(records, snapshots), windows => [fitOf(cappedOf(windows).start, { demand: 100, hiddenHours: 0 })]));
-    expect(cells().map(cell => cell.textContent)).toEqual(['', '']);
+    // Empty on every row: the column goes.
+    expect(screen.queryByRole('button', { name: 'About without the limit' })).toBeNull();
   });
 
   it('leaves the timeline and the stats as they are', () => {
     const data = summary(records, snapshots);
     renderTab(data);
-    const before = [card('5-hour sessions, last 7 days').innerHTML, screen.getByRole('region', { name: 'Sessions summary' }).innerHTML];
+    const before = card('5-hour sessions').innerHTML;
     cleanup();
     renderTab(withFits(data, windows => [fitOf(cappedOf(windows).start)]));
-    expect([card('5-hour sessions, last 7 days').innerHTML, screen.getByRole('region', { name: 'Sessions summary' }).innerHTML]).toEqual(before);
-    expect(card('5-hour sessions, last 7 days').textContent).not.toContain('160');
+    expect(card('5-hour sessions').innerHTML).toEqual(before);
+    expect(card('5-hour sessions').textContent).not.toContain('160');
   });
 
   it('shows the estimate over a range only for the sessions the Plans tab compares', () => {
@@ -280,5 +286,78 @@ describe('sessions tab estimate without the limit', () => {
     render(<TipProvider><Sessions summary={shown} view={view} /></TipProvider>);
     expect(other.peak).toBe(40);
     expect(cells().map(cell => cell.textContent)).toEqual(['', '≈ 160%']);
+  });
+});
+
+describe('sessions tab list pages', () => {
+  afterEach(cleanup);
+
+  // Two sessions a day, at 02:00 and 10:00, from 1 Sep to 30 Sep, UTC: 14 in the 7 days shown.
+  const stamps = Array.from({ length: 30 }, (_, i) => [2, 10].map(hour => new Date(Date.parse('2026-09-01T00:00:00Z') + i * 86_400_000 + hour * HOUR_MS).toISOString())).flat();
+  const input = { endpointEnabled: true, now: NOW, planHistory: [], records: stamps.map(ts => rec(NOW - Date.parse(ts), { sessionId: ts })), snapshots: [], timeZone: 'UTC' };
+  const renderOver = () => {
+    const { summary: data, view } = viewOver(input, { from: '2026-09-01', kind: 'custom', to: '2026-09-30' });
+    return render(<TipProvider><Sessions summary={data} view={view} /></TipProvider>);
+  };
+  const rows = () => within(card('Session list')).getAllByRole('row').slice(1);
+
+  it('pages the list by 10, newest first', () => {
+    renderOver();
+    expect(rows()).toHaveLength(10);
+    expect(rows()[0]!.textContent).toContain('Wed 30 Sept · 10:00');
+    const list = card('Session list');
+    expect(within(list).getByRole('navigation', { name: 'Session list pages' })).toBeTruthy();
+    expect(list.querySelector('.card-foot')!.textContent).toBe('Page 1 of 2');
+    expect((within(list).getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(list).getByRole('button', { name: 'Next page' }));
+    expect(rows()).toHaveLength(4);
+    expect(list.querySelector('.card-foot')!.textContent).toBe('Page 2 of 2');
+    expect((within(list).getByRole('button', { name: 'Next page' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('goes back to the first page when the chart moves to other days', () => {
+    renderOver();
+    fireEvent.click(within(card('Session list')).getByRole('button', { name: 'Next page' }));
+    expect(card('Session list').querySelector('.card-foot')!.textContent).toBe('Page 2 of 2');
+    fireEvent.click(within(card('5-hour sessions')).getByRole('button', { name: 'Previous page' }));
+    expect(card('Session list').querySelector('.card-foot')!.textContent).toBe('Page 1 of 2');
+    expect(rows()[0]!.textContent).toContain('Wed 23 Sept · 10:00');
+  });
+
+  it('counts the sessions of the days shown in the tiles', () => {
+    renderOver();
+    expect(tileValue('Sessions')).toBe('14');
+    expect(card('Session list').querySelector('.card-subtitle')!.textContent).toBe('14 sessions');
+  });
+});
+
+describe('sessions tab columns', () => {
+  afterEach(cleanup);
+
+  it('shows the source only when the windows differ in it', () => {
+    // A window with a reading (24 h ago) and one without (2 h ago).
+    const data = summary([rec(24 * HOUR_MS), rec(2 * HOUR_MS, { sessionId: 's2' })], [reading(23 * HOUR_MS, 40, -20 * HOUR_MS)]);
+    render(<TipProvider><Sessions summary={data} /></TipProvider>);
+    const headers = within(card('Session list')).getAllByRole('columnheader').map(th => th.textContent);
+    expect(headers.at(-1)).toBe('Source');
+    expect(within(card('Session list')).getAllByRole('row').slice(1).map(row => row.lastElementChild!.textContent)).toEqual(['estimated', 'reading']);
+  });
+
+  it('says so when the days shown hold no session but others of the range do', () => {
+    // One session on 1 Sep: the first 7 days shown, the last of the range, are empty.
+    const input = { endpointEnabled: true, now: NOW, planHistory: [], records: [rec(NOW - Date.parse('2026-09-01T10:00:00Z'))], snapshots: [], timeZone: 'UTC' };
+    const { summary: data, view } = viewOver(input, { from: '2026-09-01', kind: 'custom', to: '2026-09-30' });
+    render(<TipProvider><Sessions summary={data} view={view} /></TipProvider>);
+    expect(within(card('Session list')).getByText('No 5-hour session in these 7 days.')).toBeTruthy();
+    expect(tileValue('Sessions')).toBe('0');
+    expect(tileValue('Median peak')).toBe('–');
+    expect(tipOf(within(tile('Median peak') as HTMLElement).getByRole('button', { name: 'About median peak' }))).toBe('No finished window with a 5-hour reading in these 7 days.');
+    expect(tile('Hit the limit').className).toBe('tile');
+  });
+
+  it('leaves out the empty "Without the limit" column of a list with a single row', () => {
+    renderTab(summary([rec(2 * HOUR_MS)]));
+    expect(within(card('Session list')).getAllByRole('row')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'About without the limit' })).toBeNull();
   });
 });

@@ -1,0 +1,492 @@
+/* The Activity tab: the chart's upgrade marks, the heatmap, the 5-hour timeline and the session list. Tokens and tiles live in styles.css, the list's table rules in costs.css. */
+
+/* An upgrade's label sits above the plot beside its line; one on the second row has its own line up to it. */
+.upgrade-label text {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: var(--surface-2);
+  stroke-linejoin: round;
+  stroke-width: 3px;
+}
+
+.upgrade-label line {
+  stroke: var(--text-secondary);
+  stroke-dasharray: 4 3;
+}
+
+.legend-upgrade {
+  display: inline-block;
+  height: 14px;
+  border-left: 2px dashed var(--text-secondary);
+}
+
+.heatmap-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.heatmap {
+  display: grid;
+  gap: 2px;
+}
+
+.heatmap-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+}
+
+.heatmap-day {
+  padding-right: 6px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.heatmap-cells {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.heat-cell {
+  display: block;
+  height: 24px;
+  border-radius: 3px;
+}
+
+.heatmap-hours {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+}
+
+/* The busiest hour at the left, the scale at the right, right under the grid. */
+.heatmap-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-top: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.heatmap-busiest strong {
+  color: var(--text-primary);
+}
+
+.heatmap-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.heatmap-scale .heat-cell {
+  width: 12px;
+  height: 12px;
+}
+
+.sessions-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sessions-card .card-head,
+.sessions-card .legend {
+  margin: 0;
+}
+
+/* One row per day, split by hairlines: the day on the left, the 24 hours as a track. */
+.session-timeline {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.session-row {
+  display: contents;
+}
+
+.session-hours {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  padding-bottom: 6px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+.session-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  padding-right: 6px;
+  border-top: 1px solid var(--grid);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.session-day-relative {
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--track);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Its own stacking context: the z-indices of the "now" line, the labels and a lit block stay inside the row. */
+.session-track {
+  position: relative;
+  isolation: isolate;
+  height: 34px;
+  border-top: 1px solid var(--grid);
+}
+
+/* A wide transparent hit area around a 2px line, capped by a dot above the track. */
+.session-now-mark {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  z-index: 2;
+  width: 10px;
+  transform: translateX(-50%);
+}
+
+.session-now-mark::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: var(--text-primary);
+}
+
+.session-now-mark::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-primary);
+}
+
+/* A window: its border says the source (solid from a reading, dashed estimated) and a hit limit; its fill is the peak. */
+.session-block {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  padding-left: 4px;
+  overflow: hidden;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-1);
+  transition: border-color 0.12s ease;
+}
+
+.session-block.estimated {
+  border-style: dashed;
+  border-color: var(--text-tertiary);
+}
+
+.session-block.capped {
+  border-color: var(--critical);
+}
+
+/* A lit block rises above the others and the "now" line; one too narrow for its label (a window cut by the first day) lets it spill over the neighbour. */
+.session-block:hover,
+.session-block:focus {
+  z-index: 5;
+  overflow: visible;
+}
+
+/* A dimmed block fades under a veil of the card's color, not with `opacity`, which would make it a stacking context and put its label back under the "now" line. */
+.session-block::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: var(--surface-2);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.session-block.dimmed {
+  border-color: color-mix(in srgb, var(--border) 30%, var(--surface-2));
+}
+
+.session-block.estimated.dimmed {
+  border-color: color-mix(in srgb, var(--text-tertiary) 30%, var(--surface-2));
+}
+
+.session-block.capped.dimmed {
+  border-color: color-mix(in srgb, var(--critical) 30%, var(--surface-2));
+}
+
+.session-block.dimmed::after {
+  opacity: 0.7;
+}
+
+.session-block.cut-left {
+  border-left-width: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.session-block.cut-right {
+  border-right-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.session-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--estimate-fill);
+}
+
+/* A hit limit is hatched, not only red. */
+.session-fill.capped,
+.session-peak-bar.capped,
+.legend-session.capped {
+  background-color: var(--critical-bg);
+  background-image: repeating-linear-gradient(-45deg, var(--critical) 0 3px, transparent 3px 7px);
+}
+
+/* Above the "now" line, which would otherwise cut the in-progress window's % ("3|1%"); the block's own background under the chip keeps the line from showing through. */
+.session-label {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: linear-gradient(var(--chip), var(--chip)), var(--surface-1);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.session-label .wk-now {
+  margin-left: 5px;
+  padding: 0 5px;
+  font-size: 0.65rem;
+}
+
+.session-label .icon-inline {
+  margin-right: 2px;
+}
+
+.legend-session.reading {
+  border: 1.5px solid var(--border);
+  background: var(--estimate-fill);
+}
+
+.legend-session.estimated {
+  border: 1.5px dashed var(--text-tertiary);
+}
+
+.legend-session.capped {
+  border: 1.5px solid var(--critical);
+}
+
+/* The session list: the costs tables' rules, with the peak as a text, a bar and icons. */
+.session-table {
+  min-width: 760px;
+}
+
+.session-table :is(th, td).session-left,
+.session-table td.session-projects,
+.session-table td.session-peak-cell,
+.session-table td.session-source {
+  text-align: left;
+}
+
+.cost-table.session-table tbody th {
+  max-width: none;
+}
+
+.session-table td.session-projects {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-table td.session-peak-cell {
+  width: 240px;
+}
+
+.session-table td.session-uncapped {
+  color: var(--text-secondary);
+}
+
+.session-table .session-now {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--track);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.session-peak {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.session-peak-text {
+  flex: none;
+  width: 42px;
+}
+
+.session-peak-track {
+  flex: 1 1 auto;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+.session-peak-bar {
+  display: block;
+  height: 100%;
+  background: var(--series-1);
+}
+
+.session-peak-bar.estimated {
+  background: repeating-linear-gradient(45deg, var(--accent-soft) 0 4px, var(--estimate-fill) 4px 8px);
+}
+
+.session-peak-icon {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+}
+
+.session-peak-icon .icon-inline {
+  margin-right: 0;
+}
+
+.session-peak-blocked {
+  display: inline-flex;
+}
+
+@media (max-width: 767px) {
+  .heat-cell {
+    height: 11px;
+  }
+
+  .heatmap-scale .heat-cell {
+    height: 12px;
+  }
+
+  .session-timeline {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  /* Every second hour keeps its column but not its label: the eight labels touch at this width. */
+  .session-hours {
+    font-size: 10px;
+  }
+
+  .session-hours span:nth-child(even) {
+    visibility: hidden;
+  }
+
+  .session-day {
+    font-size: 12px;
+    white-space: normal;
+  }
+
+  .session-label {
+    padding: 0 2px;
+    font-size: 0.7rem;
+  }
+
+  /* The "now" line says it; the label has no room for the word. The icons go too, so a narrow block keeps the % digits: the border, the hatching and the tooltip carry the rest. */
+  .session-label .wk-now,
+  .session-label svg {
+    display: none;
+  }
+
+  /* Rows stack as in the costs tables: the window and its cost, then one line of meta. */
+  .session-table {
+    min-width: 0;
+  }
+
+  .session-table td:empty {
+    display: none;
+  }
+
+  /* The window and its cost on the first line, the meta on the next. */
+  .session-table tr::after {
+    content: '';
+    flex: 0 0 100%;
+    order: 3;
+    height: 0;
+    margin-top: -5px;
+  }
+
+  .session-table td.session-projects {
+    max-width: none;
+    overflow: visible;
+  }
+
+  .session-table td.session-peak-cell {
+    width: auto;
+  }
+
+  .session-table .session-now {
+    margin-left: 6px;
+  }
+
+  /* The text and its icons, without the bar. */
+  .session-peak {
+    display: inline-flex;
+    gap: 4px;
+  }
+
+  .session-peak-cell::before {
+    content: 'peak ';
+  }
+
+  .session-peak-text {
+    width: auto;
+  }
+
+  .session-peak-track {
+    display: none;
+  }
+
+  .session-peak-icon {
+    width: auto;
+  }
+
+  .session-peak-icon:empty {
+    display: none;
+  }
+
+  .session-uncapped {
+    --unit: ' without the limit';
+  }
+
+  /* A dot after every item that has another after it. */
+  .session-table .cost-meta:has(~ .cost-meta:not(:empty)) {
+    --dot: ' ·';
+  }
+}

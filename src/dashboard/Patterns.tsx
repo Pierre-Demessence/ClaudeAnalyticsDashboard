@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import type { Series } from '@/dashboard/models';
 
 import { SERIES } from '@/dashboard/models';
@@ -48,7 +50,8 @@ export function Swatch({ series }: { series: Series }) {
   );
 }
 
-export function Legend({ series }: { series: readonly Series[] }) {
+/** The series' swatches and names; `children` are further `<li>` entries. */
+export function Legend({ children, series }: { children?: ReactNode; series: readonly Series[] }) {
   return (
     <ul className="legend">
       {series.map(s => (
@@ -57,6 +60,7 @@ export function Legend({ series }: { series: readonly Series[] }) {
           {s.label}
         </li>
       ))}
+      {children}
     </ul>
   );
 }
