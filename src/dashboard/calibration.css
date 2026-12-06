@@ -1,0 +1,333 @@
+/* The Calibration tab: the drift chart, the fit's facts, the readings and plan tables and their forms. Tokens, tiles and the base table rules live in styles.css. */
+
+.cal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cal-card .card-head,
+.cal-card .note,
+.cal-card .facts,
+.cal-card .legend {
+  margin: 0;
+}
+
+.cal-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--warning-soft);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cal-alert svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* A fact per row: the label at the left, the value at the right. */
+.cal-card .facts {
+  gap: 0;
+  font-size: 13.5px;
+}
+
+.cal-card .facts dt,
+.cal-card .facts dd {
+  padding: 5px 0;
+  border-top: 1px solid var(--grid);
+}
+
+.cal-card .facts dt {
+  padding-right: 16px;
+}
+
+.cal-card .facts dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.cal-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Limit drift: the plot leaves room for the % scale at its left, the usual ratio's label at its right and the dates under it. */
+.drift-plot {
+  position: relative;
+  height: 190px;
+  margin: 26px 72px 30px 40px;
+  border-bottom: 1px solid var(--border);
+}
+
+.drift-tick {
+  position: absolute;
+  right: 100%;
+  padding-right: 8px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  transform: translateY(-50%);
+}
+
+.drift-band {
+  position: absolute;
+  right: 0;
+  left: 0;
+  background: color-mix(in srgb, var(--series-1) 7%, transparent);
+}
+
+.drift-usual {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1.5px dashed var(--text-tertiary);
+}
+
+.drift-usual span {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  padding-left: 6px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.drift-cols {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/* A week's column is the tooltip's target: it reaches the top of the plot, so the whole height answers. */
+.drift-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.drift-stem {
+  position: absolute;
+  left: 50%;
+  border-left: 1.5px solid color-mix(in srgb, var(--series-1) 40%, transparent);
+}
+
+.drift-stem.off {
+  border-left-color: color-mix(in srgb, var(--critical) 50%, transparent);
+}
+
+/* A week off the usual ratio is a red square, so it differs by shape and not only by color. */
+.drift-dot,
+.drift-key.dot,
+.drift-key.square {
+  background: var(--series-1);
+}
+
+.drift-dot {
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+
+.drift-dot.off,
+.drift-key.square {
+  border-radius: 2px;
+  background: var(--critical);
+}
+
+.drift-value {
+  position: absolute;
+  left: 50%;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  transform: translate(-50%, -18px);
+}
+
+.drift-value.off {
+  color: var(--critical-text);
+}
+
+.drift-date {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  padding-top: 6px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.drift-key {
+  flex: none;
+  display: inline-block;
+}
+
+.drift-key.dot,
+.drift-key.square {
+  width: 10px;
+  height: 10px;
+}
+
+.drift-key.dot {
+  border-radius: 50%;
+}
+
+.drift-key.line {
+  width: 16px;
+  border-top: 1.5px dashed var(--text-tertiary);
+}
+
+.drift-key.band {
+  width: 14px;
+  height: 10px;
+  background: color-mix(in srgb, var(--series-1) 12%, transparent);
+}
+
+/* The readings and the plan periods: numbers at the right, text at the left. */
+.cal-card .table {
+  margin-top: 0;
+}
+
+.readings-table {
+  min-width: 520px;
+}
+
+.plan-table {
+  min-width: 560px;
+}
+
+.readings-table :is(th, td):is(:first-child, .cal-left),
+.plan-table :is(th, td):not(:nth-last-child(-n + 2)) {
+  text-align: left;
+}
+
+.readings-table td:first-child,
+.plan-table td:not(:nth-last-child(-n + 2)) {
+  white-space: nowrap;
+}
+
+.cal-muted {
+  color: var(--text-secondary);
+}
+
+.cal-strong {
+  font-weight: 600;
+}
+
+/* Edit, Remove and Delete read as text in the row, not as buttons. */
+button.row-action {
+  height: auto;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+button.row-action:hover:not(:disabled) {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+button.row-action:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+button.row-action.critical {
+  color: var(--critical-text);
+}
+
+.row-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.row-dot {
+  color: var(--text-tertiary);
+}
+
+.cal-more {
+  align-self: flex-start;
+}
+
+/* The forms: a title, then the fields in a row with the button at its end. */
+.cal-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 8px 10px;
+  align-items: end;
+  padding-top: 14px;
+  border-top: 1px solid var(--grid);
+}
+
+.plan-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+}
+
+.cal-form-title {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cal-form-title h3 {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.cal-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cal-form input,
+.cal-form select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+@media (max-width: 767px) {
+  .drift-plot {
+    margin-right: 58px;
+  }
+
+  .drift-usual span {
+    font-size: 11px;
+  }
+
+  .cal-form,
+  .plan-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cal-form button {
+    grid-column: 1 / -1;
+  }
+}

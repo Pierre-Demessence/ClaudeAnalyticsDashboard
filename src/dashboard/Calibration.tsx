@@ -1,5 +1,6 @@
 import type { ManualReading, SettingsUpdate, Summary } from '@/dashboard/api';
 
+import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { CollectionCard } from '@/dashboard/CollectionCard';
 import { DriftCard } from '@/dashboard/DriftCard';
 import { FitCard } from '@/dashboard/FitCard';
@@ -19,16 +20,22 @@ interface Props {
 export function Calibration({ busy, onAddReading, onDeleteReading, onSaveSettings, summary }: Props) {
   return (
     <>
-      <div className="cal-row">
-        <DriftCard summary={summary} />
-        <FitCard summary={summary} />
-      </div>
-      <div className="cal-row cal-row-top">
-        <ReadingsCard busy={busy} onAddReading={onAddReading} onDeleteReading={onDeleteReading} summary={summary} />
-        <div className="cal-column">
+      <CardGrid>
+        <Cell span={8}>
+          <DriftCard summary={summary} />
+        </Cell>
+        <Cell span={4}>
+          <FitCard summary={summary} />
+        </Cell>
+      </CardGrid>
+      <CardGrid>
+        <Cell span={8}>
+          <ReadingsCard busy={busy} onAddReading={onAddReading} onDeleteReading={onDeleteReading} summary={summary} />
+        </Cell>
+        <Cell span={4}>
           <CollectionCard summary={summary} />
-        </div>
-      </div>
+        </Cell>
+      </CardGrid>
       <PlanHistoryCard busy={busy} onSaveSettings={onSaveSettings} summary={summary} />
     </>
   );

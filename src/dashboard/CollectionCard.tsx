@@ -1,9 +1,10 @@
-import { CircleCheck, CircleX } from 'lucide-react';
+import { CircleX } from 'lucide-react';
 
 import type { Summary } from '@/dashboard/api';
 
 import { endpointResultText } from '@/dashboard/endpoint';
 import { formatInteger, formatRelative } from '@/dashboard/format';
+import '@/dashboard/calibration.css';
 
 function EndpointStatus({ summary }: { summary: Summary }) {
   const result = summary.status.endpointResult;
@@ -13,8 +14,8 @@ function EndpointStatus({ summary }: { summary: Summary }) {
     return <span>Not called yet</span>;
   const ok = result === 'ok';
   return (
-    <span className={ok ? 'status-good' : 'status-bad'}>
-      {ok ? <CircleCheck aria-hidden="true" className="icon-inline" size={16} /> : <CircleX aria-hidden="true" className="icon-inline" size={16} />}
+    <span className="cal-status">
+      <span aria-hidden="true" className={ok ? 'status-dot ok' : 'status-dot bad'} />
       {endpointResultText(result)}
     </span>
   );

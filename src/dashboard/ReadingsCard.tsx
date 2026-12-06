@@ -5,9 +5,12 @@ import { useState } from 'react';
 import type { Snapshot } from '@/core/types';
 import type { ManualReading, Summary } from '@/dashboard/api';
 
+import { isUniform } from '@/dashboard/costsData';
 import { formatDateTime } from '@/dashboard/format';
 import { toLocalInput } from '@/dashboard/planPeriods';
 import { TableScroll } from '@/dashboard/TableScroll';
+import { InfoTip } from '@/dashboard/Tip';
+import '@/dashboard/calibration.css';
 
 interface Props {
   busy: boolean;
@@ -21,19 +24,25 @@ const MORE_ROWS = 20;
 
 const percentOrDash = (value: number | undefined) => (value === undefined ? '—' : `${Math.round(value)}%`);
 
-function ReadingRow({ busy, onDelete, reading }: { busy: boolean; onDelete: (ts: string) => void; reading: Snapshot }) {
+interface Columns {
+  share: boolean;
+  source: boolean;
+}
+
+function ReadingRow({ busy, columns, onDelete, reading }: { busy: boolean; columns: Columns; onDelete: (ts: string) => void; reading: Snapshot }) {
   const time = formatDateTime(reading.ts);
   return (
     <tr>
       <td>{time}</td>
-      <td>{reading.source}</td>
-      <td>{`${reading.weekly}%`}</td>
+      {columns.source && <td className={reading.source === 'manual' ? 'cal-left' : 'cal-left cal-muted'}>{reading.source}</td>}
+      <td className="cal-strong">{`${reading.weekly}%`}</td>
       <td>{percentOrDash(reading.fiveHour)}</td>
-      <td>{percentOrDash(reading.claudeCodeShare)}</td>
+      {columns.share && <td>{percentOrDash(reading.claudeCodeShare)}</td>}
       <td>
         {reading.source === 'manual' && (
           <button
             aria-label={`Delete the manual reading of ${time}`}
+            className="row-action critical"
             disabled={busy}
             onClick={() => {
               // eslint-disable-next-line no-alert -- deleting is irreversible from the dashboard: a native confirm is enough
@@ -60,6 +69,11 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
   const [editedResetsAt, setEditedResetsAt] = useState<string>();
   const resetsAt = editedResetsAt ?? (summary.current ? toLocalInput(summary.current.resetsAt) : '');
   const { readings } = summary.limits;
+  // A column reading alike on every reading tells nothing apart.
+  const columns: Columns = {
+    share: !isUniform(readings.map(reading => percentOrDash(reading.claudeCodeShare))),
+    source: !isUniform(readings.map(reading => reading.source)),
+  };
 
   const submitReading = (event: FormEvent) => {
     event.preventDefault();
@@ -77,8 +91,11 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
   };
 
   return (
-    <section className="card cal-card cal-wide">
-      <h2>Readings</h2>
+    <section className="card cal-card">
+      <div className="card-head">
+        <h2>Readings</h2>
+        {readings.length > 0 && <span className="card-subtitle">{readings.length === 1 ? '1 reading' : `${readings.length} readings`}</span>}
+      </div>
       {readings.length > 0 && (
         <>
           <TableScroll>
@@ -86,57 +103,45 @@ export function ReadingsCard({ busy, onAddReading, onDeleteReading, summary }: P
               <thead>
                 <tr>
                   <th>Time</th>
-                  <th>Source</th>
+                  {columns.source && <th className="cal-left">Source</th>}
                   <th>Weekly</th>
                   <th>5-hour</th>
-                  <th>Claude Code share</th>
+                  {columns.share && <th>Claude Code share</th>}
                   <th><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {readings.slice(0, shown).map(reading => (
-                  <ReadingRow busy={busy} key={`${reading.ts}-${reading.source}`} onDelete={ts => void onDeleteReading(ts)} reading={reading} />
+                  <ReadingRow busy={busy} columns={columns} key={`${reading.ts}-${reading.source}`} onDelete={ts => void onDeleteReading(ts)} reading={reading} />
                 ))}
               </tbody>
             </table>
           </TableScroll>
-          <div className="table-foot">
-            <span>{`Showing ${Math.min(shown, readings.length)} of ${readings.length} readings`}</span>
-            {shown < readings.length && <button onClick={() => setShown(shown + MORE_ROWS)} type="button">Show more</button>}
-          </div>
+          {shown < readings.length && <button className="cal-more" onClick={() => setShown(shown + MORE_ROWS)} type="button">Show more</button>}
         </>
       )}
       <form className="cal-form" onSubmit={submitReading}>
-        <div>
-          <h3>Add a manual reading</h3>
-          <span className="helper">
-            Optional. Copy the numbers from
-            {' '}
-            <code>/usage</code>
-            {' '}
-            in Claude Code; they are used like endpoint readings.
-          </span>
+        <div className="cal-form-title">
+          <h3>Add a reading from /usage</h3>
+          <InfoTip label="About manual readings">Copy the numbers from /usage in Claude Code; they count like endpoint readings. Without a Claude Code share, claude.ai use in the reading counts as Claude Code. The reset is prefilled from the latest reading.</InfoTip>
         </div>
-        <div className="inline-form">
-          <label>
-            Weekly %
-            <input max="100" min="0" onChange={e => setWeekly(e.target.value)} required step="1" type="number" value={weekly} />
-          </label>
-          <label>
-            5-hour %
-            <input max="100" min="0" onChange={e => setFiveHour(e.target.value)} placeholder="optional" step="1" type="number" value={fiveHour} />
-          </label>
-          <label>
-            Claude Code share %
-            <input max="100" min="0" onChange={e => setShare(e.target.value)} placeholder="optional" step="1" type="number" value={share} />
-          </label>
-          <label>
-            Weekly reset
-            <input onChange={e => setEditedResetsAt(e.target.value)} required type="datetime-local" value={resetsAt} />
-          </label>
-          <button disabled={busy} type="submit">Add manual reading</button>
-        </div>
-        <span className="helper">Without a Claude Code share, claude.ai use in the reading counts as Claude Code. The reset is prefilled from the latest reading.</span>
+        <label>
+          Weekly %
+          <input max="100" min="0" onChange={e => setWeekly(e.target.value)} required step="1" type="number" value={weekly} />
+        </label>
+        <label>
+          5-hour % (optional)
+          <input max="100" min="0" onChange={e => setFiveHour(e.target.value)} step="1" type="number" value={fiveHour} />
+        </label>
+        <label>
+          Claude Code share % (optional)
+          <input max="100" min="0" onChange={e => setShare(e.target.value)} step="1" type="number" value={share} />
+        </label>
+        <label>
+          Weekly reset
+          <input onChange={e => setEditedResetsAt(e.target.value)} required type="datetime-local" value={resetsAt} />
+        </label>
+        <button disabled={busy} type="submit">Add reading</button>
       </form>
     </section>
   );

@@ -1,6 +1,6 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
-Status: B56.1 to B56.10 done; next open item B56.11 Calibration.
+Status: B56.1 to B56.11 done; next open item B56.12 Finish.
 
 ## Goal
 
@@ -362,10 +362,13 @@ Decided during the run: the amount a switch changes ("Costs $100 more / month") 
 
 ### B56.11 Calibration
 
-- [ ] AC22 from `limits`, `calibration`, `status`, `planHistory`.
+- [x] AC22 from `limits`, `calibration`, `status`, `planHistory`.
 
 Visible after: Calibration as on its board.
 Needs you: nothing.
+Decided during the run: Limit drift is HTML (a column per week with a dot, a stem to the usual line and a tooltip through `useTip`), not Recharts as the Design section says, for the reasons of B56.8's cache chart. Its scale is computed from the points and the usual ratio's ±15% band (`driftScale`, `calibrationData.ts`), so a drift of a few points fills the plot, and the dates and value labels are thinned by measured width like the Weeks chart. The usual ratio's label sits in the right margin, the board's sits over the first dots. Change by redrawing `DriftCard` with Recharts' `Scatter`.
+Decided during the run: the readings and plan tables keep `TableScroll` and the base `.table` rules, since no board draws them on a phone: a reading stacks as "head: value" lines. AC13 hides Source and Claude Code share when every reading (not only the page shown, so the columns do not jump on Show more) reads alike, and Source of the plan history when every period has the same one. Edit, Remove and Delete are text actions in the row, as on the board; Delete keeps its native confirm. Change by moving the tables to `cost-table` and its phone rows.
+Decided during the run: the visible explanations leave per AC14 or the board: the plan history's subtitle (each reading is judged against the plan active when it was taken) and the help texts of both forms sit behind `InfoTip`s; the fit's "Fitted on your readings ..." note became the "Fitted on" fact with an `InfoTip`; the drift alert drops "(half-life 2 weeks)". The old note on the plan history about the billing day is gone with the billing-cycle value card; its one true part, that a first period set by hand marks when the subscription started, is in the "Add a plan period" `InfoTip` (the Costs plan cost reads it). The borrowed-fit note is an amber alert like the drift one. Change by editing `FitCard.tsx` and `PlanHistoryCard.tsx`.
 
 ### B56.12 Finish
 

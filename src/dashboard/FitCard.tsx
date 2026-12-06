@@ -5,7 +5,9 @@ import type { Summary } from '@/dashboard/api';
 
 import { WEEK_MS } from '@/core/calibration';
 import { PLAN_LABELS, WEEKLY_MULTIPLIERS } from '@/core/plans';
+import { Tile } from '@/dashboard/Tile';
 import { InfoTip } from '@/dashboard/Tip';
+import '@/dashboard/calibration.css';
 
 const per100 = (k: number) => `${(k * 100).toFixed(1)}%`;
 
@@ -22,21 +24,24 @@ export function FitCard({ summary }: { summary: Summary }) {
   const { calibration, fiveHourCalibration, generatedAt, plan, unknownModels } = summary;
   const weeks = calibration ? Math.ceil((Date.parse(generatedAt) - Date.parse(calibration.from)) / WEEK_MS) : 0;
   return (
-    <section className="card cal-card cal-narrow">
-      <h2>Calibration</h2>
+    <section className="card cal-card">
+      <div className="card-head">
+        <h2>Calibration</h2>
+        <span className="card-subtitle">{`${PLAN_LABELS[plan]} plan`}</span>
+      </div>
       {calibration
         ? (
             <>
-              <div className="fit-figure">
-                <strong>{per100(calibration.k)}</strong>
-                <span>of the weekly limit per $100 of API-equivalent usage</span>
+              <div className="tile-pair">
+                <Tile foot="of the weekly limit" label="Per $100" value={per100(calibration.k)} />
+                <Tile
+                  foot="points"
+                  hint="The usual gap between the fit and your readings, in points of the weekly limit. Large values mean the projections are rough."
+                  label="Typical error"
+                  value={`±${calibration.rmse.toFixed(1)}`}
+                />
               </div>
               <dl className="facts">
-                <dt>
-                  Typical error
-                  <InfoTip label="About typical error">The usual gap between the fit and your readings, in points of the weekly limit. Large values mean the projections are rough.</InfoTip>
-                </dt>
-                <dd>{`±${calibration.rmse.toFixed(1)} pts`}</dd>
                 <dt>Readings used</dt>
                 <dd>{`${calibration.n}, last ${weeks} ${weeks === 1 ? 'week' : 'weeks'}`}</dd>
                 {fiveHourCalibration && (
@@ -48,11 +53,18 @@ export function FitCard({ summary }: { summary: Summary }) {
                     <dd>{`${per100(fiveHourCalibration.k)} per $100, ±${fiveHourCalibration.rmse.toFixed(1)} pts${fiveHourCalibration.borrowedFrom ? ` (from ${PLAN_LABELS[fiveHourCalibration.borrowedFrom]})` : ''}`}</dd>
                   </>
                 )}
+                <dt>
+                  Fitted on
+                  <InfoTip label="About the fit">Your readings on the current plan, recent ones weighted more. A large typical error means the projections are rough.</InfoTip>
+                </dt>
+                <dd>readings of 5% or more</dd>
               </dl>
               {calibration.borrowedFrom && (
-                <p className="note">{`Borrowed from your ${PLAN_LABELS[calibration.borrowedFrom]} readings and converted with the advertised limits (${multiplierSentence(plan, calibration.borrowedFrom)}) until ${PLAN_LABELS[plan]} has 3 readings of 5% or more, so the projections are rough.`}</p>
+                <p className="cal-alert">
+                  <CircleAlert aria-hidden="true" className="icon-warning" size={16} />
+                  <span>{`Borrowed from your ${PLAN_LABELS[calibration.borrowedFrom]} readings and converted with the advertised limits (${multiplierSentence(plan, calibration.borrowedFrom)}) until ${PLAN_LABELS[plan]} has 3 readings of 5% or more, so the projections are rough.`}</span>
+                </p>
               )}
-              <p className="note">Fitted on your readings of 5% or more on the current plan, recent ones weighted more. A large typical error means the projections are rough.</p>
             </>
           )
         : <p className="note">Needs at least 3 readings of 5% or more on the current plan.</p>}

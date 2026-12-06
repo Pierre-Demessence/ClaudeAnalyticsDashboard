@@ -6,9 +6,12 @@ import type { Plan, PlanPeriod } from '@/core/types';
 import type { SettingsUpdate, Summary } from '@/dashboard/api';
 
 import { PLAN_LABELS, PLANS } from '@/core/plans';
+import { isUniform } from '@/dashboard/costsData';
 import { formatDateTime, formatInteger } from '@/dashboard/format';
 import { periodStart, toLocalInput, withPeriod } from '@/dashboard/planPeriods';
 import { TableScroll } from '@/dashboard/TableScroll';
+import { InfoTip } from '@/dashboard/Tip';
+import '@/dashboard/calibration.css';
 
 interface Props {
   busy: boolean;
@@ -32,6 +35,8 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
   const [editing, setEditing] = useState<{ index: number; value: string }>();
   const { generatedAt, limits, plan, planHistory } = summary;
   const currentIndex = planHistory.findLastIndex(period => Date.parse(period.from) <= Date.parse(generatedAt));
+  // A column reading alike on every period tells nothing apart.
+  const showSource = !isUniform(planHistory.map(period => period.source));
 
   const addPlanPeriod = (event: FormEvent) => {
     event.preventDefault();
@@ -60,7 +65,7 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
     <section className="card cal-card">
       <div className="card-head">
         <h2>Plan history</h2>
-        <span className="card-subtitle">each reading is judged against the plan active when it was taken</span>
+        <InfoTip label="About the plan history">Each reading is judged against the plan active when it was taken.</InfoTip>
       </div>
       <TableScroll>
         <table className="table plan-table">
@@ -69,7 +74,7 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
               <th>Plan</th>
               <th>From</th>
               <th>Until</th>
-              <th>Source</th>
+              {showSource && <th>Source</th>}
               <th>Readings</th>
               <th><span className="visually-hidden">Actions</span></th>
             </tr>
@@ -79,13 +84,13 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
               ? (
                   <tr>
                     <td>
-                      <strong>{PLAN_LABELS[plan]}</strong>
+                      {PLAN_LABELS[plan]}
                       {' '}
                       <span className="badge">current</span>
                     </td>
                     <td>the start</td>
                     <td>now</td>
-                    <td>assumed</td>
+                    <td className="cal-muted">assumed</td>
                     <td>—</td>
                     <td />
                   </tr>
@@ -93,7 +98,7 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
               : planHistory.map((period, index) => (
                   <tr key={period.from}>
                     <td>
-                      <strong>{PLAN_LABELS[period.plan]}</strong>
+                      {PLAN_LABELS[period.plan]}
                       {index === currentIndex && (
                         <>
                           {' '}
@@ -117,7 +122,7 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
                         : fromText(period.from)}
                     </td>
                     <td>{index === planHistory.length - 1 ? 'now' : fromText(planHistory[index + 1]!.from)}</td>
-                    <td>{period.source}</td>
+                    {showSource && <td className="cal-muted">{period.source}</td>}
                     <td>{formatInteger(limits.readingsPerPeriod[index] ?? 0)}</td>
                     <td>
                       {editing?.index === index
@@ -132,14 +137,17 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
                             <span className="row-buttons" key="idle">
                               <button
                                 aria-label={`Edit the start of ${PLAN_LABELS[period.plan]} ${periodStart(period.from)}`}
+                                className="row-action"
                                 disabled={busy}
                                 onClick={() => setEditing({ index, value: toLocalInput(period.from) })}
                                 type="button"
                               >
                                 Edit
                               </button>
+                              <span aria-hidden="true" className="row-dot">·</span>
                               <button
                                 aria-label={`Remove ${PLAN_LABELS[period.plan]} ${periodStart(period.from)}`}
+                                className="row-action"
                                 disabled={busy}
                                 onClick={() => void onSaveSettings({ planHistory: planHistory.filter((_, i) => i !== index) })}
                                 type="button"
@@ -154,25 +162,22 @@ export function PlanHistoryCard({ busy, onSaveSettings, summary }: Props) {
           </tbody>
         </table>
       </TableScroll>
-      <p className="note plan-note">The first period, when set by hand, also sets your billing day: start it at your first payment. Each upgrade moves the billing day to its start.</p>
-      <form className="cal-form" onSubmit={addPlanPeriod}>
-        <div>
+      <form className="cal-form plan-form" onSubmit={addPlanPeriod}>
+        <div className="cal-form-title">
           <h3>Add a plan period</h3>
-          <span className="helper">For a plan change in the past; the Plan setting above changes it from now.</span>
+          <InfoTip label="About plan periods">For a plan change in the past; the Plan setting in Settings changes it from now. A first period set by hand also marks when your subscription started: start it at your first payment.</InfoTip>
         </div>
-        <div className="inline-form">
-          <label>
-            Plan
-            <select onChange={e => setNewPlan(e.target.value as Plan)} value={newPlan}>
-              {PLANS.map(p => <option key={p} value={p}>{PLAN_LABELS[p]}</option>)}
-            </select>
-          </label>
-          <label>
-            From
-            <input onChange={e => setPlanFrom(e.target.value)} required type="date" value={planFrom} />
-          </label>
-          <button disabled={busy} type="submit">Set plan</button>
-        </div>
+        <label>
+          Plan
+          <select onChange={e => setNewPlan(e.target.value as Plan)} value={newPlan}>
+            {PLANS.map(p => <option key={p} value={p}>{PLAN_LABELS[p]}</option>)}
+          </select>
+        </label>
+        <label>
+          From
+          <input onChange={e => setPlanFrom(e.target.value)} required type="date" value={planFrom} />
+        </label>
+        <button disabled={busy} type="submit">Set plan</button>
       </form>
     </section>
   );

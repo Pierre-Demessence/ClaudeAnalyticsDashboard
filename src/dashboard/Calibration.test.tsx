@@ -72,14 +72,14 @@ describe('calibration tab', () => {
       renderTab();
       expect(screen.getByText(/No weekly window with a reading of 10%/)).toBeTruthy();
       expect(screen.getByText(/Needs at least 3 readings/)).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Add manual reading' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Add reading' })).toBeTruthy();
     });
 
     it('shows only the form when there is no reading at all', () => {
       renderTab(summary({ limits: { drift: [], readings: [], readingsPerPeriod: [] } }));
       expect(screen.queryByRole('table', { name: '' })?.closest('.readings-table')).toBeNull();
-      expect(screen.queryByText(/Showing/)).toBeNull();
-      expect(screen.getByRole('button', { name: 'Add manual reading' })).toBeTruthy();
+      expect(screen.queryByText(/^\d+ readings?$/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Add reading' })).toBeTruthy();
     });
   });
 
@@ -95,14 +95,24 @@ describe('calibration tab', () => {
       expect(screen.queryByText(/Borrowed from/)).toBeNull();
       expect(screen.queryByText(/\(from /)).toBeNull();
     });
+
+    it('shows the figure per $100 and the typical error as tiles, with the facts under them', () => {
+      renderTab(summary({ calibration: { ...fit, k: 0.084, n: 38, rmse: 2.1 }, fiveHourCalibration: { ...fit, k: 0.12, rmse: 3 }, plan: 'max5' }));
+      expect(screen.getByText('Max plan')).toBeTruthy();
+      expect(screen.getByText('Per $100').closest('.tile')!.textContent).toContain('8.4%');
+      expect(screen.getByText('Typical error').closest('.tile')!.textContent).toContain('±2.1');
+      expect(screen.getByText(/^38, last \d+ weeks?$/)).toBeTruthy();
+      expect(screen.getByText('12.0% per $100, ±3.0 pts')).toBeTruthy();
+      expect(screen.getByText('readings of 5% or more')).toBeTruthy();
+    });
   });
 
   describe('limit drift', () => {
-    it('hatches a bar far from the usual ratio, names the line and warns of a shift', () => {
+    it('marks a week far from the usual ratio, names the line and warns of a shift', () => {
       // 6 completed weeks at 10% per $100, the last 2 at 20%.
       const { container } = render(<TipProvider><Calibration {...{ busy: false, onAddReading: vi.fn(), onDeleteReading: vi.fn(), onSaveSettings: vi.fn(), summary: driftSummary(i => (i <= 2 ? 20 : 10)) }} /></TipProvider>);
-      expect(container.querySelectorAll('.drift-bar.off')).toHaveLength(2);
-      expect(container.querySelectorAll('.drift-bar')).toHaveLength(6);
+      expect(container.querySelectorAll('.drift-dot.off')).toHaveLength(2);
+      expect(container.querySelectorAll('.drift-col')).toHaveLength(6);
       expect(screen.getByText(/usual 10\.0%/)).toBeTruthy();
       expect(screen.getByText(/costs 100% more of the limit/)).toBeTruthy();
       expect(screen.getByText('more than 15% off')).toBeTruthy();
@@ -112,7 +122,7 @@ describe('calibration tab', () => {
       const data = driftSummary(() => 10, 2);
       const drift = data.limits.drift.map((w, i) => (i === 1 ? { ...w, from: new Date(NOW - DAY).toISOString() } : w));
       const { container } = render(<TipProvider><Calibration {...{ busy: false, onAddReading: vi.fn(), onDeleteReading: vi.fn(), onSaveSettings: vi.fn(), summary: { ...data, limits: { ...data.limits, drift } } }} /></TipProvider>);
-      const bars = container.querySelectorAll('.drift-bar');
+      const bars = container.querySelectorAll('.drift-col');
       fireEvent.focus(bars[0]!);
       expect(screen.getByRole('tooltip').textContent).not.toContain('Counted from');
       fireEvent.blur(bars[0]!);
@@ -122,8 +132,10 @@ describe('calibration tab', () => {
 
     it('draws the bars without a usual line while there are fewer than 3 completed weeks', () => {
       const { container } = render(<TipProvider><Calibration {...{ busy: false, onAddReading: vi.fn(), onDeleteReading: vi.fn(), onSaveSettings: vi.fn(), summary: driftSummary(() => 10, 2) }} /></TipProvider>);
-      expect(container.querySelectorAll('.drift-bar')).toHaveLength(2);
+      expect(container.querySelectorAll('.drift-col')).toHaveLength(2);
       expect(container.querySelector('.drift-usual')).toBeNull();
+      expect(container.querySelector('.drift-band')).toBeNull();
+      expect(container.querySelector('.drift-stem')).toBeNull();
       expect(screen.getByText(/Drift needs 3 completed weeks/)).toBeTruthy();
     });
   });
@@ -144,13 +156,32 @@ describe('calibration tab', () => {
       renderTab(manualSummary(45));
       const rows = () => within(screen.getAllByRole('table')[0]!).getAllByRole('row').length - 1;
       expect(rows()).toBe(10);
-      expect(screen.getByText('Showing 10 of 45 readings')).toBeTruthy();
+      expect(screen.getByText('45 readings')).toBeTruthy();
       expect(screen.getByText('80%')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
       expect(rows()).toBe(30);
       fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
       expect(rows()).toBe(45);
       expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    });
+
+    it('leaves out the source and share columns when every reading reads alike', () => {
+      const readings = Array.from({ length: 3 }, (_, i) => ({
+        claudeCodeShare: 100,
+        source: 'endpoint' as const,
+        ts: new Date(NOW - i * 3_600_000).toISOString(),
+        weekly: 30 + i,
+        weeklyResetsAt: RESET,
+      }));
+      renderTab(summary({ limits: { ...summary().limits, readings } }));
+      const heads = within(screen.getAllByRole('table')[0]!).getAllByRole('columnheader').map(head => head.textContent);
+      expect(heads).toEqual(['Time', 'Weekly', '5-hour', 'Actions']);
+    });
+
+    it('keeps the source and share columns when readings differ', () => {
+      renderTab(manualSummary(3));
+      const heads = within(screen.getAllByRole('table')[0]!).getAllByRole('columnheader').map(head => head.textContent);
+      expect(heads).toEqual(['Time', 'Source', 'Weekly', '5-hour', 'Claude Code share', 'Actions']);
     });
 
     it('deletes only a manual reading, after confirming', () => {
@@ -167,9 +198,9 @@ describe('calibration tab', () => {
     it('submits a manual reading with a share and the current reset prefilled', () => {
       const { onAddReading } = renderTab();
       fireEvent.change(screen.getByLabelText('Weekly %'), { target: { value: '44' } });
-      fireEvent.change(screen.getByLabelText('5-hour %'), { target: { value: '12' } });
-      fireEvent.change(screen.getByLabelText('Claude Code share %'), { target: { value: '85' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Add manual reading' }));
+      fireEvent.change(screen.getByLabelText('5-hour % (optional)'), { target: { value: '12' } });
+      fireEvent.change(screen.getByLabelText('Claude Code share % (optional)'), { target: { value: '85' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add reading' }));
       expect(onAddReading).toHaveBeenCalledWith({
         claudeCodeShare: 85,
         fiveHour: 12,
@@ -213,6 +244,14 @@ describe('calibration tab', () => {
       expect(rows[0]!.textContent).toContain('1,486');
       expect(rows[1]!.textContent).toContain('the start');
       expect(rows[1]!.textContent).toContain('Pro');
+    });
+
+    it('leaves out the source column when every period has the same one', () => {
+      renderTab(summary({ plan: 'max5', planHistory: history.map(period => ({ ...period, source: 'manual' as const })) }));
+      expect(within(planTable()).queryByText('Source')).toBeNull();
+      cleanup();
+      renderTab(withHistory());
+      expect(within(planTable()).getByText('Source')).toBeTruthy();
     });
 
     it('removes a period', () => {
