@@ -1,11 +1,12 @@
-import { ArrowRightLeft, RotateCcw, TriangleAlert } from 'lucide-react';
+import { ArrowRightLeft, Clock, RotateCcw, TriangleAlert } from 'lucide-react';
 
+import type { PlanFitInput } from '@/core/planFit';
 import type { WeekRow } from '@/core/weekHistory';
 import type { Summary } from '@/dashboard/api';
 import type { HistoryView } from '@/dashboard/history';
-import type { PeakBar } from '@/dashboard/weeksData';
 
 import { dayKey } from '@/core/aggregate';
+import { PLAN_LABELS } from '@/core/plans';
 import { BlockedIcon } from '@/dashboard/BlockedIcon';
 import { isUniform } from '@/dashboard/costsData';
 import { formatDollars, formatInteger, formatPercent, formatUsd } from '@/dashboard/format';
@@ -18,13 +19,15 @@ import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
 import { useWidth } from '@/dashboard/useWidth';
-import { barDate, barLabel, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, peakBars, percentText, projectsText, resetText, restartTip, SCALE_TICKS, sessionsFlag, typicalTick, uncappedMedian, uncappedOf, uncappedText, uncappedTip, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, PEAK_TICKS, percentText, projectsText, resetText, restartTip, sessionsCounts, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, uncappedTip, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
 import '@/dashboard/costs.css';
 import '@/dashboard/weeks.css';
 
 const HitIcon = ({ size = 14 }: { size?: number }) => <TriangleAlert aria-hidden="true" className="icon-inline icon-critical" size={size} />;
 
 const PlanChangeIcon = ({ size = 14 }: { size?: number }) => <ArrowRightLeft aria-hidden="true" className="icon-inline" size={size} />;
+
+const ProgressIcon = ({ size = 14 }: { size?: number }) => <Clock aria-hidden="true" className="icon-inline" size={size} />;
 
 const ResetIcon = ({ size = 14 }: { size?: number }) => <RotateCcw aria-hidden="true" className="icon-inline" size={size} />;
 
@@ -46,25 +49,49 @@ function blockedTip({ blockedSessions, limitHits }: WeekRow, timeZone: string): 
   ].filter(Boolean).join('\n');
 }
 
+/** What the sessions pill counts, in words: the sessions at the threshold, then what the rate limits blocked. */
+function sessionsTip(week: WeekRow, threshold: number, timeZone: string): string {
+  const { hit } = sessionsCounts(week);
+  return [
+    hit > 0 && `${hit} ${hit === 1 ? 'session' : 'sessions'} peaked at ${threshold}% or more of the 5-hour limit`,
+    blockedTip(week, timeZone),
+  ].filter(Boolean).join('\n');
+}
+
 function weekTip(week: WeekRow, timeZone: string): string {
   return `${formatWeekRange(week, timeZone)}${week.inProgress ? ' (in progress)' : ''}\n${formatUsd(week.cost)} · ${week.messages} messages · ${week.sessions} sessions`;
 }
 
-/** The tooltip of a bar: the week, its peak and what the chart marks around it. */
-function barTip(bar: PeakBar, view: HistoryView, summary: Summary): string {
-  const { planFit, weekHistory } = view.history;
-  const { timeZone } = summary;
-  const { over, projected, week } = bar;
-  const median = weekHistory.stats.medianPercent;
-  const fit = over === undefined ? undefined : uncappedOf(planFit, week);
+/**
+ * For a restarted week that hit the limit, the plan whose limit a part reached: its peak is the parts added up on the
+ * current plan, so it can read below the threshold. Absent for any other week.
+ */
+function hitPlanTip(week: WeekRow, threshold: number): string | undefined {
+  const { parts } = week;
+  const index = week.hit && parts ? parts.findIndex(part => !part.percentEstimated && part.planPercent >= threshold) : -1;
+  const part = parts?.[index];
+  if (!parts || !part)
+    return undefined;
+  const next = parts[index + 1];
+  if (!next)
+    return `Hit the ${PLAN_LABELS[part.plan]} limit.`;
+  return next.plan === part.plan
+    ? `Hit the ${PLAN_LABELS[part.plan]} limit before the usage reset.`
+    : `Hit the ${PLAN_LABELS[part.plan]} limit before the switch to ${PLAN_LABELS[next.plan]}.`;
+}
+
+/** The one note a week's peak needs: the plan whose limit a restarted week hit, else that no reading backs it (the "~" says the rest). */
+function peakNote(week: WeekRow, threshold: number): string | undefined {
+  return hitPlanTip(week, threshold) ?? (week.source === 'estimated' ? 'Estimated from transcripts.' : undefined);
+}
+
+/** The tooltip of a bar: the week's dates, its peak, and one note. The week list holds the rest. */
+function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): string {
+  const fit = uncappedOf(planFit, week);
   return [
-    weekTip(week, timeZone),
-    `Peak ${percentText(week)}`,
-    fit && uncappedTip(week, fit, planFit.plan, timeZone),
-    projected !== undefined && `Projected ${formatPercent(projected)} at the reset.`,
-    (week.blockedSessions > 0 || week.limitHits) && blockedTip(week, timeZone),
-    isRestarted(week) && restartTip(week, planFit.plan, timeZone),
-    median !== undefined && typicalTick(week, median, planFit.plan).text,
+    formatWeekRange(week, summary.timeZone),
+    `Peak ${percentText(week)}${fit ? ` · ${uncappedText(fit.demand)} without the limit` : ''}`,
+    peakNote(week, summary.weekLimitThreshold),
   ].filter(Boolean).join('\n');
 }
 
@@ -108,14 +135,13 @@ function Tiles({ summary, view }: { summary: Summary; view: HistoryView }) {
 
 const heightOf = (percent: number) => `${Math.min(percent, CHART_TOP) / CHART_TOP * 100}%`;
 
-/** One bar per week, oldest left: the peak, how far the week would have gone without the limit, the projection of the one in progress. */
+/** One bar per week, oldest left: the peak, and the limit as a line. */
 function PeakChart({ summary, view }: { summary: Summary; view: HistoryView }) {
-  const { planFit, weekHistory: { stats, weeks } } = view.history;
+  const { planFit, weekHistory: { weeks } } = view.history;
   const tip = useTip();
   const { ref, width } = useWidth();
-  const bars = peakBars(weeks, planFit, summary.current?.forecast?.median);
+  const bars = [...weeks].reverse();
   const { weekLimitThreshold } = summary;
-  const median = stats.medianPercent;
   const perBar = width === undefined ? undefined : width / bars.length;
   const valueStep = labelStep(perBar, VALUE_WIDTH);
   const dateStep = labelStep(perBar, DATE_WIDTH);
@@ -127,44 +153,27 @@ function PeakChart({ summary, view }: { summary: Summary; view: HistoryView }) {
         <h2>Peak per week</h2>
         <span className="card-subtitle">% of the weekly limit</span>
         <InfoTip label="About peak per week">
-          {`Each bar is the week's peak %, of the limit of the plan it ran on; a week whose usage restarted adds its parts up on your current plan. The dashed line is the typical week, the median of the finished weeks, on your current plan.\nA dashed outline shows how far a week would have gone without the limit, at your typical pace (the same estimate as the Plans tab).`}
+          Each bar is the week's peak %, of the limit of the plan it ran on; a week whose usage restarted adds its parts up on your current plan.
         </InfoTip>
       </div>
       <div className="wk-chart">
         <div aria-label="Peak per week" className="wk-plot" role="group">
-          {SCALE_TICKS.map(tick => (
+          {PEAK_TICKS.map(tick => (
             <span aria-hidden="true" className="wk-tick" key={tick} style={{ top: `${100 - tick / CHART_TOP * 100}%` }}>{`${tick}%`}</span>
           ))}
           <span aria-hidden="true" className="wk-limit" style={{ top: `${100 - 100 / CHART_TOP * 100}%` }}>
             <span>limit 100%</span>
           </span>
-          {median !== undefined && (
-            <span aria-hidden="true" className="wk-typical" style={{ top: `${100 - Math.min(median, CHART_TOP) / CHART_TOP * 100}%` }}>
-              <span>{`typical ${formatPercent(median)}`}</span>
-            </span>
-          )}
           <div className="wk-bars" ref={ref}>
-            {bars.map((bar, index) => {
-              const { over, peak, projected, week } = bar;
-              const label = barLabel(bar);
-              const end = over ?? projected;
-              const top = Math.max(peak ?? 0, end ?? 0);
+            {bars.map((week, index) => {
+              const peak = week.planPercent ?? week.percent;
               return (
-                <div className="wk-col" key={week.start} {...tip(barTip(bar, view, summary))}>
+                <div className="wk-col" key={week.start} {...tip(barTip(week, planFit, summary))}>
                   {peak !== undefined && (
                     <span className={`wk-bar${week.hit ? ' hit' : week.percentEstimated ? ' estimated' : ''}`} style={{ height: heightOf(peak) }} />
                   )}
-                  {peak !== undefined && over !== undefined && (
-                    <span className="wk-over" style={{ bottom: heightOf(peak), height: `${(Math.min(over, CHART_TOP) - Math.min(peak, CHART_TOP)) / CHART_TOP * 100}%` }} />
-                  )}
-                  {peak !== undefined && projected !== undefined && (
-                    <span className="wk-projected" style={{ bottom: heightOf(peak), height: `${(Math.min(projected, CHART_TOP) - Math.min(peak, CHART_TOP)) / CHART_TOP * 100}%` }} />
-                  )}
-                  {label && every(valueStep, index) && (
-                    <span className={`wk-value${week.hit ? ' hit' : ''}`} style={{ bottom: `calc(${heightOf(top)} + 4px)` }}>
-                      <span>{label.peak}</span>
-                      {label.arrow && <span>{label.arrow}</span>}
-                    </span>
+                  {peak !== undefined && every(valueStep, index) && (
+                    <span className={`wk-value${week.hit ? ' hit' : ''}`} style={{ bottom: `calc(${heightOf(peak)} + 4px)` }}>{percentText(week)}</span>
                   )}
                   {every(dateStep, index) && (
                     <span className={week.inProgress ? 'wk-date now' : 'wk-date'}>{barDate(week.start, summary.timeZone)}</span>
@@ -180,34 +189,16 @@ function PeakChart({ summary, view }: { summary: Summary; view: HistoryView }) {
           <span className="legend-swatch" />
           peak of the week
         </li>
-        {bars.some(b => b.week.percentEstimated) && (
+        {bars.some(week => week.percentEstimated) && (
           <li>
             <span className="legend-swatch estimated" />
             estimated
           </li>
         )}
-        {bars.some(b => b.week.hit) && (
+        {bars.some(week => week.hit) && (
           <li>
             <span className="legend-swatch over" />
-            {`hit the limit (${weekLimitThreshold}% or more)`}
-          </li>
-        )}
-        {bars.some(b => b.over !== undefined) && (
-          <li>
-            <span className="wk-swatch-over" />
-            how far it would have gone without the limit
-          </li>
-        )}
-        {bars.some(b => b.projected !== undefined) && (
-          <li>
-            <span className="wk-swatch-projected" />
-            this week, projected
-          </li>
-        )}
-        {median !== undefined && (
-          <li>
-            <span className="wk-swatch-typical" />
-            typical week
+            {`hit the limit (${weekLimitThreshold}% or more of the plan then)`}
           </li>
         )}
       </ul>
@@ -278,17 +269,24 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
               const uncapped = uncappeds[start + index];
               const percent = week.planPercent ?? week.percent;
               const flag = sessionsFlag(week);
+              const counts = sessionsCounts(week);
               const headers = dayHeaders(week.start, timeZone);
+              const hitTip = hitPlanTip(week, summary.weekLimitThreshold);
               return (
                 <tr key={week.start}>
                   <th scope="row">
                     <span className="cost-name">
                       <span {...tip(weekTip(week, timeZone))}>{formatSessionDay(dayKey(Date.parse(week.start), timeZone))}</span>
-                      {week.inProgress && <span className="week-pill">in progress</span>}
+                      {week.inProgress && (
+                        <span className="week-pill" {...tip('In progress')}>
+                          <ProgressIcon size={13} />
+                          <span className="week-pill-label">in progress</span>
+                        </span>
+                      )}
                       {isRestarted(week) && (
                         <span className="week-pill" {...tip(restartTip(week, planFit.plan, timeZone))}>
                           {isReset(week) ? <ResetIcon size={13} /> : <PlanChangeIcon size={13} />}
-                          {isReset(week) ? 'usage reset' : 'plan change'}
+                          <span className="week-pill-label">{isReset(week) ? 'usage reset' : 'plan change'}</span>
                         </span>
                       )}
                     </span>
@@ -306,7 +304,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                       ))}
                     </div>
                   </td>
-                  <td className="cost-meta week-peak-cell">
+                  <td className="cost-meta week-peak-cell" {...(hitTip ? tip(hitTip) : {})}>
                     <div className="week-peak">
                       <span className="week-peak-icon">{week.hit && <HitIcon />}</span>
                       <strong className="week-peak-text">{percentText(week)}</strong>
@@ -322,9 +320,19 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                   <td className="cost-meta week-sessions cost-more">
                     <span className="week-count" data-unit={week.sessions === 1 ? 'session' : 'sessions'}>{week.sessions}</span>
                     {flag && (
-                      <span className="week-pill crit" {...tip(blockedTip(week, timeZone) || `${week.cappedSessions} 5-hour sessions peaked at ${limitThreshold}% or more`)}>
-                        {week.cappedSessions > 0 ? <HitIcon size={13} /> : <BlockedIcon size={13} />}
-                        {flag}
+                      <span aria-label={flag} className="week-pill crit" role="img" {...tip(sessionsTip(week, limitThreshold, timeZone))}>
+                        {counts.hit > 0 && (
+                          <span className="week-pill-part">
+                            <HitIcon size={13} />
+                            {counts.hit}
+                          </span>
+                        )}
+                        {counts.blocked > 0 && (
+                          <span className="week-pill-part">
+                            <BlockedIcon size={13} />
+                            {counts.blocked}
+                          </span>
+                        )}
                       </span>
                     )}
                   </td>

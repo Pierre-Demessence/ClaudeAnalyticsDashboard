@@ -133,11 +133,9 @@ describe('weeks tab', () => {
     expect(text).toContain('Max from Fri 2 Oct 00:00: 40% of Max');
     expect(text).toContain('The peak adds the parts up, on Max.');
     expect(rows[1]!.textContent).not.toContain('plan change');
-    // The chart's tooltip for that week says it too.
-    expect(tipOf(columns()[2]!)).toContain('The peak adds the parts up, on Max.');
   });
 
-  it('shows a week from an earlier plan on that plan: its bar, its peak, its estimate and the typical week in the tooltip', () => {
+  it('shows a week from an earlier plan on that plan: its bar, its peak, and its estimate', () => {
     const planHistory = [
       { from: '2026-09-01T00:00:00Z', plan: 'pro', source: 'detected' },
       { from: '2026-10-02T00:00:00Z', plan: 'max5', source: 'manual' },
@@ -152,11 +150,80 @@ describe('weeks tab', () => {
     expect(row.querySelector('.week-peak-text')!.textContent).toBe('100%');
     expect(row.querySelector('.week-uncapped')!.textContent).toBe('≈ 210%');
     expect(tipOf(row.querySelector('.week-uncapped')!)).toContain('At least 100% of Pro: 3.6 days were hidden');
-    // The median peak, 20% of Max, is the Pro limit.
-    expect(tipOf(columns()[1]!)).toContain('Typical week: 100% of Pro (20% of Max)');
-    expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('typical week');
+    expect(tipOf(columns()[1]!)).toBe('Thu 24 Sept → Thu 1 Oct\nPeak 100% · ≈ 210% without the limit');
     // The week in progress restarted with the upgrade: its parts add up on Max.
     expect(listRows()[0]!.querySelector('.week-peak-text')!.textContent).not.toContain('Pro');
+  });
+
+  it('names the plan whose limit a restarted week hit before the switch, in the list and the chart', () => {
+    const planHistory = [
+      { from: '2026-09-01T00:00:00Z', plan: 'pro', source: 'detected' },
+      { from: '2026-10-02T00:00:00Z', plan: 'max5', source: 'manual' },
+    ] as const;
+    const data: Summary = {
+      ...buildSummary({
+        endpointEnabled: true,
+        events: [],
+        now: NOW,
+        planHistory,
+        records,
+        snapshots: [reading('2026-10-01T20:00:00Z', 100, '2026-10-08T07:00:00.000Z'), reading('2026-10-03T11:00:00Z', 40, '2026-10-08T07:00:00.000Z')],
+        timeZone: 'UTC',
+      }),
+      status: {},
+    };
+    renderTab(data);
+    const week = listRows()[0]!;
+    expect(week.querySelector('.week-bar.hit')).toBeTruthy();
+    expect(tipOf(week.querySelector('.week-peak-cell')!)).toBe('Hit the Pro limit before the switch to Max.');
+    // The column tooltip is the dates, the peak and this one note.
+    expect(tipOf(columns()[2]!)).toBe('Thu 1 Oct → Thu 8 Oct\nPeak 60%\nHit the Pro limit before the switch to Max.');
+    expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('hit the limit (98% or more of the plan then)');
+  });
+
+  it('says a week hit the limit before a usage reset on the same plan', () => {
+    renderTab(summary(records, [
+      reading('2026-10-02T10:00:00Z', 100, '2026-10-08T07:00:00.000Z'),
+      reading('2026-10-03T11:00:00Z', 20, '2026-10-08T07:00:00.000Z'),
+    ]));
+    expect(tipOf(listRows()[0]!.querySelector('.week-peak-cell')!)).toBe('Hit the Pro limit before the usage reset.');
+  });
+
+  it('says a week hit the limit of the plan it ended on, when the hit came after a switch', () => {
+    const planHistory = [
+      { from: '2026-09-01T00:00:00Z', plan: 'pro', source: 'detected' },
+      { from: '2026-10-02T00:00:00Z', plan: 'max5', source: 'manual' },
+    ] as const;
+    const data: Summary = {
+      ...buildSummary({
+        endpointEnabled: true,
+        events: [],
+        now: NOW,
+        planHistory,
+        records,
+        timeZone: 'UTC',
+        snapshots: [
+          reading('2026-10-01T20:00:00Z', 40, '2026-10-08T07:00:00.000Z'),
+          reading('2026-10-02T10:00:00Z', 20, '2026-10-08T07:00:00.000Z'),
+          reading('2026-10-03T11:00:00Z', 100, '2026-10-08T07:00:00.000Z'),
+        ],
+      }),
+      status: {},
+    };
+    renderTab(data);
+    expect(tipOf(listRows()[0]!.querySelector('.week-peak-cell')!)).toBe('Hit the Max limit.');
+  });
+
+  it('tells what the in-progress pill is, whatever its width', () => {
+    renderTab(summary(records, snapshots));
+    const pill = [...listRows()[0]!.querySelectorAll('.week-pill')].find(p => p.textContent === 'in progress')!;
+    expect(tipOf(pill)).toBe('In progress');
+  });
+
+  it('adds no plan line to a week that did not restart', () => {
+    renderTab(summary(records, snapshots));
+    expect(tipOf(columns()[1]!)).not.toContain('Hit the');
+    expect(listRows()[1]!.querySelector('.week-peak-cell')!.getAttribute('tabindex')).toBeNull();
   });
 
   it('flags a week whose usage reset without a plan change, with its own badge', () => {
@@ -203,7 +270,7 @@ describe('weeks tab', () => {
   it('explains the sessions column and the chart in tooltips', () => {
     renderTab(summary(records, snapshots));
     expect(tipOf(screen.getByRole('button', { name: 'About sessions' }))).toContain('5-hour windows started in the week');
-    expect(tipOf(screen.getByRole('button', { name: 'About peak per week' }))).toContain('typical week');
+    expect(tipOf(screen.getByRole('button', { name: 'About peak per week' }))).toContain('adds its parts up');
   });
 
   it('says the day cells are 24-hour blocks from the weekly reset', () => {
@@ -219,38 +286,28 @@ describe('weeks tab', () => {
       // The oldest week has no percent: no bar.
       expect(cols[0]!.querySelector('.wk-bar')).toBeNull();
       expect(cols[1]!.querySelector('.wk-bar.hit')).toBeTruthy();
-      expect(cols[1]!.querySelector('.wk-value > span')!.textContent).toBe('100%');
-      expect(cols[2]!.querySelector('.wk-value > span')!.textContent).toBe('40%');
+      expect(cols[1]!.querySelector('.wk-value')!.textContent).toBe('100%');
+      expect(cols[2]!.querySelector('.wk-value')!.textContent).toBe('40%');
       expect(cols.map(col => col.querySelector('.wk-date')!.textContent)).toEqual(['17 Sept', '24 Sept', '1 Oct']);
       expect(cols[2]!.querySelector('.wk-date.now')).toBeTruthy();
     });
 
-    it('draws the typical week and the limit as lines', () => {
-      renderTab(summary(records, snapshots));
-      const chart = card('Peak per week');
-      expect(chart.querySelector('.wk-typical')!.textContent).toBe('typical 100%');
-      expect(chart.querySelector('.wk-limit')!.textContent).toBe('limit 100%');
-    });
-
-    it('outlines how far a week would have gone without the limit, with the figure beside its peak', () => {
+    it('draws the limit as a line, and nothing else', () => {
       renderTab(withUncapped(summary(records, snapshots)));
-      const col = columns()[1]!;
-      expect(col.querySelector('.wk-over')).toBeTruthy();
-      expect([...col.querySelectorAll('.wk-value > span')].map(span => span.textContent)).toEqual(['100%', '→ 212%']);
-      expect(columns()[2]!.querySelector('.wk-over')).toBeNull();
-      expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('how far it would have gone without the limit');
-      expect(tipOf(col)).toContain('At least 100%: 3.6 days were hidden');
+      const chart = card('Peak per week');
+      expect(chart.querySelector('.wk-limit')!.textContent).toBe('limit 100%');
+      expect(chart.querySelector('.wk-typical, .wk-over, .wk-projected')).toBeNull();
+      expect(columns()[1]!.querySelector('.wk-value')!.textContent).toBe('100%');
     });
 
-    it('projects the week in progress to its reset when a forecast says it will go higher', () => {
-      const data = summary(records, snapshots);
-      renderTab({ ...data, current: { ...data.current!, forecast: { high: 150, low: 60, median: 90, method: 'trend' } } });
-      const col = columns()[2]!;
-      expect(col.querySelector('.wk-projected')).toBeTruthy();
-      expect([...col.querySelectorAll('.wk-value > span')].map(span => span.textContent)).toEqual(['40%', '→ 90%']);
-      expect(tipOf(col)).toContain('Projected 90% at the reset.');
-      expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('this week, projected');
-      expect(columns()[1]!.querySelector('.wk-projected')).toBeNull();
+    it('keeps the column tooltip to the dates, the peak with its estimate without the limit, and one note', () => {
+      const data = withUncapped(summary(records, snapshots));
+      // A week estimated from the transcripts alone.
+      data.weekHistory.weeks[1]!.source = 'estimated';
+      renderTab(data);
+      // Dates, peak with its estimate, one note: nothing of the week's cost, sessions or blocks.
+      expect(tipOf(columns()[1]!)).toBe(['Thu 24 Sept → Thu 1 Oct', 'Peak 100% · ≈ 212% without the limit', 'Estimated from transcripts.'].join('\n'));
+      expect(tipOf(columns()[2]!)).toBe('Thu 1 Oct → Thu 8 Oct\nPeak 40%');
     });
 
     it('leaves out the legend entries nothing in the chart uses', () => {
@@ -259,7 +316,7 @@ describe('weeks tab', () => {
       const legend = card('Peak per week').querySelector('.wk-legend')!.textContent;
       expect(legend).toContain('peak of the week');
       expect(legend).not.toContain('estimated');
-      expect(legend).not.toContain('projected');
+      expect(legend).not.toMatch(/projected|typical|without the limit/);
     });
   });
 
@@ -307,17 +364,27 @@ describe('weeks tab', () => {
     it('flags each week in the list with what blocked it, and says when in the tooltip', () => {
       renderTab(summary(records, snapshots, events));
       const pill = (i: number) => listRows()[i]!.querySelector('.week-sessions .week-pill');
-      expect(pill(0)!.textContent).toBe('1 blocked');
+      // An icon and a count; the words are the accessible name and the tooltip's.
+      expect(pill(0)!.textContent).toBe('1');
+      expect(pill(0)!.getAttribute('aria-label')).toBe('1 blocked');
       expect(pill(0)!.querySelector('.icon-blocked')).toBeTruthy();
       expect(tipOf(pill(0)!)).toBe('1 session blocked by a rate limit');
-      expect(pill(1)!.textContent).toBe('1 blocked');
+      expect(pill(1)!.textContent).toBe('1');
+      expect(pill(1)!.getAttribute('aria-label')).toBe('1 blocked');
       expect(tipOf(pill(1)!)).toBe('Weekly limit hit: Sun 27 Sept 12:00');
       expect(pill(2)).toBeNull();
     });
 
-    it('says what blocked a week in the chart tooltip too', () => {
-      renderTab(summary(records, snapshots, events));
-      expect(tipOf(columns()[1]!)).toContain('Weekly limit hit: Sun 27 Sept 12:00');
+    it('counts the sessions that hit the limit and the blocked ones apart, with the words in the name and the tooltip', () => {
+      const data = summary(records, snapshots, events);
+      const week = data.weekHistory.weeks[0]!;
+      week.cappedSessions = 2;
+      renderTab(data);
+      const pill = listRows()[0]!.querySelector('.week-sessions .week-pill')!;
+      expect([...pill.querySelectorAll('.week-pill-part')].map(part => part.textContent)).toEqual(['2', '1']);
+      expect(pill.getAttribute('aria-label')).toBe('2 hit the limit, 1 blocked');
+      expect(pill.querySelector('svg:not(.icon-blocked)')).toBeTruthy();
+      expect(tipOf(pill)).toBe('2 sessions peaked at 95% or more of the 5-hour limit\n1 session blocked by a rate limit');
     });
   });
 });

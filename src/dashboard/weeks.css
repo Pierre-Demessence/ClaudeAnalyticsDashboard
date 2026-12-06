@@ -2,7 +2,7 @@
 
 /* The plot leaves room for the % scale at its left, the labels above its bars and the dates under them. */
 .wk-chart {
-  margin: 38px 0 28px 40px;
+  margin: 24px 0 28px 40px;
 }
 
 .wk-plot {
@@ -20,44 +20,25 @@
   transform: translateY(-50%);
 }
 
-.wk-limit,
-.wk-typical {
+.wk-limit {
   position: absolute;
   right: 0;
   left: 0;
-}
-
-.wk-limit {
   border-top: 1.5px solid var(--text-primary);
 }
 
-.wk-typical {
-  border-top: 1.5px dashed var(--text-tertiary);
-}
-
-.wk-limit span,
-.wk-typical span {
+.wk-limit span {
   position: absolute;
+  right: 0;
   bottom: 3px;
   font-size: 11.5px;
-}
-
-.wk-limit span {
-  right: 0;
   font-weight: 600;
 }
 
-.wk-typical span {
-  left: 0;
-  padding-right: 4px;
-  background: var(--surface-2);
-  color: var(--text-secondary);
-}
-
-/* The bars sit between the labels of the limit and of the typical week, which the lines carry at the edges. */
+/* The bars stop short of the limit line's label at the right edge. */
 .wk-bars {
   position: absolute;
-  inset: 0 76px 0 64px;
+  inset: 0 76px 0 0;
   display: flex;
 }
 
@@ -69,16 +50,11 @@
   height: 100%;
 }
 
-.wk-bar,
-.wk-over,
-.wk-projected {
+.wk-bar {
   position: absolute;
   right: 14%;
-  left: 14%;
-}
-
-.wk-bar {
   bottom: 0;
+  left: 14%;
   border-radius: 5px 5px 0 0;
   background: var(--series-1);
 }
@@ -91,36 +67,19 @@
   background: repeating-linear-gradient(45deg, var(--critical) 0 4px, var(--critical-bg) 4px 8px);
 }
 
-/* Where a week would have gone without the limit, and where the week in progress will end. */
-.wk-over,
-.wk-projected {
-  box-sizing: border-box;
-  border: 1.5px dashed var(--critical-text);
-  border-bottom: 0;
-  border-radius: 5px 5px 0 0;
-  background: var(--critical-soft);
-}
-
-.wk-projected {
-  border: 1.5px dotted var(--series-1);
-  border-bottom: 0;
-  background: none;
-}
-
+/* Opaque, so the limit line passes behind the figure of a bar close to it. */
 .wk-value {
   position: absolute;
-  right: 0;
-  left: 0;
+  left: 50%;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--surface-2);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 1.25;
-  text-align: center;
-}
-
-.wk-value > span {
-  display: inline-block;
-  padding: 0 1px;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 .wk-value.hit {
@@ -147,44 +106,12 @@
   outline-offset: 0;
 }
 
-/* The legend's marks that only this chart draws. */
-.wk-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.wk-swatch-over,
-.wk-swatch-projected {
-  box-sizing: border-box;
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border: 1.5px dashed var(--critical-text);
-  border-radius: 3px;
-}
-
-.wk-swatch-projected {
-  border: 1.5px dotted var(--series-1);
-}
-
-.wk-swatch-typical {
-  display: inline-block;
-  width: 16px;
-  border-top: 1.5px dashed var(--text-tertiary);
-}
-
 /* The week list. */
-/* Wider than a 1280 px window leaves the card: the table scrolls inside it, as the other wide tables do. */
-.week-table {
-  min-width: 1120px;
-}
-
 .week-table :is(th, td) {
-  padding-inline: 6px;
+  padding-inline: 5px;
 }
 
-.week-table thead th {
+.cost-table.week-table thead th {
   white-space: normal;
 }
 
@@ -198,13 +125,13 @@
 
 .week-table td.week-days {
   width: 270px;
-  min-width: 250px;
+  min-width: 210px;
 }
 
 .week-cells {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
 }
 
 .week-cell {
@@ -262,6 +189,30 @@
   white-space: nowrap;
 }
 
+/* In a card too narrow for the figures and the words, the week's pills keep their icon and the label stays for screen readers. */
+@container (400px <= width <= 1040px) {
+  .week-pill-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .cost-name .week-pill {
+    position: relative;
+    padding-inline: 5px;
+  }
+}
+
+/* The day strip is narrow in the same cards, a little beyond the pills' limit. */
+@container (400px <= width <= 1070px) {
+  .week-cell {
+    font-size: 10px;
+    letter-spacing: -0.2px;
+  }
+}
+
 .week-pill.crit {
   background: var(--critical-soft);
   color: var(--critical-text);
@@ -294,13 +245,13 @@
 
 .week-peak-text {
   flex: none;
-  width: 48px;
+  width: 44px;
   font-weight: 400;
 }
 
 .week-track {
   flex: 1 1 auto;
-  min-width: 48px;
+  min-width: 32px;
   height: 12px;
   overflow: hidden;
   border-radius: 4px;
@@ -326,23 +277,34 @@
   color: var(--text-secondary);
 }
 
+/* Wide enough for its head to wrap on two lines. */
+.week-table td.week-uncapped {
+  min-width: 92px;
+}
+
 .week-table td.week-sessions,
 .week-table td.week-projects,
 .week-table td.week-source {
   text-align: left;
 }
 
-/* The projects take what the figures leave and are cut with an ellipsis. */
+/* The projects' cap follows the card, as the names' in the Costs tables, so the figures keep their room; the tooltip lists them all. */
 .week-table td.week-projects {
-  width: 100%;
-  min-width: 140px;
-  max-width: 0;
+  max-width: clamp(90px, calc(25cqi - 150px), 300px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .week-sessions .week-pill {
+  gap: 7px;
   margin-left: 6px;
+}
+
+/* An icon and its count; the pill's tooltip and accessible name say the rest. */
+.week-pill-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
 
 .week-count {
@@ -375,26 +337,20 @@
 
 @media (max-width: 767px) {
   .wk-chart {
-    margin: 36px 0 26px 34px;
+    margin: 24px 0 26px 34px;
   }
 
-  /* No room for the labels of the lines: the scale and the legend say them. */
+  /* No room for the limit line's label: the scale says it. */
   .wk-bars {
     inset: 0;
   }
 
-  .wk-limit span,
-  .wk-typical span,
-  .wk-value > span:nth-child(2) {
+  .wk-limit span {
     display: none;
   }
 
   .wk-plot {
     height: 180px;
-  }
-
-  .week-table {
-    min-width: 0;
   }
 
   .week-table td:empty {
@@ -454,8 +410,6 @@
   }
 
   .week-table td.week-projects {
-    width: auto;
-    min-width: 0;
     max-width: none;
     overflow: visible;
   }

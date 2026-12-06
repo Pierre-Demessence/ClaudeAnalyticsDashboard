@@ -422,12 +422,9 @@ The Weeks tab lists the last 12 weekly windows, cut where `weekStartFor` cuts
 them (the first reset after a message), so its weeks match the Activity tab's
 weekly chart. A week's peak % is its last reading, shown on the plan of that week
 (`planPercent`): a Pro week at its limit reads 100% on a full bar beside the Max
-weeks, its estimate without the limit is on Pro too, and the typical-week line sits
-where the median falls on the current plan; a week that ran on another plan names its own
-equivalent in its tooltip. No row names its plan, since a label on every row is
-too much: the plan-change pill flags the week of the change, and the tooltips of the
-estimate and of the typical-week line name the plans. The median peak, the typical week and the
-Plans tab stay on the current plan (`percent`). Rejected: every row converted to the
+weeks, and its estimate without the limit is on Pro too. No row names its plan, since a label on every row is
+too much: the plan-change pill flags the week of the change, and a restarted week that hit
+a limit names that plan in its tooltip. The median peak and the Plans tab stay on the current plan (`percent`). Rejected: every row converted to the
 current plan, even with the old plan's limit marked on the bar; the rows compare at a
 glance, but a week spent to its limit reads 20% on a fifth of a bar. A completed
 week without a reading gets `k × cost` (capped at the limit of the plan it ran on, its

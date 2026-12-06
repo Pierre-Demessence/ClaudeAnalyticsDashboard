@@ -25,7 +25,7 @@ one bar drawn in the button ink instead of a chart color.
 
 ## Items
 
-- [ ] B59.1 Weeks
+- [x] B59.1 Weeks
   - Week list: fits its card at 1280, 1440 and 1920 (today the Projects column is cut and the
     table scrolls sideways at 1440). Cap the Projects cell like the Costs tables
     (`src/dashboard/costs.css`, `.cost-scroll` with `container-type: inline-size` and a
@@ -37,6 +37,13 @@ one bar drawn in the button ink instead of a chart color.
     chart column's tooltip and the list's peak cell tooltip name the plan whose limit was hit
     ("Hit the Pro limit before the switch to Max"), and the chart legend reads
     "hit the limit (98% or more of the plan then)", with the threshold from Settings as today.
+  - Added by the user during the run: the Peak per week chart shows less (one bar per week, the
+    limit line, three legend entries, a 110% top; no without-the-limit boxes, typical-week line or
+    projected outline, which the week list and the Overview keep) and its tooltip is at most three
+    lines; the week list keeps one line per row, with a compact sessions mark.
+  - Decided during the run: week pills show their icon only when the list is 400–1000 px wide
+    (labels stay for screen readers and in tooltips); "in progress" gets a clock icon; a live or
+    early reading carries no "estimated" note (its "~" says so). Change in `weeks.css`/`Weeks.tsx`.
   - Visible after: the Weeks list fits at 1440 and the 21 Oct week explains its red bar.
   - Needs you: nothing (the user checks the result at the end).
 - [x] B59.2 Activity

@@ -4,7 +4,7 @@ import type { FitWeek, PlanFitInput } from '@/core/planFit';
 import type { WeekPart, WeekRow } from '@/core/weekHistory';
 
 import { chartBars } from '@/dashboard/plansData';
-import { barDate, barLabel, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, peakBars, percentText, projectsText, resetText, restartTip, sessionsFlag, typicalTick, uncappedMedian, uncappedOf, uncappedText, uncappedTip, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, percentText, projectsText, resetText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, uncappedTip, weeksSpan } from '@/dashboard/weeksData';
 
 function week(extra: Partial<WeekRow> = {}): WeekRow {
   return { blockedSessions: 0, cappedSessions: 0, cost: 0, days: [], end: '2026-10-08T05:00:00.000Z', messages: 0, projectCount: 0, projects: [], sessions: 0, source: 'reading', start: '2026-10-01T05:00:00.000Z', ...extra };
@@ -128,20 +128,6 @@ describe('estimate without the limit', () => {
   });
 });
 
-describe('typical tick', () => {
-  it('sits at the median on a week of the current plan or a restarted one', () => {
-    expect(typicalTick(week({ percent: 30, plan: 'max5', planPercent: 30 }), 15, 'max5')).toEqual({ left: 15, text: 'Typical week: 15%' });
-    expect(typicalTick(week({ percent: 29 }), 15, 'max5')).toEqual({ left: 15, text: 'Typical week: 15%' });
-    expect(typicalTick(week({ percent: 30 }), 140, 'max5').left).toBe(100);
-  });
-
-  it('moves to where the median falls on the plan of a week from another plan, up to the end of its bar', () => {
-    const pro = week({ percent: 20, plan: 'pro', planPercent: 100 });
-    expect(typicalTick(pro, 15, 'max5')).toEqual({ left: 75, text: 'Typical week: 75% of Pro (15% of Max)' });
-    expect(typicalTick(pro, 40, 'max5')).toEqual({ left: 100, text: 'Typical week: 200% of Pro (40% of Max)' });
-  });
-});
-
 describe('restartTip', () => {
   const part = (extra: Partial<WeekPart>): WeekPart => ({ end: '2026-10-03T10:00:00.000Z', percent: 0, plan: 'pro', planPercent: 0, start: '2026-10-01T05:00:00.000Z', ...extra });
 
@@ -168,41 +154,11 @@ describe('restartTip', () => {
 });
 
 describe('chart and list figures', () => {
-  const planFit = (weeks: FitWeek[]): PlanFitInput => ({ plan: 'pro', sessions: [], thisWeekSessions: [], weeks });
-  const fit = (extra: Partial<FitWeek> = {}): FitWeek => ({ cost: 0, demand: 134, estimated: true, floor: 98, hiddenHours: 40, plans: ['pro'], shift: 0, start: '2026-10-01T05:00:00.000Z', ...extra });
-
   it('names the span from the oldest week\'s reset to the newest week\'s end, without weekdays', () => {
     const weeks = [week({ end: '2026-10-08T05:00:00.000Z', start: '2026-10-01T05:00:00.000Z' }), week({ end: '2026-10-01T05:00:00.000Z', start: '2026-09-24T05:00:00.000Z' })];
     expect(weeksSpan(weeks, 'UTC')).toBe('24 Sept – 8 Oct');
     expect(weeksSpan([], 'UTC')).toBe('');
     expect(barDate('2026-10-01T05:00:00.000Z', 'UTC')).toBe('1 Oct');
-  });
-
-  it('lists the bars oldest first, with the estimate of a week that hid days and the projection of the one in progress', () => {
-    const weeks = [
-      week({ inProgress: true, percent: 52, start: '2026-10-08T05:00:00.000Z' }),
-      week({ percent: 98, start: '2026-10-01T05:00:00.000Z' }),
-    ];
-    const bars = peakBars(weeks, planFit([fit()]), 132);
-    expect(bars.map(b => b.week.start)).toEqual(['2026-10-01T05:00:00.000Z', '2026-10-08T05:00:00.000Z']);
-    expect(bars[0]).toMatchObject({ over: 134, peak: 98 });
-    expect(bars[0]!.projected).toBeUndefined();
-    expect(bars[1]).toMatchObject({ peak: 52, projected: 132 });
-    expect(bars[1]!.over).toBeUndefined();
-  });
-
-  it('projects only past the peak, and only the week in progress', () => {
-    const weeks = [week({ inProgress: true, percent: 52 }), week({ percent: 40, start: '2026-09-24T05:00:00.000Z' })];
-    expect(peakBars(weeks, planFit([]), 30).map(b => b.projected)).toEqual([undefined, undefined]);
-    expect(peakBars(weeks, planFit([]), undefined).map(b => b.projected)).toEqual([undefined, undefined]);
-    expect(peakBars(weeks, planFit([]), 80).map(b => b.projected)).toEqual([undefined, 80]);
-  });
-
-  it('writes a bar\'s label with the estimate sign and where it would end', () => {
-    const [bar] = peakBars([week({ percent: 38, percentEstimated: true })], planFit([]), undefined);
-    expect(barLabel(bar!)).toEqual({ arrow: undefined, peak: '~38%' });
-    expect(barLabel({ over: 134, peak: 98, week: week() })).toEqual({ arrow: '→ 134%', peak: '98%' });
-    expect(barLabel({ week: week() })).toBeUndefined();
   });
 
   it('shows every label while the bars are wide enough, else every n-th', () => {
