@@ -96,7 +96,7 @@
 .share-bars .share-fill {
   min-width: 2px;
   border-radius: 4px;
-  background: var(--text-tertiary);
+  background: var(--series-1);
 }
 
 .share-bars strong {
@@ -333,7 +333,7 @@
 .cost-bin-bar {
   display: block;
   border-radius: 4px 4px 0 0;
-  background: var(--text-tertiary);
+  background: var(--series-1);
 }
 
 .cost-bin-bar.over {

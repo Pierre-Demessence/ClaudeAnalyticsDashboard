@@ -76,6 +76,10 @@
 
 .cost-table .share-fill {
   border-radius: 4px;
+}
+
+/* The skills grouped as "Other skills" stay grey, so the named ones stand out. */
+.cost-muted .share-fill {
   background: var(--text-tertiary);
 }
 
