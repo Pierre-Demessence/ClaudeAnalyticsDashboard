@@ -1,9 +1,9 @@
 import { familySplit, percentOf } from '@/dashboard/costSplit';
 import { formatDollars, formatPercent } from '@/dashboard/format';
-import { Swatch } from '@/dashboard/Patterns';
+import { Swatch } from '@/dashboard/Legend';
 import { useTip } from '@/dashboard/useTip';
 
-/** A bar split by model family, each part filled with its family's pattern. */
+/** A bar split by model family, each part in its family's color. */
 export function ModelBar({ byModel, width = 100 }: { byModel: Record<string, number>; width?: number }) {
   const tip = useTip();
   const parts = familySplit(byModel);
@@ -23,7 +23,7 @@ export function ModelBar({ byModel, width = 100 }: { byModel: Record<string, num
     <span className="model-bar" role="img" aria-label={description} style={{ width: `${width}%` }} {...tip(details)}>
       {parts.map(({ cost, series }) => (
         <svg aria-hidden="true" key={series.family} style={{ flexGrow: cost }}>
-          <rect fill={`url(#${series.pattern})`} height="100%" width="100%" />
+          <rect height="100%" style={{ fill: series.color }} width="100%" />
         </svg>
       ))}
     </span>

@@ -46,10 +46,10 @@ Look and kit
   and table-head labels, 22 px/600 tile values, 10 px card radius with a 1 px border, 8 px tiles
   on the inner color, buttons 32 px high with a 1 px border and a 2 px bottom shadow. Check:
   board compare.
-- AC3 Model colors and patterns stay as `models.ts` and `Patterns.tsx` define them; estimates
-  stay hatched blue; red means over or failing, green fits or OK, amber a warning; each verdict
+- AC3 Model colors are solid, one slot per family in `models.ts` (Fable magenta, Other grey);
+  stripes mean only an estimate (blue) or over the limit (red); red means over or failing, green fits or OK, amber a warning; each verdict
   has its own icon (check circle, triangle, info circle) and a bold title. Check:
-  `models.test.ts` unchanged; board compare; the `color-pairs` check on any color that differs
+  board compare; the `color-pairs` check on any color that differs
   from `tk()`.
 
 Shell
@@ -192,7 +192,7 @@ Data and build
   July 2026); Radix, Base UI's predecessor by the same team; a styled kit (MUI, Mantine), whose
   look fights the chosen one. `useTip` stays: it already opens on hover, focus and tap, as the tooltip rule asks.
 - **Charts.** Recharts (already bundled, `UsageChart`) draws Peak per week, Cache efficiency and
-  Limit drift, with the `Patterns.tsx` fills; `UsageChart`, `PacingChart`, `FitChart` and the
+  Limit drift, with the `models.ts` colors; `UsageChart`, `PacingChart`, `FitChart` and the
   Plans scales are restyled, not rewritten; the Weeks heat cells and the tiles are HTML.
 - **Styles.** Tokens and base rules stay in `styles.css` (dark values in both blocks); a redone
   component's rules go in a CSS file beside it; replaced rules are deleted in the same item.

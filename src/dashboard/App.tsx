@@ -10,7 +10,6 @@ import { Calibration } from '@/dashboard/Calibration';
 import { Costs } from '@/dashboard/Costs';
 import { useHistoryView } from '@/dashboard/history';
 import { Overview } from '@/dashboard/Overview';
-import { PatternDefs } from '@/dashboard/Patterns';
 import { PhoneShell } from '@/dashboard/PhoneShell';
 import { Plans } from '@/dashboard/Plans';
 import { SettingsDialog } from '@/dashboard/SettingsDialog';
@@ -128,7 +127,6 @@ export function App() {
   return (
     <TipProvider>
       <ToastProvider>
-        <PatternDefs />
         {phone
           ? (
               <PhoneShell

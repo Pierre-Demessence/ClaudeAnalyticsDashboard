@@ -9,8 +9,8 @@ import type { Bucket, Metric, Period } from '@/dashboard/usageData';
 
 import { familyOf } from '@/core/family';
 import { formatTokens, formatUsd, formatUsdShort } from '@/dashboard/format';
+import { Legend, Swatch } from '@/dashboard/Legend';
 import { SERIES } from '@/dashboard/models';
-import { Legend, Swatch } from '@/dashboard/Patterns';
 import { Toggle } from '@/dashboard/Toggle';
 import { labelRows, labelWidth, toBuckets } from '@/dashboard/usageData';
 
@@ -110,7 +110,7 @@ export function UsageChart({ view }: { view: HistoryView }) {
                     {series.map((s, index) => (
                       <Bar
                         dataKey={(bucket: Bucket) => bucket.values[s.family] ?? 0}
-                        fill={`url(#${s.pattern})`}
+                        fill={s.color}
                         isAnimationActive={false}
                         key={s.family}
                         maxBarSize={40}

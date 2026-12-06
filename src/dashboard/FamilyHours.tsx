@@ -2,8 +2,8 @@ import type { FamilyActiveLeft } from '@/core/activePace';
 import type { Family } from '@/core/family';
 
 import { formatDuration } from '@/dashboard/format';
+import { Swatch } from '@/dashboard/Legend';
 import { SERIES } from '@/dashboard/models';
-import { Swatch } from '@/dashboard/Patterns';
 import { InfoTip } from '@/dashboard/Tip';
 
 /** Active use left if only one model family were used: the answer depends on how fast each one burns the limit. The family of the latest message is outlined. */

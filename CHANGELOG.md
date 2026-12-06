@@ -14,6 +14,7 @@ Noteworthy changes for users. The format follows
 ### Changed
 
 - The dashboard has a new look: new colors in light and dark, the Figtree font, and restyled cards, buttons and toggles.
+- Charts fill each model with a plain color instead of a pattern, and Fable is magenta. Stripes only mark an estimate (blue) or a limit hit (red).
 - The Overview gives the week's room left in % of the limit a day, with your pace so far, instead of dollars.
 - The Costs tab lists your 20 most expensive conversations instead of 10, ten a page.
 - The Costs tab opens with four figures for the chosen dates: the API value, what your plan cost for those days, the value for the price, and the conversations. They replace the "Subscription vs API prices" card, which counted from your billing dates.

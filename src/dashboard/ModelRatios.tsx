@@ -2,8 +2,8 @@ import type { Family } from '@/core/family';
 import type { ModelRatio } from '@/core/modelRatio';
 
 import { isUniform } from '@/dashboard/costsData';
+import { Swatch } from '@/dashboard/Legend';
 import { SERIES } from '@/dashboard/models';
-import { Swatch } from '@/dashboard/Patterns';
 import { TableScroll } from '@/dashboard/TableScroll';
 import { InfoTip } from '@/dashboard/Tip';
 

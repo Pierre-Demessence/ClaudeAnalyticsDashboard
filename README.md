@@ -42,7 +42,7 @@ limits, and shows where the usage goes. Nothing leaves your machine.
 - **Private by design**\
   Never stores message content; Hide names for screenshots.
 - **Accessible**\
-  Light and dark themes, colorblind-friendly charts (every series has a texture).
+  Light and dark themes; every chart value shows on hover, focus or tap.
 
 ## Install
 

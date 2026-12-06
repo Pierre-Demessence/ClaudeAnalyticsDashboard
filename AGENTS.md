@@ -135,8 +135,8 @@ Run lint, test and build before considering work done.
   cell, so pair cards of similar height or the shorter one leaves a gap.
 - Icons: Lucide (`lucide-react`), `aria-hidden` next to their text; never
   text symbols (✓ ! ▲ ⓘ) or emoji.
-- Charts: never color alone. Each model family has a fixed color slot and an
-  SVG pattern (`dashboard/models.ts`, `Patterns.tsx`).
+- Charts: each model family has a fixed color slot (`dashboard/models.ts`), drawn
+  solid. Stripes mean only two things: red, over the limit; blue, an estimate.
 - Tooltips: never the `title` attribute (slow to appear, absent on touch).
   Use `useTip()` (`dashboard/useTip.ts`; `TipProvider` in `Tip.tsx` owns the
   bubble), which works on hover, focus and tap, for chart value readouts and

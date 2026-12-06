@@ -72,9 +72,8 @@ everyone. The rules that matter most in review:
   or field, update the "Privacy" table in the README in the same pull request.
 - **No new network calls**, and no retry loop on the usage endpoint: it shares a
   rate limit with Claude Code's own `/usage`.
-- **Accessible charts.** Never carry meaning by color alone (pair it with a
-  pattern, icon or text), check both light and dark themes, and use `useTip()`
-  instead of the `title` attribute.
+- **Charts.** Check both light and dark themes, and use `useTip()` instead of
+  the `title` attribute.
 - **Hide names.** A new field showing a project, path, branch or
   conversation title goes through `anonymizeSummary` (`anonymizeRanged` for the
   history tabs).
