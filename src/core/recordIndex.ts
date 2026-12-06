@@ -3,6 +3,9 @@ import type { UsageRecord } from './types.ts';
 
 import { messageCost, saving } from './pricing.ts';
 
+/** What a record saves, in USD, per target family; the one of its own family is unused. */
+type Savings = Readonly<Record<NamedFamily, number>>;
+
 /**
  * The stored messages sorted by time, with each one's time and cost worked out once.
  * Every step of the summary reads from it: a step bounded to a span takes a slice
@@ -25,8 +28,8 @@ export interface RecordIndex {
   readonly newest: UsageRecord | undefined;
   /** Every record, oldest first; records of one time keep their input order. */
   readonly records: readonly UsageRecord[];
-  /** `saving` of the record at a position when its work moves to `to`, worked out on first use per target. */
-  saving: (position: number, to: NamedFamily) => number;
+  /** `saving` of the record at a position for each target its work could move to, worked out on first use and kept across builds. */
+  savings: (position: number) => Savings;
   /** Every record of the session, oldest first. */
   sessionRecords: (sessionId: string) => readonly UsageRecord[];
   /**
@@ -36,6 +39,24 @@ export interface RecordIndex {
   sessionsTouching: (from: number, to: number) => readonly UsageRecord[];
   /** Time (ms) of each record, in the order of `records`. */
   readonly times: Float64Array;
+}
+
+/**
+ * What each record saves on each target, kept across builds: a record is never changed once made (a changed one
+ * is replaced by a copy, and the server's record cache hands the same objects to every build) and prices are
+ * constants, so only the first build after the server starts re-prices. Keyed by the record so a dropped one is
+ * collected with its entry; not by `key`, which a copy shares with the record it replaces. All four targets are
+ * worked out together: a lookup costs about as much as pricing, so one per record, not one per target.
+ */
+const kept = new WeakMap<UsageRecord, Savings>();
+
+function savingsOf(record: UsageRecord): Savings {
+  let savings = kept.get(record);
+  if (!savings) {
+    savings = { fable: saving(record, 'fable'), haiku: saving(record, 'haiku'), opus: saving(record, 'opus'), sonnet: saving(record, 'sonnet') };
+    kept.set(record, savings);
+  }
+  return savings;
 }
 
 /** Builds the index of `input`; the order of `input` only breaks ties between records of one time. */
@@ -81,9 +102,6 @@ export function createRecordIndex(input: readonly UsageRecord[]): RecordIndex {
     return lo;
   };
 
-  // One array per target, allocated when a what-if first asks for it.
-  const savings: Partial<Record<NamedFamily, Float64Array>> = {};
-
   // Built on the first need: a session's records by position, for the steps that follow a conversation.
   let bySession: Map<string, number[]> | undefined;
   const positionsOf = (sessionId: string): readonly number[] => {
@@ -113,13 +131,8 @@ export function createRecordIndex(input: readonly UsageRecord[]): RecordIndex {
     between: (from, to) => (to <= from ? [] : records.slice(lowerBound(from), lowerBound(to))),
     costBetween: (from, to) => (to <= from ? 0 : cumulative[lowerBound(to)]! - cumulative[lowerBound(from)]!),
     origin: position => order?.[position] ?? position,
+    savings: position => savingsOf(records[position]!),
     sessionRecords: sessionId => positionsOf(sessionId).map(i => records[i]!),
-    saving: (position, to) => {
-      const cached = savings[to] ??= new Float64Array(count).fill(Number.NaN);
-      if (Number.isNaN(cached[position]!))
-        cached[position] = saving(records[position]!, to);
-      return cached[position]!;
-    },
     sessionsTouching: (from, to) => {
       const ids = new Set<string>();
       for (let i = lowerBound(from), end = to <= from ? 0 : lowerBound(to); i < end; i++) {

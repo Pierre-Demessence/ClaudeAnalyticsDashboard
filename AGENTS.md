@@ -58,7 +58,8 @@ Run lint, test and build before considering work done.
   cache anomalies, plans, restarts (a weekly window split where its usage restarted), plan fit, plan cost (`planCost.ts`: `subscriptionStartOf`, what a range costs on the plan), multipliers, breakdown, `buildSummary`,
   history ranges (`range.ts` resolves the picker's choice, `ranged.ts` builds the history
   tabs' views over one; both go through `prepareSummary` like `buildSummary`);
-  `recordIndex.ts` sorts the records and prices them once per build.
+  `recordIndex.ts` sorts the records and prices them once per build (what a what-if saves on each
+  record is kept across builds, per record object).
 - `src/collector/` — Node: transcript scan, usage endpoint client, data-dir
   store, lock, hook installer; entry `cli.ts`. `recordCache.ts` keeps the parsed month
   files between the server's requests (a file is read again only when its size or
@@ -259,7 +260,8 @@ Run lint, test and build before considering work done.
   behind it: never publish on another address, and keep the hardening (`read_only`,
   `cap_drop: ALL`, `no-new-privileges`, `~/.claude` read-only), which `image:check` asserts.
 - `scanTranscripts` never changes a record it is given: it replaces it in the map by a copy
-  (the server's record cache holds those records, and `collect`'s `loadRecords` hands them over).
+  (the server's record cache holds those records, and `collect`'s `loadRecords` hands them over;
+  the savings cache in `recordIndex.ts` relies on it too).
 - `GET /api/range` reads the stored data only: it never runs the collector or calls the
   endpoint, so any number of tabs can ask for ranges without touching the rate limit.
 - The container runs the same `lib/server/cli.js` as the npm package, from an image that

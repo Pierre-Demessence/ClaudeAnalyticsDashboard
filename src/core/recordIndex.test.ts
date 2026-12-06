@@ -89,14 +89,35 @@ describe('createRecordIndex', () => {
     expect(index.newest?.key).toBe('new-a');
   });
 
-  it('works out the saving of a record per target once, as `saving` does', () => {
+  it('gives the saving of a record per target, as `saving` does', () => {
     const index = createRecordIndex([rec('2026-10-01T10:00:00Z', { input: 5000 }), rec('2026-10-01T11:00:00Z', { model: 'claude-sonnet-5-5' })]);
-    expect(index.saving(0, 'sonnet')).toBe(saving(index.records[0]!, 'sonnet'));
-    expect(index.saving(0, 'sonnet')).toBeGreaterThan(0);
-    expect(index.saving(0, 'fable')).toBe(saving(index.records[0]!, 'fable'));
-    expect(index.saving(0, 'fable')).toBeLessThan(0);
-    expect(index.saving(1, 'opus')).toBeLessThan(0);
-    expect(index.saving(0, 'sonnet')).toBe(index.saving(0, 'sonnet'));
+    const first = index.records[0]!;
+    expect(index.savings(0)).toEqual({ fable: saving(first, 'fable'), haiku: saving(first, 'haiku'), opus: saving(first, 'opus'), sonnet: saving(first, 'sonnet') });
+    expect(index.savings(0).sonnet).toBeGreaterThan(0);
+    expect(index.savings(0).fable).toBeLessThan(0);
+    expect(index.savings(1).opus).toBeLessThan(0);
+  });
+
+  it('gives the savings of the record at a sorted position', () => {
+    const earlier = rec('2026-10-01T10:00:00Z', { input: 5000 });
+    const later = rec('2026-10-02T10:00:00Z', { model: 'claude-sonnet-5-5' });
+    const index = createRecordIndex([later, earlier]);
+    expect(index.savings(0).sonnet).toBe(saving(earlier, 'sonnet'));
+    expect(index.savings(1).opus).toBe(saving(later, 'opus'));
+  });
+
+  it('keeps the savings of a record across builds, and gives a copy of it savings of its own', () => {
+    const first = rec('2026-10-01T10:00:00Z', { input: 5000 });
+    const worked = createRecordIndex([first]).savings(0).sonnet;
+    expect(worked).toBe(saving(first, 'sonnet'));
+
+    // A record is never changed in the app; changing this one shows a second build reads the kept value, not the tokens.
+    const copy = { ...first, input: 500_000 };
+    (first as { input: number }).input = 500_000;
+    expect(saving(copy, 'sonnet')).not.toBe(worked);
+    expect(createRecordIndex([first]).savings(0).sonnet).toBe(worked);
+    expect(createRecordIndex([copy]).savings(0).sonnet).toBe(saving(copy, 'sonnet'));
+    expect(createRecordIndex([first, copy]).savings(1).sonnet).toBe(saving(copy, 'sonnet'));
   });
 
   describe('sessions', () => {

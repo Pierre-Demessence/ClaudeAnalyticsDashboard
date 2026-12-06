@@ -22,8 +22,9 @@ export function addSavings(sums: Savings, index: RecordIndex, position: number):
   const from = familyOf(index.records[position]!.model);
   if (from === 'other')
     return;
+  const savings = index.savings(position);
   for (const { pair, to } of TARGETS[from])
-    sums[pair] = (sums[pair] ?? 0) + index.saving(position, to);
+    sums[pair] = (sums[pair] ?? 0) + savings[to];
 }
 
 /** The shifts of a span costing `cost`, from its savings: only the pairs that save or cost something. */

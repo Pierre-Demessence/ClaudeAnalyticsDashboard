@@ -74,7 +74,7 @@ recommended plan are told apart at a glance.
 - **What-if pairs**: `ShiftPair` is `` `${from}>${to}` `` over `opus | sonnet | haiku | fable`.
   `pricing.ts`: `saving(record, to)` (cost minus cost at the newest model of `to`:
   `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-1`; negative when
-  dearer) replaces `sonnetSaving`; `RecordIndex.saving(i, to)` caches per target. `shifts`
+  dearer) replaces `sonnetSaving`; `RecordIndex.savings(i)` gives the savings per target, kept per record across builds. `shifts`
   holds each pair with a non-zero cost, computed only for the weeks and windows the plan fit
   reads. The what-if ignores the Fable cap (B14).
 - **State**: `App.tsx`'s `shareKey` becomes `whatIf: { from, to, share }`, reset to Opus,
@@ -83,7 +83,7 @@ recommended plan are told apart at a glance.
   is Sonnet).
 - **UI** as board A (`Plans.tsx`, `BestPlanCard.tsx`, a `PlanTable.tsx` replacing
   `PlanFitCards.tsx`, `WhatIf.tsx`, `plans.css`):
-  - What-if in the title row (atop the content on a phone): "What if [model] ran on [model]",
+  - What-if in the title row (atop the content on a phone): "What if [model] work was done by [model]",
     native `<select>`s styled like the Settings dialog's plan select, the `Toggle`, the usage slot.
   - Best plan card: heading, name, tag ("your plan" / "switch from X"), "Saves $X / month" /
     "Costs $X more / month"; the verdict line ("Blocks you ≈ 1 h a month. A typical week uses
@@ -172,12 +172,19 @@ Decided during the run: the shared pair types and the sums live in a new `core/s
 so `weekHistory.ts` and `sessions.ts` do not import `planFit.ts`. Alternative: keep the types in
 `planFit.ts`. Change: move them back and import them from there.
 
-Bench (summary median of 5, warm, this machine's data dir, `--now 2026-12-06T12:00:00Z`, before and
-after run alternately from a `git archive` of the B68.1 commit): before, 283–312 ms (151k messages),
-488 ms with `--extra-months 6`; after, 354–365 ms and 582 ms: about 20% slower, from pricing each
-record on three targets instead of one (not noise). `bench -- --out` files of both, with every `shift`
-and `shifts` key removed, are identical byte for byte (summary, widget and range, with and without
-`--extra-months 6`).
+Bench (summary, this machine's data dir, `--now 2026-12-06T12:00:00Z`, 153k messages, then 594k with
+`--extra-months 6`; three runs each, alternating, the first build timed apart from the median of the next
+five): without the cache of savings, the first build takes 498–505 ms and a later one 354–383 ms
+(780–806 and 579–590 ms with `--extra-months 6`), against 404–428 and 302–325 ms before the what-if
+priced three targets. With it, the first build takes 530–543 ms and a later one 327–347 ms (853–928 and
+521–553 ms with `--extra-months 6`): a later build is about 8% above the one-target figure, the first one
+after a start about 30% above it, and the
+cache holds about 19 MB of heap (28 MB with `--extra-months 6`). `bench -- --out` files of the code
+without and with the cache are identical byte for byte (summary, widget and range, with and without
+`--extra-months 6`), and with every `shift` and `shifts` key removed they match the one-target code's.
+
+Savings are cached per record across builds (`WeakMap` in `recordIndex.ts`): only the first build
+after the server starts re-prices.
 
 Visible after: nothing: the dashboard still offers Opus on Sonnet until B68.3.
 Needs you: nothing.
