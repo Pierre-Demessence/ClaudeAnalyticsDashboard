@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { UsageRecord } from './types.ts';
 
-import { messageCost, sonnetSaving } from './pricing.ts';
+import { messageCost, saving } from './pricing.ts';
 import { createRecordIndex } from './recordIndex.ts';
 
 const at = (ts: string) => Date.parse(ts);
@@ -89,12 +89,14 @@ describe('createRecordIndex', () => {
     expect(index.newest?.key).toBe('new-a');
   });
 
-  it('works out the Sonnet saving of a record once, as `sonnetSaving` does', () => {
+  it('works out the saving of a record per target once, as `saving` does', () => {
     const index = createRecordIndex([rec('2026-10-01T10:00:00Z', { input: 5000 }), rec('2026-10-01T11:00:00Z', { model: 'claude-sonnet-5-5' })]);
-    expect(index.saving(0)).toBe(sonnetSaving(index.records[0]!));
-    expect(index.saving(0)).toBeGreaterThan(0);
-    expect(index.saving(1)).toBe(0);
-    expect(index.saving(0)).toBe(index.saving(0));
+    expect(index.saving(0, 'sonnet')).toBe(saving(index.records[0]!, 'sonnet'));
+    expect(index.saving(0, 'sonnet')).toBeGreaterThan(0);
+    expect(index.saving(0, 'fable')).toBe(saving(index.records[0]!, 'fable'));
+    expect(index.saving(0, 'fable')).toBeLessThan(0);
+    expect(index.saving(1, 'opus')).toBeLessThan(0);
+    expect(index.saving(0, 'sonnet')).toBe(index.saving(0, 'sonnet'));
   });
 
   describe('sessions', () => {

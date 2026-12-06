@@ -39,7 +39,7 @@ import { priceFor } from './pricing.ts';
 import { addDays } from './range.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { endedPartPercent, fiveHourRestartAt, partStartOf, windowParts } from './restarts.ts';
-import { buildSessions, DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShift } from './sessions.ts';
+import { buildSessions, DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShifts } from './sessions.ts';
 import { typicalWeek, weeklyShares } from './share.ts';
 import { buildWeekHistory, DEFAULT_WEEK_LIMIT_THRESHOLD } from './weekHistory.ts';
 import { recordWeekStarts, snapResets, weekBucketer, weekStarter, weekValidUntil, windowStartOf } from './weekWindows.ts';
@@ -214,7 +214,7 @@ export interface PreparedSummary {
   /** Weekly reset times seen in readings, sorted. */
   resets: number[];
   sessionHits: ApiEvent[];
-  /** Every 5-hour window, without projects and shift (`withProjects`, `withShift`). */
+  /** Every 5-hour window, without projects and shifts (`withProjects`, `withShifts`). */
   sessionWindows: FiveHourSpan[];
   /** Readings oldest first. */
   snapshots: Snapshot[];
@@ -496,7 +496,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   });
 
   const limitsInput = { costBetween, dataStart: first, now, plan, planHistory, snapshots };
-  // The plan fit reads the windows of the weeks shown, and only their Sonnet shift.
+  // The plan fit reads the windows of the weeks shown, and only their shifts.
   let oldestWeek = Infinity;
   for (const week of weekHistory.weeks)
     oldestWeek = Math.min(oldestWeek, Date.parse(week.start));
@@ -520,7 +520,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     multipliers: buildMultipliers(limitsInput),
     noFiveHourLimit,
     plan,
-    planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, plan, planHistory, sessionWindows: withShift(sessionWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
+    planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, plan, planHistory, sessionWindows: withShifts(sessionWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
     planHistory,
     planSource: (planHistory.findLast(period => Date.parse(period.from) <= now) ?? planHistory[0])?.source,
     rangeBasis: { firstMessage: records.length > 0 ? first : undefined, resets },

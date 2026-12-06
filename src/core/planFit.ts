@@ -1,9 +1,11 @@
 import type { FiveHourSpan } from './sessions.ts';
+import type { ShiftPair, Shifts } from './shifts.ts';
 import type { Plan, PlanPeriod } from './types.ts';
 import type { WeekHistory, WeekRow } from './weekHistory.ts';
 
 import { HOUR_MS, WEEK_MS } from './calibration.ts';
 import { convertPercent, convertWeekly, PLAN_PRICES, planAt, PLANS } from './plans.ts';
+import { DEFAULT_PAIR } from './shifts.ts';
 import { median, quantile } from './stats.ts';
 
 /** Completed weeks needed before a plan comparison says anything. */
@@ -27,15 +29,6 @@ export const MIN_BUSY_SESSIONS = 5;
 /** A week or session at this % of a limit has hit it. */
 const LIMIT = 100;
 const WEEKS_PER_MONTH = 52 / 12;
-
-/** The model families a what-if moves work between. */
-type Family = 'fable' | 'haiku' | 'opus' | 'sonnet';
-/** Work moved from one family to another, "opus>sonnet". */
-export type ShiftPair = `${Family}>${Family}`;
-/** The pair the what-if offers. */
-export const DEFAULT_PAIR: ShiftPair = 'opus>sonnet';
-/** Share of the cost saved by moving all of a family's work to another, per pair with a non-zero cost; negative when dearer. */
-export type Shifts = Partial<Record<ShiftPair, number>>;
 
 export interface FitWeek {
   /** API-equivalent dollars of the week. */
@@ -220,8 +213,8 @@ export interface PlanFitSource {
   calibrationK?: number;
   plan: Plan;
   planHistory: readonly PlanPeriod[];
-  /** The 5-hour windows, as `fiveHourSpans` builds them, with their Sonnet shift (`withShift`). */
-  sessionWindows: readonly (FiveHourSpan & { shift?: number })[];
+  /** The 5-hour windows, as `fiveHourSpans` builds them, with their shifts (`withShifts`). */
+  sessionWindows: readonly (FiveHourSpan & { shifts?: Shifts })[];
   /** Epoch ms of the subscription's start: what happened before it is not the user's demand. */
   subscriptionStart?: number;
   weekHistory: WeekHistory;
@@ -230,9 +223,6 @@ export interface PlanFitSource {
 }
 
 const hours = (ms: number) => Math.max(0, ms) / HOUR_MS;
-
-/** The what-if's shifts from a window's or week's share of the cost saved if all Opus ran on Sonnet. */
-const shiftsOf = (shift: number | undefined): Shifts => (shift ? { [DEFAULT_PAIR]: shift } : {});
 
 /** Hours from each hit to the end of the part it hit in, added up; undefined when no part has a hit. */
 function ownBlockedOfWeek(week: WeekRow): number | undefined {
@@ -335,11 +325,11 @@ interface MeasuredWindow {
   hidden: number;
   observed: number;
   peak: number;
-  w: FiveHourSpan & { shift?: number };
+  w: FiveHourSpan & { shifts?: Shifts };
 }
 
 /** Undefined when the window ran on a plan without a 5-hour limit, or `plan` has none: it has no % on the other. */
-function measureWindow(w: FiveHourSpan & { shift?: number }, plan: Plan, planHistory: readonly PlanPeriod[]): MeasuredWindow | undefined {
+function measureWindow(w: FiveHourSpan & { shifts?: Shifts }, plan: Plan, planHistory: readonly PlanPeriod[]): MeasuredWindow | undefined {
   // A window can start just before an upgrade, so its plan is the one it ended on.
   const from = planAt(planHistory, new Date(Date.parse(w.end) - 1).toISOString());
   const cappedAt = w.cappedAt === undefined ? undefined : Date.parse(w.cappedAt);
@@ -414,7 +404,7 @@ export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory
       hours: hours(Date.parse(week.end) - Date.parse(week.start)),
       ownBlocked: plans.length === 1 ? ownBlockedOfWeek(week) : undefined,
       plans,
-      shifts: shiftsOf(week.shift),
+      shifts: week.shifts ?? {},
       start: week.start,
     };
   });
@@ -444,7 +434,7 @@ export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory
       ownBlocked: ownBlockedOfWindow(w),
       pace: slowdown === undefined ? 'typical' : 'own',
       plan: from,
-      shifts: shiftsOf(w.shift),
+      shifts: w.shifts ?? {},
       start: w.start,
     };
   };

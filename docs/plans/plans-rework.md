@@ -1,6 +1,6 @@
 # B68 Plans tab rework: fit by time blocked, any-model what-if, one comparison table
 
-Status: B68.0 done (layout A and two menus chosen); B68.1 done, its screenshot check open in the main session; next: B68.2.
+Status: B68.0 done (layout A and two menus chosen); B68.1 done, its screenshot check open in the main session; B68.2 done; next: B68.3.
 
 ## Goal
 
@@ -154,12 +154,30 @@ Needs you: nothing.
 
 Depends on: B68.1.
 
-- [ ] `pricing.ts`, `recordIndex.ts`: `saving(record, to)`; tests (AC7).
-- [ ] `weekHistory.ts`, `sessions.ts` (`withShift`), `summary.ts`, `ranged.ts`, `planFit.ts`:
+- [x] `pricing.ts`, `recordIndex.ts`: `saving(record, to)`; tests (AC7).
+- [x] `weekHistory.ts`, `sessions.ts` (`withShift`), `summary.ts`, `ranged.ts`, `planFit.ts`:
   `shifts` in place of `shift`, only where the plan fit reads them.
-- [ ] `npm run bench` and `npm run bench -- --extra-months 6` before and after: the timings go
+- [x] `npm run bench` and `npm run bench -- --extra-months 6` before and after: the timings go
   in the commit message.
-- [ ] Check: `npm run lint`, `npm test`, `npm run build`.
+- [x] Check: `npm run lint`, `npm test`, `npm run build`.
+
+Decided during the run: `shifts` is computed for the weeks listed (`weekHistory.ts`) and the windows of
+those weeks (`withShifts` in `sessions.ts`) only; `FiveHourWindow.shift`, which the Sessions tab never
+read, is dropped, and `withProjects` no longer prices anything. Why: the plan says `shifts` replaces
+`shift` only where the plan fit reads them, and four targets cost more than one. Alternative: keep
+`shifts` on every window. Change: call `withShifts` in `withProjects` and add `shifts` to `FiveHourWindow`.
+
+Decided during the run: the shared pair types and the sums live in a new `core/shifts.ts`
+(`ShiftPair`, `Shifts`, `DEFAULT_PAIR`, `addSavings`, `shiftsOf`), with `NAMED_FAMILIES` in `family.ts`,
+so `weekHistory.ts` and `sessions.ts` do not import `planFit.ts`. Alternative: keep the types in
+`planFit.ts`. Change: move them back and import them from there.
+
+Bench (summary median of 5, warm, this machine's data dir, `--now 2026-12-06T12:00:00Z`, before and
+after run alternately from a `git archive` of the B68.1 commit): before, 283–312 ms (151k messages),
+488 ms with `--extra-months 6`; after, 354–365 ms and 582 ms: about 20% slower, from pricing each
+record on three targets instead of one (not noise). `bench -- --out` files of both, with every `shift`
+and `shifts` key removed, are identical byte for byte (summary, widget and range, with and without
+`--extra-months 6`).
 
 Visible after: nothing: the dashboard still offers Opus on Sonnet until B68.3.
 Needs you: nothing.

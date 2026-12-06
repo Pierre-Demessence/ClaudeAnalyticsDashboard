@@ -14,7 +14,7 @@ import { buildBreakdown } from './breakdown.ts';
 import { planCost } from './planCost.ts';
 import { buildPlanFitInput } from './planFit.ts';
 import { DAILY_RANGE_MAX_DAYS, rangeDays } from './range.ts';
-import { buildSessions, withShift } from './sessions.ts';
+import { buildSessions, withShifts } from './sessions.ts';
 import { prepareSummary } from './summary.ts';
 import { buildWeekHistory } from './weekHistory.ts';
 import { weekBucketer, weekValidUntil } from './weekWindows.ts';
@@ -64,7 +64,7 @@ export function buildRanged(input: SummaryInput, range: Range): RangedSummary {
     weekLimitThreshold,
     weekStartOf,
   });
-  // The plan fit reads the windows of the weeks listed, and only their Sonnet shift.
+  // The plan fit reads the windows of the weeks listed, and only their shifts.
   let oldestWeek = Infinity;
   for (const week of weekHistory.weeks)
     oldestWeek = Math.min(oldestWeek, Date.parse(week.start));
@@ -72,7 +72,7 @@ export function buildRanged(input: SummaryInput, range: Range): RangedSummary {
   return {
     breakdown,
     planCost: planCost({ apiCost: breakdown.total.cost, firstMessage: records.length > 0 ? first : undefined, now, planHistory: input.planHistory, range, subscriptionStart, timeZone }),
-    planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, plan, planHistory: input.planHistory, sessionWindows: withShift(sessionWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
+    planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, plan, planHistory: input.planHistory, sessionWindows: withShifts(sessionWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
     range,
     sessions: buildSessions({ hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, planHistory: input.planHistory, range, records, snapshots, spans: sessionWindows, timeZone }),
     usage,

@@ -1,6 +1,7 @@
+import type { NamedFamily } from './family.ts';
 import type { UsageRecord } from './types.ts';
 
-import { messageCost, sonnetSaving } from './pricing.ts';
+import { messageCost, saving } from './pricing.ts';
 
 /**
  * The stored messages sorted by time, with each one's time and cost worked out once.
@@ -24,8 +25,8 @@ export interface RecordIndex {
   readonly newest: UsageRecord | undefined;
   /** Every record, oldest first; records of one time keep their input order. */
   readonly records: readonly UsageRecord[];
-  /** `sonnetSaving` of the record at a position, worked out on first use. */
-  saving: (position: number) => number;
+  /** `saving` of the record at a position when its work moves to `to`, worked out on first use per target. */
+  saving: (position: number, to: NamedFamily) => number;
   /** Every record of the session, oldest first. */
   sessionRecords: (sessionId: string) => readonly UsageRecord[];
   /**
@@ -80,7 +81,8 @@ export function createRecordIndex(input: readonly UsageRecord[]): RecordIndex {
     return lo;
   };
 
-  const savings = new Float64Array(count).fill(Number.NaN);
+  // One array per target, allocated when a what-if first asks for it.
+  const savings: Partial<Record<NamedFamily, Float64Array>> = {};
 
   // Built on the first need: a session's records by position, for the steps that follow a conversation.
   let bySession: Map<string, number[]> | undefined;
@@ -112,10 +114,11 @@ export function createRecordIndex(input: readonly UsageRecord[]): RecordIndex {
     costBetween: (from, to) => (to <= from ? 0 : cumulative[lowerBound(to)]! - cumulative[lowerBound(from)]!),
     origin: position => order?.[position] ?? position,
     sessionRecords: sessionId => positionsOf(sessionId).map(i => records[i]!),
-    saving: (position) => {
-      if (Number.isNaN(savings[position]!))
-        savings[position] = sonnetSaving(records[position]!);
-      return savings[position]!;
+    saving: (position, to) => {
+      const cached = savings[to] ??= new Float64Array(count).fill(Number.NaN);
+      if (Number.isNaN(cached[position]!))
+        cached[position] = saving(records[position]!, to);
+      return cached[position]!;
     },
     sessionsTouching: (from, to) => {
       const ids = new Set<string>();

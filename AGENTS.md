@@ -109,7 +109,7 @@ Run lint, test and build before considering work done.
 - Console output and top-level `await` are only allowed in `cli.ts` files.
 - A step of the summary bounded to a time span reads `RecordIndex` slices (`between`,
   `sessionsTouching` for a conversation followed from its start), never every record; the
-  costly per-record parts (projects, Sonnet shift) are computed for the windows shown only.
+  costly per-record parts (projects, the plan fit's shifts) are computed for the windows shown only.
   A refactor of these is checked with `npm run bench -- --out`, files compared byte for byte.
 - Tabs are `#/<id>` hash links (`dashboard/tabs.ts`); a new tab is one entry
   in `TABS` plus its branch in `App.tsx`. Activity, Costs, Tokens and Weeks (`HISTORY_TABS`) share a

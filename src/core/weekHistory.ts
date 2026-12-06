@@ -3,12 +3,14 @@ import type { RecordIndex } from './recordIndex.ts';
 import type { PartPercent } from './restarts.ts';
 import type { FiveHourSpan } from './sessions.ts';
 import type { WeekShare } from './share.ts';
+import type { Savings, Shifts } from './shifts.ts';
 import type { ApiEvent, Plan, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { sessionProjects } from './breakdown.ts';
 import { DAY_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { convertWeekly, PLAN_PRICES, planAt, planChangeWithin } from './plans.ts';
 import { createRecordIndex } from './recordIndex.ts';
+import { addSavings, shiftsOf } from './shifts.ts';
 import { median } from './stats.ts';
 
 /** Weekly % from which a week counts as having hit the limit: at 5 % of the week left, a run is not stopped at once, but the week is as good as spent. */
@@ -86,8 +88,8 @@ export interface WeekRow {
   /** By cost, highest first. */
   projects: { name: string; path: string; cost: number }[];
   sessions: number;
-  /** Share of the cost saved if all Opus ran on Sonnet; absent without cost. */
-  shift?: number;
+  /** Share of the cost saved by moving a family's work to another, per pair (`Shifts`); absent without cost. */
+  shifts?: Shifts;
   /** `estimated`: no reading in the window, the % comes from transcripts. */
   source: 'reading' | 'estimated';
   /** ISO. */
@@ -151,7 +153,7 @@ interface Building {
   days: number[];
   messages: number;
   projects: Map<string, { name: string; path: string; cost: number }>;
-  saving: number;
+  savings: Savings;
   /** Time and cost of each message. */
   spend: { cost: number; ms: number }[];
 }
@@ -223,7 +225,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
   // plans in one part, whose plan is its last reading's. Without a history, that plan is the only one known.
   const readingPlan = (reading: Snapshot, fallback: Plan) => (planHistory.length > 0 ? planAt(planHistory, reading.ts) : fallback);
 
-  const building = new Map<number, Building>(shown.map(start => [start, { cost: 0, days: Array.from<number>({ length: 7 }).fill(0), messages: 0, projects: new Map(), saving: 0, spend: [] }]));
+  const building = new Map<number, Building>(shown.map(start => [start, { cost: 0, days: Array.from<number>({ length: 7 }).fill(0), messages: 0, projects: new Map(), savings: {}, spend: [] }]));
   const projectOf = sessionProjects(index);
   for (const [start, week] of building) {
     // A window holds the messages from its start on; the margin covers a week a clock change made longer or shifted.
@@ -233,7 +235,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
         continue;
       const cost = index.costs[i]!;
       week.cost += cost;
-      week.saving += index.saving(i);
+      addSavings(week.savings, index, i);
       week.messages++;
       week.spend.push({ cost, ms });
       week.days[Math.min(6, Math.floor((ms - start) / DAY_MS))]! += cost;
@@ -361,7 +363,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       projectCount: projects.length,
       projects: projects.slice(0, TOP_PROJECTS),
       sessions: windows.length,
-      shift: week.cost > 0 ? week.saving / week.cost : undefined,
+      shifts: week.cost > 0 ? shiftsOf(week.savings, week.cost) : undefined,
       source,
       start: new Date(start).toISOString(),
       transcriptsFrom,

@@ -5,7 +5,7 @@ import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { createCostIndex } from './aggregate.ts';
 import { createRecordIndex } from './recordIndex.ts';
-import { buildSessions, finishedSessions, fiveHourSpans, fiveHourWindows, sessionStats, sessionTailCosts, withProjects, withShift } from './sessions.ts';
+import { buildSessions, finishedSessions, fiveHourSpans, fiveHourWindows, sessionStats, sessionTailCosts, withProjects, withShifts } from './sessions.ts';
 
 /** $20 of Opus 5.5 output by default. */
 function rec(ts: string, extra: Partial<UsageRecord> = {}): UsageRecord {
@@ -284,18 +284,32 @@ describe('sessionTailCosts', () => {
   });
 });
 
-describe('shift', () => {
-  it('is the share of the cost saved if Opus ran on Sonnet', () => {
-    const { windows } = sessions([
+describe('shifts', () => {
+  const shiftsOf = (records: UsageRecord[], snapshots: Snapshot[] = []) => {
+    const index = createRecordIndex(records);
+    return withShifts(fiveHourSpans({ index, limitThreshold: 95, now: base.now, records, snapshots }), index).map(w => w.shifts);
+  };
+
+  it('is the share of the cost saved by moving each family to each other', () => {
+    const [shifts] = shiftsOf([
       rec('2026-10-02T09:00:00Z'),
       rec('2026-10-02T09:30:00Z', { model: 'claude-sonnet-5-5' }),
     ]);
-    // $20 of Opus would cost $10 on Sonnet; the $10 Sonnet message stays.
-    expect(windows[0]!.shift).toBeCloseTo(10 / 30);
+    // $20 of Opus would cost $10 on Sonnet, $50 on Fable and $0.5 on Haiku; the $10 Sonnet message costs $20 on Opus.
+    expect(shifts!['opus>sonnet']).toBeCloseTo(10 / 30);
+    expect(shifts!['opus>fable']).toBeCloseTo(-30 / 30);
+    expect(shifts!['opus>haiku']).toBeCloseTo(19.5 / 30);
+    expect(shifts!['sonnet>opus']).toBeCloseTo(-10 / 30);
+    expect(shifts!['sonnet>haiku']).toBeCloseTo(9.5 / 30);
   });
 
-  it('is absent for a window without cost', () => {
-    expect(sessions([], [snap('2026-10-02T09:00:00Z', '2026-10-02T12:50:00.000Z', 30)]).windows[0]!.shift).toBeUndefined();
+  it('holds only the pairs whose source ran in the window', () => {
+    const [shifts] = shiftsOf([rec('2026-10-02T09:00:00Z', { model: 'claude-sonnet-5-5' })]);
+    expect(Object.keys(shifts!).toSorted()).toEqual(['sonnet>fable', 'sonnet>haiku', 'sonnet>opus']);
+  });
+
+  it('is empty for a window without cost', () => {
+    expect(shiftsOf([], [snap('2026-10-02T09:00:00Z', '2026-10-02T12:50:00.000Z', 30)])[0]).toEqual({});
   });
 });
 
@@ -375,20 +389,19 @@ describe('spans and details', () => {
     expect(spans.map(w => [w.start, w.messages])).toEqual([['2026-10-02T13:00:00.000Z', 2], ['2026-10-02T08:00:00.000Z', 2]]);
   });
 
-  it('holds the totals without the projects and the shift', () => {
+  it('holds the totals without the projects and the shifts', () => {
     const [span] = fiveHourSpans(input);
     expect(span).not.toHaveProperty('projects');
-    expect(span).not.toHaveProperty('shift');
+    expect(span).not.toHaveProperty('shifts');
     expect(span).toMatchObject({ cost: 30, messages: 2 });
   });
 
-  it('adds the projects by cost and the Sonnet shift of the windows given, as the whole build does', () => {
+  it('adds the projects by cost of the windows given, as the whole build does', () => {
     const index = createRecordIndex(records);
     const spans = fiveHourSpans({ ...input, index });
     expect(withProjects(spans, index)).toEqual(fiveHourWindows(input));
     expect(withProjects(spans, index)[1]!.projects.map(p => [p.name, p.cost])).toEqual([['a', 20], ['b', 20]]);
     expect(withProjects(spans, index)[0]!.projects.map(p => [p.name, p.cost])).toEqual([['a', 30]]);
-    expect(withShift(spans, index).map(w => w.shift)).toEqual(fiveHourWindows(input).map(w => w.shift));
   });
 
   it('builds the same sessions from spans and an index built beforehand', () => {

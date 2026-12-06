@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FitSession, FitWeek, PlanFit, PlanFitInput } from './planFit.ts';
-import type { FiveHourWindow } from './sessions.ts';
+import type { FiveHourSpan } from './sessions.ts';
+import type { ShiftPair, Shifts } from './shifts.ts';
 import type { Plan, PlanPeriod } from './types.ts';
 import type { WeekRow } from './weekHistory.ts';
 
@@ -23,6 +24,8 @@ function session(demand: number, extra: Partial<FitSession> = {}): FitSession {
 
 const opusToSonnet = (shift: number) => ({ 'opus>sonnet': shift });
 
+type TestWindow = FiveHourSpan & { shifts?: Shifts };
+
 /** The sample of the design: Max with one week (118%) and two sessions (112% and 104%) over the limit. */
 function sample(extra: Partial<PlanFitInput> = {}): PlanFitInput {
   const percents = [41, 55, 63, 47, 118, 72, 58, 66, 49, 84, 62, 77];
@@ -36,7 +39,7 @@ function sample(extra: Partial<PlanFitInput> = {}): PlanFitInput {
   };
 }
 
-const byPlan = (input: PlanFitInput, share = 0) => Object.fromEntries(evaluatePlans(input, share).map(fit => [fit.plan, fit])) as Record<Plan, PlanFit>;
+const byPlan = (input: PlanFitInput, share = 0, pair?: ShiftPair) => Object.fromEntries(evaluatePlans(input, share, pair).map(fit => [fit.plan, fit])) as Record<Plan, PlanFit>;
 const inputOf = (weeks: FitWeek[], sessions: FitSession[] = []): PlanFitInput => ({ plan: 'max5', sessions, thisWeekSessions: [], weeks });
 const fitOf = (plan: Plan, verdict: PlanFit['verdict'], blockedPerMonth: number): PlanFit => ({ blockedPerMonth, busiest: 0, busiestFloor: 0, plan, price: PLAN_PRICES[plan], typical: 0, typicalFloor: 0, verdict, weeksCut: 0 });
 /** Hours a month that `hours` blocked over `weeks` compared weeks come to: a month is 52 / 12 weeks. */
@@ -58,6 +61,17 @@ describe('evaluatePlans', () => {
     // All Opus on Sonnet: the 60 floor of the second week loses half, like its estimate.
     expect(byPlan(plain, 1).max5).toMatchObject({ busiest: 100, busiestFloor: 100, typical: 30, typicalFloor: 30 });
     expect(byPlan(plain, 1).pro).toMatchObject({ busiest: 1000, busiestFloor: 500, typical: 200, typicalFloor: 150 });
+  });
+
+  it('moves the work of the chosen pair, and a dearer target raises the usage', () => {
+    const input = inputOf([40, 60, 80].map((demand, i) => week(i, demand, { shifts: { 'opus>fable': -1, 'opus>sonnet': 0.5, 'sonnet>opus': -0.25 } })));
+    const typical = (share: number, pair: ShiftPair) => byPlan(input, share, pair).max5.typical;
+    expect(typical(0, 'opus>fable')).toBe(60);
+    expect(typical(1, 'opus>sonnet')).toBe(30);
+    expect(typical(1, 'opus>fable')).toBe(120);
+    expect(typical(0.5, 'sonnet>opus')).toBe(60 * 1.125);
+    // A pair without work to move changes nothing.
+    expect(typical(1, 'haiku>fable')).toBe(60);
   });
 
   describe('a week on the plan it ran on', () => {
@@ -311,18 +325,17 @@ describe('buildPlanFitInput', () => {
     projectCount: 0,
     projects: [],
     sessions: 0,
-    shift: 0.2,
+    shifts: { 'opus>sonnet': 0.2 },
     source: 'reading',
     start: iso(START + i * WEEK_MS),
     ...extra,
   });
-  const window = (startMs: number, extra: Partial<FiveHourWindow> = {}): FiveHourWindow => ({
+  const window = (startMs: number, extra: Partial<TestWindow> = {}): TestWindow => ({
     cost: 10,
     end: iso(startMs + 5 * HOUR),
     messages: 5,
     peak: 40,
-    projects: [],
-    shift: 0.1,
+    shifts: { 'opus>sonnet': 0.1 },
     source: 'reading',
     start: iso(startMs),
     ...extra,
@@ -334,7 +347,7 @@ describe('buildPlanFitInput', () => {
   const capped = (hours: number, extra: Partial<WeekRow> = {}) => [2, 1, 0].map(i => row(i, { percent: 100, pressureAt: iso(START + i * WEEK_MS + hours * HOUR), pressurePercent: 90, ...extra }));
 
   it('keeps the finished weeks with a percent, oldest first', () => {
-    const input = buildPlanFitInput({ ...base, weekHistory: history([row(3, { inProgress: true }), row(2), row(1, { percent: undefined }), row(0, { percent: 30, shift: undefined })]) });
+    const input = buildPlanFitInput({ ...base, weekHistory: history([row(3, { inProgress: true }), row(2), row(1, { percent: undefined }), row(0, { percent: 30, shifts: undefined })]) });
     expect(input.weeks.map(w => w.start)).toEqual([iso(START), iso(START + 2 * WEEK_MS)]);
     expect(input.weeks[0]).toEqual({ cost: 100, demand: 30, estimated: false, floor: 30, hiddenHours: 0, hours: 168, plans: ['max5'], shifts: {}, start: iso(START) });
   });
@@ -518,7 +531,7 @@ describe('buildPlanFitInput', () => {
         window(START + 2 * DAY_MS),
         window(START + 3 * DAY_MS, { peak: undefined }),
         window(START - DAY_MS),
-        window(START + 4 * DAY_MS, { peakEstimated: true, shift: undefined }),
+        window(START + 4 * DAY_MS, { peakEstimated: true, shifts: undefined }),
         // Starts in a week that has no percent.
         window(START + 8 * DAY_MS),
       ],
@@ -558,7 +571,7 @@ describe('buildPlanFitInput', () => {
 
   describe('a window around an upgrade', () => {
     const planHistory: PlanPeriod[] = [{ from: iso(START - 2 * WEEK_MS), plan: 'pro', source: 'manual' }, { from: iso(START + 3 * DAY_MS), plan: 'max5', source: 'manual' }];
-    const sessions = (windows: FiveHourWindow[]) => buildPlanFitInput({ ...base, planHistory, sessionWindows: windows, weekHistory: history([row(0)]) }).sessions;
+    const sessions = (windows: TestWindow[]) => buildPlanFitInput({ ...base, planHistory, sessionWindows: windows, weekHistory: history([row(0)]) }).sessions;
 
     it('takes the plan the window ended on, although it started before the change', () => {
       // Starts 10 minutes before the upgrade: the usage it read is on Max.
@@ -577,9 +590,9 @@ describe('buildPlanFitInput', () => {
   });
 
   describe('capped sessions', () => {
-    const sessions = (windows: FiveHourWindow[]) => buildPlanFitInput({ ...base, sessionWindows: windows, weekHistory: history([row(0)]) }).sessions;
+    const sessions = (windows: TestWindow[]) => buildPlanFitInput({ ...base, sessionWindows: windows, weekHistory: history([row(0)]) }).sessions;
     const calm = [window(START + DAY_MS, { peak: 20 }), window(START + 2 * DAY_MS, { peak: 20 })];
-    const cap = (startMs: number, extra: Partial<FiveHourWindow> = {}) => window(startMs, { cappedAt: iso(startMs + 2 * HOUR), capPercent: 100, peak: 100, ...extra });
+    const cap = (startMs: number, extra: Partial<TestWindow> = {}) => window(startMs, { cappedAt: iso(startMs + 2 * HOUR), capPercent: 100, peak: 100, ...extra });
 
     it('fills the time after the cap at the typical session pace', () => {
       // (20 + 20 + 100) % over (5 + 5 + 2) h; 3 h hidden.
@@ -659,7 +672,7 @@ describe('buildPlanFitInput', () => {
       // Inside the week, after the pool.
       const capStart = START + 6 * DAY_MS + 12 * HOUR;
       const days = (n: number) => Array.from({ length: n }, (_, i) => START + (i + 1) * DAY_MS);
-      const run = (rows: { early: number; late: number; start: number }[], windows: FiveHourWindow[]) => buildPlanFitInput({
+      const run = (rows: { early: number; late: number; start: number }[], windows: TestWindow[]) => buildPlanFitInput({
         ...base,
         costBetween: spend(rows),
         sessionWindows: windows,

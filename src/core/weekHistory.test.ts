@@ -504,19 +504,21 @@ describe('stats', () => {
   });
 });
 
-describe('shift', () => {
+describe('shifts', () => {
   const sonnet = (ms: number) => rec(ms, { model: 'claude-sonnet-5-5' });
 
-  it('is the share of the cost saved if Opus ran on Sonnet', () => {
-    // $20 of Opus 5.5 output would cost $10 on Sonnet 5.5; a $10 Sonnet message stays.
+  it('is the share of the cost saved by moving each family to each other', () => {
+    // $20 of Opus 5.5 output would cost $10 on Sonnet 5.5 and $50 on Fable 5.1; a $10 Sonnet message stays, or costs $20 on Opus.
     const { weeks: rows } = weeks({ records: [rec(weekStart(1) + DAY_MS), sonnet(weekStart(1) + DAY_MS)], snapshots: [snap(1)] });
-    expect(rows[0]!.shift).toBeCloseTo(10 / 30);
+    expect(rows[0]!.shifts!['opus>sonnet']).toBeCloseTo(10 / 30);
+    expect(rows[0]!.shifts!['opus>fable']).toBeCloseTo(-30 / 30);
+    expect(rows[0]!.shifts!['sonnet>opus']).toBeCloseTo(-10 / 30);
   });
 
-  it('is zero without Opus and absent without cost', () => {
+  it('holds only the pairs whose source ran, and is absent without cost', () => {
     const { weeks: rows } = weeks({ records: [sonnet(weekStart(2) + DAY_MS)], snapshots: [snap(1)] });
-    expect(rows.find(w => w.start === iso(weekStart(2)))!.shift).toBe(0);
-    expect(rows.find(w => w.start === iso(weekStart(1)))!.shift).toBeUndefined();
+    expect(Object.keys(rows.find(w => w.start === iso(weekStart(2)))!.shifts!).toSorted()).toEqual(['sonnet>fable', 'sonnet>haiku', 'sonnet>opus']);
+    expect(rows.find(w => w.start === iso(weekStart(1)))!.shifts).toBeUndefined();
   });
 });
 

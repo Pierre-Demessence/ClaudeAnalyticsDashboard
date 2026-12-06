@@ -1,3 +1,4 @@
+import type { NamedFamily } from './family.ts';
 import type { UsageRecord } from './types.ts';
 
 /** USD per million tokens. */
@@ -126,17 +127,22 @@ export function costAt(record: UsageRecord, model: string): number | undefined {
   return price && totalOf(partsAt(record, price, false));
 }
 
-/** The Sonnet an Opus message is re-priced at: what the same work costs today. */
-const SONNET_MODEL = 'claude-sonnet-5-5';
+/** The model of each family a message is re-priced at when its work moves there: what the same work costs today. */
+const NEWEST_MODEL: Record<NamedFamily, string> = {
+  fable: 'claude-fable-5-1',
+  haiku: 'claude-haiku-5-5',
+  opus: 'claude-opus-5-5',
+  sonnet: 'claude-sonnet-5-5',
+};
 
 /**
- * API-equivalent dollars saved if an Opus message had run on Sonnet instead
- * (same tokens, no fast-mode surcharge, which Sonnet lacks); 0 for any other model.
+ * API-equivalent dollars saved if a message had run on the newest model of `to` instead (same tokens, no
+ * fast-mode surcharge, which the target lacks); negative when the target is dearer, 0 when either model has no price.
  */
-export function sonnetSaving(record: UsageRecord): number {
-  const sonnet = costAt(record, SONNET_MODEL);
+export function saving(record: UsageRecord, to: NamedFamily): number {
+  const target = costAt(record, NEWEST_MODEL[to]);
   const parts = costParts(record);
-  if (!record.model.startsWith('claude-opus-') || sonnet === undefined || !parts)
+  if (target === undefined || !parts)
     return 0;
-  return totalOf(parts) - sonnet;
+  return totalOf(parts) - target;
 }

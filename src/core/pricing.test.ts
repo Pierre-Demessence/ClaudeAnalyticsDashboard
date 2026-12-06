@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { UsageRecord } from './types.ts';
 
-import { costParts, messageCost, priceFor, sonnetSaving } from './pricing.ts';
+import { costParts, messageCost, priceFor, saving } from './pricing.ts';
 
 const base: UsageRecord = {
   cacheRead: 1_000_000,
@@ -83,19 +83,31 @@ describe('costParts', () => {
   });
 });
 
-describe('sonnetSaving', () => {
+describe('saving', () => {
   it('is the Opus cost minus the same tokens at the newest Sonnet price', () => {
     // Sonnet 5.5: 2 input + 10 output + 2.5 (1.25× write) + 4 (2× write) + 0.1 read = 18.6, half of Opus 5.5's 37.2.
-    expect(sonnetSaving(base)).toBeCloseTo(18.6);
+    expect(saving(base, 'sonnet')).toBeCloseTo(18.6);
   });
 
-  it('drops the fast-mode surcharge, which Sonnet does not have', () => {
-    expect(sonnetSaving({ ...base, speed: 'fast' })).toBeCloseTo(74.4 - 18.6);
+  it('drops the fast-mode surcharge, which the target does not have', () => {
+    expect(saving({ ...base, speed: 'fast' }, 'sonnet')).toBeCloseTo(74.4 - 18.6);
   });
 
-  it('is zero for other families and unknown models', () => {
-    expect(sonnetSaving({ ...base, model: 'claude-sonnet-5-5' })).toBe(0);
-    expect(sonnetSaving({ ...base, model: 'claude-haiku-4-5-20251001' })).toBe(0);
-    expect(sonnetSaving({ ...base, model: 'claude-opus-9' })).toBe(0);
+  it('is negative when the target is dearer', () => {
+    // Sonnet 5.5 costs 18.6 and Opus 5.5 37.2; Fable 5.1 costs 10 + 50 + 12.5 + 20 + 0.25 = 92.75.
+    expect(saving({ ...base, model: 'claude-sonnet-5-5' }, 'opus')).toBeCloseTo(-18.6);
+    expect(saving(base, 'fable')).toBeCloseTo(37.2 - 92.75);
+  });
+
+  it('prices the target by the prompt, as it would on its own', () => {
+    // A prompt over 100k tokens pays Haiku 5.5's higher price: 0.5 + 2.5 + 0.625 + 1 + 0.05 = 4.675.
+    expect(saving(base, 'haiku')).toBeCloseTo(37.2 - 4.675);
+    const short = { ...base, cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, input: 1000, output: 1000 };
+    expect(saving(short, 'haiku')).toBeCloseTo((1000 * 4 + 1000 * 20) / 1_000_000 - (1000 * 0.1 + 1000 * 0.5) / 1_000_000);
+  });
+
+  it('is zero when either model has no price', () => {
+    expect(saving({ ...base, model: 'claude-opus-9' }, 'sonnet')).toBe(0);
+    expect(saving({ ...base, model: 'claude-unknown-9' }, 'haiku')).toBe(0);
   });
 });

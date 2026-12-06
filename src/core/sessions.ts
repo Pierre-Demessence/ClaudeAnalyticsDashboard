@@ -1,5 +1,6 @@
 import type { Range } from './range.ts';
 import type { RecordIndex } from './recordIndex.ts';
+import type { Savings, Shifts } from './shifts.ts';
 import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { dayKey, startOfDay } from './aggregate.ts';
@@ -7,6 +8,7 @@ import { sessionProjects } from './breakdown.ts';
 import { DAY_MS, FIVE_HOURS_MS } from './calibration.ts';
 import { convertPercent, planAt } from './plans.ts';
 import { createRecordIndex } from './recordIndex.ts';
+import { addSavings, shiftsOf } from './shifts.ts';
 import { median } from './stats.ts';
 
 /** 5-hour % from which a window counts as spent: a new agent run would stop almost at once. */
@@ -37,16 +39,14 @@ export interface FiveHourWindow {
   peakEstimated?: true;
   /** By cost, highest first. */
   projects: { name: string; path: string; cost: number }[];
-  /** Share of the cost saved if all Opus ran on Sonnet; absent without cost. */
-  shift?: number;
   /** `reading`: placed by a reading's reset time; `estimated`: opened by the first message after the previous window. */
   source: 'reading' | 'estimated';
   /** ISO. */
   start: string;
 }
 
-/** A window's place and totals; `withProjects` adds the projects and the Sonnet shift, the costly part. */
-export type FiveHourSpan = Omit<FiveHourWindow, 'projects' | 'shift'>;
+/** A window's place and totals; `withProjects` adds the projects, the costly part. */
+export type FiveHourSpan = Omit<FiveHourWindow, 'projects'>;
 
 /** Medians leave out the window in progress; the cost median also leaves out windows without Claude Code messages. */
 export interface SessionStats { blocked: number; capped: number; count: number; medianCost?: number; medianPeak?: number }
@@ -106,8 +106,8 @@ function windowOfHit(windows: readonly Building[], hit: ApiEvent): Building | un
 }
 
 /**
- * Every 5-hour window since the first reading or message, newest first, without their projects and
- * Sonnet shift. Readings place their windows exactly (`fiveHourResetsAt` − 5 h); messages
+ * Every 5-hour window since the first reading or message, newest first, without their projects.
+ * Readings place their windows exactly (`fiveHourResetsAt` − 5 h); messages
  * outside them open estimated windows (the first message after the previous window), cut short where
  * a reading window starts. A window holds the messages from its start up to its end.
  */
@@ -207,20 +207,20 @@ export function fiveHourSpans({ hits = [], index, k, limitThreshold, now, planHi
     });
 }
 
-/** The share of each window's cost saved if all Opus ran on Sonnet; absent without cost. */
-export function withShift<T extends FiveHourSpan>(spans: readonly T[], index: RecordIndex): (T & { shift?: number })[] {
+/** Each window's shifts: the share of its cost saved by moving a family's work to another. Only the plan fit reads them. */
+export function withShifts<T extends FiveHourSpan>(spans: readonly T[], index: RecordIndex): (T & { shifts: Shifts })[] {
   return spans.map((span) => {
-    let saving = 0;
+    const savings: Savings = {};
     for (let i = index.lowerBound(Date.parse(span.start)), end = index.lowerBound(Date.parse(span.end)); i < end; i++)
-      saving += index.saving(i);
-    return { ...span, shift: span.cost > 0 ? saving / span.cost : undefined };
+      addSavings(savings, index, i);
+    return { ...span, shifts: shiftsOf(savings, span.cost) };
   });
 }
 
-/** The windows with their projects (by cost, highest first) and Sonnet shift. */
+/** The windows with their projects, by cost, highest first. */
 export function withProjects(spans: readonly FiveHourSpan[], index: RecordIndex): FiveHourWindow[] {
   const projectOf = sessionProjects(index);
-  return withShift(spans, index).map((span) => {
+  return spans.map((span) => {
     const projects = new Map<string, { name: string; path: string; cost: number }>();
     for (let i = index.lowerBound(Date.parse(span.start)), end = index.lowerBound(Date.parse(span.end)); i < end; i++) {
       const project = projectOf(index.records[i]!);
@@ -240,7 +240,6 @@ export function withProjects(spans: readonly FiveHourSpan[], index: RecordIndex)
       peak: span.peak,
       peakEstimated: span.peakEstimated,
       projects: [...projects.values()].sort((a, b) => b.cost - a.cost),
-      shift: span.shift,
       source: span.source,
       start: span.start,
     };
