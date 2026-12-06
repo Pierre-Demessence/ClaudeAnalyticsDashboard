@@ -1,6 +1,6 @@
 # B67 + B14 Exact percentages and the Fable cap
 
-Status: B67.2 done and committed; next open item is B14.2 Store the Fable cap.
+Status: B14.2 done and committed; next open item is B14.3 The cap in the summary.
 
 ## Goal
 
@@ -126,11 +126,11 @@ Decided during the run: the golden images `limit-light.png` and `limit-dark.png`
 
 ### B14.2 Store the Fable cap
 
-- [ ] `ModelCap` and `Snapshot.modelCaps`; parse in `parseUsageResponse`; tests for AC2,
+- [x] `ModelCap` and `Snapshot.modelCaps`; parse in `parseUsageResponse`; tests for AC2,
   AC3 beside `FULL_RESPONSE`.
-- [ ] usage-endpoint.md "Read" column for `limits[]` and `weekly_scoped_shares[]`;
+- [x] usage-endpoint.md "Read" column for `limits[]` and `weekly_scoped_shares[]`;
   README Privacy row adds the caps.
-- [ ] lint, test, build.
+- [x] lint, test, build.
 
 Visible after: nothing: readings store the cap, no screen reads it yet.
 Needs you: nothing.

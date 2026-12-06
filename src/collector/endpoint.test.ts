@@ -142,6 +142,7 @@ describe('parseUsageResponse', () => {
       claudeCodeShare: 80,
       fiveHour: 40.3,
       fiveHourResetsAt: '2026-11-04T15:00:00.000Z',
+      modelCaps: [{ allowance: 50, model: 'Fable', percent: 11.4 }],
       source: 'endpoint',
       ts: '2026-11-04T11:45:00.000Z',
       weekly: 22.6,
@@ -173,6 +174,50 @@ describe('parseUsageResponse', () => {
     }, 'x');
     expect(parsed?.weekly).toBe(22.6);
     expect(parsed?.fiveHour).toBe(40.3);
+  });
+
+  describe('model caps', () => {
+    const week = { resets_at: '2026-11-05T20:00:00.000Z', utilization: 23 };
+    const scoped = (name: unknown, fields: object = {}) => ({
+      kind: 'weekly_scoped',
+      percent: 12,
+      percent_precise: 11.4,
+      scope: { model: { display_name: name } },
+      ...fields,
+    });
+    const parse = (limits: unknown, shares?: unknown) =>
+      parseUsageResponse({ limits, seven_day: week, weekly_scoped_shares: shares }, 'x');
+
+    it('reads one cap per scoped entry, matching its size by the entry\'s index in limits', () => {
+      const parsed = parse(
+        [{ kind: 'session', percent: 1 }, scoped('Fable'), { kind: 'weekly_all', percent: 5 }, scoped('Other', { percent: 7, percent_precise: undefined })],
+        [{ allowance_percent_of_weekly: 20, limit_index: 3 }, { allowance_percent_of_weekly: 50, limit_index: 1 }],
+      );
+      expect(parsed?.modelCaps).toEqual([
+        { allowance: 50, model: 'Fable', percent: 11.4 },
+        { allowance: 20, model: 'Other', percent: 7 },
+      ]);
+    });
+
+    it('skips an entry without a model name or a numeric percent', () => {
+      const parsed = parse([
+        scoped(undefined),
+        scoped(''),
+        scoped('NoPercent', { percent: 'x', percent_precise: null }),
+        null,
+        scoped('Fable'),
+      ]);
+      expect(parsed?.modelCaps).toEqual([{ model: 'Fable', percent: 11.4 }]);
+    });
+
+    it('stores no list without a scoped entry, and leaves the size out without a matching share', () => {
+      expect(parse([{ kind: 'weekly_all', percent: 5 }])).not.toHaveProperty('modelCaps');
+      expect(parse([])).not.toHaveProperty('modelCaps');
+      expect(parse('nonsense', 5)).toMatchObject({ weekly: 23 });
+      expect(parse('nonsense', 5)).not.toHaveProperty('modelCaps');
+      expect(parse([scoped('Fable')], [{ allowance_percent_of_weekly: 50, limit_index: 5 }])?.modelCaps).toEqual([{ model: 'Fable', percent: 11.4 }]);
+      expect(parse([scoped('Fable')], 'nonsense')?.modelCaps).toEqual([{ model: 'Fable', percent: 11.4 }]);
+    });
   });
 
   it('rejects a response without the weekly window', () => {

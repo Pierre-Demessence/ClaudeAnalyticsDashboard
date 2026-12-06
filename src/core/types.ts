@@ -78,6 +78,16 @@ export interface SessionInfo {
 
 export type Plan = 'pro' | 'max5' | 'max20';
 
+/** A weekly cap on one model, inside the weekly limit (Settings > Usage shows Fable's). */
+export interface ModelCap {
+  /** The cap's size as a % of the weekly limit; its share of the week is `percent × allowance / 100`. */
+  allowance?: number;
+  /** The model's display name. */
+  model: string;
+  /** % of the cap used, 0–100, as claude.ai shows it. */
+  percent: number;
+}
+
 /** One reading of the plan limits, from the endpoint or typed in by hand. */
 export interface Snapshot {
   /** Claude Code's share of the weekly usage, 0–100. */
@@ -85,6 +95,8 @@ export interface Snapshot {
   /** 5-hour utilization, 0–100: one decimal on an endpoint reading, whole on an older or manual one. */
   fiveHour?: number;
   fiveHourResetsAt?: string;
+  /** The weekly caps on single models, from an endpoint reading that lists them; never an empty list. */
+  modelCaps?: ModelCap[];
   rateLimitTier?: string;
   source: 'endpoint' | 'manual';
   subscriptionType?: string;
