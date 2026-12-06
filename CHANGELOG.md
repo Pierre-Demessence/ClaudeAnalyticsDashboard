@@ -26,6 +26,7 @@ Noteworthy changes for users. The format follows
 - Usage, Breakdown and Sessions are regrouped as Activity (usage, heatmap, sessions), Costs (what it cost) and Tokens (where the tokens go).
 - Each history tab opens on its own date range, and the Default choice is gone.
 - The Weeks tab's week list marks a week in progress, a usage reset or a plan change with an icon only; its tooltip names it.
+- The Weeks tab's week list drops the Messages and Source columns and the bar beside each peak, leaves an unused value of $0.00 empty, greys the week in progress's value instead of adding "left", and fits a 1280 px window without scrolling sideways.
 - The Activity tab's 5-hour figures and session list follow the seven days shown on its timeline, ten sessions a page.
 - The Activity chart marks a Claude Code upgrade with a dashed line, and the version shows when you point at that day. The When you work heatmap fills its card's height.
 - The Overview shows each limit as a status tile and a reset tile, with your use left on each model beside them, and a new This week card with the week's cost, sessions and top projects. The model ratios are on the Calibration tab.
