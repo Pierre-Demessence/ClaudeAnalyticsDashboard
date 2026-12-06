@@ -246,27 +246,24 @@ describe('hit', () => {
     expect(max20.hit).toBeUndefined();
   });
 
-  it('never counts a reading extended from before the reset, nor the running estimate', () => {
-    const extended = weeks({ shares: [{ ...share(100), estimated: true, lastReading: 90 }], snapshots: [snap(1)] }).weeks[0]!;
-    expect(extended).toMatchObject({ percent: 100, percentEstimated: true });
-    expect(extended.hit).toBeUndefined();
-    const running = weeks({ current: { estimatedNow: 100, resetsAt: iso(START + WEEK_MS), weekly: 90 } });
-    expect(running.weeks[0]!.hit).toBeUndefined();
-    expect(running.stats.hit).toBe(0);
-  });
-
-  it('counts a last reading at the threshold, whatever the estimate adds after it', () => {
-    const extended = weeks({ shares: [{ ...share(100), estimated: true, lastReading: 98 }], snapshots: [snap(1)] });
-    expect(extended.weeks[0]).toMatchObject({ hit: true, percentEstimated: true });
+  it('counts an estimated peak at the threshold: a reading extended to the reset, the running estimate', () => {
+    const extended = weeks({ shares: [{ ...share(100), estimated: true }], snapshots: [snap(1)] });
+    expect(extended.weeks[0]).toMatchObject({ hit: true, percent: 100, percentEstimated: true });
     expect(extended.stats.hit).toBe(1);
-    const running = weeks({ current: { estimatedNow: 100, resetsAt: iso(START + WEEK_MS), weekly: 98 } });
+    expect(weeks({ shares: [{ ...share(97), estimated: true }], snapshots: [snap(1)] }).weeks[0]!.hit).toBeUndefined();
+    const running = weeks({ current: { estimatedNow: 100, resetsAt: iso(START + WEEK_MS), weekly: 90 } });
     expect(running.weeks[0]!.hit).toBe(true);
+    expect(weeks({ current: { estimatedNow: 97, resetsAt: iso(START + WEEK_MS), weekly: 90 } }).weeks[0]!.hit).toBeUndefined();
   });
 
-  it('never counts an estimate from transcripts', () => {
-    const { weeks: rows } = weeks({ calibrationK: 10, records: [rec(weekStart(1) + DAY_MS)] });
-    expect(rows[0]).toMatchObject({ percent: 100, source: 'estimated' });
-    expect(rows[0]!.hit).toBeUndefined();
+  it('counts an estimate from transcripts at the threshold of the plan it ran on', () => {
+    // $20 at 5% per dollar is 100% (capped); at 4.8%, 96%.
+    const atLimit = weeks({ calibrationK: 5, records: [rec(weekStart(1) + DAY_MS)] });
+    expect(atLimit.weeks[0]).toMatchObject({ hit: true, percentEstimated: true, planPercent: 100, source: 'estimated' });
+    expect(atLimit.stats.hit).toBe(1);
+    const under = weeks({ calibrationK: 4.8, records: [rec(weekStart(1) + DAY_MS)] }).weeks[0]!;
+    expect(under.planPercent).toBeCloseTo(96);
+    expect(under.hit).toBeUndefined();
   });
 });
 
@@ -389,11 +386,11 @@ describe('plan change', () => {
     // The Max part ended at 20%, the Pro part at 100% of Pro.
     expect(rows[0]!.hit).toBe(true);
     expect(stats.hit).toBe(1);
-    const estimated = { ...restartedShare, estimated: true, parts: [{ ...restartedShare.parts[0], estimated: true as const }, restartedShare.parts[1]!] };
-    expect(weeks({ planHistory, shares: [estimated], snapshots: [snap(2)] }).weeks[0]!.hit).toBeUndefined();
-    // The Max part's last reading was early, but already at the threshold.
-    const extended = { ...restartedShare, estimated: true, parts: [{ ...restartedShare.parts[0]!, percent: 50 }, { ...restartedShare.parts[1]!, estimated: true as const, lastReading: 98, percent: 100 }] };
-    expect(weeks({ planHistory, shares: [extended], snapshots: [snap(2)] }).weeks[0]!.hit).toBe(true);
+    // An estimated part counts the same, at the threshold of its own plan.
+    const estimated = { ...restartedShare, estimated: true, parts: [{ ...restartedShare.parts[0]!, estimated: true as const }, restartedShare.parts[1]!] };
+    expect(weeks({ planHistory, shares: [estimated], snapshots: [snap(2)] }).weeks[0]!.parts![0]!.hit).toBe(true);
+    const under = { ...restartedShare, estimated: true, parts: [{ ...restartedShare.parts[0]!, estimated: true as const, percent: 97 }, restartedShare.parts[1]!] };
+    expect(weeks({ planHistory, shares: [under], snapshots: [snap(2)] }).weeks[0]!.hit).toBeUndefined();
   });
 
   it('gives each part its own pressure point, and the row the first one', () => {

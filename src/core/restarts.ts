@@ -20,8 +20,6 @@ export interface WindowPart {
 export interface PartPercent {
   /** The part has no reading to take it from. */
   estimated?: true;
-  /** The part's last reading, when `percent` extends it: a reading at the limit threshold is a hit whatever the extension adds. */
-  lastReading?: number;
   percent: number;
   plan: Plan;
   /** ISO. */

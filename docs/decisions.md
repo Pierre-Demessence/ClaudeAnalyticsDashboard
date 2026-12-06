@@ -432,7 +432,7 @@ deleted inside `snapshots.jsonl` was rejected: every reader would need to
 filter them. Only manual readings can be deleted; the endpoint's are never
 touched.
 
-## Weeks tab: windows follow the readings, only readings hit
+## Weeks tab: windows follow the readings, estimates hit too
 
 The Weeks tab lists the last 12 weekly windows, cut where `weekStartFor` cuts
 them (the first reset after a message), so its weeks match the Activity tab's
@@ -444,11 +444,14 @@ a limit names that plan in its tooltip. The median peak and the Plans tab stay o
 current plan, even with the old plan's limit marked on the bar; the rows compare at a
 glance, but a week spent to its limit reads 20% on a fifth of a bar. A completed
 week without a reading gets `k × cost` (capped at the limit of the plan it ran on, its
-90% pressure point read on that plan too, shown with "~"). A week "hit the limit" only
-from a last reading at the weekly threshold of its plan, as for the 5-hour sessions: a
-transcript estimate never counts, nor what an extension adds to a reading from before the
-reset. That reading itself counts, since the extension stops at the limit; one at 100% is
-final, not an estimate. The day cells
+90% pressure point read on that plan too, shown with "~"). A week "hit the limit" when
+its peak reaches the weekly threshold of its plan, read or estimated (a transcript
+estimate, a reading extended to the reset, the running week's estimate): a "~100%" bar
+drawn as not hit contradicts itself, and the estimate is capped at the limit, so at the
+threshold the transcripts alone already spent the week. The bar is drawn as a hit and its
+"~" keeps the estimate visible. Rejected: readings only, as for the 5-hour sessions,
+which left an estimated week at the limit blue and out of the count. A reading at 100% is
+final however early, not an estimate. The day cells
 are fixed 24 h blocks from the reset, not calendar days: the reset is mid-day,
 and fixed blocks ignore DST. The Overview's "Past weeks" card was removed: the
 tab shows the same windows with more. A week whose usage restarted shows the

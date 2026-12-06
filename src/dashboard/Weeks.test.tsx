@@ -258,6 +258,23 @@ describe('weeks tab', () => {
     expect(value('Hit the limit')).toBe('1');
   });
 
+  it('draws an estimated week at the limit as a hit, its peak marked as an estimate', () => {
+    const data = summary(records, snapshots);
+    // The week ended by the 100% reading, as if estimated from the transcripts alone.
+    const week = data.weekHistory.weeks[1]!;
+    data.weekHistory.weeks[1] = { ...week, hit: true, percentEstimated: true, source: 'estimated' };
+    renderTab(data);
+    const row = listRows()[1]!;
+    expect(row.querySelector('.week-bar.hit')).toBeTruthy();
+    expect(row.querySelector('.week-bar.estimated')).toBeNull();
+    expect(row.querySelector('.week-peak-icon svg')).toBeTruthy();
+    expect(row.querySelector('.week-peak-text')!.textContent).toBe('~100%');
+    expect(columns()[1]!.querySelector('.wk-bar')!.classList.contains('hit')).toBe(true);
+    expect(columns()[1]!.querySelector('.wk-value.hit')!.textContent).toBe('~100%');
+    expect(value('Hit the limit')).toBe('1');
+    expect(tipOf(within(tile('Hit the limit') as HTMLElement).getByRole('button', { name: 'About hit the limit' }))).toContain('measured or estimated (~) peak reached 98%');
+  });
+
   it('writes the cost of each day, empty after now', () => {
     renderTab(summary(records, snapshots));
     const cells = [...listRows()[0]!.querySelectorAll('.week-cell')];

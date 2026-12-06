@@ -24,7 +24,7 @@ const TOP_PROJECTS = 5;
 export interface WeekPart {
   /** ISO. */
   end: string;
-  /** The part's last reading reached the weekly limit threshold of its own plan. */
+  /** The part's final %, read or estimated, reached the weekly limit threshold of its own plan. */
   hit?: true;
   /** The part's final %, on the current plan. */
   percent: number;
@@ -51,7 +51,7 @@ export interface WeekRow {
   days: (number | null)[];
   /** ISO. */
   end: string;
-  /** The last reading reached the weekly limit threshold, even when an estimate extends the % past it. */
+  /** The peak, read or estimated (`percentEstimated`), reached the weekly limit threshold of its plan; for a restarted window, any part's. */
   hit?: true;
   inProgress?: true;
   /** ISO times of the weekly-limit hits seen in the transcripts during the week; absent without any. */
@@ -150,12 +150,6 @@ function pressureByCost(spend: readonly { cost: number; ms: number }[], k: numbe
 
 const sumOnPlan = (parts: readonly PartPercent[], plan: Plan) => parts.reduce((sum, part) => sum + convertWeekly(part.percent, part.plan, plan), 0);
 
-/** The last reading of a window or part, on its own plan, or undefined when its % has no reading to come from. */
-const readingOf = (part: { estimated?: boolean; lastReading?: number; percent: number }) => (part.estimated ? part.lastReading : part.percent);
-
-/** A last reading at the threshold is a hit whatever an estimate adds after it: the extension stops at the limit. */
-const reachedLimit = (reading: number | undefined, threshold: number) => reading !== undefined && reading >= threshold;
-
 /** The weekly windows starting in a range, or the last 12: final %, cost per day, sessions and projects. */
 export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
   const { calibrationK, current, hits = [], now, plan, planHistory, range, records, sessionWindows, shares, snapshots, weekLimitThreshold, weekStartOf } = input;
@@ -206,7 +200,6 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
     let percent: number | undefined;
     // The final % on the plan the week was read on: what its limit is judged against.
     let planPercent: number | undefined;
-    let lastReading: number | undefined;
     let ownPlan: Plan | undefined;
     let percentEstimated = false;
     let source: WeekRow['source'] = 'reading';
@@ -218,7 +211,6 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
     if (current && Date.parse(current.resetsAt) === end) {
       percent = current.estimatedNow ?? current.weekly;
       planPercent = percent;
-      lastReading = current.withoutReading ? undefined : current.weekly;
       ownPlan = plan;
       percentEstimated = current.estimatedNow !== undefined || current.withoutReading === true;
       partsOf = current.parts;
@@ -230,7 +222,6 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
     else if (share) {
       percent = convertWeekly(share.percent, share.plan, plan);
       planPercent = share.percent;
-      lastReading = readingOf(share);
       ownPlan = share.plan;
       percentEstimated = share.estimated;
       partsOf = share.parts;
@@ -267,7 +258,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
           .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts))[0];
       return {
         end: new Date(partEnd).toISOString(),
-        hit: reachedLimit(readingOf(part), weekLimitThreshold) || undefined,
+        hit: part.percent >= weekLimitThreshold || undefined,
         percent: convertWeekly(part.percent, part.plan, plan),
         percentEstimated: part.estimated,
         plan: part.plan,
@@ -291,8 +282,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       cost: week.cost,
       days: week.days.map((cost, i) => (start + i * DAY_MS > now ? null : cost)),
       end: new Date(end).toISOString(),
-      // A restarted window hits when any part's last reading reached the threshold of its own plan.
-      hit: source === 'reading' && (parts ? parts.some(part => part.hit) : reachedLimit(lastReading, weekLimitThreshold)) ? true : undefined,
+      hit: (parts ? parts.some(part => part.hit) : planPercent !== undefined && planPercent >= weekLimitThreshold) || undefined,
       inProgress: inProgress ? true : undefined,
       limitHits: weekHits.length > 0 ? weekHits : undefined,
       messages: week.messages,

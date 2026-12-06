@@ -104,7 +104,7 @@ function Tiles({ summary, view }: { summary: Summary; view: HistoryView }) {
         <Tile foot={weeksSpan(weeks, summary.timeZone)} label="Weeks" value={weeks.length} />
         <Tile
           foot={`${stats.blocked} blocked by a rate limit`}
-          hint={`The peak reached ${summary.weekLimitThreshold}% (set in Settings); estimates don't count.\nBlocked: Claude Code showed a rate-limit message.`}
+          hint={`Weeks whose measured or estimated (~) peak reached ${summary.weekLimitThreshold}% (set in Settings).\nBlocked: Claude Code showed a rate-limit message.`}
           label="Hit the limit"
           tone={stats.hit > 0 ? 'cap' : undefined}
           value={(

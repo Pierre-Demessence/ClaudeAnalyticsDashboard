@@ -9,8 +9,6 @@ import { median, quantile } from './stats.ts';
 export interface WeekShare {
   /** True when the last reading was well before reset, or a part has no reading. */
   estimated: boolean;
-  /** The last reading, when `percent` extends it to the reset (a window without parts). */
-  lastReading?: number;
   /** Each part's final % on its own plan, when the usage restarted inside the window; the last one is the part that ran to the reset. */
   parts?: PartPercent[];
   /** Final weekly % on `plan`: the sum of the parts' final %, each converted to it. */
@@ -70,9 +68,9 @@ export function weeklyShares(
       // Only the part that ran to the reset is extended; the ones that ended at a restart are final.
       const ended = (parts.get(resetsAt) ?? []).slice(0, -1).map(part => endedPartPercent(part, costBetween, calibration));
       if (ended.length === 0)
-        return { estimated: lateEstimate, ...(lateEstimate && { lastReading: last.weekly }), percent: lastPercent, plan, planChange, resetsAt: last.weeklyResetsAt };
+        return { estimated: lateEstimate, percent: lastPercent, plan, planChange, resetsAt: last.weeklyResetsAt };
       const running = parts.get(resetsAt)!.at(-1)!;
-      const all: PartPercent[] = [...ended, { ...(lateEstimate && { estimated: true as const, lastReading: last.weekly }), percent: lastPercent, plan, start: new Date(running.start).toISOString() }];
+      const all: PartPercent[] = [...ended, { ...(lateEstimate && { estimated: true as const }), percent: lastPercent, plan, start: new Date(running.start).toISOString() }];
       return {
         estimated: all.some(part => part.estimated),
         parts: all,

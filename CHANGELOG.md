@@ -32,6 +32,7 @@ Noteworthy changes for users. The format follows
 - The Calibration tab shows the collection status inside the Calibration card, and the readings table and its form take the whole width, so the "Weekly reset" field shows its full date and time.
 - On a phone, the Overview names the parts of each limit bar in a row under it, and the pacing chart fits the screen.
 - On a phone, the dashboard has a bottom bar with a More sheet, a range sheet and a My dashboard sheet, and long tables stack their rows.
+- The Weeks tab counts a week at its limit as a limit hit, in red, even when its peak is an estimate (shown with "~"). A week whose readings stopped early at 100% shows 100%, not "~100%".
 
 ### Fixed
 
@@ -39,7 +40,6 @@ Noteworthy changes for users. The format follows
 - Refresh is about twice as fast with the Docker dashboard.
 - Refresh is faster with many conversations. A conversation picked up again after more than 3 days shows its new messages within the hour.
 - The dashboard loads about five times faster, and a long history slows it far less.
-- A week whose readings stopped early at the weekly limit counts as a limit hit, instead of an estimated "~100%".
 - "Who spends it" names the type of subagents run by a workflow instead of "Unknown". The next refresh reads your conversations again once, which takes longer.
 
 ## [0.5.2]
