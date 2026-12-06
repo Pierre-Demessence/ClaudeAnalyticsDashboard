@@ -361,9 +361,8 @@ An upgrade is a local day on which the highest Claude Code version seen so far
 rose: several surfaces run at once (the Python SDK stayed on 2.1.281 while VS
 Code ran 2.1.287), so comparing each message with the previous one would mark
 false downgrades and upgrades. Markers are dashed lines at the start of the
-day's bar, with the version written to the right of the line's top. A label that would
-overlap the previous one moves to a second row, and is left out when it fits neither
-(the day's tooltip names the version).
+day's bar, with no label: the day's tooltip names the version. A label per upgrade
+overlaps the next one (13 upgrades in 4 weeks).
 
 A message is an outlier from $1, a fixed amount rather than a percentile,
 because it reads plainly and matches what the data shows: the costliest

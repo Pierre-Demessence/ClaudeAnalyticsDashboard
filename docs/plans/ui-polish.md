@@ -39,7 +39,7 @@ one bar drawn in the button ink instead of a chart color.
     "hit the limit (98% or more of the plan then)", with the threshold from Settings as today.
   - Visible after: the Weeks list fits at 1440 and the 21 Oct week explains its red bar.
   - Needs you: nothing (the user checks the result at the end).
-- [ ] B59.2 Activity
+- [x] B59.2 Activity
   - Daily usage chart: the Claude Code version labels leave the top of the chart (13 overlap on
     "Last 4 weeks"). The dashed lines stay; the version shows in the hover tooltip of the day it
     falls on ("Claude Code 2.1.325"), and the legend keeps "Claude Code upgrade". Update the

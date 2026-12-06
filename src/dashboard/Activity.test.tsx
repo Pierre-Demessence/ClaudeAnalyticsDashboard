@@ -69,6 +69,16 @@ describe('activity tab', () => {
     expect(cells).toHaveLength(7 * 24);
     expect(tipOf(cells[0]!)).toMatch(/^Mon 00:00 · .+ per day on average$/);
   });
+
+  it('names the upgrade mark in the chart legend only when a day has an upgrade', () => {
+    render(<Activity summary={summary([rec(3 * DAY_MS, { version: '2.1.300' }), rec(DAY_MS, { version: '2.1.325' })])} />);
+    expect(within(card('Daily usage by model')).getByText('Claude Code upgrade')).toBeTruthy();
+  });
+
+  it('has no upgrade legend without an upgrade', () => {
+    render(<Activity summary={summary([rec(DAY_MS, { version: '2.1.300' })])} />);
+    expect(within(card('Daily usage by model')).queryByText('Claude Code upgrade')).toBeNull();
+  });
 });
 
 describe('usage tooltip', () => {

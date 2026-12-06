@@ -61,37 +61,3 @@ export function causeText(outlier: Outlier): string {
   const pause = outlier.pauseMs === undefined ? '' : `, after a ${formatDuration(outlier.pauseMs)} pause`;
   return `${CAUSES[outlier.cause]}, ${formatTokens(outlier.tokens)} tokens${pause}`;
 }
-
-/** A Claude Code upgrade's label on the daily chart: where its line stands and how wide the text is, in px. */
-export interface UpgradeMark {
-  width: number;
-  x: number;
-}
-
-/** Rows of upgrade labels over the chart. */
-export const UPGRADE_ROWS = 2;
-
-/** Gap kept between two labels of a row, in px. */
-const LABEL_GAP = 6;
-/** Width of one character of an upgrade label (11 px type, digits and dots), and the label's own padding. */
-const CHAR_WIDTH = 6.4;
-const LABEL_PADDING = 4;
-
-/** The width an upgrade label takes next to its line. */
-export const labelWidth = (version: string) => Math.ceil(version.length * CHAR_WIDTH + LABEL_PADDING);
-
-/**
- * The row of each label, in the order given (left to right): the first row where it starts clear of the
- * previous label of that row. A label that fits no row has none: it would only print over its neighbours,
- * and the version is in the day's tooltip.
- */
-export function labelRows(marks: readonly UpgradeMark[], rows = UPGRADE_ROWS): (number | undefined)[] {
-  const ends = Array.from<number>({ length: rows }).fill(-Infinity);
-  return marks.map(({ width, x }) => {
-    const row = ends.findIndex(end => x >= end + LABEL_GAP);
-    if (row < 0)
-      return undefined;
-    ends[row] = x + width;
-    return row;
-  });
-}
