@@ -131,13 +131,13 @@ Depends on: B52 committed (it edits `weekHistory.ts` and `weeksData.ts`).
 - [x] `weeksData.ts`: AC11; fix the comments of `uncappedOf` and `uncappedMedian`.
 - [x] Fixtures and tests: `plansData.test.ts`, `weeksData.test.ts`, `Plans.test.tsx`,
   `App.test.tsx`, `Sessions.test.tsx`, `Weeks.test.tsx`.
-- [ ] Screenshot of the Plans tab (desktop, light) looked at in the main session.
+- [x] Screenshot of the Plans tab (desktop, light) looked at in the main session.
 - [x] Check: `npm run lint`, `npm test`, `npm run build`.
 
 Decided during the run: `evaluatePlans`, `weekPercents` and `weekFloors` take the what-if pair as an
 optional last argument, `opus>sonnet` by default; B68.1 fills `shifts` from the existing `shift` (the
-pair `opus>sonnet` only, through a `shiftsOf` helper) until B68.2 computes every pair. Why: B68.2
-the plan's design reads `shifts` by pair. Alternative: add the argument in B68.2. Change: remove the argument and
+pair `opus>sonnet` only, through a `shiftsOf` helper) until B68.2 computes every pair. Why: the
+plan's design reads `shifts` by pair. Alternative: add the argument in B68.2. Change: remove the argument and
 the `shiftsOf` helper in `planFit.ts`.
 
 Decided during the run: the user chose to cap measured hours by the estimate at every share (AC3
@@ -189,7 +189,7 @@ Depends on: B68.2.
 - [x] `App.tsx`, `TitleRow.tsx`, `WhatIf.tsx`: the `whatIf` state, two menus, the usage slot.
 - [x] `Plans.tsx`, `BestPlanCard.tsx`, `PlanTable.tsx` (delete `PlanFitCards.tsx`), `plans.css`.
 - [x] `Plans.test.tsx`: AC5's lines, AC8's slots, AC10.
-- [ ] Browser check for AC8; screenshots for AC9 beside the board pictures, looked at in the
+- [x] Browser check for AC8; screenshots for AC9 beside the board pictures, looked at in the
   main session.
 - [x] `CHANGELOG.md` Unreleased: Changed (the recommendation by time blocked, the table) and
   Added (any pair of models in the what-if); load the `user-docs` skill.
