@@ -12,6 +12,7 @@
 }
 
 .cost-scroll {
+  container-type: inline-size;
   overflow-x: auto;
 }
 
@@ -46,8 +47,9 @@
   vertical-align: bottom;
 }
 
+/* The name's cap follows the card, so a long one never pushes the last column out of a half-width card. */
 .cost-table tbody th {
-  max-width: 240px;
+  max-width: clamp(110px, 33cqi, 240px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
