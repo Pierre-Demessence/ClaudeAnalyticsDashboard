@@ -7,7 +7,7 @@ import type { ApiEvent, Plan, PlanPeriod, Snapshot, UsageRecord } from './types.
 
 import { sessionProjects } from './breakdown.ts';
 import { DAY_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
-import { convertWeekly, planAt, planChangeWithin } from './plans.ts';
+import { convertWeekly, PLAN_PRICES, planAt, planChangeWithin } from './plans.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { median } from './stats.ts';
 
@@ -88,11 +88,20 @@ export interface WeekRow {
   start: string;
   /** ISO; the oldest imported message, for a week estimated from transcripts that started before it: the time before it is unseen. */
   transcriptsFrom?: string;
+  /**
+   * USD the weekly limit left unused at the reset, at the list price of the plan the week ran on (see `unusedValueOf`);
+   * for the window in progress, what the room left in its running part is worth. Absent without a % to take it from.
+   */
+  unusedValue?: number;
 }
 
 export interface WeekHistory {
-  /** Medians leave out the window in progress; the cost median also leaves out windows without Claude Code messages. */
-  stats: { blocked: number; hit: number; medianCost?: number; medianPercent?: number };
+  /**
+   * Medians and the unused value leave out the window in progress; the cost median also leaves out windows without Claude Code messages.
+   * `unusedValue` adds up the finished weeks that have one (`weeks` of them), `estimated` when a counted % is not a final reading and is
+   * above 0; absent when no week has one.
+   */
+  stats: { blocked: number; hit: number; medianCost?: number; medianPercent?: number; unusedValue?: { amount: number; estimated?: true; weeks: number } };
   /** The windows starting in the range, or the last 12 without one; newest first. */
   weeks: WeekRow[];
 }
@@ -123,6 +132,8 @@ export interface WeekHistoryInput {
   snapshots: readonly Snapshot[];
   /** Weekly % from which a week counts as having hit the limit. */
   weekLimitThreshold: number;
+  /** The paid subscription's start (`subscriptionStartOf`): a week is worth only from then on. */
+  subscriptionStart?: number;
   /** Start of the weekly window holding a time. */
   weekStartOf: (ms: number) => number;
 }
@@ -150,9 +161,44 @@ function pressureByCost(spend: readonly { cost: number; ms: number }[], k: numbe
 
 const sumOnPlan = (parts: readonly PartPercent[], plan: Plan) => parts.reduce((sum, part) => sum + convertWeekly(part.percent, part.plan, plan), 0);
 
+/**
+ * What the part of a week's limit left unused at the reset was worth: each part (the whole week without parts) at the list price of
+ * its own plan per week (`PLAN_PRICES × 12 / 52`, as `planCost` does), prorated by its length, × the % left on its own plan. A part
+ * that hit the limit is worth 0: the reading can stop short of 100 % when Claude Code blocks, and that last bit was not usable.
+ * Only the weekly all-models limit counts: the 5-hour windows and the Fable cap sit inside it, so room left there is not money left.
+ * Time before the subscription start is not counted. For the window in progress, only the running (last) part is valued: what its
+ * room left is worth, not a loss. No value without a % (or with one estimated from transcripts that start after the week's start),
+ * nor when the week ended before the subscription start.
+ */
+function unusedValueOf(week: WeekRow, subscriptionStart: number | undefined): { amount: number; estimated: boolean } | undefined {
+  if (week.transcriptsFrom !== undefined)
+    return undefined;
+  const start = Date.parse(week.start);
+  const end = Date.parse(week.end);
+  const segments = week.parts
+    ? week.parts.map(part => ({ end: Date.parse(part.end), estimated: part.percentEstimated === true, hit: part.hit === true, percent: part.planPercent, plan: part.plan, start: Date.parse(part.start) }))
+    : week.plan !== undefined && week.planPercent !== undefined
+      ? [{ end, estimated: week.percentEstimated === true, hit: week.hit === true, percent: week.planPercent, plan: week.plan, start }]
+      : [];
+  let amount = 0;
+  let estimated = false;
+  let counted = false;
+  for (const segment of week.inProgress ? segments.slice(-1) : segments) {
+    const from = Math.max(segment.start, start, subscriptionStart ?? -Infinity);
+    if (!(from < segment.end))
+      continue;
+    counted = true;
+    const value = segment.hit ? 0 : PLAN_PRICES[segment.plan] * 12 / 52 * ((segment.end - from) / WEEK_MS) * (100 - segment.percent) / 100;
+    amount += value;
+    if (segment.estimated && value > 0)
+      estimated = true;
+  }
+  return counted ? { amount, estimated } : undefined;
+}
+
 /** The weekly windows starting in a range, or the last 12: final %, cost per day, sessions and projects. */
 export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
-  const { calibrationK, current, hits = [], now, plan, planHistory, range, records, sessionWindows, shares, snapshots, weekLimitThreshold, weekStartOf } = input;
+  const { calibrationK, current, hits = [], now, plan, planHistory, range, records, sessionWindows, shares, snapshots, subscriptionStart, weekLimitThreshold, weekStartOf } = input;
   const index = input.index ?? createRecordIndex(records);
 
   const starts = new Set<number>(snapshots.map(s => Date.parse(s.weeklyResetsAt) - WEEK_MS));
@@ -190,6 +236,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
     }
   }
 
+  const values = new Map<WeekRow, { amount: number; estimated: boolean }>();
   const rows = shown.map((start): WeekRow => {
     const end = start + WEEK_MS;
     const week = building.get(start)!;
@@ -276,7 +323,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
 
     const weekHits = hits.map(hit => hit.ts).filter(ts => Date.parse(ts) >= start && Date.parse(ts) < end);
 
-    return {
+    const row: WeekRow = {
       blockedSessions: windows.filter(w => w.limitHits).length,
       cappedSessions: windows.filter(w => w.capped).length,
       cost: week.cost,
@@ -302,9 +349,16 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       start: new Date(start).toISOString(),
       transcriptsFrom,
     };
+    const value = unusedValueOf(row, subscriptionStart);
+    if (value) {
+      row.unusedValue = value.amount;
+      values.set(row, value);
+    }
+    return row;
   });
 
   const done = rows.filter(w => !w.inProgress);
+  const doneValues = done.map(w => values.get(w)).filter(value => value !== undefined);
   return {
     weeks: rows,
     stats: {
@@ -312,6 +366,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       hit: rows.filter(w => w.hit).length,
       medianCost: median(done.filter(w => w.messages > 0).map(w => w.cost)),
       medianPercent: median(done.filter(w => w.percent !== undefined).map(w => w.percent!)),
+      ...doneValues.length > 0 && { unusedValue: { amount: doneValues.reduce((sum, value) => sum + value.amount, 0), ...doneValues.some(value => value.estimated) && { estimated: true as const }, weeks: doneValues.length } },
     },
   };
 }

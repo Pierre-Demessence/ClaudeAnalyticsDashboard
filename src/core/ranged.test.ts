@@ -142,6 +142,18 @@ describe('buildRanged plan cost', () => {
   });
 });
 
+describe('buildRanged unused value', () => {
+  it('values the weeks from the subscription start, as the summary does', () => {
+    const weeks = summary.weekHistory.weeks;
+    const range = { from: Date.parse(weeks.at(-1)!.start), to: END_OF_TODAY };
+    expect(summary.weekHistory.stats.unusedValue).toBeDefined();
+    // Subscribed at the last reset: no finished week is worth anything.
+    const late: SummaryInput = { ...input, subscriptionStart: WEEK_START };
+    expect(buildSummary(late).weekHistory.stats.unusedValue).toBeUndefined();
+    expect(buildRanged(late, range).weekHistory.stats.unusedValue).toBeUndefined();
+  });
+});
+
 describe('buildRanged plan fit', () => {
   it('is built from the weeks of the range, with the summary\'s figures for the same weeks', () => {
     const weeks = summary.weekHistory.weeks;

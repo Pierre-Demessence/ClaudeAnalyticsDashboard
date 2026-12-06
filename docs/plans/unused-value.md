@@ -82,13 +82,13 @@ shows what its room left is worth, not a loss.
 
 ### B52.1 Unused value in the week history
 
-- [ ] `weekHistory.ts`: the `subscriptionStart` input, `unusedValue` per row (parts
+- [x] `weekHistory.ts`: the `subscriptionStart` input, `unusedValue` per row (parts
   prorated, clipped to the subscription start, 0 for a hit, the last part only for the
   week in progress, none for AC4's cases), the stats total over finished weeks with its
   `estimated` flag (weeks above 0 only) and `weeks` count.
-- [ ] `summary.ts` / `ranged.ts`: pass `subscriptionStart` to both `buildWeekHistory` calls.
-- [ ] Tests for AC1–AC4 and the total's rules (in-progress left out, estimated flag, count).
-- [ ] Check: `npm run lint`, `npm test`, `npm run build`.
+- [x] `summary.ts` / `ranged.ts`: pass `subscriptionStart` to both `buildWeekHistory` calls.
+- [x] Tests for AC1–AC4 and the total's rules (in-progress left out, estimated flag, count).
+- [x] Check: `npm run lint`, `npm test`, `npm run build`.
 
 Visible after: nothing: the API carries the new numbers; the tab shows them with B52.3.
 Needs you: nothing.

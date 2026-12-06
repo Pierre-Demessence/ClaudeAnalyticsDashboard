@@ -60,6 +60,7 @@ export function buildRanged(input: SummaryInput, range: Range): RangedSummary {
     sessionWindows,
     shares: weeks,
     snapshots,
+    subscriptionStart,
     weekLimitThreshold,
     weekStartOf,
   });

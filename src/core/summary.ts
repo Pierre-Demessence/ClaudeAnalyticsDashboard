@@ -490,6 +490,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     sessionWindows,
     shares: weeks,
     snapshots,
+    subscriptionStart,
     weekLimitThreshold,
     weekStartOf,
   });
