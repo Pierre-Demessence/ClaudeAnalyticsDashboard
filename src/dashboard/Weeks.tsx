@@ -271,7 +271,7 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
                 <th scope="col">
                   <span className="week-head">
                     Without the limit
-                    <InfoTip label="About without the limit">The peak plus the hidden days, at your typical pace.</InfoTip>
+                    <InfoTip label="About without the limit">How much of the limit you'd have used if it hadn't stopped you.</InfoTip>
                   </span>
                 </th>
               )}
