@@ -1,10 +1,11 @@
-import { DatabaseZap } from 'lucide-react';
-
 import type { Activity, DayFlushes } from '@/core/activity';
 
 import { formatDay, formatPercent, formatUsd, formatUsdShort } from '@/dashboard/format';
+import { Tile } from '@/dashboard/Tile';
 import { InfoTip } from '@/dashboard/Tip';
+import { CACHE_TICKS, cacheTop, labelStep, usesDayNumbers } from '@/dashboard/tokensData';
 import { useTip } from '@/dashboard/useTip';
+import '@/dashboard/tokens.css';
 
 /** A day reading less of its input from cache than this is flagged. */
 const POOR_SHARE = 0.8;
@@ -26,90 +27,93 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
   const { bucket, daily, week } = cache;
   const tip = useTip();
   const scope = range ? 'in this range' : 'this week';
-  const span = range ?? 'last 14 days';
   const unit = bucket === 'week' ? 'weekly window' : 'day';
   const bucketText = (day: string) => (bucket === 'week' ? `Week from ${formatDay(day)}` : formatDay(day));
   const hasDaily = daily.some(d => d.readShare !== undefined);
   const flushTotals = daily.reduce((sum, d) => ({ count: sum.count + (d.flushes ? d.flushes.idleGap + d.flushes.noGap : 0), extra: sum.extra + (d.flushes?.extra ?? 0) }), { count: 0, extra: 0 });
+  const numbers = usesDayNumbers(daily.length, bucket);
+  const step = labelStep(daily.length, bucket);
+  // The range is in the title row; only a chart that is not the range's own days says its span.
+  const subtitle = !range ? 'last 14 days' : bucket === 'week' ? 'per weekly window' : undefined;
 
   return (
-    <section className="card">
-      <h2>Cache efficiency</h2>
+    <section className="card cache-card">
+      <div className="card-head">
+        <h2>Cache efficiency</h2>
+        {subtitle && <span className="card-subtitle">{subtitle}</span>}
+        <InfoTip label="About the cache chart">{`Share of the input each ${unit} read from the cache. Drops usually mean long pauses (the 5-minute cache expired) or resumed conversations.`}</InfoTip>
+      </div>
       {week
         ? (
-            <div className="stats">
-              <div>
-                <strong>{formatPercent(week.readShare * 100)}</strong>
-                <span>input from cache</span>
-              </div>
-              <div>
-                <strong>{formatUsdShort(week.saved)}</strong>
-                <span>
-                  {`saved ${scope}`}
-                  <InfoTip label="About saved">{`Cost of the cached input at the full input price, minus what cache reads and cache writes cost, ${scope}. A write costs more than plain input, so it pays off only once read again.`}</InfoTip>
-                </span>
-              </div>
-              <div>
-                <strong>{formatPercent(week.writeCostShare * 100)}</strong>
-                <span>
-                  of cost on cache writes
-                  <InfoTip label="About cache writes">Share of cost spent writing the cache. High values mean the cache often expired between turns.</InfoTip>
-                </span>
-              </div>
+            <div className="cache-tiles">
+              <Tile foot={scope} label="Input from cache" value={formatPercent(week.readShare * 100)} />
+              <Tile
+                foot="versus no cache"
+                hint="Cost of the cached input at the full input price, minus what cache reads and cache writes cost. A write costs more than plain input, so it pays off only once read again."
+                label="Saved"
+                value={formatUsdShort(week.saved)}
+              />
+              <Tile
+                foot={range ? 'of the range' : 'of the week'}
+                hint="Share of cost spent writing the cache. High values mean the cache often expired between turns."
+                label="Cost on cache writes"
+                value={formatPercent(week.writeCostShare * 100)}
+              />
+              <Tile
+                foot={flushTotals.count > 0 ? `${formatUsd(flushTotals.extra)} extra` : 'none'}
+                hint={`A turn that rewrote the cache instead of reading it, counted over the chart's ${bucket === 'week' ? 'weekly windows' : 'days'}. The extra is what the rewrites cost beyond reading the same tokens.`}
+                label="Cache flushes"
+                value={String(flushTotals.count)}
+              />
             </div>
           )
         : <p className="empty">{range ? 'No usage in this range.' : 'No usage this week yet.'}</p>}
       {hasDaily && (
         <>
-          <div className="mini-bars cache-bars" role="img" aria-label={`Share of input read from the cache per ${unit}, ${span}`}>
-            <span className="cache-reference" style={{ bottom: `${REFERENCE_SHARE * 100}%` }}>
-              <span>90%</span>
-            </span>
-            {daily.map(d => (
-              <span
-                className={d.readShare !== undefined && d.readShare < POOR_SHARE ? 'mini-bar poor' : 'mini-bar'}
-                key={d.day}
-                style={{ height: `${(d.readShare ?? 0) * 100}%` }}
-                {...tip(d.readShare === undefined ? `${bucketText(d.day)}: no usage` : `${bucketText(d.day)}: ${formatPercent(d.readShare * 100)} of input from cache`)}
-              />
-            ))}
-          </div>
-          {daily.some(d => d.flushes) && (
-            <div aria-label={`Cache flushes per ${unit}, ${span}`} className="flush-marks" role="group">
-              {daily.map(d => (d.flushes
-                ? (
-                    <span className="flush-mark" key={d.day} {...tip(`${bucketText(d.day)}: ${flushText(d.flushes)}`)}>
-                      <DatabaseZap aria-hidden="true" size={14} />
-                      {d.flushes.idleGap + d.flushes.noGap}
-                    </span>
-                  )
-                : <span key={d.day} />))}
+          <div className="cache-plot" role="img" aria-label={`Share of input read from the cache per ${unit}${range ? '' : ', last 14 days'}`}>
+            <div className="cache-area">
+              {CACHE_TICKS.map(share => (
+                <span className="cache-tick" key={share} style={{ top: `${cacheTop(share)}%` }}>{formatPercent(share * 100)}</span>
+              ))}
+              <span className="cache-reference" style={{ top: `${cacheTop(REFERENCE_SHARE)}%` }} />
+              {daily.map((d, index) => {
+                const poor = d.readShare !== undefined && d.readShare < POOR_SHARE;
+                const label = numbers ? String(Number(d.day.slice(8))) : formatDay(d.day);
+                const flushes = d.flushes ? `\n${flushText(d.flushes)}` : '';
+                return (
+                  <span
+                    className="cache-col"
+                    key={d.day}
+                    style={{ left: `${index / daily.length * 100}%`, width: `${100 / daily.length}%` }}
+                    {...tip(d.readShare === undefined ? `${bucketText(d.day)}: no usage` : `${bucketText(d.day)}: ${formatPercent(d.readShare * 100)} of input from cache${flushes}`)}
+                  >
+                    {d.readShare !== undefined && (
+                      <>
+                        <span className={poor ? 'cache-stem poor' : 'cache-stem'} style={{ top: `${cacheTop(d.readShare)}%` }} />
+                        <span className={poor ? 'cache-dot poor' : 'cache-dot'} style={{ top: `${cacheTop(d.readShare)}%` }} />
+                        {poor && <span className="cache-value" style={{ top: `${cacheTop(d.readShare)}%` }}>{formatPercent(d.readShare * 100)}</span>}
+                      </>
+                    )}
+                    {index % step === 0 && <span className="cache-day">{label}</span>}
+                  </span>
+                );
+              })}
             </div>
-          )}
-          <ul className="legend mini-legend">
+          </div>
+          <ul className="legend cache-legend">
             <li>
-              <span className="legend-swatch cache-good" />
-              80% or more from cache
+              <span className="cache-key cache-key-dot" />
+              {`share of input read from cache, per ${unit}`}
             </li>
             <li>
-              <span className="legend-swatch cache-poor" />
-              under 80%: poor caching that day
+              <span className="cache-key cache-key-poor" />
+              {`under ${POOR_SHARE * 100}%: poor caching that ${unit}`}
             </li>
             <li>
-              <span className="legend-line legend-reference" />
+              <span className="cache-key cache-key-reference" />
               90% reference
             </li>
-            {flushTotals.count > 0 && (
-              <li>
-                <DatabaseZap aria-hidden="true" className="icon-inline" size={14} />
-                {`cache flush: a turn that rewrote the cache instead of reading it, counted per ${unit}. ${flushTotals.count} ${range ? 'in this range' : 'in these 14 days'}, ${formatUsd(flushTotals.extra)} extra.`}
-              </li>
-            )}
           </ul>
-          <p className="note">
-            {`${bucket === 'week' ? 'Weekly' : 'Daily'} cache-read share, ${span}. `}
-            Drops usually mean long pauses (the 5-minute cache expired) or resumed conversations.
-          </p>
         </>
       )}
     </section>

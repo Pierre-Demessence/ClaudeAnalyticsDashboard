@@ -329,6 +329,10 @@ small {
   text-transform: uppercase;
 }
 
+.tile-label button.info-tip {
+  margin-block: -3px;
+}
+
 .tile-value {
   display: inline-flex;
   flex-wrap: wrap;
@@ -817,8 +821,7 @@ summary {
 
 /* Column heads: small uppercase labels, shared by every table. */
 .table thead th,
-.cost-table thead th,
-.output-table thead th {
+.cost-table thead th {
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 700;
@@ -1013,27 +1016,6 @@ details .table {
   min-width: 1px;
 }
 
-.share-bars {
-  display: grid;
-  gap: 8px;
-  margin: 0 0 8px;
-  padding: 0;
-  list-style: none;
-  font-size: 0.85rem;
-}
-
-.share-bars li {
-  display: grid;
-  grid-template-columns: 80px minmax(0, 1fr) 44px;
-  gap: 10px;
-  align-items: center;
-}
-
-.share-bars strong {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
 .share-track {
   height: 12px;
   border-radius: 3px;
@@ -1045,126 +1027,6 @@ details .table {
   height: 100%;
   border-radius: 3px;
   background: var(--series-1);
-}
-
-.agent-bar {
-  display: flex;
-  height: 24px;
-  margin-bottom: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.agent-main {
-  background: var(--text-secondary);
-}
-
-.agent-sub,
-.legend-swatch.agent-sub {
-  background: repeating-linear-gradient(45deg, var(--text-secondary) 0 2px, var(--grid) 2px 7px);
-}
-
-.legend-swatch.agent-main {
-  background: var(--text-secondary);
-}
-
-.agent-labels {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin: 0;
-  font-size: 0.85rem;
-}
-
-.agent-labels>span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Breakdown output cards: every bucket has its own texture as well as a label; hatching marks the tool estimate. */
-.output-bar {
-  display: flex;
-  height: 28px;
-  margin-bottom: 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.output-thinking {
-  background: var(--text-primary);
-}
-
-.output-reply {
-  background-color: var(--grid);
-  background-image: radial-gradient(var(--text-secondary) 1.2px, transparent 1.5px);
-  background-size: 6px 6px;
-}
-
-.output-tool {
-  background: repeating-linear-gradient(45deg, var(--series-1) 0 2px, var(--estimate-fill) 2px 6px);
-}
-
-.output-untracked,
-.output-noskill {
-  box-sizing: border-box;
-  border: 1px dashed var(--text-secondary);
-  background: var(--surface-0);
-}
-
-.output-swatch {
-  display: inline-block;
-  flex: none;
-  box-sizing: border-box;
-  width: 14px;
-  height: 14px;
-  margin-right: 8px;
-  border-radius: 3px;
-  vertical-align: -2px;
-}
-
-.output-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.output-table th,
-.output-table td {
-  padding: 5px 6px;
-  text-align: right;
-}
-
-.output-table th:first-child {
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-  font-weight: 400;
-}
-
-.output-table thead th:nth-child(2),
-.output-table .output-bar-cell {
-  min-width: 80px;
-  width: 100%;
-  text-align: left;
-}
-
-.output-bar-cell .share-track {
-  display: block;
-}
-
-.output-table tfoot th,
-.output-table tfoot td {
-  border-top: 1px solid var(--grid);
-}
-
-.output-table tfoot th {
-  font-weight: 600;
 }
 
 .table-scroll {
@@ -1265,180 +1127,6 @@ details .table {
   background: var(--heat-5);
 }
 
-.stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 28px;
-  margin-bottom: 16px;
-}
-
-.stats div {
-  display: flex;
-  flex-direction: column;
-}
-
-.stats strong {
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-
-.stats span {
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.mini-bars,
-.cost-bins {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  height: 110px;
-  border-bottom: 1px solid var(--text-primary);
-}
-
-.mini-bars {
-  gap: 4px;
-}
-
-.mini-bar {
-  display: block;
-  flex: 1 1 0;
-  border-radius: 3px 3px 0 0;
-  background: var(--series-1);
-}
-
-.mini-bar.poor,
-.legend-swatch.cache-poor {
-  background: repeating-linear-gradient(45deg, var(--critical) 0 3px, var(--critical-bg) 3px 6px);
-}
-
-.legend-swatch.cache-good {
-  background: var(--series-1);
-}
-
-/* One cell per bar of .cache-bars (same 4px gap), so a mark sits under its day. */
-.flush-marks {
-  display: grid;
-  grid-template-columns: repeat(14, minmax(0, 1fr));
-  gap: 4px;
-  min-height: 20px;
-  margin-top: 4px;
-}
-
-.flush-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  color: var(--critical-text);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.cache-reference {
-  position: absolute;
-  right: 0;
-  left: 0;
-  border-top: 2px dashed var(--text-secondary);
-  pointer-events: none;
-}
-
-.cache-reference span {
-  position: absolute;
-  right: 0;
-  bottom: 2px;
-  color: var(--text-secondary);
-  font-size: 0.7rem;
-}
-
-.legend-reference {
-  border-top: 2px dashed var(--text-secondary);
-}
-
-.mini-legend {
-  margin-top: 12px;
-  color: var(--text-secondary);
-  font-size: 0.85rem;
-}
-
-.cost-bins {
-  gap: 6px;
-}
-
-.cost-bin {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  height: 100%;
-  color: var(--text-secondary);
-  font-size: 0.7rem;
-}
-
-.cost-bin .mini-bar {
-  flex: none;
-  width: 100%;
-}
-
-.cost-bin-labels {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 6px;
-  margin: 4px 0 16px;
-  color: var(--text-secondary);
-  font-size: 0.7rem;
-  text-align: center;
-}
-
-.outlier-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-}
-
-.outlier-table td {
-  padding: 6px 8px 6px 0;
-  border-top: 1px solid var(--grid);
-}
-
-.outlier-table td:first-child {
-  white-space: nowrap;
-}
-
-.outlier-table td:last-child {
-  padding-right: 0;
-  text-align: right;
-  white-space: nowrap;
-}
-
-/* On phones each outlier is a block: date and cost, then project, then cause. */
-@media (max-width: 599px) {
-  .outlier-table tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: 6px 0;
-    border-top: 1px solid var(--grid);
-  }
-
-  .outlier-table td {
-    padding: 0;
-    border-top: 0;
-  }
-
-  .outlier-table td:last-child {
-    grid-row: 1;
-    grid-column: 2;
-  }
-
-  .outlier-table td:nth-child(3) {
-    grid-column: 1 / -1;
-  }
-}
 
 /* An info icon next to a label: opens a tooltip with its definition. */
 button.info-tip {

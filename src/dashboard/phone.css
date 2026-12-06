@@ -373,13 +373,8 @@
     display: none;
   }
 
-  .table-scroll tr > *:not([data-label])::before,
-  .table-scroll tr > .output-bar-cell::before {
+  .table-scroll tr > *:not([data-label])::before {
     display: none;
-  }
-
-  .table-scroll .output-bar-cell .share-track {
-    flex: 1 1 auto;
   }
 
   /* A cell with no value gives no line (marked by TableScroll). */

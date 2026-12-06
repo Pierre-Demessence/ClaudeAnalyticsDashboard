@@ -1,0 +1,426 @@
+/* The Tokens tab: its group titles, the output and context tables (the cost-table rules of costs.css), the cache dots, the cost histogram and the spend split. Tokens and tiles live in styles.css. */
+
+.token-group {
+  display: grid;
+  gap: 12px;
+}
+
+.group-title {
+  margin: 6px 0 -2px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* A tool's name with its pill: the name gives way to the pill, which stays whole. */
+.cost-name.token-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.token-name > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The name keeps its whole text up to a limit, so the bar column, which takes the rest, cannot squeeze it. */
+@media (min-width: 768px) {
+  .token-card .cost-table tbody th {
+    max-width: 320px;
+  }
+
+  .token-name > :first-child {
+    min-width: min(max-content, 240px);
+  }
+}
+
+.token-name .badge {
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* The tables sit in half a card: the bar gives way before the figures. */
+.token-card .cost-table .cost-bar {
+  min-width: 56px;
+}
+
+.token-card .cost-table th,
+.token-card .cost-table td {
+  padding-inline: 5px;
+}
+
+@media (min-width: 768px) {
+  .token-card .cost-table.context-table tbody th {
+    max-width: 240px;
+  }
+
+  /* "Tokens added" takes two lines so the bar keeps its length beside the longest tool name. */
+  .token-card .context-table thead th {
+    white-space: normal;
+  }
+}
+
+/* Rows of label, bar and share: the effort levels, the subagent types and the surfaces. */
+.share-bars {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.share-bars li {
+  display: grid;
+  grid-template-columns: clamp(70px, 28%, 130px) minmax(0, 1fr) 52px;
+  gap: 10px;
+  align-items: center;
+}
+
+.share-bars li > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-bars .share-track {
+  height: 10px;
+  background: none;
+}
+
+.share-bars .share-fill {
+  min-width: 2px;
+  border-radius: 4px;
+  background: var(--text-tertiary);
+}
+
+.share-bars strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Who spends it: one bar split in two, each part naming itself. */
+.spend-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spend-card .card-head,
+.cache-card .card-head {
+  margin: 0;
+}
+
+.spend-split {
+  display: flex;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.spend-main,
+.spend-sub {
+  flex-basis: 0;
+  min-width: 0;
+  padding-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spend-main {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.spend-sub {
+  background: var(--track);
+  color: var(--text-primary);
+}
+
+.spend-label {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.spend-label .secondary {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.spend-card .spend-label + .share-bars {
+  margin-bottom: 4px;
+}
+
+/* Cache efficiency: four tiles, then a dot a day on a scale zoomed on the top, with the 90% reference. */
+.cache-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  container-type: inline-size;
+}
+
+.cache-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@container (min-width: 560px) {
+  .cache-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.cache-plot {
+  padding: 6px 4px 22px 40px;
+}
+
+.cache-area {
+  position: relative;
+  height: 150px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cache-tick {
+  position: absolute;
+  right: 100%;
+  padding-right: 8px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+}
+
+.cache-reference {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1.5px dashed var(--text-tertiary);
+  pointer-events: none;
+}
+
+/* A day's column is the target of its tooltip, from the stem to the axis. */
+.cache-col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+}
+
+.cache-col:hover {
+  background: var(--hover);
+}
+
+.cache-stem {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  border-left: 1.5px solid color-mix(in srgb, var(--series-1) 35%, transparent);
+  pointer-events: none;
+}
+
+.cache-stem.poor {
+  border-left-color: color-mix(in srgb, var(--critical) 50%, transparent);
+}
+
+.cache-dot {
+  position: absolute;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--series-1);
+  box-shadow: 0 0 0 2px var(--surface-2);
+  pointer-events: none;
+}
+
+/* A poor day is a square as well as red, and says its share. */
+.cache-dot.poor {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border-radius: 2px;
+  background: var(--critical);
+}
+
+.cache-value {
+  position: absolute;
+  left: 50%;
+  color: var(--critical-text);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+  transform: translate(10px, -50%);
+}
+
+.cache-day {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  padding-top: 4px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  pointer-events: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.cache-legend {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.cache-key {
+  flex: none;
+}
+
+.cache-key-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--series-1);
+}
+
+.cache-key-poor {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--critical);
+}
+
+.cache-key-reference {
+  width: 16px;
+  border-top: 1.5px dashed var(--text-tertiary);
+}
+
+/* Cost per message: how many messages fall in each cost bin, on a log scale; the bins over $1 are red. */
+.cost-bins {
+  display: flex;
+  gap: 8px;
+  height: 150px;
+}
+
+.cost-bin {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 3px;
+  justify-content: flex-end;
+  min-width: 0;
+  height: 100%;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.cost-bin-bar {
+  display: block;
+  border-radius: 4px 4px 0 0;
+  background: var(--text-tertiary);
+}
+
+.cost-bin-bar.over {
+  background: var(--critical);
+}
+
+.cost-bin-labels {
+  display: flex;
+  gap: 8px;
+  margin: -6px 0 0;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cost-bin-labels > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.outlier-table th:nth-child(-n + 3),
+.outlier-table td.outlier-project,
+.outlier-table td.outlier-why {
+  text-align: left;
+}
+
+.outlier-table td.outlier-project {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.outlier-table td.outlier-why {
+  width: 100%;
+  min-width: 130px;
+  white-space: normal;
+}
+
+@media (max-width: 767px) {
+  .cost-bins,
+  .cost-bin-labels {
+    gap: 4px;
+  }
+
+  .cost-bin-labels {
+    font-size: 10px;
+  }
+
+  .cache-plot {
+    padding-left: 34px;
+  }
+
+  .token-tokens {
+    --unit: ' tokens';
+  }
+
+  /* The screenshots follow the tokens on the meta line; a tool with none gives no part. */
+  .token-shots {
+    --unit: ' screenshots';
+
+    order: 6;
+  }
+
+  .token-none {
+    display: none;
+  }
+
+  .outlier-table td.outlier-project,
+  .outlier-table td.outlier-why {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    overflow: visible;
+  }
+
+  /* The name leaves no room for the project beside the cost, so the project and the cause each take a line: no separator can dangle at a line's end. */
+  .outlier-table .cost-name {
+    flex-basis: calc(100% - 60px);
+  }
+
+  .outlier-table td.outlier-project,
+  .outlier-table td.outlier-why {
+    flex: 0 0 100%;
+  }
+
+  .outlier-table td.outlier-why {
+    order: 6;
+  }
+}

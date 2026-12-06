@@ -36,7 +36,7 @@ export function ShareBars({ rows, total }: { rows: { cost: number; label: string
   return (
     <ul className="share-bars">
       {rows.map(row => (
-        <li key={row.label} {...tip(`${formatDollars(row.cost)}${row.title ? ` (${row.title})` : ''}`)}>
+        <li key={row.label} {...tip(`${row.label}: ${formatDollars(row.cost)}${row.title ? ` (${row.title})` : ''}`)}>
           <span>{row.label}</span>
           <span className="share-track"><span className="share-fill" style={{ width: `${percentOf(row.cost, total)}%` }} /></span>
           <strong>{formatPercent(percentOf(row.cost, total))}</strong>

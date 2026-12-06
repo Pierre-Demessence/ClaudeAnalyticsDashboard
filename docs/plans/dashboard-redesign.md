@@ -1,6 +1,6 @@
 # B56 Dashboard redesign: side menu, status bar and the Tiles look
 
-Status: B56.1 to B56.7 done; next open item B56.8 Tokens.
+Status: B56.1 to B56.8 done; next open item B56.9 Weeks.
 
 ## Goal
 
@@ -325,11 +325,16 @@ Decided during the run: the timeline blocks take the board's look (neutral borde
 
 ### B56.8 Tokens
 
-- [ ] AC19 from `breakdown`, `activity.cache`, `activity.messageCost`, `modelRatios`.
+- [x] AC19 from `breakdown`, `activity.cache`, `activity.messageCost`, `modelRatios`.
   `CacheCard` still uses the `.stats` rules in `styles.css`: delete them with it.
 
 Visible after: Tokens as on its board.
 Needs you: nothing.
+Decided during the run: the cache chart is HTML (a column per day with a dot, a stem and a tooltip), not Recharts as the Design section says: it has at most a few dozen points on a scale fixed from 50% to 100%, the board is plain positioned marks, and the tooltips (`useTip`) then work on hover, focus and tap and can be tested in jsdom. Change by redrawing `CacheCard` with Recharts' `Scatter`. The per-day flush marks under the days are gone, as on the board: the flush count and its extra cost are a tile and each day's tooltip names its flushes. The reference line is labelled "90% reference", since the 90% is fixed and not the user's usual (the board's "usual 90%").
+Decided during the run: the "Output total" and "All tool results" rows, the output split bar with its legend and the "Main agent vs subagents" card's own legend are dropped, as the board has none of them; the head carries the totals (output tokens with the thinking share, input tokens with the screenshot count, the cost). The effort card no longer carries the thinking share (it moved to "Where output goes"). Change by adding the rows back in `OutputCards.tsx` and `ContextCard.tsx`.
+Decided during the run: AC13 is applied to the Screenshots column of "Where context grows" (left out when no tool sent a screenshot) and the Days column of the model ratios (left out when every pair has the same count). The effort card (the output card then takes the full width) and the "By surface" list are left out when they have a single row, as AC13 names them; the subagent types list keeps a single row, since AC13 does not name it and the row names the type. The four tables reuse the `cost-table` rules and phone rows of `costs.css`, with `tokens.css` adding the Tokens-only parts; the model ratios keep `TableScroll`, whose generic stacked rows serve there since no board draws them on a phone. Change by moving the shared table rules to a file of their own.
+Decided during the run: the combined tool share the old split bar showed ("Tool calls 20%") is named in the output InfoTip, since it has no row on the board. At 1280 px "Where context grows" lets its "Tokens added" head wrap onto two lines so the bar keeps about 100 px beside the longest tool name; change by dropping the `white-space: normal` rule in `tokens.css`.
+Decided during the run: the outlier list and the cost card name the period only without a range ("Over $1 this week"); with a range the title row already says it. Explanations that sat under the titles (output estimates, the context size, the model ratios, the cache chart's drops, what "saved" and "cache writes" mean) moved behind `InfoTip`s per AC14.
 
 ### B56.9 Weeks
 

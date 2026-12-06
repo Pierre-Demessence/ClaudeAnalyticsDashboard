@@ -1,61 +1,73 @@
 import type { Activity } from '@/core/activity';
 
-import { formatDateTime, formatUsd } from '@/dashboard/format';
+import { formatDateTime, formatInteger, formatUsd } from '@/dashboard/format';
+import { logHeight } from '@/dashboard/tokensData';
 import { causeText } from '@/dashboard/usageData';
 import { useTip } from '@/dashboard/useTip';
+import '@/dashboard/costs.css';
+import '@/dashboard/tokens.css';
 
 const BIN_LABELS = ['<1¢', '1–3¢', '3–10¢', '10–30¢', '30¢–$1', '$1–3', '$3–10', '>$10'];
-
-/** Bar height on a log scale, so single outliers stay visible next to thousands of cheap messages. */
-const logHeight = (count: number, max: number) => (count > 0 ? Math.max(2, Math.log10(count + 1) / Math.log10(max + 1) * 100) : 0);
+/** The first bin of a message over $1: those bars are red. */
+const FIRST_OVER_DOLLAR = 5;
 
 /** The range's (by default this week's) message costs and the most expensive messages. */
 export function MessageCostCard({ messageCost, range }: { messageCost: Activity['messageCost']; range?: string }) {
   const { bins, outlierCount, outliers } = messageCost;
   const max = Math.max(...bins);
   const tip = useTip();
-  const scope = range ? 'in this range' : 'this week';
+  const scope = range ? '' : ' this week';
 
   return (
-    <section className="card">
+    <section className="card cost-card token-card">
       <div className="card-head">
         <h2>Cost per message</h2>
-        <span className="card-subtitle">{`${range ?? 'this week'}, bar heights on a log scale`}</span>
+        {max > 0 && <span className="card-subtitle">{`${formatInteger(bins.reduce((sum, n) => sum + n, 0))} messages, bar heights on a log scale`}</span>}
       </div>
       {max === 0
         ? <p className="empty">{range ? 'No usage in this range.' : 'No usage this week yet.'}</p>
         : (
             <>
-              <div className="cost-bins" role="img" aria-label={`Messages per cost range ${scope}: ${bins.map((n, i) => `${BIN_LABELS[i]} ${n}`).join(', ')}`}>
+              <div className="cost-bins" role="img" aria-label={`Messages per cost range${scope}: ${bins.map((n, i) => `${BIN_LABELS[i]} ${n}`).join(', ')}`}>
                 {bins.map((count, i) => (
                   <div className="cost-bin" key={BIN_LABELS[i]} {...tip(`${count} messages costing ${BIN_LABELS[i]}`)}>
                     <span>{count}</span>
-                    <span className="mini-bar" style={{ height: `${logHeight(count, max) * 0.85}%` }} />
+                    <span className={i >= FIRST_OVER_DOLLAR ? 'cost-bin-bar over' : 'cost-bin-bar'} style={{ height: `${logHeight(count, max) * 0.85}%` }} />
                   </div>
                 ))}
               </div>
               <div className="cost-bin-labels" aria-hidden="true">
                 {BIN_LABELS.map(label => <span key={label}>{label}</span>)}
               </div>
-              <h3>{`Outliers ${scope}`}</h3>
+              <h3 className="spend-label">
+                {`Over $1${scope}`}
+                {outlierCount > outliers.length && <span className="secondary">{` · the ${outliers.length} costliest of ${outlierCount}`}</span>}
+              </h3>
               {outliers.length === 0
-                ? <p className="note">{`No message reached $1 ${scope}.`}</p>
+                ? <p className="note">{`No message reached $1${scope}.`}</p>
                 : (
-                    <>
-                      {outlierCount > outliers.length && <p className="note">{`The ${outliers.length} costliest of ${outlierCount} messages over $1.`}</p>}
-                      <table className="outlier-table">
+                    <div className="cost-scroll">
+                      <table className="cost-table outlier-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">When</th>
+                            <th scope="col">Project</th>
+                            <th scope="col">Why it cost so much</th>
+                            <th scope="col">Cost</th>
+                          </tr>
+                        </thead>
                         <tbody>
                           {outliers.map(o => (
                             <tr key={`${o.ts}|${o.path}|${o.cost}`}>
-                              <td>{formatDateTime(o.ts)}</td>
-                              <td {...tip(o.path)}>{o.name}</td>
-                              <td className="secondary">{causeText(o)}</td>
-                              <td><strong>{formatUsd(o.cost)}</strong></td>
+                              <th scope="row"><span className="cost-name">{formatDateTime(o.ts)}</span></th>
+                              <td className="cost-meta outlier-project" {...tip(o.path)}>{o.name}</td>
+                              <td className="cost-meta outlier-why">{causeText(o)}</td>
+                              <td className="cost-cost">{formatUsd(o.cost)}</td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
-                    </>
+                    </div>
                   )}
             </>
           )}

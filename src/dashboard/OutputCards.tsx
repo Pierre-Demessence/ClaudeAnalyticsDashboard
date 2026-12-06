@@ -1,96 +1,91 @@
 import type { Breakdown } from '@/core/breakdown';
 
+import { ShareBars } from '@/dashboard/CostBars';
+import { percentOf } from '@/dashboard/costSplit';
 import { formatPercent, formatTokens } from '@/dashboard/format';
-import { TableScroll } from '@/dashboard/TableScroll';
+import { InfoTip } from '@/dashboard/Tip';
+import { useTip } from '@/dashboard/useTip';
+import '@/dashboard/costs.css';
+import '@/dashboard/tokens.css';
 
-const percentOf = (part: number, whole: number) => (whole > 0 ? part / whole * 100 : 0);
+const EFFORTS: Record<string, string> = { high: 'High', low: 'Low', max: 'Max', medium: 'Medium', xhigh: 'Extra high' };
 
-type Fill = 'reply' | 'thinking' | 'tool' | 'untracked';
-
-interface Bucket {
-  fill: Fill;
+interface Row {
   label: string;
+  /** Rows of a tool call carry a pill, since the figure is an estimate. */
   tokens: number;
-}
-
-/** Each bucket has its own texture as well as its label, so color is never the only cue. */
-function Swatch({ fill }: { fill: Fill }) {
-  return <span aria-hidden="true" className={`output-swatch output-${fill}`} />;
+  tool: boolean;
 }
 
 /** Output tokens by thinking, reply text and tool, whose parts sum to the period's output. */
-export function OutputCard({ output }: { output: Breakdown['output'] }) {
+export function OutputCard({ output, thinkingShare }: { output: Breakdown['output']; thinkingShare: number }) {
+  const tip = useTip();
   const { otherTools, reply, thinking, tools, total, untracked } = output;
-  const toolTokens = tools.reduce((sum, tool) => sum + tool.tokens, 0) + otherTools.tokens;
-  const groups: Bucket[] = [
-    { fill: 'thinking', label: 'Thinking', tokens: thinking },
-    { fill: 'reply', label: 'Reply text', tokens: reply },
-    { fill: 'untracked', label: 'Untracked', tokens: untracked },
-    { fill: 'tool', label: 'Tool calls', tokens: toolTokens },
-  ];
-  const shown = groups.filter(group => group.tokens > 0);
-  const rows: Bucket[] = [
-    ...shown.filter(group => group.fill !== 'tool'),
-    ...tools.map(tool => ({ fill: 'tool' as const, label: tool.name, tokens: tool.tokens })),
-    ...(otherTools.count > 0 ? [{ fill: 'tool' as const, label: `Other tools (${otherTools.count})`, tokens: otherTools.tokens }] : []),
-  ];
+  const rows: Row[] = [
+    { label: 'Thinking', tokens: thinking, tool: false },
+    { label: 'Reply text', tokens: reply, tool: false },
+    { label: 'Untracked', tokens: untracked, tool: false },
+  ].filter(row => row.tokens > 0);
+  rows.push(
+    ...tools.map(tool => ({ label: tool.name, tokens: tool.tokens, tool: true })),
+    ...(otherTools.count > 0 ? [{ label: `Other tools (${otherTools.count})`, tokens: otherTools.tokens, tool: true }] : []),
+  );
   const largest = Math.max(...rows.map(row => row.tokens));
-  const description = shown.map(group => `${group.label} ${formatPercent(percentOf(group.tokens, total))}`).join(', ');
+  const toolTokens = rows.reduce((sum, row) => sum + (row.tool ? row.tokens : 0), 0);
 
   return (
-    <section className="card">
+    <section className="card cost-card token-card">
       <div className="card-head">
         <h2>Where output goes</h2>
-        <span className="card-head-spacer"></span>
-        <span className="card-subtitle">{`${formatTokens(total)} output tokens`}</span>
+        <span className="card-subtitle">{`${formatTokens(total)} output tokens, ${formatPercent(thinkingShare * 100)} thinking`}</span>
+        <InfoTip label="About the output split">
+          {`Thinking and replies are counted exactly. Tool figures split each message's remaining tokens across its tool calls by the size of their input, so they are estimates.${toolTokens > 0 ? ` Tool calls together: ${formatPercent(percentOf(toolTokens, total))}.` : ''}${untracked > 0 ? '\nUntracked: messages recorded before tool calls were kept.' : ''}`}
+        </InfoTip>
       </div>
-      <p className="note">Thinking and replies are counted exactly. Tool figures split each message's remaining tokens across its tool calls by the size of their input, so they are estimates.</p>
-      <span aria-label={description} className="output-bar" role="img">
-        {shown.map(group => <span className={`output-${group.fill}`} key={group.fill} style={{ flexGrow: group.tokens }} />)}
-      </span>
-      <ul className="legend">
-        {shown.map(group => (
-          <li key={group.fill}>
-            <Swatch fill={group.fill} />
-            {`${group.label} `}
-            <strong>{formatPercent(percentOf(group.tokens, total))}</strong>
-            {group.fill === 'tool' && <span className="secondary">(estimate)</span>}
-          </li>
-        ))}
-      </ul>
-      <TableScroll>
-        <table className="output-table">
+      <div className="cost-scroll">
+        <table className="cost-table">
           <thead>
             <tr>
-              <th scope="col">Bucket</th>
-              <th scope="col">Relative size</th>
+              <th scope="col">Where it goes</th>
+              <th className="cost-bar" scope="col"><span className="visually-hidden">Relative size</span></th>
               <th scope="col">Tokens</th>
               <th scope="col">Share</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(row => (
-              <tr key={`${row.fill}-${row.label}`}>
+              <tr key={`${row.tool}-${row.label}`}>
                 <th scope="row">
-                  <Swatch fill={row.fill} />
-                  {row.label}
+                  <span className="cost-name token-name">
+                    <span {...tip(row.label)}>{row.label}</span>
+                    {row.tool && <span className="badge">tool call</span>}
+                  </span>
                 </th>
-                <td className="output-bar-cell"><span className="share-track"><span className={`share-fill output-${row.fill}`} style={{ width: `${percentOf(row.tokens, largest)}%` }} /></span></td>
-                <td>{formatTokens(row.tokens)}</td>
-                <td><strong>{formatPercent(percentOf(row.tokens, total))}</strong></td>
+                <td className="cost-bar"><span className="share-track"><span className="share-fill" style={{ width: `${Math.max(1, percentOf(row.tokens, largest))}%` }} /></span></td>
+                <td className="cost-meta token-tokens">{formatTokens(row.tokens)}</td>
+                <td className="cost-cost">{formatPercent(percentOf(row.tokens, total))}</td>
               </tr>
             ))}
           </tbody>
-          <tfoot>
-            <tr>
-              <th colSpan={2} scope="row">Output total</th>
-              <td><strong>{formatTokens(total)}</strong></td>
-              <td><strong>100%</strong></td>
-            </tr>
-          </tfoot>
         </table>
-      </TableScroll>
-      {untracked > 0 && <p className="note">Untracked: messages recorded before tool calls were kept.</p>}
+      </div>
+    </section>
+  );
+}
+
+/** Share of the main agent's cost per effort level, lowest first. */
+export function EffortCard({ effort }: { effort: Breakdown['effort'] }) {
+  const total = effort.reduce((sum, e) => sum + e.cost, 0);
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>By effort level</h2>
+        <span className="card-subtitle">share of the main agent's cost</span>
+        <InfoTip label="About effort levels">Subagents record no effort, so their cost is not here.</InfoTip>
+      </div>
+      {effort.length === 0
+        ? <p className="note">No effort level recorded in this period.</p>
+        : <ShareBars rows={effort.map(e => ({ cost: e.cost, label: EFFORTS[e.level] ?? e.level }))} total={total} />}
     </section>
   );
 }

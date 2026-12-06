@@ -24,9 +24,20 @@ describe('modelRatiosCard', () => {
     expect(screen.getAllByRole('row')).toHaveLength(3);
   });
 
-  it('states that the ratios describe the user\'s usage, not the models', () => {
+  it('states behind its info icon that the ratios describe your usage, not the models', () => {
     render(<ModelRatiosCard ratios={[opusSonnet]} />, { wrapper: TipProvider });
-    expect(screen.getByText(/in your usage/i)).toBeTruthy();
+    expect(screen.queryByText(/in your usage/i)).toBeNull();
+    fireEvent.focus(screen.getByRole('button', { name: 'About model ratios' }));
+    expect(screen.getByRole('tooltip').textContent).toMatch(/in your usage/i);
+    expect(screen.getByRole('tooltip').textContent).toContain('10th to 90th percentile');
+  });
+
+  it('leaves out the days column when every pair has the same number', () => {
+    render(<ModelRatiosCard ratios={[opusSonnet, { ...opusHaiku, days: 12 }]} />, { wrapper: TipProvider });
+    expect(screen.queryByRole('columnheader', { name: 'Days' })).toBeNull();
+    cleanup();
+    render(<ModelRatiosCard ratios={[opusSonnet, opusHaiku]} />, { wrapper: TipProvider });
+    expect(screen.getByRole('columnheader', { name: 'Days' })).toBeTruthy();
   });
 
   it('marks a rough ratio and explains it on demand', () => {
