@@ -242,7 +242,7 @@ describe('sessions tab estimate without the limit', () => {
   // A finished window 30 h ago read 100% (capped), and a calm one 10 h ago read 40%.
   const records = [rec(30 * HOUR_MS), rec(10 * HOUR_MS, { sessionId: 's2' })];
   const snapshots = [reading(29 * HOUR_MS, 100, -26 * HOUR_MS), reading(9 * HOUR_MS, 40, -6 * HOUR_MS)];
-  const fitOf = (start: string, extra: Partial<FitSession> = {}): FitSession => ({ demand: 160, estimated: true, floor: 100, hiddenHours: 2.5, pace: 'typical', plan: 'pro', shift: 0, start, ...extra });
+  const fitOf = (start: string, extra: Partial<FitSession> = {}): FitSession => ({ demand: 160, estimated: true, floor: 100, hiddenHours: 2.5, hours: 5, pace: 'typical', plan: 'pro', shifts: {}, start, ...extra });
   const withFits = (data: Summary, fits: (windows: FiveHourWindow[]) => FitSession[]): Summary => ({ ...data, planFit: { ...data.planFit, sessions: fits(data.sessions.windows) } });
   const cappedOf = (windows: FiveHourWindow[]) => windows.find(w => w.peak === 100)!;
   const rows = () => within(card('Session list')).getAllByRole('row').slice(1);

@@ -3,7 +3,7 @@ import type { PlanFit, PlanFitInput } from '@/core/planFit';
 import { PLAN_LABELS } from '@/core/plans';
 import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { formatDollars } from '@/dashboard/format';
-import { cardVerdict, estimateText, FIT_KIND, meterWidth, valueText } from '@/dashboard/plansData';
+import { cardVerdict, estimateText, FIT_KIND, hoursText, meterWidth, valueText } from '@/dashboard/plansData';
 import { InfoTip } from '@/dashboard/Tip';
 import { VerdictBox } from '@/dashboard/VerdictBox';
 import '@/dashboard/plans.css';
@@ -36,7 +36,7 @@ function Metric({ floor, label, percent }: { floor: number; label: string; perce
 }
 
 function PlanCard({ fit, input, isCurrent }: { fit: PlanFit; input: PlanFitInput; isCurrent: boolean }) {
-  const verdict = cardVerdict(fit, input);
+  const verdict = cardVerdict(fit);
   return (
     <article className={isCurrent ? 'card fit-card current' : 'card fit-card'}>
       <div className="card-head">
@@ -49,12 +49,26 @@ function PlanCard({ fit, input, isCurrent }: { fit: PlanFit; input: PlanFitInput
       <Metric floor={fit.busiestFloor} label="Busiest week" percent={fit.busiest} />
       <dl className="fit-facts">
         <div>
-          <dt>Weeks over the limit</dt>
-          <dd>{`${fit.weeksOver} of ${input.weeks.length}`}</dd>
+          <dt>
+            Blocked a month
+            <InfoTip label="About blocked time">
+              How long a plan&apos;s limits would have kept you waiting, per month.
+            </InfoTip>
+          </dt>
+          <dd>{hoursText(fit.blockedPerMonth)}</dd>
         </div>
         <div>
-          <dt>5-hour sessions over</dt>
-          <dd>{`${fit.sessionsOver} of ${input.sessions.length}`}</dd>
+          <dt>
+            Weeks cut short
+            <InfoTip label="About weeks cut short">
+              Weeks that ran out before their reset.
+            </InfoTip>
+          </dt>
+          <dd>{`${fit.weeksCut} of ${input.weeks.length}`}</dd>
+        </div>
+        <div>
+          <dt>5-hour capped</dt>
+          <dd>{fit.sessionsCapped === undefined ? 'no limit' : `${fit.sessionsCapped} of ${input.sessions.length}`}</dd>
         </div>
         <div>
           <dt>
@@ -71,7 +85,7 @@ function PlanCard({ fit, input, isCurrent }: { fit: PlanFit; input: PlanFitInput
   );
 }
 
-/** Each plan's typical and busiest week, the weeks and sessions over its limit, and its verdict. */
+/** Each plan's typical and busiest week, how long it blocks you, the weeks and sessions it cuts short, and its verdict. */
 export function PlanFitCards({ current, fits, input }: { current: PlanFit; fits: readonly PlanFit[]; input: PlanFitInput }) {
   return (
     <CardGrid>

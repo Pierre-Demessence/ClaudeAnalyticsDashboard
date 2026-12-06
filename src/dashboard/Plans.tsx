@@ -4,13 +4,13 @@ import type { Plan } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
 import type { ShareKey } from '@/dashboard/plansData';
 
-import { bestPlan, evaluatePlans, MIN_FIT_WEEKS } from '@/core/planFit';
+import { alternativeTo, bestPlan, evaluatePlans, MIN_FIT_WEEKS } from '@/core/planFit';
 import { BestPlanCard } from '@/dashboard/BestPlanCard';
 import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { FitChart } from '@/dashboard/FitChart';
 import { MultipliersCard } from '@/dashboard/MultipliersCard';
 import { PlanFitCards } from '@/dashboard/PlanFitCards';
-import { canCompare, heldBackText } from '@/dashboard/plansData';
+import { alternativeText, canCompare, heldBackText } from '@/dashboard/plansData';
 import { VerdictBox } from '@/dashboard/VerdictBox';
 import { WhatIf } from '@/dashboard/WhatIf';
 import '@/dashboard/plans.css';
@@ -47,12 +47,13 @@ export function Plans({ onShareKeyChange, phone, shareKey, summary }: Props) {
   const fits = evaluatePlans(planFit, share);
   const best = bestPlan(fits);
   const current = fits.find(fit => fit.plan === plan)!;
+  const alternative = alternativeTo(fits, best);
   return (
     <>
       {phone && <WhatIf onChange={onShareKeyChange} value={shareKey} />}
       <CardGrid>
         <Cell span={12}>
-          <BestPlanCard best={best} current={current} heldBack={heldBackText(best, planFit, share)} input={planFit} share={share} timeZone={timeZone} />
+          <BestPlanCard alternative={alternative && alternativeText(best, alternative)} best={best} current={current} heldBack={heldBackText(best, planFit, share)} input={planFit} share={share} />
         </Cell>
       </CardGrid>
       <PlanFitCards current={current} fits={fits} input={planFit} />

@@ -49,10 +49,10 @@ function plansSummary(): Summary {
   const demands = [41, 55, 63, 47, 118, 72, 58, 66, 49, 84, 62, 77];
   const planFit: PlanFitInput = {
     plan: 'pro',
-    sessions: [12, 35, 48, 22, 64, 71].map((demand, i) => ({ demand, estimated: false, floor: demand, hiddenHours: 0, pace: 'typical' as const, plan: 'pro' as const, shift: 0.3, start: new Date(Date.UTC(2026, 6, 10, 7 + i)).toISOString() })),
+    sessions: [12, 35, 48, 22, 64, 71].map((demand, i) => ({ demand, estimated: false, floor: demand, hiddenHours: 0, hours: 5, pace: 'typical' as const, plan: 'pro' as const, shifts: { 'opus>sonnet': 0.3 }, start: new Date(Date.UTC(2026, 6, 10, 7 + i)).toISOString() })),
     thisWeekSessions: [],
     weeklyBudget: 480,
-    weeks: demands.map((demand, i) => ({ cost: demand * 4.8, demand, estimated: false, floor: demand, hiddenHours: 0, plans: ['pro' as const], shift: 0.3, start: new Date(Date.UTC(2026, 6, 10 + 7 * i, 7)).toISOString() })),
+    weeks: demands.map((demand, i) => ({ cost: demand * 4.8, demand, estimated: false, floor: demand, hiddenHours: 0, hours: 168, plans: ['pro' as const], shifts: { 'opus>sonnet': 0.3 }, start: new Date(Date.UTC(2026, 6, 10 + 7 * i, 7)).toISOString() })),
   };
   return { ...summary(), planFit };
 }

@@ -227,6 +227,46 @@ describe('pressure point', () => {
   });
 });
 
+describe('hitAt', () => {
+  const share = (percent: number) => ({ estimated: false, percent, plan: 'max5' as const, resetsAt: iso(weekStart(1) + WEEK_MS) });
+  const reading = (ms: number, weekly: number): Snapshot => ({ source: 'endpoint', ts: iso(ms), weekly, weeklyResetsAt: iso(weekStart(1) + WEEK_MS) });
+  const limit = (ms: number): ApiEvent => ({ key: String(ms), kind: 'limit', limitType: 'seven_day', ts: iso(ms) });
+  const at = (days: number) => weekStart(1) + days * DAY_MS;
+
+  it('is the first reading at 100% of the plan', () => {
+    const row = weeks({ shares: [share(100)], snapshots: [reading(at(2), 90), reading(at(4), 100), reading(at(5), 100)] }).weeks[0]!;
+    expect(row.hitAt).toBe(iso(at(4)));
+  });
+
+  it('is the weekly limit event when it came before the reading', () => {
+    const row = weeks({ hits: [limit(at(3))], shares: [share(100)], snapshots: [reading(at(4), 100)] }).weeks[0]!;
+    expect(row.hitAt).toBe(iso(at(3)));
+    expect(weeks({ hits: [limit(at(5))], shares: [share(100)], snapshots: [reading(at(4), 100)] }).weeks[0]!.hitAt).toBe(iso(at(4)));
+  });
+
+  it('is the event alone for a week estimated from transcripts, and absent for one only estimated to reach the limit', () => {
+    const estimated = { ...share(100), estimated: true };
+    expect(weeks({ hits: [limit(at(3))], shares: [estimated], snapshots: [reading(at(2), 90)] }).weeks[0]!.hitAt).toBe(iso(at(3)));
+    expect(weeks({ shares: [estimated], snapshots: [reading(at(2), 90)] }).weeks[0]!.hitAt).toBeUndefined();
+  });
+
+  it('ignores readings under 100%, and events of other windows', () => {
+    expect(weeks({ hits: [limit(weekStart(1) - DAY_MS), limit(weekStart(0) + DAY_MS)], shares: [share(99)], snapshots: [reading(at(2), 99)] }).weeks[0]!.hitAt).toBeUndefined();
+  });
+
+  it('is told per part for a window whose usage restarted, the row taking the first', () => {
+    const planHistory = [{ from: iso(weekStart(1) - WEEK_MS), plan: 'max5' as const, source: 'manual' as const }];
+    const parts = [
+      { percent: 100, plan: 'max5' as const, start: iso(weekStart(1)) },
+      { percent: 100, plan: 'max5' as const, start: iso(at(2)) },
+    ];
+    const restarted = { ...share(200), parts };
+    const row = weeks({ planHistory, shares: [restarted], snapshots: [reading(at(1), 100), reading(at(2) - 540_000, 100), reading(at(2), 40), reading(at(6), 100)] }).weeks[0]!;
+    expect(row.parts!.map(part => part.hitAt)).toEqual([iso(at(1)), iso(at(6))]);
+    expect(row.hitAt).toBe(iso(at(1)));
+  });
+});
+
 describe('hit', () => {
   const share = (percent: number) => ({ estimated: false, percent, plan: 'max5' as const, resetsAt: iso(weekStart(1) + WEEK_MS) });
 

@@ -61,7 +61,7 @@ const listRows = () => within(card('Week list')).getAllByRole('row').slice(1);
 /** The week ended by the 100% reading, with an estimate of 212% without the limit; the week before has no percent. */
 function withUncapped(data: Summary): Summary {
   const finished = data.weekHistory.weeks.find(w => w.percent === 100)!;
-  const fit = { cost: 40, demand: 212, estimated: true, floor: 100, hiddenHours: 86.4, plans: ['max5' as const], shift: 0, start: finished.start };
+  const fit = { cost: 40, demand: 212, estimated: true, floor: 100, hiddenHours: 86.4, hours: 168, plans: ['max5' as const], shifts: {}, start: finished.start };
   return { ...data, planFit: { ...data.planFit, weeks: [fit] } };
 }
 
@@ -140,7 +140,7 @@ describe('weeks tab', () => {
     const data: Summary = { ...buildSummary({ endpointEnabled: true, events: [], now: NOW, planHistory, records, snapshots, timeZone: 'UTC' }), status: {} };
     // The week before the upgrade read 100% of Pro: 20% of Max, and 42% of Max without the limit.
     const pro = data.weekHistory.weeks[1]!;
-    renderTab({ ...data, planFit: { ...data.planFit, weeks: [{ cost: 40, demand: 42, estimated: true, floor: 20, hiddenHours: 86.4, plans: ['pro'], shift: 0, start: pro.start }] } });
+    renderTab({ ...data, planFit: { ...data.planFit, weeks: [{ cost: 40, demand: 42, estimated: true, floor: 20, hiddenHours: 86.4, hours: 168, plans: ['pro'], shifts: {}, start: pro.start }] } });
     const row = listRows()[1]!;
     expect(row.querySelector<HTMLElement>('.week-bar.hit')!.style.width).toBe('100%');
     // Its plan is not named on the row, only in the tooltips.

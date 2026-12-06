@@ -15,6 +15,8 @@ import { median } from './stats.ts';
 export const DEFAULT_WEEK_LIMIT_THRESHOLD = 98;
 /** Weekly % (of the limit of the plan active then) from which the user is held back by the approaching limit: what happens after it no longer shows the demand. */
 export const PRESSURE_PERCENT = 90;
+/** A weekly % at which the plan's limit is reached. */
+const LIMIT = 100;
 /** Weekly windows listed. */
 const HISTORY_WEEKS = 12;
 /** Projects kept per week; `projectCount` has the total. */
@@ -26,6 +28,8 @@ export interface WeekPart {
   end: string;
   /** The part's final %, read or estimated, reached the weekly limit threshold of its own plan. */
   hit?: true;
+  /** ISO; the earlier of the part's first weekly-limit event and its first reading at 100 % of its plan: from there the limit blocked the user. */
+  hitAt?: string;
   /** The part's final %, on the current plan. */
   percent: number;
   /** Not a final reading: no reading in the part, extended from an early one, or estimated now. */
@@ -53,6 +57,8 @@ export interface WeekRow {
   end: string;
   /** The peak, read or estimated (`percentEstimated`), reached the weekly limit threshold of its plan; for a restarted window, any part's. */
   hit?: true;
+  /** ISO; as a part's `hitAt`, over the whole window; for a restarted window, its first part's. */
+  hitAt?: string;
   inProgress?: true;
   /** ISO times of the weekly-limit hits seen in the transcripts during the week; absent without any. */
   limitHits?: string[];
@@ -295,6 +301,16 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
         transcriptsFrom = new Date(firstMessage).toISOString();
     }
 
+    const weekHits = hits.map(hit => hit.ts).filter(ts => Date.parse(ts) >= start && Date.parse(ts) < end);
+    // The weekly limit blocked the user from the first of a hit event and a reading at its wall.
+    const hitIn = (from: number, to: number): string | undefined => {
+      const times = [
+        ...weekHits,
+        ...snapshots.filter(s => Date.parse(s.weeklyResetsAt) === end && s.weekly >= LIMIT).map(s => s.ts),
+      ].filter(ts => Date.parse(ts) >= from && Date.parse(ts) < to);
+      return times.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+    };
+
     const parts = partsOf?.map((part, i): WeekPart => {
       const partStart = Date.parse(part.start);
       const partEnd = partsOf[i + 1] ? Date.parse(partsOf[i + 1]!.start) : end;
@@ -307,6 +323,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       return {
         end: new Date(partEnd).toISOString(),
         hit: part.percent >= weekLimitThreshold || undefined,
+        hitAt: hitIn(partStart, partEnd),
         percent: convertWeekly(part.percent, part.plan, plan),
         percentEstimated: part.estimated,
         plan: part.plan,
@@ -322,8 +339,6 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       percentEstimated ||= parts.some(part => part.percentEstimated);
     }
 
-    const weekHits = hits.map(hit => hit.ts).filter(ts => Date.parse(ts) >= start && Date.parse(ts) < end);
-
     const row: WeekRow = {
       blockedSessions: windows.filter(w => w.limitHits).length,
       cappedSessions: windows.filter(w => w.capped).length,
@@ -331,6 +346,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       days: week.days.map((cost, i) => (start + i * DAY_MS > now ? null : cost)),
       end: new Date(end).toISOString(),
       hit: (parts ? parts.some(part => part.hit) : planPercent !== undefined && planPercent >= weekLimitThreshold) || undefined,
+      hitAt: parts ? parts.find(part => part.hitAt !== undefined)?.hitAt : hitIn(start, end),
       inProgress: inProgress ? true : undefined,
       limitHits: weekHits.length > 0 ? weekHits : undefined,
       messages: week.messages,

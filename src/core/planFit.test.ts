@@ -1,118 +1,222 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FitSession, FitWeek, PlanFitInput } from './planFit.ts';
+import type { FitSession, FitWeek, PlanFit, PlanFitInput } from './planFit.ts';
 import type { FiveHourWindow } from './sessions.ts';
-import type { PlanPeriod } from './types.ts';
+import type { Plan, PlanPeriod } from './types.ts';
 import type { WeekRow } from './weekHistory.ts';
 
 import { DAY_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
-import { bestPlan, buildPlanFitInput, evaluatePlans } from './planFit.ts';
+import { alternativeTo, bestPlan, buildPlanFitInput, evaluatePlans } from './planFit.ts';
+import { PLAN_PRICES } from './plans.ts';
 
 const START = Date.parse('2026-07-10T07:00:00Z');
 const iso = (ms: number) => new Date(ms).toISOString();
 const HOUR = HOUR_MS;
 
 function week(i: number, demand: number, extra: Partial<FitWeek> = {}): FitWeek {
-  return { cost: 100, demand, estimated: false, floor: demand, hiddenHours: 0, plans: ['max5'], shift: 0, start: iso(START + i * WEEK_MS), ...extra };
+  return { cost: 100, demand, estimated: false, floor: demand, hiddenHours: 0, hours: 168, plans: ['max5'], shifts: {}, start: iso(START + i * WEEK_MS), ...extra };
 }
 
 function session(demand: number, extra: Partial<FitSession> = {}): FitSession {
-  return { demand, estimated: false, floor: demand, hiddenHours: 0, pace: 'typical', plan: 'max5', shift: 0, start: iso(START), ...extra };
+  return { demand, estimated: false, floor: demand, hiddenHours: 0, hours: 5, pace: 'typical', plan: 'max5', shifts: {}, start: iso(START), ...extra };
 }
 
-/** The sample of the design: Max with one week and two sessions over the limit. */
+const opusToSonnet = (shift: number) => ({ 'opus>sonnet': shift });
+
+/** The sample of the design: Max with one week (118%) and two sessions (112% and 104%) over the limit. */
 function sample(extra: Partial<PlanFitInput> = {}): PlanFitInput {
   const percents = [41, 55, 63, 47, 118, 72, 58, 66, 49, 84, 62, 77];
   const peaks = [12, 35, 48, 22, 64, 71, 18, 55, 112, 41, 29, 66, 38, 52, 24, 77, 45, 33, 60, 19, 88, 43, 27, 104, 58, 36, 50, 31, 69, 40];
   return {
     plan: 'max5',
-    sessions: peaks.map(peak => session(peak, { shift: 0.3 })),
+    sessions: peaks.map(peak => session(peak, { shifts: opusToSonnet(0.3) })),
     thisWeekSessions: [],
-    weeks: percents.map((percent, i) => week(i, percent, { estimated: percent > 100, shift: 0.3 })),
+    weeks: percents.map((percent, i) => week(i, percent, { estimated: percent > 100, shifts: opusToSonnet(0.3) })),
     ...extra,
   };
 }
 
-const byPlan = (input: PlanFitInput, share = 0) => Object.fromEntries(evaluatePlans(input, share).map(fit => [fit.plan, fit]));
+const byPlan = (input: PlanFitInput, share = 0) => Object.fromEntries(evaluatePlans(input, share).map(fit => [fit.plan, fit])) as Record<Plan, PlanFit>;
+const inputOf = (weeks: FitWeek[], sessions: FitSession[] = []): PlanFitInput => ({ plan: 'max5', sessions, thisWeekSessions: [], weeks });
+const fitOf = (plan: Plan, verdict: PlanFit['verdict'], blockedPerMonth: number): PlanFit => ({ blockedPerMonth, busiest: 0, busiestFloor: 0, plan, price: PLAN_PRICES[plan], typical: 0, typicalFloor: 0, verdict, weeksCut: 0 });
+/** Hours a month that `hours` blocked over `weeks` compared weeks come to: a month is 52 / 12 weeks. */
+const perMonth = (hours: number, weeks: number) => hours * 52 / 12 / weeks;
 
 describe('evaluatePlans', () => {
   it('converts every week and session with the advertised multipliers', () => {
     const { max20, max5, pro } = byPlan(sample());
-    expect(max5).toMatchObject({ busiest: 118, sessionsOver: 2, typical: 62.5, weeksOver: 1 });
+    expect(max5).toMatchObject({ busiest: 118, sessionsCapped: 2, typical: 62.5, weeksCut: 1 });
     expect(pro).toMatchObject({ busiest: 590, typical: 312.5 });
-    expect(max20).toMatchObject({ busiest: 59, sessionsOver: 0, typical: 31.25, weeksOver: 0 });
+    expect(max20).toMatchObject({ busiest: 59, typical: 31.25, weeksCut: 0 });
   });
 
   it('reports the minimums next to the estimates, converted and shifted the same way', () => {
-    const input: PlanFitInput = { plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [week(0, 30), week(1, 80, { floor: 60, shift: 0.5 }), week(2, 200, { floor: 100 })] };
-    expect(byPlan(input).max5).toMatchObject({ busiest: 200, busiestFloor: 100, typical: 80, typicalFloor: 60 });
-    expect(byPlan(input).pro).toMatchObject({ busiest: 1000, busiestFloor: 500, typical: 400, typicalFloor: 300 });
+    const plain = inputOf([week(0, 30), week(1, 80, { floor: 60, shifts: opusToSonnet(0.5) }), week(2, 200, { floor: 100 })]);
+    // Max's own weeks read as they were: no estimate above the minimum.
+    expect(byPlan(plain).max5).toMatchObject({ busiest: 100, busiestFloor: 100, typical: 60, typicalFloor: 60 });
+    expect(byPlan(plain).pro).toMatchObject({ busiest: 1000, busiestFloor: 500, typical: 400, typicalFloor: 300 });
     // All Opus on Sonnet: the 60 floor of the second week loses half, like its estimate.
-    expect(byPlan(input, 1).max5).toMatchObject({ busiest: 200, busiestFloor: 100, typical: 40, typicalFloor: 30 });
+    expect(byPlan(plain, 1).max5).toMatchObject({ busiest: 100, busiestFloor: 100, typical: 30, typicalFloor: 30 });
+    expect(byPlan(plain, 1).pro).toMatchObject({ busiest: 1000, busiestFloor: 500, typical: 200, typicalFloor: 150 });
   });
 
-  it('lists the weeks over the limit, oldest first', () => {
-    expect(byPlan(sample()).max5!.overWeeks).toEqual([iso(START + 4 * WEEK_MS)]);
+  describe('a week on the plan it ran on', () => {
+    // Read 100% of Max, with 232% of demand once the limit's hidden time is filled.
+    const cut = inputOf([week(0, 232, { floor: 100 }), week(1, 40), week(2, 40)]);
+
+    it('shows its reading on that plan and the estimate on the others', () => {
+      const { max20, max5, pro } = byPlan(cut);
+      expect(max5).toMatchObject({ busiest: 100, busiestFloor: 100 });
+      expect(max20).toMatchObject({ busiest: 116, busiestFloor: 50 });
+      expect(pro).toMatchObject({ busiest: 1160, busiestFloor: 500 });
+    });
+
+    it('moves the share off the reading', () => {
+      const shifted = { ...cut, weeks: cut.weeks.map(w => ({ ...w, shifts: opusToSonnet(0.4) })) };
+      expect(byPlan(shifted, 0.5).max5.busiest).toBeCloseTo(80);
+    });
+
+    it('shows the estimate for a week on several plans, or on another plan', () => {
+      expect(byPlan(inputOf([week(0, 232, { floor: 100, plans: ['pro', 'max5'] })])).max5.busiest).toBe(232);
+      expect(byPlan(inputOf([week(0, 232, { floor: 100, plans: ['pro'] })])).max5.busiest).toBe(232);
+    });
   });
 
-  it('judges the design sample: Pro too small, Max close, Ultra fits', () => {
+  it('has no 5-hour windows to count on Ultra', () => {
+    expect(byPlan(sample()).max20.sessionsCapped).toBeUndefined();
+    expect(byPlan(sample({ plan: 'max20' })).max5.sessionsCapped).toBeUndefined();
+  });
+
+  describe('blocked hours', () => {
+    const calm = (extra: FitSession[] = []) => inputOf([week(0, 30), week(1, 30), week(2, 30)], extra);
+
+    it('estimates a week from its demand: its length × (1 − 100 / the estimate)', () => {
+      // 200% of Max: half of the week is more than the limit gives, 84 h.
+      const fit = byPlan(inputOf([week(0, 30), week(1, 30), week(2, 200)])).max5;
+      expect(fit.blockedPerMonth).toBeCloseTo(perMonth(84, 3));
+      expect(fit.weeksCut).toBe(1);
+    });
+
+    it('blocks nothing under the limit, or exactly at it', () => {
+      expect(byPlan(inputOf([week(0, 99.9), week(1, 100)])).max5).toMatchObject({ blockedPerMonth: 0, weeksCut: 0 });
+    });
+
+    it('takes the hours measured on the plan the week ran on, over the estimate', () => {
+      // Read at the limit for the last 5 h; the 232% estimate alone would give 95.5 h.
+      const measured = inputOf([week(0, 232, { floor: 100, ownBlocked: 5 }), week(1, 40), week(2, 40)]);
+      expect(byPlan(measured).max5.blockedPerMonth).toBeCloseTo(perMonth(5, 3));
+      // On Ultra it is the estimate: 116%.
+      expect(byPlan(measured).max20.blockedPerMonth).toBeCloseTo(perMonth(168 * (1 - 100 / 116), 3));
+    });
+
+    it('counts a measured week with no hidden time to fill (demand equal to its reading) as blocking nothing', () => {
+      // 20 h measured, but the estimate is exactly 100%: it caps the measure at 0.
+      const noPace = inputOf([week(0, 100, { floor: 100, ownBlocked: 20 }), week(1, 40), week(2, 40)]);
+      expect(byPlan(noPace).max5).toMatchObject({ blockedPerMonth: 0, weeksCut: 0 });
+    });
+
+    it('ignores hours measured on another plan than the one compared', () => {
+      const own = inputOf([week(0, 232, { floor: 100, ownBlocked: 5, plans: ['pro'] })]);
+      expect(byPlan(own).max5.blockedPerMonth).toBeCloseTo(perMonth(168 * (1 - 100 / 232), 1));
+    });
+
+    it('caps the measured hours by the estimate, shifted with the share, and clears them under the limit', () => {
+      // 168 × (1 − 100 / 103) = 4.9 h estimated: the measured hour stands.
+      const hour = inputOf([week(0, 103, { floor: 100, ownBlocked: 1, shifts: opusToSonnet(0.3) }), week(1, 40), week(2, 40)]);
+      expect(byPlan(hour).max5.blockedPerMonth).toBeCloseTo(perMonth(1, 3));
+      // 25% of the work moved: 103 × (1 − 0.25 × 0.3) = 95.3%.
+      expect(byPlan(hour, 0.25).max5).toMatchObject({ blockedPerMonth: 0, weeksCut: 0 });
+      // 168 × (1 − 100 / 106) = 9.5 h estimated against 20 measured, at every share: no jump at the first one.
+      const long = inputOf([week(0, 106, { floor: 100, ownBlocked: 20, shifts: opusToSonnet(0.3) }), week(1, 40), week(2, 40)]);
+      expect(byPlan(long).max5.blockedPerMonth).toBeCloseTo(perMonth(168 * (1 - 100 / 106), 3));
+      expect(byPlan(long, 0.1).max5.blockedPerMonth).toBeCloseTo(perMonth(168 * (1 - 100 / (106 * 0.97)), 3));
+    });
+
+    it('estimates a 5-hour window from its demand, and measures one on the plan it ran on', () => {
+      // 125% of the window: 5 h × (1 − 100 / 125) = 1 h; 625% on Pro.
+      const windows = calm([session(125)]);
+      expect(byPlan(windows).max5).toMatchObject({ sessionsCapped: 1 });
+      expect(byPlan(windows).max5.blockedPerMonth).toBeCloseTo(perMonth(1, 3));
+      expect(byPlan(windows).pro.sessionsCapped).toBe(1);
+      expect(byPlan(calm([session(125, { ownBlocked: 0.5 })])).max5.blockedPerMonth).toBeCloseTo(perMonth(0.5, 3));
+      // Another plan than the one it ran on: the estimate.
+      expect(byPlan(calm([session(125, { ownBlocked: 0.5, plan: 'pro' })])).max5.blockedPerMonth).toBeCloseTo(perMonth(1, 3));
+    });
+
+    it('caps a measured window by its estimate, shifted with the share', () => {
+      // 5 h × (1 − 100 / 110) = 0.45 h estimated against 3 measured.
+      const windows = calm([session(110, { ownBlocked: 3, shifts: opusToSonnet(0.5) })]);
+      expect(byPlan(windows).max5.blockedPerMonth).toBeCloseTo(perMonth(5 * (1 - 100 / 110), 3));
+      // 110 × (1 − 0.5 × 0.5) = 82.5%: no longer capped.
+      expect(byPlan(windows, 0.5).max5).toMatchObject({ blockedPerMonth: 0, sessionsCapped: 0 });
+    });
+
+    describe('a window after its week ran out', () => {
+      // Week 2 is at 200% of Max: blocked from 84 h in until the reset. Its windows are blocked for half their length.
+      const at = (hours: number) => iso(START + 2 * WEEK_MS + hours * HOUR);
+      const blocked = (windows: FitSession[]) => byPlan(inputOf([week(0, 30), week(1, 30), week(2, 200)], windows)).max5.blockedPerMonth;
+
+      it('counts a window before it as it is', () => {
+        expect(blocked([session(200, { start: at(10) })])).toBeCloseTo(perMonth(84 + 2.5, 3));
+      });
+
+      it('counts only the part of a window before it', () => {
+        // 2.5 h blocked from 82.5 h to 85 h; the week ran out at 84 h.
+        expect(blocked([session(200, { start: at(80) })])).toBeCloseTo(perMonth(84 + 1.5, 3));
+      });
+
+      it('counts nothing of a window after it', () => {
+        expect(blocked([session(200, { start: at(100) })])).toBeCloseTo(perMonth(84, 3));
+      });
+    });
+  });
+
+  it('judges the design sample: Pro too small, Max and Ultra fit', () => {
     const { max20, max5, pro } = byPlan(sample());
-    expect([pro!.verdict, max5!.verdict, max20!.verdict]).toEqual(['tooSmall', 'close', 'fits']);
-  });
-
-  it('counts no session over on Ultra, which has no 5-hour limit', () => {
-    expect(byPlan(sample()).max20!.sessionsOver).toBe(0);
-    expect(byPlan(sample({ plan: 'max20' })).max5!.sessionsOver).toBe(0);
+    expect([pro.verdict, max5.verdict, max20.verdict]).toEqual(['tooSmall', 'fits', 'fits']);
   });
 
   it('re-prices with the Opus share moved to Sonnet', () => {
     // 118 × (1 − 0.3) and 112 × (1 − 0.3) both end under the limit.
     const { max5 } = byPlan(sample(), 1);
-    expect(max5).toMatchObject({ busiest: 118 * 0.7, sessionsOver: 0, verdict: 'fits', weeksOver: 0 });
-    expect(byPlan(sample(), 0.5).max5!.busiest).toBeCloseTo(118 * 0.85);
-  });
-
-  it('counts a week or session exactly at 100% as over the limit', () => {
-    expect(byPlan({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [week(0, 100)] }).max5!.weeksOver).toBe(1);
-    expect(byPlan({ plan: 'max5', sessions: [session(100)], thisWeekSessions: [], weeks: [week(0, 60)] }).max5!.sessionsOver).toBe(1);
+    expect(max5).toMatchObject({ blockedPerMonth: 0, busiest: 118 * 0.7, sessionsCapped: 0, verdict: 'fits', weeksCut: 0 });
+    expect(byPlan(sample(), 0.5).max5.busiest).toBeCloseTo(118 * 0.85);
   });
 
   describe('verdicts', () => {
-    const verdictOf = (weeks: number[], sessions: number[] = []) => byPlan({ plan: 'max5', sessions: sessions.map(s => session(s)), thisWeekSessions: [], weeks: weeks.map((w, i) => week(i, w)) }).max5!.verdict;
+    // One block of `hours` among 13 weeks: a third of it a month. Its estimate (151 h) is above every block tried.
+    const blocking = (hours: number) => byPlan(inputOf([week(0, 1000, { floor: 100, ownBlocked: hours }), ...Array.from({ length: 12 }, (_, i) => week(i + 1, 50))])).max5;
+    const verdictOf = (weeks: number[]) => byPlan(inputOf(weeks.map((w, i) => week(i, w)))).max5.verdict;
 
-    it('fits when never over and the busiest week reaches half the limit', () => {
+    it('fits at 12 h a month or less, tight up to 48 h, too small above', () => {
+      expect(blocking(35.9).verdict).toBe('fits');
+      expect(blocking(36.1).verdict).toBe('tight');
+      expect(blocking(143.9).verdict).toBe('tight');
+      expect(blocking(144.1).verdict).toBe('tooSmall');
+    });
+
+    it('fits when the busiest week reaches half the limit', () => {
       expect(verdictOf([30, 50, 40])).toBe('fits');
     });
 
-    it('is too big when never over, the busiest week stays under half and a cheaper plan holds the weeks', () => {
+    it('is too big when it fits, the busiest week stays under half and the cheaper plan fits', () => {
       // On Pro: 50%, 75% and 60%, which fits.
       expect(verdictOf([10, 15, 12])).toBe('tooBig');
     });
 
     it('fits however roomy when the cheaper plan is too small', () => {
-      // On Pro: 150%, 249.5% and 200%, over in every week.
+      // On Pro: 150%, 249.5% and 200%, cut every week.
       expect(verdictOf([30, 49.9, 40])).toBe('fits');
     });
 
-    it('is too big next to a cheaper plan that is close, or itself too big', () => {
-      // On Pro: 2 of 5 weeks over, close; on Ultra the busiest week is 12%.
-      const { max20, max5, pro } = byPlan({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [24, 22, 10, 12, 15].map((w, i) => week(i, w)) });
-      expect([pro!.verdict, max5!.verdict, max20!.verdict]).toEqual(['close', 'tooBig', 'tooBig']);
+    it('is not too big next to a cheaper plan that is only tight, and is next to one that fits', () => {
+      // Pro was read at its limit for 7 h a week: 30 h a month. Its estimate, 56 h, is above that.
+      const tight = inputOf([0, 1, 2].map(i => week(i, 30, { floor: 20, ownBlocked: 7, plans: ['pro'] })));
+      expect(evaluatePlans(tight).map(f => f.verdict)).toEqual(['tight', 'fits', 'tooBig']);
     });
 
     it('never calls Pro too big: nothing is cheaper', () => {
-      expect(byPlan({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [1, 2, 1].map((w, i) => week(i, w)) }).pro!.verdict).toBe('fits');
-    });
-
-    it('is close with 1 or 2 weeks over, too small from 3', () => {
-      expect(verdictOf([30, 120, 40, 130])).toBe('close');
-      expect(verdictOf([30, 120, 40, 130, 101])).toBe('tooSmall');
-    });
-
-    it('is close with sessions over only when few of them are', () => {
-      const sessions = Array.from({ length: 20 }, (_, i) => (i < 2 ? 110 : 40));
-      expect(verdictOf([60, 70, 80], sessions)).toBe('close');
-      expect(verdictOf([60, 70, 80], sessions.map(s => (s === 40 ? 110 : s)))).toBe('tooSmall');
+      expect(byPlan(inputOf([1, 2, 1].map((w, i) => week(i, w)))).pro.verdict).toBe('fits');
     });
   });
 
@@ -137,7 +241,7 @@ describe('evaluatePlans', () => {
 
     it('is absent without a calibrated budget, and follows the shift', () => {
       expect(byPlan(costs({ weeklyBudget: undefined })).max5!.apiValueRatio).toBeUndefined();
-      const shifted = costs({ weeks: [0, 1, 2].map(i => week(i, 60, { cost: 300, shift: 0.5 })) });
+      const shifted = costs({ weeks: [0, 1, 2].map(i => week(i, 60, { cost: 300, shifts: opusToSonnet(0.5) })) });
       expect(byPlan(shifted, 1).max5!.apiValueRatio).toBeCloseTo(150 * 52 / 12 / 100);
     });
   });
@@ -146,36 +250,52 @@ describe('evaluatePlans', () => {
 describe('bestPlan', () => {
   const best = (input: PlanFitInput, share = 0) => bestPlan(evaluatePlans(input, share)).plan;
 
-  it('prefers a plan that fits', () => {
+  it('picks the cheapest plan that fits', () => {
+    // Max is cut 25.6 h in a week and 0.7 h in two windows: 9.5 h a month.
+    expect(best(sample())).toBe('max5');
     expect(best(sample(), 1)).toBe('max5');
   });
 
-  it('prefers a plan that fits to a close one', () => {
-    // Max is close (a week over); Ultra holds every week and costs more.
-    expect(best(sample())).toBe('max20');
-  });
-
-  it('prefers close to too big', () => {
-    // No week over 100%, but two sessions are: Max is close, and Ultra, at under 50% in its busiest week, is too big.
-    const input = sample();
-    const calm = { ...input, weeks: input.weeks.map(w => w.demand > 100 ? { ...w, demand: 98, floor: 98 } : w) };
-    expect(byPlan(calm).max20!.verdict).toBe('tooBig');
-    expect(best(calm)).toBe('max5');
-  });
-
   it('picks the smallest plan that holds the weeks, however roomy', () => {
-    // Pro is over in 3 weeks, so Max fits with room to grow and Ultra is too big.
-    const roomy: PlanFitInput = { plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [week(0, 20), week(1, 30), week(2, 10), week(3, 25)] };
+    // Pro is cut in every week, so Max fits with room to grow and Ultra is too big.
+    const roomy = inputOf([week(0, 20), week(1, 30), week(2, 10), week(3, 25)]);
     expect(evaluatePlans(roomy).map(f => f.verdict)).toEqual(['tooSmall', 'fits', 'tooBig']);
     expect(best(roomy)).toBe('max5');
-    expect(evaluatePlans({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [week(0, 150), week(1, 150), week(2, 150), week(3, 150), week(4, 30)] }).map(f => f.verdict)).toEqual(['tooSmall', 'tooSmall', 'fits']);
-    expect(best({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [week(0, 150), week(1, 150), week(2, 150), week(3, 150), week(4, 30)] })).toBe('max20');
+    const heavy = inputOf([week(0, 150), week(1, 150), week(2, 150), week(3, 150), week(4, 30)]);
+    expect(evaluatePlans(heavy).map(f => f.verdict)).toEqual(['tooSmall', 'tooSmall', 'fits']);
+    expect(best(heavy)).toBe('max20');
   });
 
-  it('settles a tie on fewer weeks over, then on price', () => {
-    // On Ultra 200 is exactly 100%, but 100 is only 50%: fewer weeks over than the plans below.
-    expect(best({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [200, 200, 200, 200, 100, 100].map((d, i) => week(i, d)) })).toBe('max20');
-    expect(best({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [400, 400, 400, 400].map((d, i) => week(i, d)) })).toBe('pro');
+  it('picks the cheapest tight plan when none fits', () => {
+    expect(bestPlan([fitOf('pro', 'tooSmall', 90), fitOf('max5', 'tight', 30), fitOf('max20', 'tight', 20)]).plan).toBe('max5');
+  });
+
+  it('picks the plan that blocks least when none fits or is tight, the cheaper on a tie', () => {
+    const heavy = inputOf([400, 400, 400, 400].map((d, i) => week(i, d)));
+    expect(evaluatePlans(heavy).map(f => f.verdict)).toEqual(['tooSmall', 'tooSmall', 'tooSmall']);
+    expect(best(heavy)).toBe('max20');
+    const equal = evaluatePlans(heavy).map(f => ({ ...f, blockedPerMonth: 100 }));
+    expect(bestPlan(equal).plan).toBe('pro');
+  });
+});
+
+describe('alternativeTo', () => {
+  const alternative = (pro: number, max5: number, max20: number, best: Plan) => {
+    const fits = [fitOf('pro', 'fits', pro), fitOf('max5', 'fits', max5), fitOf('max20', 'fits', max20)];
+    return alternativeTo(fits, fits.find(f => f.plan === best)!)?.plan;
+  };
+
+  it('is the cheapest dearer plan under 1 h when the best blocks 1 h or more', () => {
+    expect(alternative(30, 4, 0.5, 'max5')).toBe('max20');
+    expect(alternative(30, 4, 0.5, 'pro')).toBe('max20');
+    expect(alternative(30, 0.99, 0.5, 'pro')).toBe('max5');
+    expect(alternative(1, 0, 0, 'pro')).toBe('max5');
+  });
+
+  it('is none when the best blocks under 1 h, or no dearer plan does', () => {
+    expect(alternative(30, 0.99, 0, 'max5')).toBeUndefined();
+    expect(alternative(30, 4, 1, 'max5')).toBeUndefined();
+    expect(alternative(30, 4, 0.5, 'max20')).toBeUndefined();
   });
 });
 
@@ -216,12 +336,55 @@ describe('buildPlanFitInput', () => {
   it('keeps the finished weeks with a percent, oldest first', () => {
     const input = buildPlanFitInput({ ...base, weekHistory: history([row(3, { inProgress: true }), row(2), row(1, { percent: undefined }), row(0, { percent: 30, shift: undefined })]) });
     expect(input.weeks.map(w => w.start)).toEqual([iso(START), iso(START + 2 * WEEK_MS)]);
-    expect(input.weeks[0]).toEqual({ cost: 100, demand: 30, estimated: false, floor: 30, hiddenHours: 0, plans: ['max5'], shift: 0, start: iso(START) });
+    expect(input.weeks[0]).toEqual({ cost: 100, demand: 30, estimated: false, floor: 30, hiddenHours: 0, hours: 168, plans: ['max5'], shifts: {}, start: iso(START) });
   });
 
   it('keeps the plan each week was used on, the current one when a week has none', () => {
     const input = buildPlanFitInput({ ...base, weekHistory: history([row(1), row(0, { plan: 'pro' })]) });
     expect(input.weeks.map(w => w.plans)).toEqual([['pro'], ['max5']]);
+  });
+
+  describe('the hours the limit blocked on the plan a week ran on', () => {
+    const ownBlocked = (rows: WeekRow[]) => buildPlanFitInput({ ...base, weekHistory: history([row(2), row(1), ...rows]) }).weeks[0]!.ownBlocked;
+
+    it('runs from the hit to the reset', () => {
+      expect(ownBlocked([row(0, { hitAt: iso(START + 6 * DAY_MS + 12 * HOUR) })])).toBeCloseTo(12);
+    });
+
+    it('is absent for a week without a hit', () => {
+      expect(ownBlocked([row(0)])).toBeUndefined();
+    });
+
+    it('runs from a hit to the restart of a free reset, not to the end of the week', () => {
+      const hitAt = START + 2 * DAY_MS;
+      const restart = hitAt + 9 * 60_000;
+      const parts = [
+        { end: iso(restart), hitAt: iso(hitAt), percent: 100, plan: 'max5' as const, planPercent: 100, start: iso(START) },
+        { end: iso(START + WEEK_MS), percent: 5, plan: 'max5' as const, planPercent: 5, start: iso(restart) },
+      ];
+      expect(ownBlocked([row(0, { hitAt: iso(hitAt), parts, percent: 105 })])).toBeCloseTo(9 / 60);
+    });
+
+    it('adds the parts that hit up', () => {
+      const parts = [
+        { end: iso(START + DAY_MS), hitAt: iso(START + DAY_MS - HOUR), percent: 100, plan: 'max5' as const, planPercent: 100, start: iso(START) },
+        { end: iso(START + WEEK_MS), hitAt: iso(START + WEEK_MS - 2 * HOUR), percent: 100, plan: 'max5' as const, planPercent: 100, start: iso(START + DAY_MS) },
+      ];
+      expect(ownBlocked([row(0, { parts, percent: 200 })])).toBeCloseTo(3);
+    });
+
+    it('is absent for a week on several plans', () => {
+      const parts = [
+        { end: iso(START + DAY_MS), hitAt: iso(START + DAY_MS - HOUR), percent: 100, plan: 'pro' as const, planPercent: 100, start: iso(START) },
+        { end: iso(START + WEEK_MS), percent: 5, plan: 'max5' as const, planPercent: 5, start: iso(START + DAY_MS) },
+      ];
+      expect(ownBlocked([row(0, { parts, percent: 105 })])).toBeUndefined();
+    });
+  });
+
+  it('keeps the length of each week, and its shift as the Opus-to-Sonnet pair', () => {
+    const { weeks } = buildPlanFitInput({ ...base, weekHistory: history([row(0)]) });
+    expect(weeks[0]).toMatchObject({ hours: 168, shifts: { 'opus>sonnet': 0.2 } });
   });
 
   it('keeps a restarted week and the sessions that started in it', () => {
@@ -361,8 +524,8 @@ describe('buildPlanFitInput', () => {
       ],
     });
     expect(input.sessions).toEqual([
-      { demand: 40, estimated: false, floor: 40, hiddenHours: 0, pace: 'typical', plan: 'max5', shift: 0.1, start: iso(START + 2 * DAY_MS) },
-      { demand: 40, estimated: true, floor: 40, hiddenHours: 0, pace: 'typical', plan: 'max5', shift: 0, start: iso(START + 4 * DAY_MS) },
+      { demand: 40, estimated: false, floor: 40, hiddenHours: 0, hours: 5, pace: 'typical', plan: 'max5', shifts: { 'opus>sonnet': 0.1 }, start: iso(START + 2 * DAY_MS) },
+      { demand: 40, estimated: true, floor: 40, hiddenHours: 0, hours: 5, pace: 'typical', plan: 'max5', shifts: {}, start: iso(START + 4 * DAY_MS) },
     ]);
   });
 
@@ -429,6 +592,15 @@ describe('buildPlanFitInput', () => {
       const [, , capped, uncapped] = sessions([...calm, cap(START + 3 * DAY_MS), window(START + 4 * DAY_MS, { peak: 30 })]);
       expect(capped!.hiddenHours).toBe(3);
       expect(uncapped!.hiddenHours).toBe(0);
+    });
+
+    it('measures the hours from the first rate-limit hit, or from a cap at 100 %, to the window\'s end', () => {
+      const hit = window(START + DAY_MS, { cappedAt: iso(START + DAY_MS + 4 * HOUR), capPercent: 100, limitHits: [iso(START + DAY_MS + 3 * HOUR), iso(START + DAY_MS + 4 * HOUR)], peak: 100 });
+      const reading = window(START + 2 * DAY_MS, { cappedAt: iso(START + 2 * DAY_MS + 2 * HOUR), capPercent: 100, peak: 100 });
+      const early = window(START + 3 * DAY_MS, { cappedAt: iso(START + 3 * DAY_MS + HOUR), capPercent: 96, peak: 99 });
+      const both = window(START + 4 * DAY_MS, { cappedAt: iso(START + 4 * DAY_MS + HOUR), capPercent: 96, limitHits: [iso(START + 4 * DAY_MS + 4 * HOUR)], peak: 100 });
+      const none = window(START + 5 * DAY_MS, { peak: 20 });
+      expect(sessions([hit, reading, early, both, none]).map(s => s.ownBlocked)).toEqual([2, 3, undefined, 1, undefined]);
     });
 
     it('estimates the finished windows of the week in progress at the same pace, without comparing them', () => {

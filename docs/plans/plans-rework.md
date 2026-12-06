@@ -1,6 +1,6 @@
 # B68 Plans tab rework: fit by time blocked, any-model what-if, one comparison table
 
-Status: B68.0 done (layout A and two menus chosen); next: B68.1.
+Status: B68.0 done (layout A and two menus chosen); B68.1 done, its screenshot check open in the main session; next: B68.2.
 
 ## Goal
 
@@ -23,9 +23,10 @@ recommended plan are told apart at a glance.
   `capPercent` is 100, to its end; none on a plan without a 5-hour limit (`convertPercent`
   undefined). A window's hours count only before its week ran out on that plan (week end −
   the week's blocked hours), so the same time is not counted twice. Check: unit tests.
-- AC3 WHEN the what-if share is above 0, THE SYSTEM SHALL cap measured hours by the estimate of
-  AC2 from the shifted estimate; at share 0 the measured hours stand alone. Moving 25% of the
-  work can thus clear an hour blocked at the very end of a week. Check: unit test.
+- AC3 THE SYSTEM SHALL cap measured hours by the estimate of AC2, at every share: the shifted
+  estimate when the share is above 0. Moving 25% of the work can thus clear an hour blocked at
+  the very end of a week, and the count does not jump at the first share. Check: unit test,
+  including the first share.
 - AC4 THE SYSTEM SHALL give each plan its blocked hours per month (weeks plus windows, × 52 / 12
   / weeks compared) and a verdict: fits at 12 h or less, tight up to 48 h, too small above; too
   big when it fits, its busiest week stays under 50% and the next cheaper plan fits.
@@ -123,15 +124,27 @@ Needs you: nothing.
 
 Depends on: B52 committed (it edits `weekHistory.ts` and `weeksData.ts`).
 
-- [ ] `weekHistory.ts`: `hitAt` on parts and rows; tests.
-- [ ] `planFit.ts`: AC1–AC6, the fields and constants above; rewrite `planFit.test.ts` cases.
-- [ ] `plansData.ts` (`cardVerdict`, `bestVerdict`, `overText`, `FIT_KIND`, `heldBackText`),
+- [x] `weekHistory.ts`: `hitAt` on parts and rows; tests.
+- [x] `planFit.ts`: AC1–AC6, the fields and constants above; rewrite `planFit.test.ts` cases.
+- [x] `plansData.ts` (`cardVerdict`, `bestVerdict`, `overText`, `FIT_KIND`, `heldBackText`),
   `PlanFitCards.tsx`, `BestPlanCard.tsx`: the new fields and verdict words in today's layout.
-- [ ] `weeksData.ts`: AC11; fix the comments of `uncappedOf` and `uncappedMedian`.
-- [ ] Fixtures and tests: `plansData.test.ts`, `weeksData.test.ts`, `Plans.test.tsx`,
+- [x] `weeksData.ts`: AC11; fix the comments of `uncappedOf` and `uncappedMedian`.
+- [x] Fixtures and tests: `plansData.test.ts`, `weeksData.test.ts`, `Plans.test.tsx`,
   `App.test.tsx`, `Sessions.test.tsx`, `Weeks.test.tsx`.
 - [ ] Screenshot of the Plans tab (desktop, light) looked at in the main session.
-- [ ] Check: `npm run lint`, `npm test`, `npm run build`.
+- [x] Check: `npm run lint`, `npm test`, `npm run build`.
+
+Decided during the run: `evaluatePlans`, `weekPercents` and `weekFloors` take the what-if pair as an
+optional last argument, `opus>sonnet` by default; B68.1 fills `shifts` from the existing `shift` (the
+pair `opus>sonnet` only, through a `shiftsOf` helper) until B68.2 computes every pair. Why: B68.2
+the plan's design reads `shifts` by pair. Alternative: add the argument in B68.2. Change: remove the argument and
+the `shiftsOf` helper in `planFit.ts`.
+
+Decided during the run: the user chose to cap measured hours by the estimate at every share (AC3
+and AC5's check disagreed on the maintainer's data: Max read ≈ 15 h and was tight, with a jump at
+the first share). `blockedHours` in `planFit.ts` has no `share` test any more, and AC3 and its unit
+test are reworded to match. Alternative: measured hours stand alone at share 0. Change: restore
+the `share > 0` test and AC3's old wording.
 
 Visible after: in today's layout, the Plans tab recommends by time blocked (Max on the
 maintainer's data) and its cards say "Blocked … a month".

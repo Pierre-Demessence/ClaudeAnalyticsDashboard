@@ -4,7 +4,7 @@ import type { Plan } from '@/core/types';
 import type { BoxKind } from '@/dashboard/VerdictBox';
 
 import { dayKey } from '@/core/aggregate';
-import { MIN_FIT_WEEKS, TOO_BIG_BELOW, weekFloors, weekPercents } from '@/core/planFit';
+import { MIN_FIT_WEEKS, weekFloors, weekPercents } from '@/core/planFit';
 import { PLAN_LABELS, PLAN_PRICES, PLANS } from '@/core/plans';
 import { formatDay, formatDollars, formatPercent } from '@/dashboard/format';
 
@@ -14,14 +14,11 @@ export const CHART_CAP = 150;
 /** Whether there are enough weeks to compare plans; without them the tab has nothing for the what-if to re-price. */
 export const canCompare = (input: PlanFitInput) => input.weeks.length >= MIN_FIT_WEEKS;
 
-/** Weeks over the limit up to which their dates are listed. */
-const LISTED_WEEKS = 3;
-
 /** Shares of Opus work moved to Sonnet, as numbers in text so a `Toggle` can hold them. */
 export type ShareKey = '0' | '0.25' | '0.5' | '1';
 export const SHARE_OPTIONS: [ShareKey, string][] = [['0', 'None'], ['0.25', '25%'], ['0.5', '50%'], ['1', 'All']];
 
-export const FIT_KIND: Record<FitVerdict, BoxKind> = { close: 'tight', fits: 'good', tooBig: 'big', tooSmall: 'cap' };
+export const FIT_KIND: Record<FitVerdict, BoxKind> = { fits: 'good', tight: 'tight', tooBig: 'big', tooSmall: 'cap' };
 
 /** "50% of Opus work on Sonnet". */
 export const shareText = (share: number) => (share === 1 ? 'All Opus work on Sonnet' : `${formatPercent(share * 100)} of Opus work on Sonnet`);
@@ -49,68 +46,43 @@ export function estimateText(percent: number, floor: number): EstimateText {
 /** "≈ 29%" when `percent` is an estimate above its minimum, else "29%"; rounded down like `floored`. */
 const flooredEstimate = (percent: number, floor: number) => `${differs(percent, floor) ? '≈ ' : ''}${floored(percent)}`;
 
-/** A plan that fits with its busiest week under half its limit: the smallest that holds the weeks, not too big. */
-const roomy = (fit: PlanFit) => fit.busiest < TOO_BIG_BELOW && fit.typical > 0;
-
-/** "≈ 2.7×": typical weeks that fit under the limit, rounded down to one decimal (whole from 10). */
-function roomText(typical: number): string {
-  const ratio = 100 / typical;
-  return `≈ ${ratio < 10 ? Math.floor(ratio * 10) / 10 : Math.floor(ratio)}×`;
+/** "never", "under 1 h", "≈ 6 h" up to 48 h, then "≈ 3 days". */
+export function hoursText(hours: number): string {
+  if (hours <= 0)
+    return 'never';
+  if (hours < 1)
+    return 'under 1 h';
+  return hours < 48 ? `≈ ${Math.round(hours)} h` : `≈ ${Math.round(hours / 24)} days`;
 }
+
+/** "Never blocks you", "Blocks you ≈ 1 h a month". */
+const blocksText = (blockedPerMonth: number) => (blockedPerMonth <= 0 ? 'Never blocks you' : `Blocks you ${hoursText(blockedPerMonth)} a month`);
 
 /** "≈ 13×", or a dash without a calibrated budget. */
 export const valueText = (ratio: number | undefined) => (ratio === undefined ? '–' : `≈ ${Math.round(ratio)}×`);
-
-/** "Over the limit in 1 of 12 weeks (7 Aug) and 2 of 30 sessions." The few weeks over are dated when a time zone is given. */
-function overText(fit: PlanFit, input: PlanFitInput, timeZone?: string): string {
-  const parts: string[] = [];
-  if (fit.weeksOver > 0) {
-    const dates = timeZone && fit.weeksOver <= LISTED_WEEKS ? ` (${fit.overWeeks.map(start => formatDay(dayKey(Date.parse(start), timeZone))).join(', ')})` : '';
-    parts.push(`${fit.weeksOver} of ${input.weeks.length} weeks${dates}`);
-  }
-  if (fit.sessionsOver > 0)
-    parts.push(`${fit.sessionsOver} of ${input.sessions.length} sessions`);
-  return `Over the limit in ${parts.join(' and ')}.`;
-}
 
 export interface VerdictText {
   detail: string;
   title: string;
 }
 
-/** The verdict of one plan's card. */
-export function cardVerdict(fit: PlanFit, input: PlanFitInput): VerdictText {
-  const unused = Math.max(0, Math.round(100 - fit.typical));
-  switch (fit.verdict) {
-    case 'fits':
-      return roomy(fit)
-        ? { detail: `Room for ${roomText(fit.typical)} a typical week; the smallest plan that holds your weeks.`, title: 'Fits, with room to grow.' }
-        : { detail: `A typical week leaves ${unused}% unused.`, title: 'Fits every week and session.' };
-    case 'close':
-      return { detail: overText(fit, input), title: 'Close.' };
-    case 'tooBig':
-      return { detail: `Your busiest week used only ${flooredEstimate(fit.busiest, fit.busiestFloor)} of it; a typical week leaves ${unused}% unused.`, title: 'Too big.' };
-    case 'tooSmall':
-      return { detail: overText(fit, input), title: 'Too small.' };
+/** The verdict of a plan: how long it blocks you a month and how much of it a typical week uses; a plan too big says so instead. */
+export function cardVerdict(fit: PlanFit): VerdictText {
+  if (fit.verdict === 'tooBig') {
+    const unused = Math.max(0, Math.round(100 - fit.typical));
+    return { detail: `Your busiest week used only ${flooredEstimate(fit.busiest, fit.busiestFloor)} of it; a typical week leaves ${unused}% unused.`, title: 'Too big.' };
   }
+  return { detail: `A typical week uses ${flooredEstimate(fit.typical, fit.typicalFloor)} of it.`, title: `${blocksText(fit.blockedPerMonth)}.` };
 }
 
-/** What keeps the best plan from being a plain fit, which its own card already says: undefined when it fits. */
-export function bestVerdict(fit: PlanFit, input: PlanFitInput, timeZone: string): VerdictText | undefined {
-  switch (fit.verdict) {
-    case 'fits':
-      return undefined;
-    case 'close':
-      return { detail: overText(fit, input, timeZone), title: 'Close.' };
-    case 'tooBig':
-      return { detail: `Your busiest week used only ${flooredEstimate(fit.busiest, fit.busiestFloor)} of it.`, title: 'More than you need.' };
-    case 'tooSmall':
-      return { detail: overText(fit, input, timeZone), title: 'Too small, but the nearest match.' };
-  }
+/** "Ultra never blocks you, for $100 more a month.": the dearer plan that blocks under an hour a month. */
+export function alternativeText(best: PlanFit, alternative: PlanFit): string {
+  const blocks = alternative.blockedPerMonth <= 0 ? 'never blocks you' : 'blocks you under 1 h a month';
+  return `${PLAN_LABELS[alternative.plan]} ${blocks}, for ${formatDollars(alternative.price - best.price)} more a month.`;
 }
 
 /**
- * A warning that the numbers are a minimum: a week used on a plan cheaper than `best` went over that plan's limit, so
+ * A warning that the numbers are a minimum: a week used on a plan cheaper than `best` reached that plan's limit, so
  * the user may have held back to stay under it. Undefined when none did.
  */
 export function heldBackText(best: PlanFit, input: PlanFitInput, share: number): string | undefined {
@@ -122,7 +94,7 @@ export function heldBackText(best: PlanFit, input: PlanFitInput, share: number):
   });
   // Unnamed: the best plan's card names no other plan.
   return ranInto
-    ? 'Measured on a smaller plan whose limits you ran into: if you held back to stay under them, expect to use more than these numbers show.'
+    ? 'Measured partly on a smaller plan whose limits you ran into: if you held back, expect to use more than this.'
     : undefined;
 }
 

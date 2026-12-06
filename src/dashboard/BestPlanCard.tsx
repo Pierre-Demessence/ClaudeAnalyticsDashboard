@@ -2,11 +2,13 @@ import type { PlanFit, PlanFitInput } from '@/core/planFit';
 import type { SwitchAction } from '@/dashboard/plansData';
 
 import { PLAN_LABELS } from '@/core/plans';
-import { bestVerdict, FIT_KIND, shareText, switchText } from '@/dashboard/plansData';
+import { cardVerdict, FIT_KIND, shareText, switchText } from '@/dashboard/plansData';
 import { VerdictBox } from '@/dashboard/VerdictBox';
 import '@/dashboard/plans.css';
 
 interface Props {
+  /** The dearer plan that does not block you, from `alternativeText`. */
+  alternative?: string;
   best: PlanFit;
   current: PlanFit;
   /** Why the numbers may be a minimum, from `heldBackText`. */
@@ -14,7 +16,6 @@ interface Props {
   input: PlanFitInput;
   /** Share of Opus work moved to Sonnet; the card says so when above 0. */
   share: number;
-  timeZone: string;
 }
 
 /** "Saves $80 / month", with the amount in bold: it is the figure the switch is about. */
@@ -28,9 +29,9 @@ function Action({ action: { after, amount, before } }: { action: SwitchAction })
   );
 }
 
-/** The plan that fits the last weeks best, and what switching to it does to the bill. It names no other plan. It adds a verdict only when the plan is not a plain fit: a fit is already said by the plan's own card. */
-export function BestPlanCard({ best, current, heldBack, input, share, timeZone }: Props) {
-  const verdict = bestVerdict(best, input, timeZone);
+/** The plan that fits the last weeks best, what switching to it does to the bill, how long it blocks you and, when that is an hour a month or more, the dearer plan that does not. */
+export function BestPlanCard({ alternative, best, current, heldBack, input, share }: Props) {
+  const verdict = cardVerdict(best);
   const { action, tag } = switchText(best, current);
   return (
     <section className="card fit-best">
@@ -44,7 +45,8 @@ export function BestPlanCard({ best, current, heldBack, input, share, timeZone }
         <span className="card-head-spacer" />
         {action && <Action action={action} />}
       </div>
-      {verdict && <VerdictBox detail={verdict.detail} kind={FIT_KIND[best.verdict]} title={verdict.title} />}
+      <VerdictBox detail={verdict.detail} kind={FIT_KIND[best.verdict]} title={verdict.title} />
+      {alternative && <p className="note">{alternative}</p>}
       {heldBack && <p className="note">{heldBack}</p>}
     </section>
   );

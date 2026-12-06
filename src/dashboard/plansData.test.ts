@@ -4,12 +4,12 @@ import type { PlanFit, PlanFitInput } from '@/core/planFit';
 
 import { evaluatePlans } from '@/core/planFit';
 import { formatDay } from '@/dashboard/format';
-import { bestVerdict, cardVerdict, chartBars, estimateText, heldBackText, meterWidth, ratioPosition, ratioScale, ratioTicks, shareText, switchText, valueText } from '@/dashboard/plansData';
+import { alternativeText, cardVerdict, chartBars, estimateText, heldBackText, hoursText, meterWidth, ratioPosition, ratioScale, ratioTicks, shareText, switchText, valueText } from '@/dashboard/plansData';
 
-const week = (i: number, demand: number, extra = {}) => ({ cost: 100, demand, estimated: false, floor: demand, hiddenHours: 0, plans: ['max5' as const], shift: 0, start: new Date(Date.UTC(2026, 6, 10 + 7 * i, 7)).toISOString(), ...extra });
+const week = (i: number, demand: number, extra = {}) => ({ cost: 100, demand, estimated: false, floor: demand, hiddenHours: 0, hours: 168, plans: ['max5' as const], shifts: {}, start: new Date(Date.UTC(2026, 6, 10 + 7 * i, 7)).toISOString(), ...extra });
 const input: PlanFitInput = {
   plan: 'max5',
-  sessions: Array.from({ length: 20 }, (_, i) => ({ demand: i === 7 ? 112 : 20 + i, estimated: false, floor: i === 7 ? 112 : 20 + i, hiddenHours: 0, pace: 'typical' as const, plan: 'max5' as const, shift: 0, start: new Date(Date.UTC(2026, 6, 10, 7 + i)).toISOString() })),
+  sessions: Array.from({ length: 20 }, (_, i) => ({ demand: i === 7 ? 112 : 20 + i, estimated: false, floor: i === 7 ? 112 : 20 + i, hiddenHours: 0, hours: 5, pace: 'typical' as const, plan: 'max5' as const, shifts: {}, start: new Date(Date.UTC(2026, 6, 10, 7 + i)).toISOString() })),
   thisWeekSessions: [],
   weeks: [41, 55, 118, 62].map((demand, i) => week(i, demand, demand > 100 ? { estimated: true } : {})),
 };
@@ -18,46 +18,43 @@ const fits = Object.fromEntries(evaluatePlans(input).map(f => [f.plan, f])) as R
 const big = { ...fits.max20, busiest: 29.5, busiestFloor: 29.5, typical: 14.625, typicalFloor: 14.625, verdict: 'tooBig' as const };
 
 describe('verdict texts', () => {
-  it('describes each verdict of a card', () => {
-    expect(cardVerdict(fits.max5, input)).toEqual({ detail: 'Over the limit in 1 of 4 weeks and 1 of 20 sessions.', title: 'Close.' });
-    expect(cardVerdict(fits.pro, input).title).toBe('Too small.');
-    expect(cardVerdict(big, input)).toEqual({ detail: 'Your busiest week used only 29% of it; a typical week leaves 85% unused.', title: 'Too big.' });
-    expect(cardVerdict({ ...fits.max5, typical: 61, verdict: 'fits' }, input).detail).toBe('A typical week leaves 39% unused.');
+  it('says how long a plan blocks you a month, and how much of it a typical week uses', () => {
+    const fit = { ...fits.max5, typical: 61, typicalFloor: 61 };
+    expect(cardVerdict({ ...fit, blockedPerMonth: 0 })).toEqual({ detail: 'A typical week uses 61% of it.', title: 'Never blocks you.' });
+    expect(cardVerdict({ ...fit, blockedPerMonth: 0.5 }).title).toBe('Blocks you under 1 h a month.');
+    expect(cardVerdict({ ...fit, blockedPerMonth: 1.4 }).title).toBe('Blocks you ≈ 1 h a month.');
+    expect(cardVerdict({ ...fit, blockedPerMonth: 30, verdict: 'tight' }).title).toBe('Blocks you ≈ 30 h a month.');
+    expect(cardVerdict({ ...fit, blockedPerMonth: 100, verdict: 'tooSmall' }).title).toBe('Blocks you ≈ 4 days a month.');
   });
 
-  it('gives the room to grow of a roomy plan that fits, in typical weeks rounded down', () => {
-    const roomy = { ...fits.max5, busiest: 44, busiestFloor: 44, typical: 36, typicalFloor: 36, verdict: 'fits' as const };
-    expect(cardVerdict(roomy, input)).toEqual({ detail: 'Room for ≈ 2.7× a typical week; the smallest plan that holds your weeks.', title: 'Fits, with room to grow.' });
-    expect(cardVerdict({ ...roomy, typical: 4 }, input).detail).toContain('≈ 25×');
+  it('marks a typical week that is an estimate, rounded down', () => {
+    expect(cardVerdict({ ...fits.max5, typical: 80.9, typicalFloor: 60 }).detail).toBe('A typical week uses ≈ 80% of it.');
   });
 
-  it('says nothing of a best plan that fits, which its own card says', () => {
-    expect(bestVerdict({ ...fits.max5, verdict: 'fits' }, input, 'UTC')).toBeUndefined();
-    expect(bestVerdict({ ...fits.max5, busiest: 44, busiestFloor: 44, typical: 36, typicalFloor: 36, verdict: 'fits' }, input, 'UTC')).toBeUndefined();
-  });
-
-  it('lists the dates of the few weeks over the limit for the best plan only', () => {
-    expect(bestVerdict(fits.max5, input, 'UTC')).toEqual({ detail: 'Over the limit in 1 of 4 weeks (24 Jul) and 1 of 20 sessions.', title: 'Close.' });
-    const many = { ...fits.max5, overWeeks: input.weeks.map(w => w.start), weeksOver: 4 };
-    expect(bestVerdict(many, input, 'UTC')!.detail).toBe('Over the limit in 4 of 4 weeks and 1 of 20 sessions.');
-    expect(cardVerdict(fits.max5, input).detail).toBe('Over the limit in 1 of 4 weeks and 1 of 20 sessions.');
-  });
-
-  it('names what is wrong with a best plan that is not a clean fit', () => {
-    expect(bestVerdict(big, input, 'UTC')).toEqual({ detail: 'Your busiest week used only 29% of it.', title: 'More than you need.' });
-    expect(bestVerdict({ ...big, busiest: 49.6, busiestFloor: 49.6 }, input, 'UTC')!.detail).toBe('Your busiest week used only 49% of it.');
-    expect(bestVerdict({ ...fits.max5, verdict: 'tooSmall' }, input, 'UTC')!.title).toBe('Too small, but the nearest match.');
+  it('says a plan is too big, with its busiest and typical weeks', () => {
+    expect(cardVerdict(big)).toEqual({ detail: 'Your busiest week used only 29% of it; a typical week leaves 85% unused.', title: 'Too big.' });
   });
 
   it('never rounds a busiest week just under half up to 50%', () => {
-    expect(cardVerdict({ ...big, busiest: 49.6, busiestFloor: 49.6 }, input).detail).toBe('Your busiest week used only 49% of it; a typical week leaves 85% unused.');
+    expect(cardVerdict({ ...big, busiest: 49.6, busiestFloor: 49.6 }).detail).toBe('Your busiest week used only 49% of it; a typical week leaves 85% unused.');
+  });
+
+  it('names the dearer plan that blocks under an hour, and the monthly difference', () => {
+    expect(alternativeText(fits.max5, { ...fits.max20, blockedPerMonth: 0 })).toBe('Ultra never blocks you, for $100 more a month.');
+    expect(alternativeText(fits.max5, { ...fits.max20, blockedPerMonth: 0.4 })).toBe('Ultra blocks you under 1 h a month, for $100 more a month.');
+  });
+});
+
+describe('hoursText', () => {
+  it('words the hours, up to 48 h, then in days', () => {
+    expect([0, 0.2, 1, 1.4, 47.4, 47.6, 48, 100].map(hoursText)).toEqual(['never', 'under 1 h', '≈ 1 h', '≈ 1 h', '≈ 47 h', '≈ 48 h', '≈ 2 days', '≈ 4 days']);
   });
 });
 
 describe('heldBackText', () => {
   const on = (plans: PlanFit['plan'][]): PlanFitInput => ({ ...input, weeks: input.weeks.map(w => ({ ...w, plans })) });
 
-  const note = 'Measured on a smaller plan whose limits you ran into: if you held back to stay under them, expect to use more than these numbers show.';
+  const note = 'Measured partly on a smaller plan whose limits you ran into: if you held back, expect to use more than this.';
 
   it('warns that weeks used on a cheaper plan are a minimum when one of them went over its limit', () => {
     expect(heldBackText(fits.max5, on(['pro']), 0)).toBe(note);
@@ -73,7 +70,7 @@ describe('heldBackText', () => {
   });
 
   it('follows the share of Opus work moved to Sonnet', () => {
-    const shifted = { ...input, weeks: input.weeks.map(w => ({ ...w, plans: ['max5' as const], shift: 0.5 })) };
+    const shifted = { ...input, weeks: input.weeks.map(w => ({ ...w, plans: ['max5' as const], shifts: { 'opus>sonnet': 0.5 } })) };
     expect(heldBackText(fits.max20, shifted, 0)).toBe(note);
     // 118% × 0.5 stays under the limit.
     expect(heldBackText(fits.max20, shifted, 1)).toBeUndefined();
@@ -103,7 +100,7 @@ describe('chartBars', () => {
 
   it('marks an estimated week unless it is over the limit, and follows the share', () => {
     expect(chartBars(input, 'max5', 0, 'UTC')[2]).toMatchObject({ estimated: false, over: true });
-    const weeks = [week(0, 60, { estimated: true, shift: 0.5 }), week(1, 60), week(2, 60)];
+    const weeks = [week(0, 60, { estimated: true, shifts: { 'opus>sonnet': 0.5 } }), week(1, 60), week(2, 60)];
     const moved = chartBars({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks }, 'max5', 1, 'UTC');
     expect(moved[0]).toMatchObject({ estimated: true, label: '30%' });
     expect(moved[0]!.tip).toContain('Estimated');
@@ -140,8 +137,8 @@ describe('estimateText', () => {
   });
 
   it('marks the numbers of the verdicts that are estimates', () => {
-    expect(cardVerdict({ ...big, busiest: 80, busiestFloor: 60 }, input).detail).toContain('only ≈ 80% of it');
-    expect(cardVerdict({ ...big, busiestFloor: 20 }, input).detail).toContain('only ≈ 29% of it');
+    expect(cardVerdict({ ...big, busiest: 80, busiestFloor: 60 }).detail).toContain('only ≈ 80% of it');
+    expect(cardVerdict({ ...big, busiestFloor: 20 }).detail).toContain('only ≈ 29% of it');
   });
 });
 

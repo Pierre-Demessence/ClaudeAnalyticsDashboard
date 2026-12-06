@@ -19,7 +19,7 @@ const percents = [41, 55, 63, 47, 118, 72, 58, 66, 49, 84, 62, 77];
 const peaks = [12, 35, 48, 22, 64, 71, 18, 55, 112, 41, 29, 66, 38, 52, 24, 77, 45, 33, 60, 19, 88, 43, 27, 104, 58, 36, 50, 31, 69, 40];
 const planFit: PlanFitInput = {
   plan: 'max5',
-  sessions: peaks.map((demand, i) => ({ demand, estimated: false, floor: demand, hiddenHours: 0, pace: 'typical' as const, plan: 'max5' as const, shift: 0.3, start: new Date(Date.UTC(2026, 6, 10, 7 + i)).toISOString() })),
+  sessions: peaks.map((demand, i) => ({ demand, estimated: false, floor: demand, hiddenHours: 0, hours: 5, pace: 'typical' as const, plan: 'max5' as const, shifts: { 'opus>sonnet': 0.3 }, start: new Date(Date.UTC(2026, 6, 10, 7 + i)).toISOString() })),
   thisWeekSessions: [],
   weeklyBudget: 480,
   weeks: percents.map((demand, i) => ({
@@ -28,8 +28,9 @@ const planFit: PlanFitInput = {
     estimated: demand > 100,
     floor: demand,
     hiddenHours: 0,
+    hours: 168,
     plans: ['max5'],
-    shift: 0.3,
+    shifts: { 'opus>sonnet': 0.3 },
     start: new Date(Date.UTC(2026, 6, 10 + 7 * i, 7)).toISOString(),
   })),
 };
@@ -43,7 +44,7 @@ function summary(extra: Partial<Summary> = {}): Summary {
 }
 
 const full = () => summary({ multipliers, plan: 'max5', planFit });
-/** No week over the limit, so Ultra is too big and Max, over in two sessions, is the best plan. */
+/** No week over the limit, so Ultra is too big and Max, with two sessions capped, is the best plan. */
 function held(weekExtra: Partial<PlanFitInput['weeks'][number]> = {}) {
   return summary({
     multipliers,
@@ -75,27 +76,32 @@ describe('plans tab', () => {
     expect(screen.queryByRole('group', { name: 'Share of Opus work moved to Sonnet' })).toBeNull();
   });
 
-  it('names the best plan and only that plan, with what keeps it from fitting', () => {
+  it('names the best plan and only that plan, with how long it blocks you', () => {
     renderTab(held());
     const best = card('Best plan for your last 12 weeks');
     expect(within(best).getByText('Max')).toBeTruthy();
     expect(within(best).getByText('your current plan')).toBeTruthy();
-    expect(within(best).getByText('Close.')).toBeTruthy();
-    expect(best.textContent).toContain('Over the limit in 2 of 30 sessions');
+    expect(within(best).getByText('Blocks you under 1 h a month.')).toBeTruthy();
+    expect(best.textContent).toContain('A typical week uses 62% of it.');
     expect(best.textContent).not.toMatch(/Pro|Ultra/);
   });
 
-  it('recommends Ultra when its weekly limit holds the week that Max does not', () => {
+  it('recommends the cheapest plan that fits, and names the dearer one that never blocks you', () => {
     renderTab(full());
     const best = card('Best plan for your last 12 weeks');
-    expect(within(best).getByText('Ultra')).toBeTruthy();
-    expect(within(best).getByText('switch from Max')).toBeTruthy();
-    expect(best.textContent).not.toContain('Fits every week and session.');
-    expect(within(card('Ultra')).getByText('Fits every week and session.')).toBeTruthy();
-    expect(card('Max').textContent).toContain('Over the limit in 1 of 12 weeks and 2 of 30 sessions');
+    expect(within(best).getByText('Max')).toBeTruthy();
+    expect(within(best).getByText('Blocks you ≈ 10 h a month.')).toBeTruthy();
+    expect(within(best).getByText('Ultra never blocks you, for $100 more a month.')).toBeTruthy();
+    expect(within(card('Ultra')).getByText('Never blocks you.')).toBeTruthy();
+    // One week cut short (118%), two windows capped, ≈ 10 h a month in all.
+    const facts = card('Max').textContent!;
+    expect(facts).toContain('Blocked a month≈ 10 h');
+    expect(facts).toContain('Weeks cut short1 of 12');
+    expect(facts).toContain('5-hour capped2 of 30');
+    expect(card('Ultra').textContent).toContain('5-hour cappedno limit');
   });
 
-  it('says on the best plan when even the biggest plan is only the nearest match', () => {
+  it('says on the best plan when no plan fits and the one that blocks least is named', () => {
     const scale = (d: number) => d * 4;
     const heavy: PlanFitInput = {
       ...planFit,
@@ -105,14 +111,13 @@ describe('plans tab', () => {
     renderTab(summary({ multipliers, plan: 'max5', planFit: heavy }));
     const best = card('Best plan for your last 12 weeks');
     expect(within(best).getByText('Ultra')).toBeTruthy();
-    expect(within(best).getByText('Too small, but the nearest match.')).toBeTruthy();
-    expect(best.textContent).toContain('Over the limit in');
+    expect(best.textContent).toMatch(/Blocks you ≈ \d+ days a month\./);
   });
 
   it('warns on the best plan that weeks used on a smaller plan that held them are a minimum, naming no plan', () => {
     renderTab(held({ plans: ['pro'] }));
     const best = card('Best plan for your last 12 weeks');
-    expect(best.textContent).toContain('Measured on a smaller plan whose limits you ran into');
+    expect(best.textContent).toContain('Measured partly on a smaller plan whose limits you ran into');
     expect(best.textContent).not.toMatch(/Pro|Ultra/);
   });
 
@@ -123,14 +128,14 @@ describe('plans tab', () => {
 
   it('gives each plan a verdict with its own title', () => {
     renderTab(held());
-    expect(within(card('Pro')).getByText('Too small.')).toBeTruthy();
-    expect(within(card('Max')).getByText('Close.')).toBeTruthy();
+    expect(within(card('Pro')).getByText(/^Blocks you ≈ \d+ days a month\.$/)).toBeTruthy();
+    expect(within(card('Max')).getByText('Blocks you under 1 h a month.')).toBeTruthy();
     expect(within(card('Ultra')).getByText('Too big.')).toBeTruthy();
     expect(within(card('Max')).getByText('current')).toBeTruthy();
     expect(within(card('Ultra')).getByText('$200 / month')).toBeTruthy();
   });
 
-  it('recommends the smallest plan that holds the weeks with room to grow, not as too big', () => {
+  it('recommends the smallest plan that holds the weeks, not as too big', () => {
     const scale = (d: number) => d * 0.4;
     const light: PlanFitInput = {
       ...planFit,
@@ -138,9 +143,9 @@ describe('plans tab', () => {
       weeks: planFit.weeks.map(w => ({ ...w, demand: scale(w.demand), floor: scale(w.floor) })),
     };
     renderTab(summary({ multipliers, plan: 'max5', planFit: light }));
-    expect(card('Best plan for your last 12 weeks').textContent).not.toContain('Fits, with room to grow.');
-    expect(within(card('Max')).getByText('Fits, with room to grow.')).toBeTruthy();
-    expect(within(card('Pro')).getByText('Too small.')).toBeTruthy();
+    expect(card('Best plan for your last 12 weeks').textContent).not.toContain('Too big.');
+    expect(within(card('Max')).getByText('Never blocks you.')).toBeTruthy();
+    expect(within(card('Pro')).getByText(/days a month\.$/)).toBeTruthy();
     expect(within(card('Ultra')).getByText('Too big.')).toBeTruthy();
   });
 
@@ -149,7 +154,7 @@ describe('plans tab', () => {
     fireEvent.click(within(screen.getByRole('group', { name: 'Share of Opus work moved to Sonnet' })).getByRole('button', { name: 'All' }));
     const best = card('Best plan for your last 12 weeks');
     expect(within(best).getByText('All Opus work on Sonnet')).toBeTruthy();
-    expect(within(card('Max')).getByText('Fits every week and session.')).toBeTruthy();
+    expect(within(card('Max')).getByText('Never blocks you.')).toBeTruthy();
     expect(within(card('Max')).getByText('0 of 12')).toBeTruthy();
   });
 
@@ -204,9 +209,17 @@ describe('plans tab', () => {
     expect(chart.querySelectorAll('.wk-bar.hit')).toHaveLength(0);
   });
 
-  it('shows an estimate with its minimum on the cards, and draws it solid up to the minimum', () => {
-    // One capped week read 80%, and its 3.5 hidden days fill it to 160%.
+  it('shows the reading, not the estimate, on the plan a week ran on', () => {
     const weeks = planFit.weeks.map((w, i) => (i === 4 ? { ...w, demand: 160, estimated: true, floor: 80, hiddenHours: 84 } : w));
+    renderTab(summary({ multipliers, plan: 'max5', planFit: { ...planFit, weeks } }));
+    expect(within(card('Max')).queryByText('≈ 160%')).toBeNull();
+    // The week of 160% of Max is 800% of Pro.
+    expect(within(card('Pro')).getByText('≈ 800%')).toBeTruthy();
+  });
+
+  it('shows an estimate with its minimum on the cards, and draws it solid up to the minimum', () => {
+    // One capped week of another plan read 80% of Max, and its 3.5 hidden days fill it to 160%.
+    const weeks = planFit.weeks.map((w, i) => (i === 4 ? { ...w, demand: 160, estimated: true, floor: 80, hiddenHours: 84, plans: ['pro' as const] } : w));
     renderTab(summary({ multipliers, plan: 'max5', planFit: { ...planFit, weeks } }));
     const max5 = card('Max');
     expect(within(max5).getByText('≈ 160%')).toBeTruthy();
@@ -236,10 +249,10 @@ describe('plans tab', () => {
   });
 
   it('outlines the current plan and bolds the amount a switch changes', () => {
-    renderTab(full());
-    expect(card('Max').className).toContain('current');
-    expect(card('Pro').className).not.toContain('current');
-    expect(card('Best plan for your last 12 weeks').querySelector('.fit-action strong')!.textContent).toBe('$100');
+    renderTab(summary({ multipliers, plan: 'pro', planFit }));
+    expect(card('Pro').className).toContain('current');
+    expect(card('Max').className).not.toContain('current');
+    expect(card('Best plan for your last 12 weeks').querySelector('.fit-action strong')!.textContent).toBe('$80');
   });
 
   it('lists in the chart legend only the bars it draws', () => {

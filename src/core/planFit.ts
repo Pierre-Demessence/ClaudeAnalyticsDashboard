@@ -10,10 +10,12 @@ import { median, quantile } from './stats.ts';
 export const MIN_FIT_WEEKS = 3;
 /** A plan whose busiest week stays under this % of its limit is too big when a cheaper plan holds the weeks; the smallest that does fits with room to grow. */
 export const TOO_BIG_BELOW = 50;
-/** Weeks over the limit up to which a plan is close rather than too small. */
-export const CLOSE_MAX_WEEKS = 2;
-/** Share of sessions over the limit up to which a plan is close rather than too small. */
-export const CLOSE_MAX_SESSION_SHARE = 0.1;
+/** Hours a month a plan may block you and still fit. */
+export const FIT_MAX_HOURS = 12;
+/** Hours a month a plan may block you and still be tight rather than too small. */
+export const TIGHT_MAX_HOURS = 48;
+/** Hours a month under which a plan does not block you: the alternative to a recommended plan that does. */
+export const ALTERNATIVE_BELOW_HOURS = 1;
 /** Observed hours the comparison weeks need together before their pace fills the hidden time. */
 export const MIN_OBSERVED_WEEK_HOURS = 72;
 /** Observed hours the sessions need together before their pace fills the hidden time. */
@@ -26,6 +28,15 @@ export const MIN_BUSY_SESSIONS = 5;
 const LIMIT = 100;
 const WEEKS_PER_MONTH = 52 / 12;
 
+/** The model families a what-if moves work between. */
+type Family = 'fable' | 'haiku' | 'opus' | 'sonnet';
+/** Work moved from one family to another, "opus>sonnet". */
+export type ShiftPair = `${Family}>${Family}`;
+/** The pair the what-if offers. */
+export const DEFAULT_PAIR: ShiftPair = 'opus>sonnet';
+/** Share of the cost saved by moving all of a family's work to another, per pair with a non-zero cost; negative when dearer. */
+export type Shifts = Partial<Record<ShiftPair, number>>;
+
 export interface FitWeek {
   /** API-equivalent dollars of the week. */
   cost: number;
@@ -37,10 +48,13 @@ export interface FitWeek {
   floor: number;
   /** Hours of the week that the limit, a capped session or a missing subscription hid. */
   hiddenHours: number;
+  /** The week's length in hours. */
+  hours: number;
+  /** Hours the week's limit blocked the user on the plan it ran on, from the real hit to the reset; absent without a hit, and for a week on several plans. */
+  ownBlocked?: number;
   /** The plans the week was used on, oldest first: more than one when its usage restarted on a plan change. */
   plans: Plan[];
-  /** Share of the cost saved if all Opus ran on Sonnet, 0 to 1. */
-  shift: number;
+  shifts: Shifts;
   /** ISO. */
   start: string;
 }
@@ -53,11 +67,15 @@ export interface FitSession {
   floor: number;
   /** Hours from the limit to the window's end: the time it hid; 0 when the window was not capped. */
   hiddenHours: number;
+  /** The window's length in hours. */
+  hours: number;
+  /** Hours the limit blocked the user on the plan the window ended on, from its first rate-limit hit or its cap at 100 % to its end; absent without either. */
+  ownBlocked?: number;
   /** What filled the hidden time: the session's own pace, slowed as the busy sessions slow, or the typical pace of all sessions. */
   pace: 'own' | 'typical';
   /** The plan the window ended on: its peak was read on it, before the conversion to the current plan. */
   plan: Plan;
-  shift: number;
+  shifts: Shifts;
   /** ISO, the window's start. */
   start: string;
 }
@@ -76,86 +94,125 @@ export interface PlanFitInput {
   weeks: FitWeek[];
 }
 
-export type FitVerdict = 'close' | 'fits' | 'tooBig' | 'tooSmall';
+export type FitVerdict = 'fits' | 'tight' | 'tooBig' | 'tooSmall';
 
 export interface PlanFit {
   /** Typical month at API prices that fits under the limit, over the price; absent without a calibration. */
   apiValueRatio?: number;
+  /** Hours a month the plan's weekly and 5-hour limits would have kept the user waiting. */
+  blockedPerMonth: number;
   /** Highest weekly %. */
   busiest: number;
   /** Highest weekly minimum: the busiest week took at least this much. */
   busiestFloor: number;
-  /** ISO starts of the weeks over the limit, oldest first. */
-  overWeeks: string[];
   plan: Plan;
   /** USD per month. */
   price: number;
-  sessionsOver: number;
+  /** 5-hour windows with blocked hours; absent on a plan without a 5-hour limit. */
+  sessionsCapped?: number;
   /** Median weekly %. */
   typical: number;
   /** Median weekly minimum. */
   typicalFloor: number;
   verdict: FitVerdict;
-  weeksOver: number;
+  /** Weeks with blocked hours. */
+  weeksCut: number;
 }
 
-/** A demand after moving `share` of the Opus work to Sonnet. */
-export const shifted = (demand: number, share: number, shift: number): number => demand * (1 - share * shift);
+/** A demand after moving `share` of the work of a pair's source family to its target: `shift` is the share of the cost that saves. */
+export const shifted = (demand: number, share: number, shift = 0): number => demand * (1 - share * shift);
 
-/** Each week's estimated % of `plan`'s limit, with `share` of the Opus work moved to Sonnet. */
-export function weekPercents(input: PlanFitInput, plan: Plan, share: number): number[] {
-  return input.weeks.map(week => convertWeekly(shifted(week.demand, share, week.shift), input.plan, plan));
+/** Whether a week ran on `plan` alone: its readings are on that plan's own limit. */
+const ranOn = (week: FitWeek, plan: Plan) => week.plans.length === 1 && week.plans[0] === plan;
+
+/**
+ * Each week's % of `plan`'s limit, with `share` of the work of `pair`'s source moved to its target. On the one plan a
+ * week ran on it is the reading; on any other plan, or for a week on several, the estimate without the limit.
+ */
+export function weekPercents(input: PlanFitInput, plan: Plan, share: number, pair: ShiftPair = DEFAULT_PAIR): number[] {
+  return input.weeks.map(week => convertWeekly(shifted(ranOn(week, plan) ? week.floor : week.demand, share, week.shifts[pair]), input.plan, plan));
 }
 
 /** Each week's minimum % of `plan`'s limit, as `weekPercents` has the estimates. */
-export function weekFloors(input: PlanFitInput, plan: Plan, share: number): number[] {
-  return input.weeks.map(week => convertWeekly(shifted(week.floor, share, week.shift), input.plan, plan));
+export function weekFloors(input: PlanFitInput, plan: Plan, share: number, pair: ShiftPair = DEFAULT_PAIR): number[] {
+  return input.weeks.map(week => convertWeekly(shifted(week.floor, share, week.shifts[pair]), input.plan, plan));
 }
 
-function verdictOf(weeksOver: number, sessionsOver: number, sessions: number, busiest: number): FitVerdict {
-  if (weeksOver === 0 && sessionsOver === 0)
-    return busiest < TOO_BIG_BELOW ? 'tooBig' : 'fits';
-  return weeksOver <= CLOSE_MAX_WEEKS && sessionsOver <= sessions * CLOSE_MAX_SESSION_SHARE ? 'close' : 'tooSmall';
+/** Hours of a span of `hours` that an estimate of `percent` of a limit would have blocked: the share of the demand it could not take. */
+const blockedBy = (percent: number, hours: number) => (percent >= LIMIT ? hours * (1 - LIMIT / percent) : 0);
+
+/**
+ * The hours a limit blocked: those measured on the plan the span ran on, else the estimate. A measured block never
+ * outlasts what the estimate (the shifted one when work is moved) leaves over the limit, so the count does not jump
+ * at the first share. A week with no pace to fill its hidden time (demand equal to its reading) has an estimate of
+ * 100% of its own plan, so it counts as blocking nothing even when measured: the estimate is all that is known of it.
+ */
+function blockedHours(estimate: number, measured: number | undefined): number {
+  return measured === undefined ? estimate : Math.min(measured, estimate);
 }
 
 /** How each plan would have held the weeks and sessions of `input`, Pro first. */
-export function evaluatePlans(input: PlanFitInput, share = 0): PlanFit[] {
+export function evaluatePlans(input: PlanFitInput, share = 0, pair: ShiftPair = DEFAULT_PAIR): PlanFit[] {
   // The hidden part of a week is the cost of its extra %, at the current plan's dollars per %.
   const dollarsPerPercent = input.weeklyBudget === undefined ? 0 : input.weeklyBudget / LIMIT;
-  const weekCosts = input.weeks.map(week => shifted(week.cost + (week.demand - week.floor) * dollarsPerPercent, share, week.shift));
+  const weekCosts = input.weeks.map(week => shifted(week.cost + (week.demand - week.floor) * dollarsPerPercent, share, week.shifts[pair]));
   const demandCost = median(weekCosts) ?? 0;
   const fits = PLANS.map((plan): PlanFit => {
-    const percents = weekPercents(input, plan, share);
-    const floors = weekFloors(input, plan, share);
-    const overWeeks = input.weeks.filter((_, i) => percents[i]! >= LIMIT).map(week => week.start);
-    // A session cannot be over a 5-hour limit that one of the plans does not have.
-    const sessionsOver = input.sessions.filter(s => (convertPercent(shifted(s.demand, share, s.shift), input.plan, plan, 'fiveHour') ?? 0) >= LIMIT).length;
+    const percents = weekPercents(input, plan, share, pair);
+    const floors = weekFloors(input, plan, share, pair);
+    const weekBlocked = input.weeks.map(week => blockedHours(
+      blockedBy(convertWeekly(shifted(week.demand, share, week.shifts[pair]), input.plan, plan), week.hours),
+      ranOn(week, plan) ? week.ownBlocked : undefined,
+    ));
+    // A window blocked after its week ran out on this plan adds no time: the week's block already covers it.
+    const hasFiveHour = convertPercent(LIMIT, input.plan, plan, 'fiveHour') !== undefined;
+    let sessionHours = 0;
+    let sessionsCapped = 0;
+    for (const s of hasFiveHour ? input.sessions : []) {
+      const percent = convertPercent(shifted(s.demand, share, s.shifts[pair]), input.plan, plan, 'fiveHour');
+      if (percent === undefined)
+        continue;
+      const blocked = blockedHours(blockedBy(percent, s.hours), s.plan === plan ? s.ownBlocked : undefined);
+      if (blocked > 0)
+        sessionsCapped++;
+      const sessionEnd = Date.parse(s.start) + s.hours * HOUR_MS;
+      const week = input.weeks.findIndex(w => Date.parse(s.start) >= Date.parse(w.start) && Date.parse(s.start) < Date.parse(w.start) + WEEK_MS);
+      const ranOut = week < 0 ? Infinity : Date.parse(input.weeks[week]!.start) + input.weeks[week]!.hours * HOUR_MS - weekBlocked[week]! * HOUR_MS;
+      sessionHours += Math.max(0, blocked - Math.max(0, sessionEnd - ranOut) / HOUR_MS);
+    }
     const busiest = Math.max(0, ...percents);
+    const blockedPerMonth = input.weeks.length === 0 ? 0 : (weekBlocked.reduce((sum, h) => sum + h, 0) + sessionHours) * WEEKS_PER_MONTH / input.weeks.length;
     // Plan limits are multiples of each other, so this plan's weekly dollars follow from the current plan's.
     const budget = input.weeklyBudget === undefined ? undefined : input.weeklyBudget / convertWeekly(1, input.plan, plan);
     return {
       apiValueRatio: budget === undefined ? undefined : Math.min(demandCost, budget) * WEEKS_PER_MONTH / PLAN_PRICES[plan],
+      blockedPerMonth,
       busiest,
       busiestFloor: Math.max(0, ...floors),
-      overWeeks,
       plan,
       price: PLAN_PRICES[plan],
-      sessionsOver,
+      sessionsCapped: hasFiveHour ? sessionsCapped : undefined,
       typical: median(percents) ?? 0,
       typicalFloor: median(floors) ?? 0,
-      verdict: verdictOf(overWeeks.length, sessionsOver, input.sessions.length, busiest),
-      weeksOver: overWeeks.length,
+      verdict: blockedPerMonth <= FIT_MAX_HOURS ? 'fits' : blockedPerMonth <= TIGHT_MAX_HOURS ? 'tight' : 'tooSmall',
+      weeksCut: weekBlocked.filter(h => h > 0).length,
     };
   });
-  // Plans go cheapest first. Roomy is only too much next to a cheaper plan that holds the weeks: the smallest that does fits.
-  return fits.map((fit, i) => (fit.verdict === 'tooBig' && (i === 0 || fits[i - 1]!.verdict === 'tooSmall') ? { ...fit, verdict: 'fits' } : fit));
+  // Plans go cheapest first. Roomy is only too much next to a cheaper plan that fits: the smallest that does fits.
+  return fits.map((fit, i) => (fit.verdict === 'fits' && fit.busiest < TOO_BIG_BELOW && i > 0 && fits[i - 1]!.verdict === 'fits' ? { ...fit, verdict: 'tooBig' } : fit));
 }
 
-const VERDICT_RANK: Record<FitVerdict, number> = { close: 1, fits: 0, tooBig: 2, tooSmall: 3 };
-
-/** The best verdict (fits, close, too big, too small); ties go to fewer weeks over, fewer sessions over, then the lower price. */
+/** The cheapest plan that fits, else the cheapest tight one, else the one that blocks least (the cheaper on a tie). */
 export function bestPlan(fits: readonly PlanFit[]): PlanFit {
-  return [...fits].sort((a, b) => VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict] || a.weeksOver - b.weeksOver || a.sessionsOver - b.sessionsOver || a.price - b.price)[0]!;
+  const cheapest = (verdict: FitVerdict) => fits.filter(fit => fit.verdict === verdict).sort((a, b) => a.price - b.price)[0];
+  return cheapest('fits') ?? cheapest('tight') ?? [...fits].sort((a, b) => a.blockedPerMonth - b.blockedPerMonth || a.price - b.price)[0]!;
+}
+
+/** When `best` blocks an hour a month or more, the cheapest dearer plan that blocks less than an hour. */
+export function alternativeTo(fits: readonly PlanFit[], best: PlanFit): PlanFit | undefined {
+  if (best.blockedPerMonth < ALTERNATIVE_BELOW_HOURS)
+    return undefined;
+  return fits.filter(fit => fit.price > best.price && fit.blockedPerMonth < ALTERNATIVE_BELOW_HOURS).sort((a, b) => a.price - b.price)[0];
 }
 
 export interface PlanFitSource {
@@ -173,6 +230,27 @@ export interface PlanFitSource {
 }
 
 const hours = (ms: number) => Math.max(0, ms) / HOUR_MS;
+
+/** The what-if's shifts from a window's or week's share of the cost saved if all Opus ran on Sonnet. */
+const shiftsOf = (shift: number | undefined): Shifts => (shift ? { [DEFAULT_PAIR]: shift } : {});
+
+/** Hours from each hit to the end of the part it hit in, added up; undefined when no part has a hit. */
+function ownBlockedOfWeek(week: WeekRow): number | undefined {
+  const spans = week.parts ?? [week];
+  const hit = spans.filter(span => span.hitAt !== undefined);
+  return hit.length === 0 ? undefined : hit.reduce((sum, span) => sum + hours(Date.parse(span.end) - Date.parse(span.hitAt!)), 0);
+}
+
+/** Hours from a window's first rate-limit hit, or its cap when that was at 100 %, to its end; undefined without either. */
+function ownBlockedOfWindow(w: FiveHourSpan): number | undefined {
+  const start = Date.parse(w.start);
+  const end = Date.parse(w.end);
+  const times = [
+    ...(w.limitHits ?? []).map(ts => Math.min(Math.max(Date.parse(ts), start), end)),
+    ...w.cappedAt !== undefined && (w.capPercent ?? 0) >= LIMIT ? [Date.parse(w.cappedAt)] : [],
+  ];
+  return times.length === 0 ? undefined : hours(end - Math.min(...times));
+}
 
 /** A pace in %/hour from pooled usage and observed time; absent when too little time was observed. */
 function pooledPace(percent: number, observedHours: number, minHours: number): number | undefined {
@@ -327,7 +405,18 @@ export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory
     const floor = week.percent!;
     const demand = weekPace === undefined ? floor : Math.max(floor, cutoffPercent + hiddenHours * weekPace);
     const plans = week.parts ? [...new Set(week.parts.map(part => part.plan))] : [week.plan ?? plan];
-    return { cost: week.cost, demand, estimated: week.percentEstimated === true || demand > floor, floor, hiddenHours, plans, shift: week.shift ?? 0, start: week.start };
+    return {
+      cost: week.cost,
+      demand,
+      estimated: week.percentEstimated === true || demand > floor,
+      floor,
+      hiddenHours,
+      hours: hours(Date.parse(week.end) - Date.parse(week.start)),
+      ownBlocked: plans.length === 1 ? ownBlockedOfWeek(week) : undefined,
+      plans,
+      shifts: shiftsOf(week.shift),
+      start: week.start,
+    };
   });
 
   const inWeek = (w: FiveHourSpan, start: string) => Date.parse(w.start) >= Date.parse(start) && Date.parse(w.start) < Date.parse(start) + WEEK_MS;
@@ -346,7 +435,18 @@ export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory
     const slowdown = w.cappedAt === undefined || observed <= 0 ? undefined : slowdownAfter(observed * HOUR_MS, uncapped, costBetween);
     const pace = slowdown === undefined ? sessionPace : (capPercent / observed) * slowdown;
     const demand = pace === undefined || w.cappedAt === undefined ? peak : Math.max(peak, capPercent + hidden * pace);
-    return { demand, estimated: w.peakEstimated === true || demand > peak, floor: peak, hiddenHours: hidden, pace: slowdown === undefined ? 'typical' : 'own', plan: from, shift: w.shift ?? 0, start: w.start };
+    return {
+      demand,
+      estimated: w.peakEstimated === true || demand > peak,
+      floor: peak,
+      hiddenHours: hidden,
+      hours: hours(Date.parse(w.end) - Date.parse(w.start)),
+      ownBlocked: ownBlockedOfWindow(w),
+      pace: slowdown === undefined ? 'typical' : 'own',
+      plan: from,
+      shifts: shiftsOf(w.shift),
+      start: w.start,
+    };
   };
   const thisWeek = weekHistory.weeks.find(week => week.inProgress);
   const thisWeekSessions = thisWeek

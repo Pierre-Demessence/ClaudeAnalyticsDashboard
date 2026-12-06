@@ -69,7 +69,7 @@ describe('labels', () => {
 });
 
 describe('estimate without the limit', () => {
-  const fitWeek = (extra: Partial<FitWeek> = {}): FitWeek => ({ cost: 0, demand: 212, estimated: true, floor: 99, hiddenHours: 86.4, plans: ['pro'], shift: 0, start: '2026-10-01T05:00:00.000Z', ...extra });
+  const fitWeek = (extra: Partial<FitWeek> = {}): FitWeek => ({ cost: 0, demand: 212, estimated: true, floor: 99, hiddenHours: 86.4, hours: 168, plans: ['pro'], shifts: {}, start: '2026-10-01T05:00:00.000Z', ...extra });
   const input = (weeks: FitWeek[]): PlanFitInput => ({ plan: 'pro', sessions: [], thisWeekSessions: [], weeks });
 
   it('joins the estimate of a finished week above its reading', () => {
@@ -113,19 +113,14 @@ describe('estimate without the limit', () => {
     expect(uncappedTip(max5, uncappedOf(planFit, max5)!, planFit.plan, 'UTC')).toMatch(/^At least 20%\.\n/);
   });
 
-  it('equals the Plans chart bar of the same week and the Typical week of the current plan', () => {
+  it('keeps the estimate of each week and its median, whatever the Plans tab shows on the plan a week ran on', () => {
     const weeks = [fitWeek({ start: '2026-09-17T05:00:00.000Z' }), fitWeek({ demand: 60, floor: 60, start: '2026-09-24T05:00:00.000Z' }), fitWeek({ demand: 150, floor: 100, start: '2026-10-01T05:00:00.000Z' })];
     const planFit = input(weeks);
-    const bars = chartBars(planFit, 'pro', 0, 'UTC');
-    weeks.forEach((fit, i) => {
-      const row = week({ percent: fit.floor, start: fit.start });
-      const uncapped = uncappedOf(planFit, row);
-      if (uncapped)
-        expect(uncappedText(uncapped.demand).replace(' ', '')).toBe(bars[i]!.label);
-      else
-        expect(bars[i]!.label).toBe(`${Math.round(fit.demand)}%`);
-    });
+    expect(uncappedOf(planFit, week({ percent: 99, start: weeks[0]!.start }))?.demand).toBe(212);
+    expect(uncappedOf(planFit, week({ percent: 100, start: weeks[2]!.start }))?.demand).toBe(150);
     expect(uncappedMedian(planFit, 60)).toBe(150);
+    // The Plans tab's chart reads these weeks, on Pro, as their reading.
+    expect(chartBars(planFit, 'pro', 0, 'UTC').map(bar => bar.label)).toEqual(['99%', '60%', '100%']);
   });
 });
 

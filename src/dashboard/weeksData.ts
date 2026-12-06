@@ -4,8 +4,8 @@ import type { WeekHistory, WeekRow } from '@/core/weekHistory';
 
 import { dayKey } from '@/core/aggregate';
 import { DAY_MS } from '@/core/calibration';
-import { evaluatePlans } from '@/core/planFit';
 import { convertWeekly, PLAN_LABELS } from '@/core/plans';
+import { median } from '@/core/stats';
 import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
 import { daysText, differs } from '@/dashboard/plansData';
 import { formatSessionDay, formatTime } from '@/dashboard/sessionsData';
@@ -90,8 +90,9 @@ export function unusedTotalText(stats: WeekHistory['stats']): string {
 }
 
 /**
- * The Plans tab's estimate for a finished week, when it exceeds the reading at the displayed precision. On the week's
- * own plan like its peak: a week of the current plan has the same numbers as the Plans chart.
+ * The estimate without the limit for a finished week, when it exceeds the reading at the displayed precision. On the
+ * week's own plan like its peak. The Plans tab shows the reading on the plan a week ran on, so only its other plans
+ * show this estimate.
  */
 export function uncappedOf(planFit: PlanFitInput, week: WeekRow): FitWeek | undefined {
   if (week.inProgress || week.percent === undefined)
@@ -107,11 +108,11 @@ export function uncappedOf(planFit: PlanFitInput, week: WeekRow): FitWeek | unde
 /** "≈ 212%". */
 export const uncappedText = (percent: number) => `≈ ${formatPercent(percent)}`;
 
-/** The median of the finished weeks' estimates on the current plan, when it exceeds `medianPercent`; the Plans tab's "Typical week". */
+/** The median of the compared weeks' estimates without the limit, on the current plan, when it exceeds `medianPercent`. */
 export function uncappedMedian(planFit: PlanFitInput, medianPercent: number | undefined): number | undefined {
   if (medianPercent === undefined)
     return undefined;
-  const typical = evaluatePlans(planFit).find(fit => fit.plan === planFit.plan)?.typical;
+  const typical = median(planFit.weeks.map(week => week.demand));
   return typical !== undefined && differs(typical, medianPercent) ? typical : undefined;
 }
 
