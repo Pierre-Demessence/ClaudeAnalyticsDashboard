@@ -43,12 +43,12 @@ const hasUnused = (weeks: readonly WeekRow[]) => weeks.some(week => week.unusedV
 /** Rows per page of the week list. */
 const LIST_ROWS = 12;
 
-/** What the sessions pill counts, in words: the sessions at the threshold, then the ones a rate limit blocked. */
+/** What the sessions pill counts, in words: the sessions at the threshold, then how many of them a rate limit blocked. */
 function sessionsTip(week: WeekRow, threshold: number): string {
   const { blocked, hit } = sessionsCounts(week);
   return [
     hit > 0 && `${hit} ${hit === 1 ? 'session' : 'sessions'} at ${threshold}% or more`,
-    blocked > 0 && `${blocked} blocked by a rate limit`,
+    blocked > 0 && `${blocked} ${hit > 0 ? 'of them ' : ''}blocked by a rate limit`,
   ].filter(Boolean).join('\n');
 }
 

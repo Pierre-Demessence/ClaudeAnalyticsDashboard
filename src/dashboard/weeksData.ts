@@ -280,8 +280,8 @@ export const labelStep = (perBar: number | undefined, width: number) => (perBar 
 /** How many 5-hour sessions of a week hit the limit and how many a rate limit blocked; the week's own weekly-limit hits are not sessions. */
 export const sessionsCounts = (week: WeekRow) => ({ blocked: week.blockedSessions, hit: week.cappedSessions });
 
-/** "2 hit the limit, 1 blocked"; empty when neither happened. */
+/** "2 hit the limit, 1 of them blocked": a blocked session hit the limit too; empty when neither happened. */
 export function sessionsFlag(week: WeekRow): string {
   const { blocked, hit } = sessionsCounts(week);
-  return [hit > 0 && `${hit} hit the limit`, blocked > 0 && `${blocked} blocked`].filter(Boolean).join(', ');
+  return [hit > 0 && `${hit} hit the limit`, blocked > 0 && `${blocked} ${hit > 0 ? 'of them ' : ''}blocked`].filter(Boolean).join(', ');
 }

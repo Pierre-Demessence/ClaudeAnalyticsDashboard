@@ -499,23 +499,23 @@ describe('weeks tab', () => {
       const pill = (i: number) => listRows()[i]!.querySelector('.week-sessions .week-pill');
       // An icon and a count each; the words are the accessible name and the tooltip's.
       expect([...pill(0)!.querySelectorAll('.week-pill-part')].map(part => part.textContent)).toEqual(['1', '1']);
-      expect(pill(0)!.getAttribute('aria-label')).toBe('1 hit the limit, 1 blocked');
+      expect(pill(0)!.getAttribute('aria-label')).toBe('1 hit the limit, 1 of them blocked');
       expect(pill(0)!.querySelector('.icon-blocked')).toBeTruthy();
-      expect(tipOf(pill(0)!)).toBe('1 session at 95% or more\n1 blocked by a rate limit');
+      expect(tipOf(pill(0)!)).toBe('1 session at 95% or more\n1 of them blocked by a rate limit');
       expect(pill(1)).toBeNull();
       expect(pill(2)).toBeNull();
     });
 
-    it('counts the sessions that hit the limit and the blocked ones apart, with the words in the name and the tooltip', () => {
+    it('counts the sessions that hit the limit, blocked ones included, with the words in the name and the tooltip', () => {
       const data = tab(records, snapshots, events);
       const week = data.view.history.weekHistory.weeks[0]!;
       week.cappedSessions = 2;
       renderTab(data);
       const pill = listRows()[0]!.querySelector('.week-sessions .week-pill')!;
       expect([...pill.querySelectorAll('.week-pill-part')].map(part => part.textContent)).toEqual(['2', '1']);
-      expect(pill.getAttribute('aria-label')).toBe('2 hit the limit, 1 blocked');
+      expect(pill.getAttribute('aria-label')).toBe('2 hit the limit, 1 of them blocked');
       expect(pill.querySelector('svg:not(.icon-blocked)')).toBeTruthy();
-      expect(tipOf(pill)).toBe('2 sessions at 95% or more\n1 blocked by a rate limit');
+      expect(tipOf(pill)).toBe('2 sessions at 95% or more\n1 of them blocked by a rate limit');
     });
   });
 });

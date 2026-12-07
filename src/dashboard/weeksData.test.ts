@@ -236,7 +236,7 @@ describe('chart and list figures', () => {
 
   it('flags the sessions that hit the limit and the ones it blocked, weekly hits left out', () => {
     expect(sessionsFlag(week())).toBe('');
-    expect(sessionsFlag(week({ blockedSessions: 1, cappedSessions: 2 }))).toBe('2 hit the limit, 1 blocked');
+    expect(sessionsFlag(week({ blockedSessions: 1, cappedSessions: 2 }))).toBe('2 hit the limit, 1 of them blocked');
     expect(sessionsFlag(week({ limitHits: ['2026-10-02T00:00:00.000Z'] }))).toBe('');
   });
 });
