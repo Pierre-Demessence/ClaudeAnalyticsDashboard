@@ -1,25 +1,57 @@
 name: Release
 
+# Run by hand (Actions > Release > Run workflow) with a version X.Y.Z. Every check runs on main's tip
+# with that version written in by `scripts/release-prepare.ts`, so a failed check pushes nothing.
+# Then the release commit and its tag are pushed together, and everything is published from the tag.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version X.Y.Z (0.6.0): CHANGELOG.md''s Unreleased section becomes it'
+        required: true
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
+# Read by every step as $VERSION, never interpolated into a script. The verify job's prepare
+# step refuses anything but X.Y.Z, and every later job needs it.
+env:
+  VERSION: ${{ inputs.version }}
+
 jobs:
-  # Nothing is published unless the tag matches the versions and everything passes.
+  # Nothing is pushed or published unless the version is new and everything passes. Only the
+  # workflow on main may run: Run workflow offers every branch's copy of this file.
   verify:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.base.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+      # The later jobs prepare the same commit, so they verify and push exactly what this one checked.
+      - id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - run: node scripts/release-prepare.ts "$VERSION"
+      - name: Check that the tag is new
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" > /dev/null; then
+            echo "::error::The tag v${VERSION} already exists."
+            exit 1
+          fi
       - run: npm install --global npm@^11.15.0
       - run: npm ci
-      - run: node scripts/release-check.ts "$GITHUB_REF_NAME" > release-notes.md
+      - run: node scripts/release-check.ts "v${VERSION}" > release-notes.md
       - uses: actions/upload-artifact@v4
         with:
           name: release-notes
@@ -35,6 +67,13 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.base }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/release-prepare.ts "$VERSION"
+        shell: bash
       - run: rustup toolchain install stable --profile minimal
       - run: cargo test --locked --manifest-path widget/Cargo.toml
       - run: cargo build --release --locked --manifest-path widget/Cargo.toml
@@ -44,18 +83,43 @@ jobs:
           path: widget/target/release/cca-widget.exe
           if-no-files-found: error
 
+  # The commit and the tag go in one atomic push, refused if main moved since the run started:
+  # the run then stops before publishing, and is started again.
+  push:
+    needs: [verify, widget]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.base }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/release-prepare.ts "$VERSION"
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --all --message "chore(release): release ${VERSION}"
+          git tag "v${VERSION}"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/v${VERSION}" \
+            || { echo "::error::Could not push the release. If main moved during the run, run it again."; exit 1; }
+
   # Trusted publishing: the package's publisher is set on npmjs.com to this repository and
   # workflow, so no token is stored. It only stages the version (the publisher does not allow
   # a direct `npm publish`): it goes live when a maintainer approves it with 2FA on npmjs.com
   # (Staged Packages tab). Needs npm >= 11.15.0; provenance is automatic.
   publish:
-    needs: [verify, widget]
+    needs: push
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -68,8 +132,8 @@ jobs:
   # After the npm stage, so a failed verify, widget or publish pushes no image. The image goes
   # live at once, unlike the npm version. The build stage runs on the runner's own platform
   # (`--platform=$BUILDPLATFORM` in the Dockerfile) and the final stage has no `RUN`, so arm64
-  # needs no emulation. `latest` and `X.Y` come with every release except a prerelease.
-  # The third-party actions are pinned to a commit: they hold a token that can push the image
+  # needs no emulation. Every release is also `X.Y` and `latest` (the version is never a
+  # prerelease: `release-prepare.ts` refuses one). The third-party actions are pinned to a commit: they hold a token that can push the image
   # users pull, and a moved tag would run new code with it.
   image:
     needs: publish
@@ -79,19 +143,25 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # `context: git` labels the image with the tagged commit, not the main commit the run
+      # started on; the run was not started by the tag, so `value` gives the version.
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
+          context: git
+          flavor: latest=true
           images: ghcr.io/${{ github.repository_owner }}/claude-analytics-dashboard
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=v${{ inputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ inputs.version }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -119,10 +189,11 @@ jobs:
           name: release-notes
           path: release-notes
       - run: >-
-          gh release create "$GITHUB_REF_NAME"
+          gh release create "v${VERSION}"
           cca-widget/cca-widget.exe
+          --verify-tag
           --repo "$GITHUB_REPOSITORY"
-          --title "$GITHUB_REF_NAME"
+          --title "v${VERSION}"
           --notes-file release-notes/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}

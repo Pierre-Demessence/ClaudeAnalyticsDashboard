@@ -29,7 +29,7 @@ Script options are in `CONTRIBUTING.md` ("Setup").
   (`src/server/cli.ts`, bin `claude-analytics-dashboard`: `start`, `stop`, `setup`,
   `install-hook`) runs from the clone after both builds as `node lib/server/cli.js
   start` (port 4747, or `CCA_PORT`)
-- Release: a pushed tag `vX.Y.Z` (`docs/technical/release.md`)
+- Release: the Release workflow, run by hand with a version (`docs/technical/release.md`)
 - Lint and test: `npm run lint` (`lint:fix`), `npm test` (`test:watch`, `test:coverage`)
 
 Run lint, test and build before considering work done.
@@ -56,7 +56,7 @@ Run lint, test and build before considering work done.
   Hide names on, 1280 px wide at 2× scale, cut below the last whole card.
 - `Dockerfile` — the one image. `docker-compose.yml` — the always-on dashboard behind
   Traefik; `docker/compose.yaml` — the users' file (`docs/technical/docker.md`).
-- `scripts/` — `pack-check.ts`, `image-check.ts`, `release-check.ts`; `.github/workflows/`.
+- `scripts/` — `pack-check.ts`, `image-check.ts`, `release-*.ts`; `.github/workflows/`.
 
 ## Conventions
 
@@ -117,8 +117,8 @@ Run lint, test and build before considering work done.
   (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>); a new design is a page in it,
   never a new artifact. Contributors show UI changes with screenshots in the PR.
 - One version for the whole project: `package.json` (and `package-lock.json`) and
-  `widget/Cargo.toml` (and `Cargo.lock`) match the latest release tag `vX.Y.Z`, and
-  are bumped together in the commit that the next tag points to.
+  `widget/Cargo.toml` (and `Cargo.lock`) match the latest release tag `vX.Y.Z`; the
+  Release workflow bumps them together, never a hand edit.
 
 ## Docs
 
@@ -163,7 +163,7 @@ Run lint, test and build before considering work done.
   npm package's (`setup`) POSTs to `localhost:4747/api/hook`, else runs the globally
   installed, released `claude-analytics-dashboard start --background`. A failed run is
   recorded as `lastError` in the status.
-- A release is a tag `vX.Y.Z` on `main`, never pushed without the user asking
+- A release is a run of the Release workflow, never started without the user asking
   (`docs/technical/release.md`). The npm package keeps an empty `dependencies`: the
   dashboard and its libraries are bundled into `dist/`.
 - The data dir (`~/.claude-code-analytics/`, or `CCA_DATA_DIR`) holds the user's

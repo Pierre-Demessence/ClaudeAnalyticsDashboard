@@ -1,5 +1,5 @@
 /**
- * Run by the release workflow with the pushed tag (`vX.Y.Z`): fails unless `package.json`
+ * Run by the Release workflow with the tag it is about to push (`vX.Y.Z`): fails unless `package.json`
  * and `widget/Cargo.toml` carry that version and CHANGELOG.md has a section for it, then
  * prints that section and the version's Docker image, which become the GitHub Release's notes.
  */
