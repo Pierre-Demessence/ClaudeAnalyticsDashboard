@@ -6,6 +6,11 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The Overview's limit cards show the used % large in their first tile, with the verdict (On track, Tight, Cap likely) under it.
+- On Ultra, the Overview drops the 5-hour session card: the Weekly limit card says there is no 5-hour limit, and This week sits beside it.
+
 ## [0.6.0]
 
 ### Added
@@ -23,8 +28,6 @@ Noteworthy changes for users. The format follows
 - The dashboard has a new look: new colors in light and dark, the Figtree font, and restyled cards, buttons and toggles.
 - Charts fill each model with a plain color instead of a pattern, and Fable is magenta. Stripes only mark an estimate (thin blue) or a limit hit (bold red, slanted the opposite way to the blue).
 - The Overview gives the week's room left in % of the limit a day, with your pace so far, instead of dollars.
-- The Overview's limit cards show the used % large in their first tile, with the verdict (On track, Tight, Cap likely) under it.
-- On Ultra, the Overview drops the 5-hour session card: the Weekly limit card says there is no 5-hour limit, and This week sits beside it.
 - The Costs tab lists your 20 most expensive conversations instead of 10, ten a page.
 - The Costs tab opens with four figures for the chosen dates: the API value, the subscription cost for those days, the value for the price, and the conversations. They replace the "Subscription vs API prices" card, which counted from your billing dates.
 - The tabs sit in a side menu with a status bar for your limits, and your plan, Hide names, the theme and Settings are in a menu at its foot. Settings opens as a dialog and confirms a save with a short message.
