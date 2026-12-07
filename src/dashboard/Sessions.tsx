@@ -19,7 +19,7 @@ import { InfoTip } from '@/dashboard/Tip';
 import { useNow } from '@/dashboard/useNow';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
-import { uncappedText } from '@/dashboard/weeksData';
+import { UNCAPPED_HINT, uncappedText } from '@/dashboard/weeksData';
 import '@/dashboard/activity.css';
 import '@/dashboard/costs.css';
 
@@ -281,7 +281,7 @@ function List({ shown, summary, view }: { shown: Shown; summary: Summary; view: 
                         {showUncapped && (
                           <th scope="col">
                             Without the limit
-                            <InfoTip label="About without the limit">The peak plus the time the limit hid, at the session's own pace.</InfoTip>
+                            <InfoTip label="About without the limit">{UNCAPPED_HINT}</InfoTip>
                           </th>
                         )}
                         {showSource && (

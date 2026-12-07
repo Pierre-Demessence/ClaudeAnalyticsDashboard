@@ -107,6 +107,9 @@ export function uncappedOf(planFit: PlanFitInput, week: WeekRow): FitWeek | unde
 /** "≈ 212%". */
 export const uncappedText = (percent: number) => `≈ ${formatPercent(percent)}`;
 
+/** What "without the limit" means, for the Weeks and Activity tabs' column headers. */
+export const UNCAPPED_HINT = 'How much of the limit you\'d have used if it hadn\'t stopped you.';
+
 /** The median of the compared weeks' estimates without the limit, on the current plan, when it exceeds `medianPercent`. */
 export function uncappedMedian(planFit: PlanFitInput, medianPercent: number | undefined): number | undefined {
   if (medianPercent === undefined)

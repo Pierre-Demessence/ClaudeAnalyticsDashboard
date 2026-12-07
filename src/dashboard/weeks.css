@@ -264,23 +264,16 @@
 .week-peak {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.week-peak-icon {
-  display: inline-flex;
-  flex: none;
-  width: 14px;
-}
-
-.week-peak-icon .icon-inline {
-  margin: 0;
 }
 
 .week-peak-text {
   flex: none;
   width: 44px;
   font-weight: 400;
+}
+
+.week-peak-text.hit {
+  color: var(--critical-text);
 }
 
 .week-table td.week-uncapped {
@@ -373,10 +366,6 @@
     min-width: 89px;
   }
 
-  .week-peak {
-    gap: 5px;
-  }
-
   .week-sessions .week-pill {
     gap: 4px;
     margin-left: 4px;
@@ -418,15 +407,10 @@
 
   .week-peak {
     display: inline-flex;
-    gap: 3px;
   }
 
   .week-peak-text {
     width: auto;
-  }
-
-  .week-peak-icon:empty {
-    display: none;
   }
 
   .week-peak-cell {

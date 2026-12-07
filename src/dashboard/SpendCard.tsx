@@ -18,7 +18,37 @@ const SURFACES: Record<string, string> = {
   'sdk-ts': 'TypeScript SDK',
 };
 
-/** The cost split between the main agent and its subagents, the main agent's by effort level, then the subagents by type and everything by surface. */
+interface SplitPart { name: string; cost: number; text: string }
+
+/** The parts of a split bar, "Main agent 54% · $706"; like the effort levels, a part that rounds to 0% is left out. */
+function splitParts(items: readonly { cost: number; name: string }[], total: number): SplitPart[] {
+  return items
+    .filter(item => percentOf(item.cost, total) >= 0.5)
+    .map(item => ({ ...item, text: `${item.name} ${formatPercent(percentOf(item.cost, total))} · ${formatDollars(item.cost)}` }));
+}
+
+/** One bar split into parts: solid, then soft, alternating. */
+function SplitBar({ parts, total }: { parts: readonly SplitPart[]; total: number }) {
+  const tip = useTip();
+  if (parts.length === 0)
+    return null;
+  return (
+    <div aria-label={parts.map(part => part.text).join(', ')} className="spend-split" role="img">
+      {parts.map((part, i) => (
+        <span
+          className={i % 2 === 0 ? 'spend-main' : 'spend-sub'}
+          key={part.name}
+          style={{ flexGrow: percentOf(part.cost, total) }}
+          {...tip(part.text, { focusable: false, whenClipped: true })}
+        >
+          {part.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The cost split between the main agent and its subagents, the main agent's by effort level, the subagents by type, then everything split by surface. */
 export function SpendCard({ breakdown }: { breakdown: Breakdown }) {
   const tip = useTip();
   const { agents, effort, subagentTypes, surfaces, total } = breakdown;
@@ -27,8 +57,8 @@ export function SpendCard({ breakdown }: { breakdown: Breakdown }) {
   const shown = effort.filter(e => percentOf(e.cost, effortTotal) >= 0.5);
   const shownTotal = shown.reduce((sum, e) => sum + e.cost, 0);
   const levels = shown.map(e => ({ name: EFFORTS[e.level] ?? e.level, cost: e.cost, shade: effortShade(e.level), text: `${EFFORTS[e.level] ?? e.level} ${formatPercent(percentOf(e.cost, effortTotal))}` }));
-  const main = `Main agent ${formatPercent(percentOf(agents.main, total.cost))} · ${formatDollars(agents.main)}`;
-  const subagents = `Subagents ${formatPercent(percentOf(agents.subagents, total.cost))} · ${formatDollars(agents.subagents)}`;
+  const agentParts = splitParts([{ name: 'Main agent', cost: agents.main }, { name: 'Subagents', cost: agents.subagents }], total.cost);
+  const surfaceParts = splitParts(surfaces.map(s => ({ name: s.entrypoint ? SURFACES[s.entrypoint] ?? s.entrypoint : 'Unknown', cost: s.cost })), total.cost);
 
   return (
     <section className="card spend-card">
@@ -36,10 +66,7 @@ export function SpendCard({ breakdown }: { breakdown: Breakdown }) {
         <h2>Who spends it</h2>
         <span className="card-subtitle">{formatDollars(total.cost)}</span>
       </div>
-      <div aria-label={`${main}, ${subagents}`} className="spend-split" role="img">
-        <span className="spend-main" style={{ flexGrow: percentOf(agents.main, total.cost) }} {...tip(main, { focusable: false, whenClipped: true })}>{main}</span>
-        <span className="spend-sub" style={{ flexGrow: percentOf(agents.subagents, total.cost) }} {...tip(subagents, { focusable: false, whenClipped: true })}>{subagents}</span>
-      </div>
+      <SplitBar parts={agentParts} total={total.cost} />
       {levels.length > 0 && (
         <>
           <div className="spend-heading">
@@ -66,13 +93,10 @@ export function SpendCard({ breakdown }: { breakdown: Breakdown }) {
           <ShareBars rows={subagentTypes.map(s => ({ cost: s.cost, label: s.type ?? 'Unknown' }))} total={agents.subagents} />
         </>
       )}
-      {surfaces.length > 1 && (
+      {surfaceParts.length > 0 && (
         <>
           <h3 className="spend-label">By surface</h3>
-          <ShareBars
-            rows={surfaces.map(s => ({ cost: s.cost, label: s.entrypoint ? SURFACES[s.entrypoint] ?? s.entrypoint : 'Unknown', title: s.entrypoint }))}
-            total={total.cost}
-          />
+          <SplitBar parts={surfaceParts} total={total.cost} />
         </>
       )}
     </section>

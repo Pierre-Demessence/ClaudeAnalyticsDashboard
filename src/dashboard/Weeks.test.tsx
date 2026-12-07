@@ -118,11 +118,12 @@ describe('weeks tab', () => {
     expect(listRows()[1]!.textContent).not.toContain('estimated');
   });
 
-  it('puts a triangle beside the peak of a week that hit the limit, and no bar: the chart above draws the peaks', () => {
+  it('shows the peak of a week that hit the limit in red, with no icon and no bar: the chart above draws the peaks', () => {
     renderTab(tab(records, snapshots));
     const peaks = listRows().map(row => row.querySelector('.week-peak')!);
-    expect(peaks[1]!.querySelector('svg')).toBeTruthy();
-    expect(peaks[0]!.querySelector('svg')).toBeNull();
+    expect(peaks[1]!.querySelector('.week-peak-text.hit')).toBeTruthy();
+    expect(peaks[0]!.querySelector('.week-peak-text.hit')).toBeNull();
+    expect(peaks.some(peak => peak.querySelector('svg'))).toBe(false);
     expect(card('Week list').querySelector('.week-track')).toBeNull();
   });
 
@@ -149,7 +150,7 @@ describe('weeks tab', () => {
     const pro = data.view.history.weekHistory.weeks[1]!;
     renderTab(withHistory(data, { planFit: { ...data.view.history.planFit, weeks: [{ cost: 40, demand: 42, estimated: true, floor: 20, hiddenHours: 86.4, hours: 168, plans: ['pro'], shifts: {}, start: pro.start }] } }));
     const row = listRows()[1]!;
-    expect(row.querySelector('.week-peak-icon svg')).toBeTruthy();
+    expect(row.querySelector('.week-peak-text.hit')).toBeTruthy();
     // Its plan is not named on the row, only in the tooltips.
     expect(row.querySelector('.week-peak-text')!.textContent).toBe('100%');
     expect(row.querySelector('.week-uncapped')!.textContent).toBe('≈ 210%');
@@ -166,7 +167,7 @@ describe('weeks tab', () => {
     ] as const;
     renderTab(tab(records, [reading('2026-10-01T20:00:00Z', 100, '2026-10-08T07:00:00.000Z'), reading('2026-10-03T11:00:00Z', 40, '2026-10-08T07:00:00.000Z')], [], planHistory));
     const week = listRows()[0]!;
-    expect(week.querySelector('.week-peak-icon svg')).toBeTruthy();
+    expect(week.querySelector('.week-peak-text.hit')).toBeTruthy();
     expect(tipOf(week.querySelector('.week-peak-cell')!)).toBe('Hit the Pro limit before the switch to Max.');
     // The column tooltip is the dates and this one note.
     expect(tipOf(columns()[2]!)).toBe('Thu 1 Oct → Thu 8 Oct\nHit the Pro limit before the switch to Max.');
@@ -221,7 +222,7 @@ describe('weeks tab', () => {
     // The last reading is 2 days before the reset, under the threshold: extended, so only an estimate.
     renderTab(tab([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 90, '2026-09-17T07:00:00.000Z')]));
     const [, row] = listRows();
-    expect(row!.querySelector('.week-peak-icon svg')).toBeNull();
+    expect(row!.querySelector('.week-peak-text.hit')).toBeNull();
     expect(row!.querySelector('.week-peak-text')!.textContent).toMatch(/^~/);
     expect(value('Hit the limit')).toBe('0');
     expect(tile('Hit the limit').className).not.toContain('tile-cap');
@@ -233,7 +234,7 @@ describe('weeks tab', () => {
   it('counts a week whose early last reading was already at 100% as a hit', () => {
     renderTab(tab([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 100, '2026-09-17T07:00:00.000Z')]));
     const [, row] = listRows();
-    expect(row!.querySelector('.week-peak-icon svg')).toBeTruthy();
+    expect(row!.querySelector('.week-peak-text.hit')).toBeTruthy();
     expect(row!.textContent).toContain('100%');
     expect(row!.textContent).not.toContain('~');
     expect(value('Hit the limit')).toBe('1');
@@ -246,7 +247,7 @@ describe('weeks tab', () => {
     weeks[1] = { ...weeks[1]!, hit: true, percentEstimated: true, source: 'estimated' };
     renderTab(data);
     const row = listRows()[1]!;
-    expect(row.querySelector('.week-peak-icon svg')).toBeTruthy();
+    expect(row.querySelector('.week-peak-text.hit')).toBeTruthy();
     expect(row.querySelector('.week-peak-text')!.textContent).toBe('~100%');
     expect(columns()[1]!.querySelector('.wk-bar')!.classList.contains('hit')).toBe(true);
     expect(columns()[1]!.querySelector('.wk-value.hit')!.textContent).toBe('~100%');
@@ -411,10 +412,11 @@ describe('weeks tab', () => {
       expect(tile('Median peak').querySelector('.tile-foot')!.textContent).toBe('≈ 212% without the limit');
     });
 
-    it('keeps the reading as the bar and the hit icon, and explains the estimate in a tooltip', () => {
+    it('keeps the reading as the bar and the hit in red, and explains the estimate in a tooltip', () => {
       renderTab(withUncapped(tab(records, snapshots)));
       const row = listRows()[1]!;
-      expect(row.querySelector('.week-peak svg')).toBeTruthy();
+      expect(row.querySelector('.week-peak-text.hit')).toBeTruthy();
+      expect(row.querySelector('.week-peak svg')).toBeNull();
       expect(row.querySelector('.week-peak-text')!.textContent).toBe('100%');
       expect(tipOf(row.querySelector('.week-uncapped')!)).toContain('At least 100%.\n3.6 days hidden');
     });

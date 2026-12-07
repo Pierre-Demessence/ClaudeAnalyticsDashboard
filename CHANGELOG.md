@@ -42,6 +42,9 @@ Noteworthy changes for users. The format follows
 - On a phone, the Overview names the parts of each limit bar in a row under it, and the pacing chart fits the screen.
 - On a phone, the dashboard has a bottom bar with a More sheet, a range sheet and a My dashboard sheet, and long tables stack their rows.
 - The Weeks and Activity tabs count a week or a 5-hour session at its limit as a limit hit, in red, even when its peak is an estimate (shown with "~"). A week whose readings stopped early at 100% shows 100%, not "~100%".
+- The Tokens tab's "Who spends it" shows the surfaces as one split bar, like the main agent and subagents, and leaves out any part that rounds to 0%.
+- The Weeks tab's week list shows the peak of a week that hit the limit in red instead of with a warning icon.
+- The Activity tab's 5-hour sessions stand out more from the card, so the one you point at is easier to see.
 
 ### Fixed
 

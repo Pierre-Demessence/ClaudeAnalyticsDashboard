@@ -268,7 +268,7 @@ describe('sessions tab estimate without the limit', () => {
   it('names the own pace of the session in the tooltip when it filled the time, and describes it in the header', () => {
     renderTab(withFits(tab(records, snapshots), windows => [fitOf(cappedOf(windows).start, { pace: 'own' })]));
     expect(tipOf(cells()[1]!)).toBe('At least 100%.\n2 h 30 min hidden after 07:00, filled at this session\'s pace.');
-    expect(tipOf(screen.getByRole('button', { name: 'About without the limit' }))).toBe('The peak plus the time the limit hid, at the session\'s own pace.');
+    expect(tipOf(screen.getByRole('button', { name: 'About without the limit' }))).toBe('How much of the limit you\'d have used if it hadn\'t stopped you.');
   });
 
   it('shows a session on the plan it ran on and names it in the tooltip', () => {

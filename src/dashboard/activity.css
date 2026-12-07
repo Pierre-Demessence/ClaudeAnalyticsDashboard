@@ -190,7 +190,7 @@
   overflow: hidden;
   border: 1.5px solid var(--border);
   border-radius: 6px;
-  background: var(--surface-1);
+  background: var(--track);
   transition: border-color 0.12s ease;
 }
 
@@ -272,7 +272,7 @@
   align-items: center;
   padding: 0 5px;
   border-radius: 3px;
-  background: linear-gradient(var(--chip), var(--chip)), var(--surface-1);
+  background: linear-gradient(var(--chip), var(--chip)), var(--track);
   font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;

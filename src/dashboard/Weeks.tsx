@@ -20,7 +20,7 @@ import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
 import { useWidth } from '@/dashboard/useWidth';
-import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, PEAK_TICKS, percentText, projectsText, resetText, restartTip, sessionsCounts, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, uncappedTip, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, PEAK_TICKS, percentText, projectsText, resetText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, uncappedTip, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
 import '@/dashboard/costs.css';
 import '@/dashboard/weeks.css';
 
@@ -268,7 +268,7 @@ function List({ summary, view }: { summary: Summary; view: LoadedView }) {
                 <th scope="col">
                   <span className="week-head">
                     Without the limit
-                    <InfoTip label="About without the limit">How much of the limit you'd have used if it hadn't stopped you.</InfoTip>
+                    <InfoTip label="About without the limit">{UNCAPPED_HINT}</InfoTip>
                   </span>
                 </th>
               )}
@@ -342,8 +342,7 @@ function List({ summary, view }: { summary: Summary; view: LoadedView }) {
                   </td>
                   <td className="cost-meta week-peak-cell" {...(hitTip ? tip(hitTip) : {})}>
                     <div className="week-peak">
-                      <span className="week-peak-icon">{week.hit && <HitIcon />}</span>
-                      <strong className="week-peak-text">{percentText(week)}</strong>
+                      <strong className={week.hit ? 'week-peak-text hit' : 'week-peak-text'}>{percentText(week)}</strong>
                     </div>
                   </td>
                   {showUncapped && <td className="cost-meta week-uncapped cost-more" {...(uncapped ? tip(uncappedTip(week, uncapped, planFit.plan, timeZone)) : {})}>{uncappedTexts[start + index]}</td>}

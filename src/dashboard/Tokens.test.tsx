@@ -71,27 +71,37 @@ describe('tokens tab', () => {
     render(<Tokens view={viewOf(records)} />, { wrapper: TipProvider });
     const spend = card('Who spends it');
     expect(spend.textContent).toContain('Subagents 44%');
-    expect(within(spend).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Explore100%', 'VS Code89%', 'Terminal11%']);
+    expect(within(spend).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Explore100%']);
+    expect(within(spend).getByRole('heading', { name: 'By surface' })).toBeTruthy();
+    expect(within(spend).getByRole('img', { name: 'VS Code 89% · $40, Terminal 11% · $5' }).children).toHaveLength(2);
     expect(screen.queryByRole('heading', { name: 'By effort level' })).toBeNull();
     expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
     expect(within(spend).getByRole('img', { name: 'High 80%, Extra high 20%' }).textContent).toBe('High 80%Extra high 20%');
     expect(card('Where output goes').textContent).toContain('8% thinking');
   });
 
-  it('shows a single effort level as one whole part and leaves out the surface list', () => {
+  it('shows a single effort level and a single surface as one whole part each', () => {
     render(<Tokens view={viewOf([rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' }), rec(2 * HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' })])} />, { wrapper: TipProvider });
     const spend = card('Who spends it');
     expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
     expect(within(spend).getByRole('img', { name: 'High 100%' }).children).toHaveLength(1);
-    expect(screen.queryByRole('heading', { name: 'By surface' })).toBeNull();
+    expect(within(spend).getByRole('heading', { name: 'By surface' })).toBeTruthy();
+    expect(within(spend).getByRole('img', { name: 'VS Code 100% · $40' }).children).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Where output goes' })).toBeTruthy();
+  });
+
+  it('leaves out a part that rounds to 0%: no subagents, a surface barely used', () => {
+    const many = Array.from({ length: 300 }, (_, i) => rec(HOUR_MS + i * 60_000, { entrypoint: 'claude-vscode' }));
+    render(<Tokens view={viewOf([...many, rec(HOUR_MS / 2, { entrypoint: 'cli', output: 1000 })])} />, { wrapper: TipProvider });
+    const spend = card('Who spends it');
+    expect(within(spend).getAllByRole('img').map(img => [img.getAttribute('aria-label'), img.children.length])).toEqual([['Main agent 100% · $6000', 1], ['VS Code 100% · $6000', 1]]);
   });
 
   it('leaves out the effort bar and its heading when no effort level was recorded', () => {
     render(<Tokens view={viewOf([rec(HOUR_MS), rec(2 * HOUR_MS, { entrypoint: 'cli' })])} />, { wrapper: TipProvider });
     const spend = card('Who spends it');
     expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
-    expect(within(spend).getAllByRole('img')).toHaveLength(1);
+    expect(within(spend).getAllByRole('img').map(img => img.getAttribute('aria-label'))).toEqual(['Main agent 100% · $40', 'Terminal 50% · $20, Unknown 50% · $20']);
   });
 
   it('hides a level that rounds to 0% and gives the others the shade of their level', () => {
@@ -123,7 +133,7 @@ describe('tokens tab', () => {
     render(<Tokens view={viewOf([rec(HOUR_MS, { effort: 'high', output: 0 }), rec(2 * HOUR_MS, { entrypoint: 'cli' })])} />, { wrapper: TipProvider });
     const spend = card('Who spends it');
     expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
-    expect(within(spend).getAllByRole('img')).toHaveLength(1);
+    expect(within(spend).getAllByRole('img').map(img => img.getAttribute('aria-label'))).toEqual(['Main agent 100% · $20', 'Terminal 100% · $20']);
   });
 
   it('keeps a screen-reader head over the output names without showing it', () => {

@@ -31,12 +31,12 @@ export function ModelBar({ byModel, width = 100 }: { byModel: Record<string, num
 }
 
 /** Rows of label, bar and % of `total`. */
-export function ShareBars({ rows, total }: { rows: { cost: number; label: string; title?: string }[]; total: number }) {
+export function ShareBars({ rows, total }: { rows: { cost: number; label: string }[]; total: number }) {
   const tip = useTip();
   return (
     <ul className="share-bars">
       {rows.map(row => (
-        <li key={row.label} {...tip(`${row.label}: ${formatDollars(row.cost)}${row.title ? ` (${row.title})` : ''}`)}>
+        <li key={row.label} {...tip(`${row.label}: ${formatDollars(row.cost)}`)}>
           <span>{row.label}</span>
           <span className="share-track"><span className="share-fill" style={{ width: `${percentOf(row.cost, total)}%` }} /></span>
           <strong>{formatPercent(percentOf(row.cost, total))}</strong>
