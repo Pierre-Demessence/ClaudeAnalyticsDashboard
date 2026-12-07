@@ -379,6 +379,17 @@ describe('weeks tab', () => {
       expect(unusedCells()[1]!.textContent).toBe('');
       expect(value('Unused value')).toBe('$0');
     });
+
+    it('dims the value left in a week that hit the limit without being stopped, and says why', () => {
+      const data = tab(records, snapshots);
+      const { weeks } = data.view.history.weekHistory;
+      weeks[1] = { ...weeks[1]!, hit: true, unusedNearLimit: true, unusedValue: 0.09 };
+      renderTab(data);
+      expect(unusedCells()[1]!.textContent).toBe('$0.09');
+      expect(unusedCells()[1]!.className).toContain('near');
+      expect(tipOf(unusedCells()[1]!)).toBe('Left below 100% in a week that hit the limit.');
+      expect(unusedCells()[0]!.className).not.toContain('near');
+    });
   });
 
   it('writes the cost of each day, empty after now', () => {

@@ -12,7 +12,7 @@ Noteworthy changes for users. The format follows
 - The Activity tab's session list shows how high a session that hit its 5-hour limit would have gone without it.
 - The Calibration tab shows the current week's own fit next to the overall one.
 - The Weekly limit card shows the Fable cap, and the Calibration tab's readings get a Fable cap column.
-- The Weeks tab shows what the weekly limit left unused at each reset was worth in plan money, per week and in total, and what the week in progress still has left.
+- The Weeks tab shows what the weekly limit left unused at each reset was worth in plan money, per week and in total, and what the week in progress still has left. A week that hit the limit without reaching 100% keeps the value of what was left, dimmed in the list.
 - The Plans tab's what-if moves the work of any model (Opus, Sonnet, Haiku or Fable) to any other, and shows the change in usage.
 
 ### Changed
@@ -47,6 +47,7 @@ Noteworthy changes for users. The format follows
 - The Activity tab's 5-hour sessions stand out more from the card, so the one you point at is easier to see.
 - The Weeks tab draws a week whose usage restarted (a plan change or a free reset) as one bar per part, each on its plan with its own %, and names the restart under its date ("Pro → Max" or "free reset"). Each part has its own tooltip with its dates and times and its estimate without the limit, this week's parts before the reset included. The list shows each part's peak, such as "100% → 57%". The Weeks and Overview tabs call a usage restart without a plan change a "free reset". The chart's legend reads "hit the limit (98% or more)".
 - A 5-hour session blocked by a rate limit counts as hitting its limit, at 100%, in the Activity tab's figures, timeline and session list, the Weeks tab's session counts and the Plans tab's estimates. The Activity tab marks it with the blocked icon only.
+- The Weeks tab shows a week's usage without the limit only when the limit stopped you, not for a week that only came close.
 - The Weeks tab's Sessions column counts the blocked sessions only, not the weekly-limit hits, and says they are part of the sessions that hit the limit ("3 hit the limit, 2 of them blocked").
 
 ### Fixed

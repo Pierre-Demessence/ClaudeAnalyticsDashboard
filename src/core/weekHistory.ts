@@ -98,6 +98,8 @@ export interface WeekRow {
   transcriptsFrom?: string;
   /** `unusedValue` is above 0 and comes from a % that is not a final reading: it is shown with "~". */
   unusedEstimated?: true;
+  /** `unusedValue` is above 0 and comes only from parts that reached the hit threshold without the limit stopping them: a finished week's is shown dimmed. */
+  unusedNearLimit?: true;
   /**
    * USD the weekly limit left unused at the reset, at the list price of the plan the week ran on (see `unusedValueOf`);
    * for the window in progress, what the room left in its running part is worth. Absent without a % to take it from.
@@ -174,36 +176,39 @@ const sumOnPlan = (parts: readonly PartPercent[], plan: Plan) => parts.reduce((s
 /**
  * What the part of a week's limit left unused at the reset was worth: each part (the whole week without parts) at the list price of
  * its own plan per week (`PLAN_PRICES × 12 / 52`, as `planCost` does), prorated by its length, × the % left on its own plan. A part
- * that hit the limit is worth 0: the reading can stop short of 100 % when Claude Code blocks, and that last bit was not usable.
- * Only the weekly all-models limit counts: the 5-hour windows and the Fable cap sit inside it, so room left there is not money left.
+ * the limit stopped (`hitAt`) is worth 0: the reading can stop short of 100 % then, and that last bit was not usable. A part that only
+ * reached the hit threshold keeps its value, `nearLimit` when all of the value comes from such parts. Only the weekly all-models limit counts: the 5-hour windows and the Fable cap sit inside it, so room left there is not money left.
  * Time before the subscription start is not counted. For the window in progress, only the running (last) part is valued: what its
  * room left is worth, not a loss. No value without a % (or with one estimated from transcripts that start after the week's start),
  * nor when the week ended before the subscription start.
  */
-function unusedValueOf(week: WeekRow, subscriptionStart: number | undefined): { amount: number; estimated: boolean } | undefined {
+function unusedValueOf(week: WeekRow, subscriptionStart: number | undefined): { amount: number; estimated: boolean; nearLimit: boolean } | undefined {
   if (week.transcriptsFrom !== undefined)
     return undefined;
   const start = Date.parse(week.start);
   const end = Date.parse(week.end);
   const segments = week.parts
-    ? week.parts.map(part => ({ end: Date.parse(part.end), estimated: part.percentEstimated === true, hit: part.hit === true, percent: part.planPercent, plan: part.plan, start: Date.parse(part.start) }))
+    ? week.parts.map(part => ({ end: Date.parse(part.end), estimated: part.percentEstimated === true, hit: part.hit === true, percent: part.planPercent, plan: part.plan, start: Date.parse(part.start), stopped: part.hitAt !== undefined }))
     : week.plan !== undefined && week.planPercent !== undefined
-      ? [{ end, estimated: week.percentEstimated === true, hit: week.hit === true, percent: week.planPercent, plan: week.plan, start }]
+      ? [{ end, estimated: week.percentEstimated === true, hit: week.hit === true, percent: week.planPercent, plan: week.plan, start, stopped: week.hitAt !== undefined }]
       : [];
   let amount = 0;
   let estimated = false;
   let counted = false;
+  let nearLimit = true;
   for (const segment of week.inProgress ? segments.slice(-1) : segments) {
     const from = Math.max(segment.start, start, subscriptionStart ?? -Infinity);
     if (!(from < segment.end))
       continue;
     counted = true;
-    const value = segment.hit ? 0 : PLAN_PRICES[segment.plan] * 12 / 52 * ((segment.end - from) / WEEK_MS) * (100 - segment.percent) / 100;
+    const value = segment.stopped ? 0 : PLAN_PRICES[segment.plan] * 12 / 52 * ((segment.end - from) / WEEK_MS) * Math.max(0, 100 - segment.percent) / 100;
     amount += value;
-    if (segment.estimated && value > 0)
-      estimated = true;
+    if (value > 0) {
+      estimated ||= segment.estimated;
+      nearLimit &&= segment.hit;
+    }
   }
-  return counted ? { amount, estimated } : undefined;
+  return counted ? { amount, estimated, nearLimit: nearLimit && amount > 0 } : undefined;
 }
 
 /** The weekly windows starting in a range, or the last 12: final %, cost per day, sessions and projects. */
@@ -373,6 +378,8 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       row.unusedValue = value.amount;
       if (value.estimated)
         row.unusedEstimated = true;
+      if (value.nearLimit)
+        row.unusedNearLimit = true;
     }
     return row;
   });

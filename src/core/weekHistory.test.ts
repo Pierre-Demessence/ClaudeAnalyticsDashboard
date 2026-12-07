@@ -553,6 +553,7 @@ describe('unused value', () => {
   const PRO_WEEK = 20 * 12 / 52;
   const share = (i: number, percent: number, extra = {}) => ({ estimated: false, percent, plan: 'max5' as const, resetsAt: iso(weekStart(i) + WEEK_MS), ...extra });
   const row = (rows: ReturnType<typeof weeks>['weeks'], i: number) => rows.find(w => w.start === iso(weekStart(i)))!;
+  const limit = (ms: number): ApiEvent => ({ key: String(ms), kind: 'limit', limitType: 'seven_day', ts: iso(ms) });
   const planHistory = [
     { from: iso(weekStart(5)), plan: 'pro' as const, source: 'detected' as const },
     { from: iso(weekStart(2) + 3 * DAY_MS), plan: 'max5' as const, source: 'manual' as const },
@@ -571,11 +572,19 @@ describe('unused value', () => {
     expect(row(rows, 2).unusedValue).toBeCloseTo(PRO_WEEK * 0.5);
   });
 
-  it('values a week that hit the limit at exactly 0, estimated or not (AC1)', () => {
-    const { stats, weeks: rows } = weeks({ shares: [share(1, 98), share(2, 99.5, { estimated: true })], snapshots: [snap(1), snap(2)] });
+  it('values a week the limit stopped at exactly 0, even when its reading stopped short of 100% (AC1)', () => {
+    const { stats, weeks: rows } = weeks({ hits: [limit(weekStart(2) + 3 * DAY_MS)], shares: [share(1, 100), share(2, 97, { estimated: true })], snapshots: [snap(1, 100), snap(2)] });
     expect(rows.map(w => w.unusedValue)).toEqual([0, 0]);
     // No value above 0 is estimated: no "~".
     expect(stats.unusedValue).toEqual({ amount: 0, weeks: 2 });
+  });
+
+  it('values the % left of a week that only reached the hit threshold, and flags it as near the limit', () => {
+    const { stats, weeks: rows } = weeks({ shares: [share(1, 95), share(2, 98), share(3, 99.5, { estimated: true })], snapshots: [snap(1), snap(2), snap(3)] });
+    expect(row(rows, 2).unusedValue).toBeCloseTo(MAX5_WEEK * 0.02);
+    expect(row(rows, 3).unusedValue).toBeCloseTo(MAX5_WEEK * 0.005);
+    expect([1, 2, 3].map(n => row(rows, n).unusedNearLimit)).toEqual([undefined, true, true]);
+    expect(stats.unusedValue!.amount).toBeCloseTo(MAX5_WEEK * (0.05 + 0.02 + 0.005));
   });
 
   it('adds up the parts of an upgrade, each at its own plan prorated to its length (AC2)', () => {
@@ -583,11 +592,15 @@ describe('unused value', () => {
     expect(rows[0]!.unusedValue).toBeCloseTo(PRO_WEEK * (3 / 7) * 0.5 + MAX5_WEEK * (4 / 7) * 0.8);
   });
 
-  it('adds up the parts of a free reset on one plan, and counts a part that hit as 0 (AC2)', () => {
+  it('adds up the parts of a free reset on one plan, and counts a part the limit stopped as 0 (AC2)', () => {
     const reset = share(2, 45, { parts: [{ percent: 40, plan: 'max5' as const, start: iso(weekStart(2)) }, { percent: 5, plan: 'max5' as const, start: iso(weekStart(2) + 3 * DAY_MS) }] });
     expect(weeks({ shares: [reset], snapshots: [snap(2)] }).weeks[0]!.unusedValue).toBeCloseTo(MAX5_WEEK * ((3 / 7) * 0.6 + (4 / 7) * 0.95));
     const hitFirst = share(2, 100, { parts: [{ percent: 99, plan: 'max5' as const, start: iso(weekStart(2)) }, { percent: 5, plan: 'max5' as const, start: iso(weekStart(2) + 3 * DAY_MS) }] });
-    expect(weeks({ shares: [hitFirst], snapshots: [snap(2)] }).weeks[0]!.unusedValue).toBeCloseTo(MAX5_WEEK * (4 / 7) * 0.95);
+    expect(weeks({ shares: [hitFirst], snapshots: [snap(2, 100)] }).weeks[0]!.unusedValue).toBeCloseTo(MAX5_WEEK * (4 / 7) * 0.95);
+    // Not stopped, the first part keeps its 1%; the second part's value is not near the limit, so neither is the week's.
+    const row = weeks({ shares: [hitFirst], snapshots: [snap(2)] }).weeks[0]!;
+    expect(row.unusedValue).toBeCloseTo(MAX5_WEEK * ((3 / 7) * 0.01 + (4 / 7) * 0.95));
+    expect(row.unusedNearLimit).toBeUndefined();
   });
 
   it('counts only the time from the subscription start (AC3)', () => {
@@ -632,18 +645,19 @@ describe('unused value', () => {
   it('flags the total as estimated only for an estimated week with a value above 0', () => {
     expect(weeks({ shares: [share(1, 40)], snapshots: [snap(1)] }).stats.unusedValue!.estimated).toBeUndefined();
     expect(weeks({ shares: [share(1, 40), share(2, 90, { estimated: true })], snapshots: [snap(1), snap(2)] }).stats.unusedValue!.estimated).toBe(true);
-    // An estimated week at the limit is worth 0 and does not mark the total.
-    expect(weeks({ shares: [share(1, 40), share(2, 99, { estimated: true })], snapshots: [snap(1), snap(2)] }).stats.unusedValue!.estimated).toBeUndefined();
-    // Nor does an estimated part at the limit next to a final one.
+    // An estimated week the limit stopped is worth 0 and does not mark the total.
+    const stopped = [limit(weekStart(2) + DAY_MS)];
+    expect(weeks({ hits: stopped, shares: [share(1, 40), share(2, 99, { estimated: true })], snapshots: [snap(1), snap(2)] }).stats.unusedValue!.estimated).toBeUndefined();
+    // Nor does an estimated part the limit stopped next to a final one.
     const mixed = share(2, 100, { estimated: true, parts: [{ estimated: true as const, percent: 99, plan: 'max5' as const, start: iso(weekStart(2)) }, { percent: 5, plan: 'max5' as const, start: iso(weekStart(2) + 3 * DAY_MS) }] });
-    expect(weeks({ shares: [mixed], snapshots: [snap(2)] }).stats.unusedValue!.estimated).toBeUndefined();
+    expect(weeks({ hits: stopped, shares: [mixed], snapshots: [snap(2)] }).stats.unusedValue!.estimated).toBeUndefined();
   });
 
   it('flags a week\'s own value as estimated by the same rule as the total', () => {
-    const { weeks: rows } = weeks({ shares: [share(1, 40), share(2, 90, { estimated: true }), share(3, 99, { estimated: true })], snapshots: [snap(1), snap(2), snap(3)] });
+    const { weeks: rows } = weeks({ hits: [limit(weekStart(3) + DAY_MS)], shares: [share(1, 40), share(2, 90, { estimated: true }), share(3, 99, { estimated: true })], snapshots: [snap(1), snap(2), snap(3)] });
     expect([1, 2, 3].map(n => row(rows, n).unusedEstimated)).toEqual([undefined, true, undefined]);
     const mixed = share(2, 100, { estimated: true, parts: [{ estimated: true as const, percent: 99, plan: 'max5' as const, start: iso(weekStart(2)) }, { percent: 5, plan: 'max5' as const, start: iso(weekStart(2) + 3 * DAY_MS) }] });
-    expect(row(weeks({ shares: [mixed], snapshots: [snap(2)] }).weeks, 2).unusedEstimated).toBeUndefined();
+    expect(row(weeks({ hits: [limit(weekStart(2) + DAY_MS)], shares: [mixed], snapshots: [snap(2)] }).weeks, 2).unusedEstimated).toBeUndefined();
   });
 
   it('values the room left of the window in progress, and leaves it out of the total', () => {
@@ -656,10 +670,11 @@ describe('unused value', () => {
     expect(weeks({ current: { resetsAt: iso(START + WEEK_MS), weekly: 30 } }).stats.unusedValue).toBeUndefined();
   });
 
-  it('counts the room left of the window in progress from the subscription start, and none once it hit', () => {
+  it('counts the room left of the window in progress from the subscription start, and none once the limit stopped it', () => {
     const current = { resetsAt: iso(START + WEEK_MS), weekly: 30 };
     expect(weeks({ current, subscriptionStart: START + DAY_MS }).weeks[0]!.unusedValue).toBeCloseTo(MAX5_WEEK * (6 / 7) * 0.7);
-    expect(weeks({ current: { ...current, weekly: 99 } }).weeks[0]!.unusedValue).toBe(0);
+    expect(weeks({ current: { ...current, weekly: 99 } }).weeks[0]!.unusedValue).toBeCloseTo(MAX5_WEEK * 0.01);
+    expect(weeks({ current: { ...current, weekly: 99 }, hits: [limit(START + DAY_MS)] }).weeks[0]!.unusedValue).toBe(0);
   });
 
   it('values only the running part of the window in progress', () => {

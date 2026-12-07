@@ -92,12 +92,12 @@ export function unusedTotalText(stats: WeekHistory['stats']): string {
 }
 
 /**
- * The estimate without the limit for a finished week, when it exceeds the reading at the displayed precision. On the
- * week's own plan like its peak. The Plans tab shows the reading on the plan a week ran on, so only its other plans
- * show this estimate.
+ * The estimate without the limit for a finished week the limit stopped (`hitAt`), when it exceeds the reading at the
+ * displayed precision: a week that only came close shows none, as nothing held it back. On the week's own plan like its
+ * peak. The Plans tab shows the reading on the plan a week ran on, so only its other plans show this estimate.
  */
 export function uncappedOf(planFit: PlanFitInput, week: WeekRow): FitWeek | undefined {
-  if (week.inProgress || week.percent === undefined)
+  if (week.inProgress || week.percent === undefined || week.hitAt === undefined)
     return undefined;
   const fit = planFit.weeks.find(w => w.start === week.start);
   if (!fit)
@@ -121,15 +121,12 @@ export function uncappedMedian(planFit: PlanFitInput, medianPercent: number | un
   return typical !== undefined && differs(typical, medianPercent) ? typical : undefined;
 }
 
-/** Why a week's estimate (from `uncappedOf`) is above its reading: how long was hidden, and from when (the sessions pill lists the blocked sessions). */
+/** Why a week's estimate (from `uncappedOf`, so the limit stopped it) is above its reading: how long was hidden, and from when. */
 export function uncappedTip(week: WeekRow, fit: FitWeek, plan: Plan, timeZone: string): string {
   const when = (iso: string) => `${formatSessionDay(dayKey(Date.parse(iso), timeZone))} ${formatTime(iso, timeZone)}`;
-  const limitedAt = week.pressureAt ?? week.limitHits?.[0];
-  const why = limitedAt
-    ? `after ${when(limitedAt)}`
-    : week.blockedSessions > 0 ? 'by 5-hour limits' : week.transcriptsFrom ? 'before the oldest transcript' : 'before you subscribed';
+  const limitedAt = week.pressureAt ?? week.hitAt!;
   const other = otherPlan(week, plan);
-  return `At least ${formatPercent(fit.floor)}${other ? ` of ${PLAN_LABELS[other]}` : ''}.\n${daysText(fit.hiddenHours)} hidden ${why}, filled at your typical pace.`;
+  return `At least ${formatPercent(fit.floor)}${other ? ` of ${PLAN_LABELS[other]}` : ''}.\n${daysText(fit.hiddenHours)} hidden after ${when(limitedAt)}, filled at your typical pace.`;
 }
 
 /**
@@ -167,12 +164,12 @@ export function restartText(week: WeekRow): string {
 }
 
 /**
- * A restarted week's part's estimate without the limit, on the part's own plan, when it exceeds the part's %. In the
- * week in progress, for the parts before the running one.
+ * A restarted week's part's estimate without the limit, on the part's own plan, when the limit stopped the part
+ * (`hitAt`) and the estimate exceeds its %. In the week in progress, for the parts before the running one.
  */
 export function partUncapped(planFit: PlanFitInput, week: WeekRow, index: number): number | undefined {
   const part = week.parts?.[index];
-  if (!part)
+  if (part?.hitAt === undefined)
     return undefined;
   const demand = week.inProgress
     ? planFit.thisWeekParts?.[index]?.demand

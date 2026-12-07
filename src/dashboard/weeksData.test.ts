@@ -71,17 +71,23 @@ describe('labels', () => {
 describe('estimate without the limit', () => {
   const fitWeek = (extra: Partial<FitWeek> = {}): FitWeek => ({ cost: 0, demand: 212, estimated: true, floor: 99, hiddenHours: 86.4, hours: 168, plans: ['pro'], shifts: {}, start: '2026-10-01T05:00:00.000Z', ...extra });
   const input = (weeks: FitWeek[]): PlanFitInput => ({ plan: 'pro', sessions: [], thisWeekSessions: [], weeks });
+  /** A week the limit stopped. */
+  const stopped = (extra: Partial<WeekRow> = {}) => week({ hitAt: '2026-10-04T08:00:00.000Z', ...extra });
 
   it('joins the estimate of a finished week above its reading', () => {
-    expect(uncappedOf(input([fitWeek()]), week({ percent: 99 }))?.demand).toBe(212);
+    expect(uncappedOf(input([fitWeek()]), stopped({ percent: 99 }))?.demand).toBe(212);
     expect(uncappedText(212.4)).toBe('≈ 212%');
   });
 
   it('has none when the estimate equals the reading, or the week is in progress or has no percent', () => {
-    expect(uncappedOf(input([fitWeek({ demand: 99.2 })]), week({ percent: 99 }))).toBeUndefined();
-    expect(uncappedOf(input([fitWeek()]), week({ inProgress: true, percent: 99 }))).toBeUndefined();
-    expect(uncappedOf(input([fitWeek()]), week())).toBeUndefined();
-    expect(uncappedOf(input([]), week({ percent: 99 }))).toBeUndefined();
+    expect(uncappedOf(input([fitWeek({ demand: 99.2 })]), stopped({ percent: 99 }))).toBeUndefined();
+    expect(uncappedOf(input([fitWeek()]), stopped({ inProgress: true, percent: 99 }))).toBeUndefined();
+    expect(uncappedOf(input([fitWeek()]), stopped())).toBeUndefined();
+    expect(uncappedOf(input([]), stopped({ percent: 99 }))).toBeUndefined();
+  });
+
+  it('has none for a week the limit did not stop, even past the hit threshold', () => {
+    expect(uncappedOf(input([fitWeek()]), week({ hit: true, percent: 99 }))).toBeUndefined();
   });
 
   it('gives the median of the estimates only when it exceeds the median peak', () => {
@@ -91,24 +97,22 @@ describe('estimate without the limit', () => {
     expect(uncappedMedian(input(weeks), undefined)).toBeUndefined();
   });
 
-  it('says how many days were hidden and why', () => {
-    const limited = week({ blockedSessions: 2, percent: 99, pressureAt: '2026-10-03T10:00:00.000Z' });
+  it('says how many days were hidden, and from when', () => {
+    const limited = stopped({ percent: 99, pressureAt: '2026-10-03T10:00:00.000Z' });
     expect(uncappedTip(limited, fitWeek(), 'pro', 'UTC')).toBe('At least 99%.\n3.6 days hidden after Sat 3 Oct 10:00, filled at your typical pace.');
-    expect(uncappedTip(week({ percent: 99 }), fitWeek(), 'pro', 'UTC')).toContain('hidden before you subscribed');
-    expect(uncappedTip(week({ blockedSessions: 2, percent: 99 }), fitWeek(), 'pro', 'UTC')).toContain('hidden by 5-hour limits');
-    expect(uncappedTip(week({ limitHits: ['2026-10-04T08:00:00.000Z'], percent: 99 }), fitWeek(), 'pro', 'UTC')).toContain('hidden after Sun 4 Oct 08:00');
-    expect(uncappedTip(week({ percent: 10, source: 'estimated', transcriptsFrom: '2026-10-03T10:00:00.000Z' }), fitWeek(), 'pro', 'UTC')).toContain('hidden before the oldest transcript');
+    // Without a reading at the pressure point, from when the limit stopped it.
+    expect(uncappedTip(stopped({ percent: 99 }), fitWeek(), 'pro', 'UTC')).toContain('hidden after Sun 4 Oct 08:00');
   });
 
   it('shows the estimate of a week from another plan on that plan, like its peak', () => {
     // On Max, a Pro week at its limit reads 20% and is estimated at 42% without it: 210% of Pro.
     const planFit = { ...input([fitWeek({ demand: 42, floor: 20 })]), plan: 'max5' as const };
-    const pro = week({ percent: 20, plan: 'pro', planPercent: 100 });
+    const pro = stopped({ percent: 20, plan: 'pro', planPercent: 100 });
     const uncapped = uncappedOf(planFit, pro)!;
     expect(uncapped).toMatchObject({ demand: 210, floor: 100 });
     expect(uncappedTip(pro, uncapped, planFit.plan, 'UTC')).toMatch(/^At least 100% of Pro\.\n3\.6 days hidden/);
     // A week on the current plan keeps the Plans tab's numbers.
-    const max5 = week({ percent: 20, plan: 'max5', planPercent: 20 });
+    const max5 = stopped({ percent: 20, plan: 'max5', planPercent: 20 });
     expect(uncappedOf(planFit, max5)).toMatchObject({ demand: 42, floor: 20 });
     expect(uncappedTip(max5, uncappedOf(planFit, max5)!, planFit.plan, 'UTC')).toMatch(/^At least 20%\.\n/);
   });
@@ -116,8 +120,8 @@ describe('estimate without the limit', () => {
   it('keeps the estimate of each week and its median, whatever the Plans tab shows on the plan a week ran on', () => {
     const weeks = [fitWeek({ start: '2026-09-17T05:00:00.000Z' }), fitWeek({ demand: 60, floor: 60, start: '2026-09-24T05:00:00.000Z' }), fitWeek({ demand: 150, floor: 100, start: '2026-10-01T05:00:00.000Z' })];
     const planFit = input(weeks);
-    expect(uncappedOf(planFit, week({ percent: 99, start: weeks[0]!.start }))?.demand).toBe(212);
-    expect(uncappedOf(planFit, week({ percent: 100, start: weeks[2]!.start }))?.demand).toBe(150);
+    expect(uncappedOf(planFit, stopped({ percent: 99, start: weeks[0]!.start }))?.demand).toBe(212);
+    expect(uncappedOf(planFit, stopped({ percent: 100, start: weeks[2]!.start }))?.demand).toBe(150);
     expect(uncappedMedian(planFit, 60)).toBe(150);
     // The Plans tab's chart reads these weeks, on Pro, as their reading.
     expect(chartBars(planFit, 'pro', 0, 'UTC').map(bar => bar.label)).toEqual(['99%', '60%', '100%']);
@@ -213,7 +217,7 @@ describe('chart and list figures', () => {
 
   describe('a restarted week\'s part', () => {
     const part = (extra: Partial<WeekPart>): WeekPart => ({ end: '2026-10-03T10:00:00.000Z', percent: 20, plan: 'pro', planPercent: 100, start: '2026-10-01T05:00:00.000Z', ...extra });
-    const upgraded = week({ parts: [part({}), part({ end: '2026-10-08T05:00:00.000Z', percent: 30, plan: 'max5', planPercent: 30, start: '2026-10-03T10:00:00.000Z' })], planChange: true, start: '2026-10-01T05:00:00.000Z' });
+    const upgraded = week({ parts: [part({ hitAt: '2026-10-02T10:00:00.000Z' }), part({ end: '2026-10-08T05:00:00.000Z', percent: 30, plan: 'max5', planPercent: 30, start: '2026-10-03T10:00:00.000Z' })], planChange: true, start: '2026-10-01T05:00:00.000Z' });
 
     it('titles its tooltip with its span, and says nothing else while its label shows its %', () => {
       expect(partTip(upgraded, 0, 'UTC')).toEqual({ lines: [], title: 'Thu 1 Oct 05:00 → Sat 3 Oct 10:00' });
@@ -236,6 +240,9 @@ describe('chart and list figures', () => {
       // 26% of Max is 130% of Pro; the Max part's estimate is its reading.
       expect(partUncapped(input, upgraded, 0)).toBeCloseTo(130);
       expect(partUncapped(input, upgraded, 1)).toBeUndefined();
+      // A part the limit did not stop has none, even above its %.
+      const fresh = { ...fit, parts: [{ demand: 26 }, { demand: 40 }] };
+      expect(partUncapped({ ...input, weeks: [fresh] }, upgraded, 1)).toBeUndefined();
     });
 
     it('reads the estimate of a part of the week in progress from the parts before the running one', () => {

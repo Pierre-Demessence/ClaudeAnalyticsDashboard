@@ -471,7 +471,11 @@ plan is shown nowhere, while the median peak and the typical week count it. Reje
 one bar of the total, which read 77% in red for a week that hit Pro and then ran on Max,
 and 126% for a week with a free reset while the Overview read the part since it; and
 splitting the week into two rows, which cuts its day cells and makes short "weeks" of the
-parts (see the next decision).
+parts (see the next decision). The estimate without the limit shows only for a week or
+part the limit stopped (`hitAt`: a weekly-limit event or a reading at 100%); one that only
+reached the threshold, red included, shows none, since nothing held it back. Rejected:
+showing it whenever the estimate passes the reading, which put "without the limit" on a
+blue 97% week and a red 98% week that nothing stopped.
 
 ## A weekly window splits where its usage restarts, and its parts add up
 
@@ -499,17 +503,19 @@ pace and reads a short window as mostly hidden (so the parts stay in one week, e
 with its own observed and hidden time); converting the earlier part on the pacing chart,
 which would draw a Pro week at a fifth of its height instead of what the Pro limit read.
 
-## Unused value: list prices, a week that hit is worth nothing
+## Unused value: list prices, a week the limit stopped is worth nothing
 
 The Weeks tab values the weekly limit left unused at each reset at the list price of
 the plan the week ran on (`PLAN_PRICES × 12 / 52` a week, each part of a restarted
-week prorated to its length), times the % left. A week that reached the hit threshold
-is worth exactly 0, even when its reading stopped short of 100%: Claude Code blocks
-before the reading reaches 100%, so that last bit could not be used. Only the weekly
-all-models limit counts: the 5-hour windows and the Fable cap sit inside it, so room
-left there is not money left. Rejected: the billing cycle (credits for unused time and
-the billing day change what a month cost, not what a week of the plan is worth), and
-valuing a hit week's last points, which reads as money the user could have spent.
+week prorated to its length), times the % left. A week the limit stopped (`hitAt`) is
+worth exactly 0, even when its reading stopped short of 100%: that last bit could not be
+used. A week that only reached the hit threshold keeps the value of its % left, dimmed
+in the list, and counts in the total: the threshold is a setting, and at 95% the room
+left adds up over time. Only the weekly all-models limit counts: the 5-hour windows and
+the Fable cap sit inside it, so room left there is not money left. Rejected: the billing
+cycle (credits for unused time and the billing day change what a month cost, not what a
+week of the plan is worth), and valuing every week at the threshold as 0, which hides
+real room left whenever the threshold is set lower.
 
 ## Plans tab: fit by time blocked, any model as any other at today's price
 
