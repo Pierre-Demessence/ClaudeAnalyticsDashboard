@@ -5,7 +5,7 @@ import { Swatch } from '@/dashboard/Legend';
 import { SERIES } from '@/dashboard/models';
 import { InfoTip } from '@/dashboard/Tip';
 
-/** Active use left if only one model family were used: the answer depends on how fast each one burns the limit. */
+/** Active use left if only one model family were used: the answer depends on how fast each one burns the limit, or its own cap when that runs out first. */
 export function FamilyHours({ items }: { items: readonly FamilyActiveLeft[] }) {
   if (items.length === 0)
     return null;
@@ -32,6 +32,10 @@ export function FamilyHours({ items }: { items: readonly FamilyActiveLeft[] }) {
           );
         })}
       </ul>
+      {items.filter(item => item.cap).map((item) => {
+        const { label } = SERIES.find(s => s.family === item.family)!;
+        return <p className="family-cap" key={item.family}>{`${label} hits its own cap before the weekly limit.`}</p>;
+      })}
     </div>
   );
 }

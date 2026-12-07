@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { FamilyActiveLeft } from './activePace.ts';
 import type { SummaryInput } from './summary.ts';
 import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
@@ -591,6 +592,38 @@ describe('buildSummary', () => {
     expect(weekly.every(f => f.lowConfidence)).toBe(true);
     expect(weekly[0]!.ms).toBeLessThan(weekly[1]!.ms);
     expect(summary.fiveHourSession!.activeLeftByFamily!.map(f => f.family)).toEqual(['opus', 'sonnet']);
+  });
+
+  it('stops a model\'s weekly time left at its own cap, in the week only', () => {
+    const at = (time: string) => Date.parse(`2026-10-20T${time}:00Z`);
+    const today = [rec(at('10:00')), rec(at('10:10'), 'claude-fable-5-2'), rec(at('10:20'), 'claude-fable-5-2')];
+    const fiveHourResetsAt = '2026-10-20T15:00:00.000Z';
+    const modelCaps = [{ allowance: 50, model: 'Fable', percent: 100 }];
+    const snapshots = [['10:05', 10], ['10:15', 20], ['10:25', 30]].map(([time, percent]) =>
+      snap(at(time as string), percent as number, RESET, { fiveHour: percent as number, fiveHourResetsAt, modelCaps }));
+    const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [rec(NOW - 40 * DAY_MS), ...today], snapshots, timeZone: 'UTC' });
+
+    const fable = (left?: FamilyActiveLeft[]) => left?.find(f => f.family === 'fable');
+    expect(fable(summary.current!.activeLeftByFamily)).toMatchObject({ cap: true, ms: 0 });
+    expect(summary.current!.activeLeftByFamily!.find(f => f.family === 'opus')).not.toHaveProperty('cap');
+    expect(fable(summary.fiveHourSession!.activeLeftByFamily)).not.toHaveProperty('cap');
+  });
+
+  it('counts the use of a model since its cap was read toward that cap', () => {
+    const at = (time: string) => Date.parse(`2026-10-20T${time}:00Z`);
+    const today = [rec(at('10:00')), rec(at('10:10'), 'claude-fable-5-2'), rec(at('10:20'), 'claude-fable-5-2')];
+    const modelCaps = [{ allowance: 50, model: 'Fable', percent: 60 }];
+    const snapshots = [['10:05', 10], ['10:15', 20], ['10:25', 30]].map(([time, percent]) => snap(at(time as string), percent as number, RESET, { modelCaps }));
+    const fableLeft = (after: UsageRecord[]) => buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [rec(NOW - 40 * DAY_MS), ...today, ...after], snapshots, timeZone: 'UTC' })
+      .current!
+      .activeLeftByFamily!
+      .find(f => f.family === 'fable')!;
+
+    // The same cap reading leaves less Fable time once Fable is used after it, beyond what the weekly room loses.
+    const used = fableLeft([rec(at('10:40'), 'claude-fable-5-2')]);
+    const opusAfter = fableLeft([rec(at('10:40'))]);
+    expect(used.cap).toBe(true);
+    expect(used.ms).toBeLessThan(opusAfter.ms);
   });
 
   it('gives the hours of one model that equal an hour of another, from the last 4 weeks', () => {
