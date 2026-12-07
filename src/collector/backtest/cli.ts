@@ -1,6 +1,6 @@
 import process from 'node:process';
 
-import { formatReport, runBacktest, sameInstants, scoreSamples } from '../../core/backtest.ts';
+import { formatRatioReport, formatReport, runBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples } from '../../core/backtest.ts';
 import { buildSummary } from '../../core/summary.ts';
 import { dataDir, Store } from '../store.ts';
 
@@ -26,13 +26,18 @@ const input = {
   weekLimitThreshold: settings.weekLimitThreshold,
   weeks: numberArg('--weeks'),
 };
-const report = runBacktest(input);
-console.log(formatReport(report));
+if (process.argv.includes('--ratios')) {
+  console.log(formatRatioReport(scoreRatios(runRatioBacktest(input))));
+}
+else {
+  const report = runBacktest(input);
+  console.log(formatReport(report));
 
-// The flat pace is the baseline the scheduled forecast must beat, scored on the instants the schedule was used.
-const flat = runBacktest({ ...input, summarize: summary => buildSummary({ ...summary, flatForecast: true }) });
-const paired = sameInstants(report.samples, flat.samples, 'scheduled');
-if (paired.length > 0) {
-  console.log('\nFlat pace at the same instants as the scheduled forecasts:');
-  console.log(formatReport({ leftOut: flat.leftOut, scores: scoreSamples(paired, { fiveHour: input.limitThreshold, weekly: input.weekLimitThreshold }) }));
+  // The flat pace is the baseline the scheduled forecast must beat, scored on the instants the schedule was used.
+  const flat = runBacktest({ ...input, summarize: summary => buildSummary({ ...summary, flatForecast: true }) });
+  const paired = sameInstants(report.samples, flat.samples, 'scheduled');
+  if (paired.length > 0) {
+    console.log('\nFlat pace at the same instants as the scheduled forecasts:');
+    console.log(formatReport({ leftOut: flat.leftOut, scores: scoreSamples(paired, { fiveHour: input.limitThreshold, weekly: input.weekLimitThreshold }) }));
+  }
 }

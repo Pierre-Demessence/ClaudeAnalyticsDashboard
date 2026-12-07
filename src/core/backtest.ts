@@ -4,10 +4,12 @@ import type { PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { TIGHT_FROM } from './forecast.ts';
-import { windowParts } from './restarts.ts';
+import { planAt } from './plans.ts';
+import { createRecordIndex } from './recordIndex.ts';
+import { partStartOf, windowParts } from './restarts.ts';
 import { FINAL_READING_MS } from './share.ts';
 import { median } from './stats.ts';
-import { buildSummary } from './summary.ts';
+import { buildSummary, prepareSummary } from './summary.ts';
 import { RESET_TOLERANCE_MS, snapResets } from './weekWindows.ts';
 
 /** Replay an instant every 6 hours: often enough to see a week's trajectory, rare enough to stay fast. */
@@ -339,4 +341,151 @@ export function formatReport({ leftOut, scores }: Pick<BacktestReport, 'leftOut'
   ].join('  '));
   lines.push('', `Left out for lack of a final value: ${leftOut.weekly} weekly, ${leftOut.fiveHour} 5-hour windows.`);
   return lines.join('\n');
+}
+
+/** The weekly % per dollar under test: the plan's pooled fit, the week's own, or a blend of both. */
+export type RatioName = 'own' | 'pooled' | `blend ${number}`;
+
+/** How much Claude Code % a blend's pooled ratio counts as: the own ratio's weight is `used / (used + points)`. */
+const RATIO_BLEND_POINTS = [10, 25, 50];
+/** A ratio is scored on the last reading within this long after the one it starts from, and past half of it. */
+const RATIO_HORIZONS_MS = [6 * HOUR_MS, DAY_MS];
+/** Bands of the week's Claude Code % at the reading a ratio starts from. */
+const RATIO_BANDS = [{ from: 0, label: '<20%' }, { from: 20, label: '20-50%' }, { from: 50, label: '>=50%' }];
+const DEFAULT_RATIO_STEP_MS = HOUR_MS;
+
+/** The rise one ratio predicted from a reading to a later one of the same week. */
+export interface RatioSample {
+  name: RatioName;
+  /** When the starting reading was taken. */
+  at: number;
+  /** Predicted rise − real rise, in % points. */
+  error: number;
+  /** Claude Code % at the starting reading. */
+  from: number;
+  horizonMs: number;
+  resetsAt: number;
+}
+
+export interface RatioScore {
+  /** The band of the week's % at the start, or `all`. */
+  name: RatioName;
+  band: string;
+  /** Mean of predicted − real rise: positive when the ratio predicts too much. */
+  bias: number;
+  horizonMs: number;
+  medianAbsError: number;
+  samples: number;
+  windows: number;
+}
+
+/** The ratio a blend gives, leaning on the own one as the week's % grows. */
+export function blendRatio(pooled: number, own: number, used: number, points: number): number {
+  const weight = used / (used + points);
+  return weight * own + (1 - weight) * pooled;
+}
+
+const claudeCodePercent = (s: Snapshot) => s.weekly * (s.claudeCodeShare ?? 100) / 100;
+
+/**
+ * Scores the weekly % per dollar on the readings that follow: from the latest reading at
+ * each replayed instant that has both the pooled and the week's own fit, each ratio × the
+ * cost up to a later reading of the same week, part and plan, against the real rise of
+ * Claude Code's %. Not the final %: capped weeks end at 100 % whatever the ratio, but
+ * their readings before the cap still count. Read-only.
+ */
+export function runRatioBacktest(input: Pick<BacktestInput, 'now' | 'planHistory' | 'records' | 'snapshots' | 'stepMs' | 'timeZone' | 'weeks'>): RatioSample[] {
+  const { now, planHistory, timeZone } = input;
+  const step = input.stepMs ?? DEFAULT_RATIO_STEP_MS;
+  const records = [...input.records].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+  const recordTimes = records.map(r => Date.parse(r.ts));
+  const { costBetween } = createRecordIndex(records);
+  const snapshots = snapResets([...input.snapshots].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)));
+  const snapshotTimes = snapshots.map(s => Date.parse(s.ts));
+  const startOf = partStartOf(windowParts(snapshots, planHistory));
+
+  const samples: RatioSample[] = [];
+  let lastOrigin: string | undefined;
+  const weeks = input.weeks ?? DEFAULT_WEEKS;
+  for (let at = Math.ceil((now - weeks * WEEK_MS) / step) * step; at < now; at += step) {
+    const seen = upperBound(snapshotTimes, at);
+    const origin = snapshots[seen - 1];
+    if (!origin || origin.ts === lastOrigin || origin.weekly >= 100)
+      continue;
+    const { calibration, current } = prepareSummary({
+      endpointEnabled: true,
+      now: at,
+      planHistory,
+      records: records.slice(0, upperBound(recordTimes, at)),
+      snapshots: snapshots.slice(0, seen),
+      timeZone,
+    });
+    const own = current?.weekCalibration?.k;
+    if (!calibration || own === undefined || !current || current.withoutReading || current.readAt !== origin.ts)
+      continue;
+    lastOrigin = origin.ts;
+    const from = claudeCodePercent(origin);
+    const ratios = new Map<RatioName, number>([['own', own], ['pooled', calibration.k]]);
+    for (const points of RATIO_BLEND_POINTS)
+      ratios.set(`blend ${points}`, blendRatio(calibration.k, own, from, points));
+
+    const t0 = Date.parse(origin.ts);
+    // Targets on the origin's plan; a plan change in the step between the origin and `at` is rare and left as is.
+    const plan = planAt(planHistory, origin.ts);
+    const part = startOf(origin);
+    for (const horizonMs of RATIO_HORIZONS_MS) {
+      // Past half the horizon: after a pause the last reading within it can come minutes after the origin. A part belongs to one week.
+      const target = snapshots.slice(upperBound(snapshotTimes, t0 + horizonMs / 2), upperBound(snapshotTimes, t0 + horizonMs)).findLast(s =>
+        startOf(s) === part && planAt(planHistory, s.ts) === plan && s.weekly < 100);
+      const cost = target ? costBetween(t0, Date.parse(target.ts)) : 0;
+      // No cost in between: every ratio predicts no rise, which says nothing about them.
+      if (!target || cost === 0)
+        continue;
+      const rise = claudeCodePercent(target) - from;
+      for (const [name, k] of ratios)
+        samples.push({ name, at: t0, error: k * cost - rise, from, horizonMs, resetsAt: Date.parse(origin.weeklyResetsAt) });
+    }
+  }
+  return samples;
+}
+
+/** Scores per horizon, ratio and band of the week's %, plus every band together. */
+export function scoreRatios(samples: readonly RatioSample[]): RatioScore[] {
+  const groups = new Map<string, { band: string; horizonMs: number; list: RatioSample[]; name: RatioName }>();
+  const add = (band: string, sample: RatioSample) => {
+    const key = `${sample.horizonMs}|${sample.name}|${band}`;
+    const group = groups.get(key) ?? { name: sample.name, band, horizonMs: sample.horizonMs, list: [] };
+    group.list.push(sample);
+    groups.set(key, group);
+  };
+  for (const sample of samples) {
+    add('all', sample);
+    add(RATIO_BANDS.findLast(b => sample.from >= b.from)!.label, sample);
+  }
+  return [...groups.values()].map(({ name, band, horizonMs, list }) => ({
+    name,
+    band,
+    bias: list.reduce((sum, s) => sum + s.error, 0) / list.length,
+    horizonMs,
+    medianAbsError: median(list.map(s => Math.abs(s.error)))!,
+    samples: list.length,
+    windows: new Set(list.map(s => s.resetsAt)).size,
+  }));
+}
+
+/** The ratio scores as text, one line per score. */
+export function formatRatioReport(scores: readonly RatioScore[]): string {
+  if (scores.length === 0)
+    return 'No ratio could be scored: no week had its own fit and a later reading.';
+  const bands = ['all', ...RATIO_BANDS.map(b => b.label)];
+  const order = [...scores].sort((a, b) => a.horizonMs - b.horizonMs || bands.indexOf(a.band) - bands.indexOf(b.band) || a.name.localeCompare(b.name));
+  return order.map(s => [
+    `next ${s.horizonMs / HOUR_MS} h`.padEnd(10),
+    s.band.padEnd(7),
+    s.name.padEnd(9),
+    `${String(s.windows).padStart(3)} windows`,
+    `${String(s.samples).padStart(5)} samples`,
+    `median error ${s.medianAbsError.toFixed(2)} pts`,
+    `bias ${s.bias >= 0 ? '+' : ''}${s.bias.toFixed(2)} pts`,
+  ].join('  ')).join('\n');
 }

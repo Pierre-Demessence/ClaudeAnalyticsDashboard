@@ -286,14 +286,26 @@ takes over. Only a first week without any history has no projection.
 
 ## Weekly forecast: the week's own ratio and pace, days under the current plan, resampled sums
 
-The weekly calibration pools every reading of the current plan, but weeks of one
-plan can burn the limit at very different rates per dollar (two weeks measured
-0.028 and 0.099 % per $, likely the model mix), and the pooled ratio then
-understates a heavy week. So the current week uses its own fit (`weekCalibration`)
-once it has 3 readings of 5% or more, for its estimate since a stale reading, its
-forecast and its active time; everything else (past weeks, Plans,
-value, the 5-hour side) keeps the pooled fit. A restarted week counts from its
-restart: its own fit takes the running part's readings on the current plan, the pace
+The weekly calibration pools every reading of the current plan, but the current week
+uses its own fit (`weekCalibration`) once it has 3 readings of 5% or more, for its
+estimate since a stale reading, its forecast and its active time; everything else
+(past weeks, Plans, value, the 5-hour side) keeps the pooled fit. The weekly forecast
+is the reason: on 126 calls over 7 weeks (heavily overlapping) it misses by a median
+of 6.9 points with the own ratio and 7.5 with the pooled one, with the same warnings.
+As a ratio, the own one is the worse: `npm run backtest -- --ratios` scores each ratio
+on the rise of the % to a later reading, and over the next 24 hours the own ratio
+misses by a median of 1.04 points against 0.81, by the most below 20 % of the week.
+It runs high, about 1 point a day at any %, which probably offsets part of the
+forecast's low misses on weeks that speed up (B75; untested). The pooled ratio ran low
+on the Pro weeks, whose ratio rose every week, and up to 0.85 points a day high on Max
+weeks, yet beat the own ratio on every Max week. The estimate since a stale reading and
+the active time keep the own ratio too, at that cost, so that the week's numbers and
+its forecast start from one estimate. Rejected: the pooled ratio for the week, for the
+forecast's sake; a blend leaning on the own ratio as the week's % grows, which scores
+between the two on the next readings and as the pooled ratio on the forecast.
+
+A restarted week counts from its restart: its own fit takes the running part's
+readings on the current plan, the pace
 and the 3-day blend run from the restart, and the typical week is scaled to the
 share of the window left after it. The pace comes from the days under
 the current plan (at least 3, within the last 28, since the latest period whose plan

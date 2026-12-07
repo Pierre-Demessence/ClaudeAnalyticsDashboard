@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BacktestSample } from './backtest.ts';
+import type { BacktestSample, RatioSample } from './backtest.ts';
 import type { SummaryInput } from './summary.ts';
 import type { Snapshot, UsageRecord } from './types.ts';
 
-import { fiveHourFinals, formatReport, runBacktest, sameInstants, scoreSamples, weeklyTargets } from './backtest.ts';
+import { blendRatio, fiveHourFinals, formatRatioReport, formatReport, runBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples, weeklyTargets } from './backtest.ts';
 import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { TIGHT_FROM } from './forecast.ts';
+import { createRecordIndex } from './recordIndex.ts';
 
 const T0 = Date.parse('2026-09-01T00:00:00Z');
 
@@ -310,5 +311,111 @@ describe('formatReport', () => {
 
   it('says so when there is nothing to score', () => {
     expect(formatReport({ leftOut: { fiveHour: 0, weekly: 0 }, scores: [] })).toContain('No forecast');
+  });
+});
+
+describe('blendRatio', () => {
+  it('starts at the pooled ratio and leans on the own one as the week % grows', () => {
+    expect(blendRatio(0.4, 0.6, 0, 25)).toBe(0.4);
+    expect(blendRatio(0.4, 0.6, 25, 25)).toBeCloseTo(0.5);
+    expect(blendRatio(0.4, 0.6, 975, 25)).toBeCloseTo(0.595);
+  });
+});
+
+describe('runRatioBacktest', () => {
+  // Two weeks of steady use; the second burns the limit faster per dollar than the first. The messages start with
+  // the first window, since the fit leaves out windows older than the first message.
+  const reset1 = T0 + WEEK_MS;
+  const reset2 = T0 + 2 * WEEK_MS;
+  const records = Array.from({ length: 2 * 7 * 24 }, (_, hour) => rec(T0 + hour * HOUR_MS));
+  const { costBetween } = createRecordIndex(records);
+  const weekCost = costBetween(T0, reset1);
+  const kFirst = 40 / weekCost;
+  const kSecond = 80 / weekCost;
+  const readings = (start: number, reset: number, k: number) => Array.from({ length: 7 * 4 - 1 }, (_, i) => {
+    const ts = start + (i + 1) * 6 * HOUR_MS;
+    return snap(ts, Math.min(100, k * costBetween(start, ts)), reset);
+  });
+  const run = (snapshots: Snapshot[]) => runRatioBacktest({
+    now: reset2,
+    planHistory: [{ from: new Date(T0 - DAY_MS).toISOString(), plan: 'max5', source: 'manual' }],
+    records,
+    snapshots,
+    stepMs: 6 * HOUR_MS,
+    timeZone: 'UTC',
+    weeks: 2,
+  });
+  const samples = run([...readings(T0, reset1, kFirst), ...readings(reset1, reset2, kSecond)]);
+  const ofWeek = (reset: number, name: RatioSample['name']) => samples.filter(s => s.resetsAt === reset && s.name === name);
+
+  it('finds the own ratio exact and the pooled one low after a faster week', () => {
+    expect(ofWeek(reset2, 'own').length).toBeGreaterThan(0);
+    for (const s of ofWeek(reset2, 'own'))
+      expect(s.error).toBeCloseTo(0, 6);
+    for (const s of ofWeek(reset2, 'pooled'))
+      expect(s.error).toBeLessThan(0);
+  });
+
+  it('puts every blend between the pooled and the own ratio', () => {
+    const pooled = ofWeek(reset2, 'pooled');
+    for (const name of ['blend 10', 'blend 25', 'blend 50'] as const) {
+      for (const [i, s] of ofWeek(reset2, name).entries()) {
+        expect(s.error).toBeGreaterThan(pooled[i]!.error);
+        expect(s.error).toBeLessThan(1e-9);
+      }
+    }
+  });
+
+  it('scores each horizon on a later reading of the same week, past half the horizon', () => {
+    // The last readings of the first week have the second week's within a day: scored against them, the own ratio would miss.
+    const first = ofWeek(reset1, 'own');
+    expect(first.some(s => s.horizonMs === DAY_MS && s.at === reset1 - 6 * HOUR_MS)).toBe(false);
+    for (const s of first)
+      expect(s.error).toBeCloseTo(0, 6);
+    expect(new Set(ofWeek(reset2, 'own').map(s => s.horizonMs))).toEqual(new Set([6 * HOUR_MS, DAY_MS]));
+  });
+
+  it('leaves out the readings at the cap, before which the week still counts', () => {
+    const capped = run(readings(T0, reset1, 160 / weekCost)).filter(s => s.name === 'own');
+    expect(capped.length).toBeGreaterThan(0);
+    expect(capped.every(s => s.from < 100)).toBe(true);
+    for (const s of capped)
+      expect(s.error).toBeCloseTo(0, 6);
+  });
+
+  it('fits each ratio on the readings before its instant only', () => {
+    const cut = reset1 + 3 * DAY_MS;
+    const changed = run([...readings(T0, reset1, kFirst), ...readings(reset1, reset2, kSecond).map(s => Date.parse(s.ts) > cut ? { ...s, weekly: s.weekly + 5 } : s)]);
+    const before = (list: RatioSample[]) => list.filter(s => s.at + s.horizonMs <= cut);
+    expect(before(samples).length).toBeGreaterThan(0);
+    expect(before(changed)).toEqual(before(samples));
+  });
+});
+
+describe('scoreRatios', () => {
+  const ratio = (over: Partial<RatioSample>): RatioSample => ({ name: 'own', at: 0, error: 0, from: 10, horizonMs: DAY_MS, resetsAt: 0, ...over });
+
+  it('scores each ratio per horizon and band, and over every band', () => {
+    const scores = scoreRatios([ratio({ error: 1 }), ratio({ error: -3, from: 60 }), ratio({ name: 'pooled', error: 2 })]);
+    const all = scores.find(s => s.name === 'own' && s.band === 'all')!;
+    expect(all.samples).toBe(2);
+    expect(all.bias).toBe(-1);
+    expect(all.medianAbsError).toBe(2);
+    expect(scores.find(s => s.name === 'own' && s.band === '>=50%')!.bias).toBe(-3);
+    expect(scores.find(s => s.name === 'pooled' && s.band === '<20%')!.samples).toBe(1);
+  });
+});
+
+describe('formatRatioReport', () => {
+  it('prints one line per score with its horizon, band and errors', () => {
+    const text = formatRatioReport(scoreRatios([{ name: 'pooled', at: 0, error: 0.5, from: 30, horizonMs: 6 * HOUR_MS, resetsAt: 0 }]));
+    expect(text).toContain('next 6 h');
+    expect(text).toContain('20-50%');
+    expect(text).toContain('median error 0.50 pts');
+    expect(text).toContain('bias +0.50 pts');
+  });
+
+  it('says so when there is nothing to score', () => {
+    expect(formatRatioReport([])).toContain('No ratio');
   });
 });

@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B75
+Next ID: B76
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -48,13 +48,13 @@ Improvements to something that exists.
 ### Forecast
 
 - B12 `[forecast]` Say which limit binds first (5-hour or weekly) and show a probability of hitting each.
-- B24 `[forecast]` Backtest the week's own ratio (`weekCalibration` in `prepareSummary`, `src/core/summary.ts`), used from the week's 3rd reading of 5% or more: a whole-percent reading at 5% is worth ±10%, and the endpoint takes 3 readings within half an hour. Compare it with the pooled ratio and with a blend that leans on the own ratio as the week's cost grows. Score each ratio on the next readings (the cost over the next hours × the ratio, against the real rise of the %), not on the final %: capped weeks end at 100% whatever the ratio, but their readings before the cap still count. The backtest has one method, so this needs a variant. Pro's 4 weeks had own ratios of 0.36, 0.41, 0.45 and 0.50 % per $, rising every week.
 - B29 `[forensics]` Calibration cross-check from observed limit hits: the median cost of limit-hit windows is a capacity estimate, floored by the highest cost of a window that did not hit the limit; compare with the demand estimates of limit-hit weeks. Server overloads are stored (`events.jsonl`) but not shown anywhere.
 - B30 `[forensics]` Test the credit scheme cached in `~/.claude.json` (`tengu_amber_tally`: 5-hour credits 10000 / 50000 / 200000 for Pro / Max / Ultra, and credits per million tokens per model) against the readings: replay the usage under it with the backtest and compare its error with the API-price model. Unverified: units, which token types count, whether the flag is live. Opus 5.5 : Sonnet 5.5 : Haiku 4.5 is 1833 : 1250 : 833 there, against 4 : 2 : 1 by API output price.
-- B69 `[forecast]` Check with the backtest (`npm run backtest`) whether the fit gains from the endpoint's one-decimal percentages, once 3 weeks of them are stored: whole readings are rounded up, about half a point high on average, which biases the % per dollar upward, most at low % (a week's first readings, B24). Older and manual readings keep their whole numbers.
+- B69 `[forecast]` Check with the ratio backtest (`npm run backtest -- --ratios`) whether the fit gains from the endpoint's one-decimal percentages, once 3 weeks of them are stored: whole readings are rounded up, about half a point high on average, which biases the % per dollar upward, most at low % (a week's first readings). Older and manual readings keep their whole numbers.
 - B70 `[forecast]` The "If you only use Fable" time left (`activeLeftByFamily` in `src/core/activePace.ts`, `FamilyHours`) ignores the Fable cap: the weekly limit lasts that long, but Fable runs out of its own cap (`current.modelCaps`) first. Show the sooner of the two, or say which binds.
 - B71 `[forecast]` Check whether the Fable cap explains weeks of one plan disagreeing on the % per dollar (`fitRatio`, `src/core/calibration.ts`): compare the weeks' fit with the share of their cost on Fable, once the readings hold caps for a few weeks.
 - B74 `[forecast]` Fit the limit per token kind (output, cache read, cache write) instead of one `k` on the total API price: model, effort and subagents act on the limit through this mix. It needs no mix of effort levels; B31 adds the effort comparison. A least-squares fit on 25 5-hour windows gave cache writes about twice the weight of cache reads per API dollar, output in between. It priced Sonnet 5.5 cache reads at $0.20 per million tokens, twice the list price the price table holds: re-measure.
+- B75 `[forecast]` The weekly forecast misses low on weeks that start slow and then speed up (`forecastWindow`, `src/core/forecast.ts`): over the backtest's 126 calls its error has a median of 0 points but a mean of −4. The week's own % per dollar runs about 1 point a day high and probably offsets part of it (untested) (decisions: "Weekly forecast: the week's own ratio and pace"); once the forecast follows a speed-up, re-run `npm run backtest -- --ratios` and the forecast backtest with the pooled ratio for the week, which predicts the next readings better.
 
 ### Weeks
 

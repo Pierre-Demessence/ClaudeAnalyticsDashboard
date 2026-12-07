@@ -6,7 +6,6 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-- **B24**: backtest the week's own % per dollar against the pooled one.
 - **B74**: fit the limit per token kind.
 - **B25**: check the uncapped-demand estimate on the Max weeks.
 - **B36**: compare the demand of Pro and Max weeks; comes after B25, whose
