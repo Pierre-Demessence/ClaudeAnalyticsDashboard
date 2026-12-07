@@ -6,6 +6,10 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- All time no longer leaves your first week out of the Weeks and Plans tabs: the range starts when that week began.
+
 ## [0.6.1]
 
 ### Changed

@@ -7,7 +7,7 @@ import { buildActivity } from './activity.ts';
 import { aggregateIndexed, dayKey, startOfDay } from './aggregate.ts';
 import { buildBreakdown } from './breakdown.ts';
 import { DAY_MS, WEEK_MS } from './calibration.ts';
-import { addDays } from './range.ts';
+import { addDays, resolveRange } from './range.ts';
 import { buildRanged } from './ranged.ts';
 import { buildSessions } from './sessions.ts';
 import { buildSummary, prepareSummary } from './summary.ts';
@@ -215,5 +215,14 @@ describe('buildRanged across a DST change', () => {
     const ranged = buildRanged(paris, { from: startOfDay('2026-03-27', 'Europe/Paris'), to: startOfDay('2026-03-31', 'Europe/Paris') });
     expect(ranged.usage.day!.map(row => [row.bucket, row.messages])).toEqual([['2026-03-27', 1], ['2026-03-28', 1], ['2026-03-29', 1], ['2026-03-30', 1]]);
     expect(ranged.breakdown.total.messages).toBe(4);
+  });
+});
+
+describe('buildRanged over All time', () => {
+  it('lists the weekly window holding the first message, which opened the week before', () => {
+    const ctx = { firstMessage: summary.rangeBasis.firstMessage, now: NOW, resets: summary.rangeBasis.resets, timeZone: 'UTC' };
+    const weeks = buildRanged(input, resolveRange({ back: 0, kind: 'preset', preset: 'all' }, ctx)).weekHistory.weeks;
+    // The first message, Wednesday 22 Jul at noon, falls in the window opened Wednesday 15 Jul at 20:00.
+    expect(weeks.at(-1)!.start).toBe('2026-07-15T20:00:00.000Z');
   });
 });

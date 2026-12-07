@@ -41,8 +41,17 @@ describe('resolveRange', () => {
     expect(range.from).toBe(iso('2026-02-28T00:00:00Z'));
   });
 
-  it('starts All time on the first message\'s day', () => {
-    expect(resolveRange(preset('all'), ctx)).toEqual(span('2026-08-03T00:00:00Z', '2026-10-20T00:00:00Z'));
+  it('starts All time with the weekly window holding the first message, so the Weeks tab lists it', () => {
+    // Monday 3 Aug sits in the window that opened Thursday 30 Jul at 07:00.
+    expect(resolveRange(preset('all'), ctx)).toEqual(span('2026-07-30T07:00:00Z', '2026-10-20T00:00:00Z'));
+    expect(resolveRange(preset('all'), { ...ctx, firstMessage: iso('2026-08-05T10:00:00Z'), resets: [] })).toEqual(span('2026-08-03T00:00:00Z', '2026-10-20T00:00:00Z'));
+  });
+
+  it('keeps the whole first day in All time when its window opens later that day', () => {
+    expect(resolveRange(preset('all'), { ...ctx, firstMessage: iso('2026-10-08T10:00:00Z') })).toEqual(span('2026-10-08T00:00:00Z', '2026-10-20T00:00:00Z'));
+  });
+
+  it('starts All time today without data', () => {
     expect(resolveRange(preset('all'), { ...ctx, firstMessage: undefined })).toEqual(span('2026-10-19T00:00:00Z', '2026-10-20T00:00:00Z'));
   });
 

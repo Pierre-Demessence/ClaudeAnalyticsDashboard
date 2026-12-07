@@ -112,7 +112,10 @@ export function resolveRange(choice: RangeChoice, ctx: RangeContext): Range {
       to: startOfDay(addMonths(tomorrow, -months * choice.back), timeZone),
     };
   }
-  return { from: startOfDay(dayKey(ctx.firstMessage ?? now, timeZone), timeZone), to: startOfDay(tomorrow, timeZone) };
+  const firstDay = startOfDay(dayKey(ctx.firstMessage ?? now, timeZone), timeZone);
+  // The Weeks tab lists the windows starting in the range: the first one opened before the first message.
+  const firstWeek = ctx.firstMessage === undefined ? firstDay : weekStarter(ctx.resets, timeZone)(ctx.firstMessage);
+  return { from: Math.min(firstDay, firstWeek), to: startOfDay(tomorrow, timeZone) };
 }
 
 /** A custom choice holding the days of `range`, up to today. */
