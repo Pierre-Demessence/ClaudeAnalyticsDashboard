@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -22,6 +22,11 @@ describe('store', () => {
     await mkdir(join(dir, 'status.json', 'inside'), { recursive: true });
     await expect(new Store(dir).saveStatus({})).rejects.toThrow();
     expect(await readdir(dir)).toEqual(['status.json']);
+  });
+
+  it('records the server port as the widget reads it', async () => {
+    await new Store(dir).saveServerPort(5123);
+    expect(JSON.parse(await readFile(join(dir, 'server.json'), 'utf8'))).toEqual({ port: 5123 });
   });
 
   it('removes its temp folder when a backup fails', async () => {

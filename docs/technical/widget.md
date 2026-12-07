@@ -2,8 +2,8 @@
 
 The widget is a small native Windows process (Rust, no webview) docked on the
 taskbar. It shows the plan's current usage, polled from a running dashboard, and
-opens that dashboard on a click. Its security rules (no token, one route) are in
-`AGENTS.md`.
+opens that dashboard on a click. Its security rules (no token, one route, one file of
+the data dir) are in `AGENTS.md`.
 
 ## Source
 
@@ -12,7 +12,7 @@ opens that dashboard on a click. Its security rules (no token, one route) are in
 | File | Role |
 | --- | --- |
 | `main.rs` | Entry; the named mutex that makes a second launch exit |
-| `fetch.rs` | Asks a dashboard for `GET /api/widget`; holds the dashboards' addresses and URLs |
+| `fetch.rs` | Asks a dashboard for `GET /api/widget`; holds the dashboards' addresses and URLs, and reads the npm server's port |
 | `view.rs` | Turns the answer into the texts and flags the SVG shows |
 | `source.rs` | The SVG: embedded in the exe, or read again at each redraw in a debug build |
 | `template.rs` | Fills the SVG's `{{placeholders}}` |
@@ -30,8 +30,18 @@ milliseconds, so the widget needs no date parser.
 
 `fetch.rs` sends plain HTTP/1.0 to loopback with the dashboard's real `Host` header,
 since Windows does not resolve `*.localhost`. It tries Traefik on port 80 first, then
-the npm server on port 4747; the one that answered last is tried first next time,
-and a click opens its URL.
+the npm server; the one that answered last is tried first next time, and a click
+opens its URL.
+
+The npm server's port can be changed (`--port`, `CCA_PORT`), which the widget cannot
+see. So the server writes its port to `server.json` in the data dir when it starts
+(`start` in `src/server/cli.ts`), and the widget reads that file before each poll: it
+tries the recorded port, then 4747. The file stays after its server stops, which is
+why 4747 is still tried: the users' Docker file publishes the dashboard there. A
+server started with `--host` never writes the file: that is a container, whose inner
+port is not the one the host reaches. The widget looks for the data dir in `CCA_DATA_DIR`,
+else `%USERPROFILE%\.claude-code-analytics`; it sees a `CCA_DATA_DIR` set for the
+Windows user, not one set in a single terminal.
 
 `/api/widget` reads the stored data only (the server's own timer runs the
 collector), so it answers within the widget's timeout and never touches the usage

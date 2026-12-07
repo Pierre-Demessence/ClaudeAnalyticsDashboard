@@ -15,7 +15,7 @@ import type { WeekShare } from './share.ts';
 import type { ApiEvent, ModelCap, Plan, PlanPeriod, SessionInfo, Snapshot, UsageRecord } from './types.ts';
 import type { WeekHistory } from './weekHistory.ts';
 
-import { activeHourlyPace, activeLeftByFamily, activeTimeLeft } from './activePace.ts';
+import { activeHourlyPace, activeLeftByFamily, activeTimeLeft, capsNow } from './activePace.ts';
 import { activeByFamily, familyPaces, sumActiveMs } from './activeTime.ts';
 import { dailyCostSeriesIndexed, dayKey, startOfDay } from './aggregate.ts';
 import { calibrationPoints, DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibrationPoints, HOUR_MS, STALE_WARNING_MS, WEEK_MS } from './calibration.ts';
@@ -409,13 +409,19 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
         : forecastWindow({ ...week, asOf: calibration ? now : readAt, used: from });
 
       const resetsAtIso = new Date(resetsAt).toISOString();
+      const modelCaps = withoutReading ? undefined : currentModelCaps(snapshots, latest, startOf, now);
+      // `from` holds the usage since the reading: so do the caps, else the cap would outlast its model's use.
+      const capsRead = modelCaps ? Date.parse(modelCaps.readAt) : now;
+      const caps = modelCaps && weekK !== undefined
+        ? capsNow(modelCaps.caps, activeByFamily(index.between(capsRead, now), capsRead, now), weekK)
+        : modelCaps?.caps;
       current = {
-        activeLeftByFamily: activeLeftByFamily({ k: weekK, paces: paceByFamily, until: resetsAt - now, used: from }),
+        activeLeftByFamily: activeLeftByFamily({ caps, k: weekK, paces: paceByFamily, until: resetsAt - now, used: from }),
         activeLeftMs: activeTimeLeft({ k: weekK, pace: activePace, until: resetsAt - now, used: from }),
         activeMs: sumActiveMs(activeByFamily(index.between(windowFrom, now), windowFrom, now)),
         estimatedNow,
         forecast,
-        modelCaps: withoutReading ? undefined : currentModelCaps(snapshots, latest, startOf, now),
+        modelCaps,
         readAt: latest.ts,
         resetsAt: withoutReading ? resetsAtIso : latest.weeklyResetsAt,
         source: latest.source,

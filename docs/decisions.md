@@ -806,10 +806,19 @@ The widget's one request is a hand-written HTTP/1.0 `GET` to loopback with the
 dashboard's real `Host`: Windows does not resolve `*.localhost` subdomains (only
 browsers do), and Traefik routes on the `Host` header. It tries Traefik
 (`127.0.0.1:80`, `analytics.claudecode.localhost`) then the npm server
-(`127.0.0.1:4747`, `localhost:4747`), the one that answered last first. HTTP/1.0
+(`127.0.0.1:<port>`, `localhost:<port>`), the one that answered last first. HTTP/1.0
 means the answer is never chunked. Rejected: an HTTP client crate (`reqwest` is most of
 the build for one request); a hosts-file entry, which lives outside the repo.
-The widget polls a dedicated route rather than reading the data dir itself, so the
+The npm server's port is the one it recorded in the data dir's `server.json`, then
+4747: the record holds a port number only, so the address is still built in
+`fetch.rs`, and it outlives its server, so the default port is always tried too.
+Rejected: a port setting in the widget (a second place to change the port, and a
+first settings screen for the widget); reading `CCA_PORT` in the
+widget (Windows starts it without the variables of the user's terminal, and `--port`
+has no variable; `CCA_DATA_DIR` has the same limit, but the data dir is rarely
+moved and a variable set for the Windows user is seen); asking `/api/health` on a
+range of ports (requests to programs that are not the dashboard).
+The widget polls a dedicated route rather than reading the usage data itself, so the
 token and the data stay with the dashboard. The route answers from the stored data
 without running the collector: the server's own timer collects every minute, and a
 run can outlast the widget's 10-second timeout (on Docker for Windows, listing the

@@ -170,6 +170,13 @@
   color: var(--text-secondary);
 }
 
+.family-cap {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
 /* Meter: filled = used, hatched = projection, striped = past the limit, bracket = likely range. */
 .meter {
   position: relative;
