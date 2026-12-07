@@ -109,14 +109,14 @@ projects.
 <table>
   <tr>
     <td width="50%">
-      <b>Activity</b>: API-equivalent cost per day by model with Claude Code upgrades marked, when you work, and your 5-hour sessions on a timeline with the rate limits hit.
+      <b>Activity</b>: daily cost by model, when you work, and your 5-hour sessions with the rate limits hit.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/activity-dark.png">
         <img alt="Activity tab: daily cost by model, the hours you work, and the last 7 days of 5-hour sessions" src="docs/screenshots/activity-light.png">
       </picture>
     </td>
     <td width="50%">
-      <b>Costs</b>: what your usage would cost at API prices against what your plan cost for the same days, by project, skill and conversation.
+      <b>Costs</b>: your usage at API prices against your plan's price, by project, skill and conversation.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/costs-dark.png">
         <img alt="Costs tab: this week's API value against the subscription cost, by project and by skill" src="docs/screenshots/costs-light.png">
@@ -125,14 +125,14 @@ projects.
   </tr>
   <tr>
     <td width="50%">
-      <b>Tokens</b>: where the tokens go: output by tool and effort level, context and cache efficiency, subagents.
+      <b>Tokens</b>: output by tool and effort level, context and cache efficiency, subagents.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tokens-dark.png">
         <img alt="Tokens tab: output and context by tool, cost per message, and the split between the main agent and subagents" src="docs/screenshots/tokens-light.png">
       </picture>
     </td>
     <td width="50%">
-      <b>Weeks</b>: each weekly window day by day, with its peak, the limit hits and the usage without the limit.
+      <b>Weeks</b>: each week day by day, its peak, and what you'd have used without the limit.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/weeks-dark.png">
         <img alt="Weeks tab: the peak of each week against the limit, and the week list with the cost of each day" src="docs/screenshots/weeks-light.png">
@@ -148,7 +148,7 @@ projects.
       </picture>
     </td>
     <td width="50%">
-      <b>Calibration</b>: your limit readings, how well the forecasts fit them, how your models' hours compare under the limit, and your plan history.
+      <b>Calibration</b>: your limit readings, how well the forecasts fit them, and your plan history.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/calibration-dark.png">
         <img alt="Calibration tab: the weekly limit per $100 of usage over time, the fit of the forecasts, and the model ratios" src="docs/screenshots/calibration-light.png">
