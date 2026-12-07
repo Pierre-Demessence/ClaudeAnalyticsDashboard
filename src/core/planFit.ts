@@ -45,6 +45,8 @@ export interface FitWeek {
   hours: number;
   /** Hours the week's limit blocked the user on the plan it ran on, from the real hit to the reset; absent without a hit, and for a week on several plans. */
   ownBlocked?: number;
+  /** For a week whose usage restarted, each part's estimated demand on the current plan, in the order of its `parts`. */
+  parts?: { demand: number }[];
   /** The plans the week was used on, oldest first: more than one when its usage restarted on a plan change. */
   plans: Plan[];
   shifts: Shifts;
@@ -254,6 +256,8 @@ interface WeekSpan {
   observedHours: number;
   /** The cutoff % of the parts with observed time: what the pace pools. */
   pacePercent: number;
+  /** Each part's own cutoff, hidden time and final %, on the current plan, for a week whose usage restarted. */
+  parts?: { cutoffPercent: number; final: number; hiddenHours: number }[];
   week: WeekRow;
 }
 
@@ -293,7 +297,7 @@ function weekSpan(week: WeekRow, sessionWindows: readonly FiveHourSpan[], subscr
         seenFrom: week.transcriptsFrom === undefined ? undefined : Date.parse(week.transcriptsFrom),
         start: Date.parse(week.start),
       }];
-  const span: WeekSpan = { cutoffPercent: 0, hiddenHours: 0, observedHours: 0, pacePercent: 0, week };
+  const span: WeekSpan = { cutoffPercent: 0, hiddenHours: 0, observedHours: 0, pacePercent: 0, parts: week.parts && [], week };
   for (const { end, percent: final, pressureAt = Infinity, pressurePercent, seenFrom, start } of parts) {
     const observedStart = Math.min(end, Math.max(start, subscriptionStart ?? start, seenFrom ?? start));
     const hitAt = Math.min(Infinity, ...(week.limitHits ?? []).map(ts => Date.parse(ts)).filter(at => at >= start && at < end));
@@ -307,8 +311,10 @@ function weekSpan(week: WeekRow, sessionWindows: readonly FiveHourSpan[], subscr
         blocked += Math.min(Date.parse(window.end), cutoff) - cappedAt;
     }
     const observedHours = hours(cutoff - observedStart - blocked);
+    const hiddenHours = hours(observedStart - start + end - cutoff + blocked);
+    span.parts?.push({ cutoffPercent, final, hiddenHours });
     span.cutoffPercent += cutoffPercent;
-    span.hiddenHours += hours(observedStart - start + end - cutoff + blocked);
+    span.hiddenHours += hiddenHours;
     span.observedHours += observedHours;
     // A part without observed time has no usage the pace could come from.
     if (observedHours > 0)
@@ -391,9 +397,10 @@ export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory
     spans.reduce((sum, span) => sum + span.observedHours, 0),
     MIN_OBSERVED_WEEK_HOURS,
   );
-  const weeks = spans.map(({ cutoffPercent, hiddenHours, week }): FitWeek => {
+  const demandOf = (floor: number, cutoffPercent: number, hiddenHours: number) => (weekPace === undefined ? floor : Math.max(floor, cutoffPercent + hiddenHours * weekPace));
+  const weeks = spans.map(({ cutoffPercent, hiddenHours, parts, week }): FitWeek => {
     const floor = week.percent!;
-    const demand = weekPace === undefined ? floor : Math.max(floor, cutoffPercent + hiddenHours * weekPace);
+    const demand = demandOf(floor, cutoffPercent, hiddenHours);
     const plans = week.parts ? [...new Set(week.parts.map(part => part.plan))] : [week.plan ?? plan];
     return {
       cost: week.cost,
@@ -403,6 +410,7 @@ export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory
       hiddenHours,
       hours: hours(Date.parse(week.end) - Date.parse(week.start)),
       ownBlocked: plans.length === 1 ? ownBlockedOfWeek(week) : undefined,
+      ...parts && { parts: parts.map(part => ({ demand: demandOf(part.final, part.cutoffPercent, part.hiddenHours) })) },
       plans,
       shifts: week.shifts ?? {},
       start: week.start,

@@ -424,6 +424,12 @@ describe('buildPlanFitInput', () => {
     const pace = (50 + 50 + 28) / (168 + 168 + 120);
     expect(restarted.demand).toBeCloseTo(28 + 48 * pace);
     expect(restarted).toMatchObject({ estimated: true, floor: 30, plans: ['pro', 'max5'] });
+    // Each part alone: the first fills its 2 hidden days from its cutoff; the second, never hidden, is its reading.
+    expect(restarted.parts).toHaveLength(2);
+    expect(restarted.parts![0]!.demand).toBeCloseTo(18 + 48 * pace);
+    expect(restarted.parts![1]!.demand).toBe(10);
+    // A week that never restarted has no parts.
+    expect(input.weeks[0]!.parts).toBeUndefined();
   });
 
   it('leaves a part before the subscription out of the pace, and counts it hidden', () => {
@@ -514,6 +520,16 @@ describe('buildPlanFitInput', () => {
   it('keeps the readings when the weeks hold too little observed time', () => {
     const input = buildPlanFitInput({ ...base, subscriptionStart: START + 3 * WEEK_MS, weekHistory: history([row(2), row(1), row(0)]) });
     expect(input.weeks.map(w => [w.demand, w.estimated, w.hiddenHours])).toEqual([[50, false, 168], [50, false, 168], [50, false, 168]]);
+  });
+
+  it('keeps each part\'s reading as its demand when the weeks hold too little observed time', () => {
+    const restart = START + 3 * DAY_MS;
+    const parts = [
+      { end: iso(restart), percent: 20, plan: 'pro' as const, planPercent: 100, start: iso(START) },
+      { end: iso(START + WEEK_MS), percent: 10, plan: 'max5' as const, planPercent: 10, start: iso(restart) },
+    ];
+    const input = buildPlanFitInput({ ...base, subscriptionStart: START + 3 * WEEK_MS, weekHistory: history([row(2), row(1), row(0, { parts, percent: 30 })]) });
+    expect(input.weeks.find(w => w.parts)!.parts).toEqual([{ demand: 20 }, { demand: 10 }]);
   });
 
   it('budgets the weekly limit in dollars from the calibration', () => {

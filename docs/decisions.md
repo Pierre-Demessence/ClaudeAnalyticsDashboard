@@ -464,9 +464,10 @@ final however early, not an estimate. The day cells
 are fixed 24 h blocks from the reset, not calendar days: the reset is mid-day,
 and fixed blocks ignore DST. The Overview's "Past weeks" card was removed: the
 tab shows the same windows with more. A week whose usage restarted keeps its one
-slot but draws one bar per part, each on its own plan, with the restart's icon under its
-date, and the list shows each part's peak ("100% → 57%"); the parts' total on the current
-plan is in the bar's tooltip, and the median peak and the typical week count it. Rejected:
+slot but draws one bar per part, each on its own plan with its own label and tooltip (its
+span, plan, restart and estimate without the limit), with the restart's icon under its
+date, and the list shows each part's peak ("100% → 57%"). The parts' total on the current
+plan is shown nowhere, while the median peak and the typical week count it. Rejected:
 one bar of the total, which read 77% in red for a week that hit Pro and then ran on Max,
 and 126% for a week with a free reset while the Overview read the part since it; and
 splitting the week into two rows, which cuts its day cells and makes short "weeks" of the

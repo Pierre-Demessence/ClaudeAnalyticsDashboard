@@ -169,17 +169,20 @@ describe('weeks tab', () => {
     /** The week in progress: 100% of Pro, then the upgrade restarts it and Max reads 40%; 20% + 40% of Max in all. */
     const upgraded = () => tab(records, [reading('2026-10-01T20:00:00Z', 100, '2026-10-08T07:00:00.000Z'), reading('2026-10-03T11:00:00Z', 40, '2026-10-08T07:00:00.000Z')], [], planHistory);
 
-    it('draws one bar per part on the plan it ran on, the hit one red, and labels the last', () => {
+    const partsOf = (column: Element) => [...column.querySelectorAll('.wk-part')];
+
+    it('draws one bar per part on the plan it ran on, the hit one red, each with its own label', () => {
       renderTab(upgraded());
-      const bars = [...columns()[2]!.querySelectorAll('.wk-parts .wk-bar')];
+      const bars = [...columns()[2]!.querySelectorAll('.wk-part .wk-bar')];
       expect(bars).toHaveLength(2);
       expect(bars[0]!.classList.contains('hit')).toBe(true);
       expect(bars[1]!.classList.contains('hit')).toBe(false);
       expect((bars[0] as HTMLElement).style.height).toBe(`${100 / CHART_TOP * 100}%`);
       expect((bars[1] as HTMLElement).style.height).toBe(`${40 / CHART_TOP * 100}%`);
-      const label = columns()[2]!.querySelector('.wk-value')!;
-      expect(label.textContent).toBe('40%');
-      expect(label.classList.contains('hit')).toBe(false);
+      // Each label sits in its part's bar box, so it is centered on that bar.
+      const labels = partsOf(columns()[2]!).map(part => part.querySelector('.wk-part-bar > .wk-value')!);
+      expect(labels.map(label => label.textContent)).toEqual(['100%', '40%']);
+      expect(labels.map(label => label.classList.contains('hit'))).toEqual([true, false]);
       expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('hit the limit (98% or more of the plan then)');
       // The plan change's icon under the date, and none under a week that did not restart.
       expect(columns()[2]!.querySelector('.wk-date svg.lucide-arrow-right-left')).toBeTruthy();
@@ -193,7 +196,10 @@ describe('weeks tab', () => {
       ]));
       expect(columns()[2]!.querySelector('.wk-date svg.lucide-rotate-ccw')).toBeTruthy();
       expect(listRows()[0]!.querySelector('.week-peak')!.textContent).toBe('100% → 20%');
-      expect(tipOf(columns()[2]!)).toContain('120% of a Pro week in all');
+      expect(partsOf(columns()[2]!).map(part => tipOf(part))).toEqual([
+        'Thu 1 Oct 07:00 → Sat 3 Oct 11:00\nPro, before the usage reset',
+        'Sat 3 Oct 11:00 → Thu 8 Oct 07:00\nPro, after the usage reset',
+      ]);
     });
 
     it('draws an estimated part hatched, with "~", and keeps the legend\'s estimated entry for it', () => {
@@ -201,14 +207,18 @@ describe('weeks tab', () => {
       const week = data.view.history.weekHistory.weeks[0]!;
       week.parts = week.parts!.map((part, i) => (i === 1 ? { ...part, percentEstimated: true } : part));
       renderTab(data);
-      expect(columns()[2]!.querySelectorAll('.wk-parts .wk-bar')[1]!.classList.contains('estimated')).toBe(true);
-      expect(columns()[2]!.querySelector('.wk-value')!.textContent).toBe('~40%');
+      expect(columns()[2]!.querySelectorAll('.wk-part .wk-bar')[1]!.classList.contains('estimated')).toBe(true);
+      expect(partsOf(columns()[2]!)[1]!.querySelector('.wk-value')!.textContent).toBe('~40%');
       expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('estimated');
     });
 
-    it('lists the parts and their total on the current plan in the column tooltip', () => {
+    it('gives each part its own tooltip, its span, plan and plan change, and the column none', () => {
       renderTab(upgraded());
-      expect(tipOf(columns()[2]!)).toBe('Thu 1 Oct → Thu 8 Oct\nPro until Fri 2 Oct 00:00: 100%\nMax from Fri 2 Oct 00:00: 40%\n60% of a Max week in all');
+      expect(partsOf(columns()[2]!).map(part => tipOf(part))).toEqual([
+        'Thu 1 Oct 07:00 → Fri 2 Oct 00:00\nPro, before the switch to Max',
+        'Fri 2 Oct 00:00 → Thu 8 Oct 07:00\nMax, after the switch from Pro',
+      ]);
+      expect(columns()[2]!.getAttribute('tabindex')).toBeNull();
     });
 
     it('shows each part\'s peak in the list, red for the one that hit, and names the plan hit in its tooltip', () => {

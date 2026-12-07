@@ -134,7 +134,7 @@ export function uncappedTip(week: WeekRow, fit: FitWeek, plan: Plan, timeZone: s
 
 /**
  * A restarted week's parts, one line each: its plan, its span and its %. The pill says whether it was a reset or a
- * plan change; the chart's column adds the parts' total. Only for a week with `parts` or a plan change.
+ * plan change. Only for a week with `parts` or a plan change.
  */
 export function restartTip(week: WeekRow, timeZone: string): string {
   const parts = week.parts;
@@ -145,6 +145,36 @@ export function restartTip(week: WeekRow, timeZone: string): string {
     const span = i < parts.length - 1 ? `until ${when(part.end)}` : `from ${when(part.start)}`;
     return `${PLAN_LABELS[part.plan]} ${span}: ${partText(part)}`;
   }).join('\n');
+}
+
+/**
+ * The tooltip of one part of a restarted week: its span as the title, then its plan and what bounds it (a usage reset
+ * or a plan change). Its % only when its label is not drawn (`withPercent`): a narrow column drops it.
+ */
+export function partTip(week: WeekRow, index: number, timeZone: string, withPercent = false): { lines: string[]; title: string } {
+  const parts = week.parts!;
+  const part = parts[index]!;
+  const previous = parts[index - 1];
+  const next = parts[index + 1];
+  const when = (iso: string) => `${formatSessionDay(dayKey(Date.parse(iso), timeZone))} ${formatTime(iso, timeZone)}`;
+  const bounds = [
+    previous && (previous.plan === part.plan ? 'after the usage reset' : `after the switch from ${PLAN_LABELS[previous.plan]}`),
+    next && (next.plan === part.plan ? 'before the usage reset' : `before the switch to ${PLAN_LABELS[next.plan]}`),
+  ].filter(Boolean);
+  const plan = withPercent ? `${partText(part)} of ${PLAN_LABELS[part.plan]}` : PLAN_LABELS[part.plan];
+  return { lines: [`${plan}, ${bounds.join(', ')}`], title: `${when(part.start)} → ${when(part.end)}` };
+}
+
+/** A finished restarted week's part's estimate without the limit, on the part's own plan, when it exceeds the part's %. */
+export function partUncapped(planFit: PlanFitInput, week: WeekRow, index: number): number | undefined {
+  const part = week.parts?.[index];
+  if (!part || week.inProgress)
+    return undefined;
+  const demand = planFit.weeks.find(w => w.start === week.start)?.parts?.[index]?.demand;
+  if (demand === undefined)
+    return undefined;
+  const shown = convertWeekly(demand, planFit.plan, part.plan);
+  return differs(shown, part.planPercent) ? shown : undefined;
 }
 
 /** Up to two project names, then "+n". */
@@ -180,20 +210,68 @@ export const DATE_WIDTH = 52;
 /** The % scale beside a week chart's plot. */
 export const SCALE_TICKS = [0, 50, 100, 150];
 
-/** Side margin of a bar in its column, as a share of the column: the 14% insets of `.wk-bar` and `.wk-parts`. */
+/** Side margin of a bar in its column, as a share of the column: the 14% insets of `.wk-bar`. */
 const BAR_INSET = 0.14;
-/** Width in px of a value label without the room around it: a label over a restarted week's last part starts at that part's left edge. */
-const PART_VALUE_WIDTH = 28;
 
 /**
- * Whether the label over a restarted week's last part fits before the next column's bar, for columns `perBar` px
- * wide split in `parts`; the last column always has room, at the plot's edge.
+ * Where each part of a restarted week sits in its column, in %: its hover area (`left`, `width`, of the column),
+ * which together cover the column, and its bar inside it (`barLeft`, `barRight`, of the area). The bars share the
+ * width one bar takes in a plain column.
  */
-export function partLabelFits(perBar: number | undefined, parts: number, isLast: boolean): boolean {
-  if (perBar === undefined || isLast)
-    return true;
-  const lastPartLeft = BAR_INSET + (1 - 2 * BAR_INSET) * (parts - 1) / parts;
-  return perBar * (1 - lastPartLeft + BAR_INSET) >= PART_VALUE_WIDTH;
+export function partLayout(count: number): { barLeft: number; barRight: number; left: number; width: number }[] {
+  const barEdge = (i: number) => BAR_INSET + (1 - 2 * BAR_INSET) * i / count;
+  return Array.from({ length: count }, (_, i) => {
+    const left = i === 0 ? 0 : barEdge(i);
+    const right = i === count - 1 ? 1 : barEdge(i + 1);
+    const width = right - left;
+    return { barLeft: (barEdge(i) - left) / width * 100, barRight: (right - barEdge(i + 1)) / width * 100, left: left * 100, width: width * 100 };
+  });
+}
+
+/**
+ * Size in px of a value label (`.wk-value`, 11.5 px semibold): an estimate, not a measure, of its width per character
+ * (a digit is about 6.5 px, "%" about 10), plus its side padding, and its height.
+ */
+const LABEL_CHAR_WIDTH = 7.5;
+const LABEL_PADDING = 6;
+const LABEL_HEIGHT = 15;
+/** The gap in px between a bar's top and its label. */
+const LABEL_GAP = 4;
+
+/**
+ * Which parts of a restarted week get their % above their bar, in a column `perBar` px wide of a plot `plotHeight` px
+ * tall: a label that would sit on another part's bar, or on a label already kept, goes (the part's tooltip then gives
+ * it). A part that hit the limit is placed first, then the latest. All of them before the plot is measured.
+ */
+export function partLabels(parts: readonly { hit?: boolean; percent: number; text: string }[], perBar: number | undefined, plotHeight: number | undefined): boolean[] {
+  if (perBar === undefined || plotHeight === undefined)
+    return parts.map(() => true);
+  const layout = partLayout(parts.length);
+  const boxes = parts.map(({ percent, text }, i) => {
+    const { barLeft, barRight, left, width } = layout[i]!;
+    // The 1 px margins of `.wk-part-bar`.
+    const from = perBar * (left + width * barLeft / 100) / 100 + 1;
+    const to = perBar * (left + width * (1 - barRight / 100)) / 100 - 1;
+    const top = Math.min(percent, CHART_TOP) / CHART_TOP * plotHeight;
+    const center = (from + to) / 2;
+    const half = text.length * LABEL_CHAR_WIDTH / 2;
+    return {
+      bar: { from, to, top },
+      // The text alone may cover the edge of a bar beside it; with its padding, it must clear another label.
+      label: { bottom: top + LABEL_GAP, from: center - half, to: center + half },
+      padded: { from: center - half - LABEL_PADDING / 2, to: center + half + LABEL_PADDING / 2 },
+    };
+  });
+  const across = (a: { from: number; to: number }, b: { from: number; to: number }) => a.from < b.to && b.from < a.to;
+  const shown = parts.map(() => false);
+  const order = parts.map((_, i) => i).sort((a, b) => Number(parts[b]!.hit === true) - Number(parts[a]!.hit === true) || b - a);
+  for (const i of order) {
+    const { label, padded } = boxes[i]!;
+    const onBar = boxes.some(({ bar }, j) => j !== i && across(label, bar) && label.bottom < bar.top);
+    const onLabel = boxes.some((other, j) => shown[j] && across(padded, other.padded) && Math.abs(label.bottom - other.label.bottom) < LABEL_HEIGHT);
+    shown[i] = !onBar && !onLabel;
+  }
+  return shown;
 }
 
 /** Every how-many-th label fits when each bar is `perBar` px wide and a label needs `width` px; 1 when all fit. */

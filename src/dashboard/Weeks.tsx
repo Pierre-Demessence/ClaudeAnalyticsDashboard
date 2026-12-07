@@ -21,7 +21,7 @@ import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
 import { useWidth } from '@/dashboard/useWidth';
-import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabelFits, partText, PEAK_TICKS, percentText, projectsText, resetText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, uncappedTip, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabels, partLayout, partText, partTip, partUncapped, PEAK_TICKS, percentText, projectsText, resetText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, uncappedTip, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
 import '@/dashboard/costs.css';
 import '@/dashboard/weeks.css';
 
@@ -90,22 +90,27 @@ const partsOf = (week: WeekRow) => (week.parts && week.parts.length > 1 ? week.p
 
 const barClass = ({ hit, percentEstimated }: { hit?: true; percentEstimated?: true }) => `wk-bar${hit ? ' hit' : percentEstimated ? ' estimated' : ''}`;
 
-/**
- * The tooltip of a bar: the week's dates as its title, then what the bar does not say. A restarted week lists its
- * parts, which name the plans, and their total on the current plan, which the median counts. The week list holds the rest.
- */
-function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): ReactNode {
-  const fit = uncappedOf(planFit, week);
-  const uncapped = fit && `${uncappedText(fit.demand)} without the limit`;
-  const lines = (partsOf(week)
-    ? [restartTip(week, summary.timeZone), `${percentText(week)} of a ${PLAN_LABELS[planFit.plan]} week in all`, uncapped]
-    : [uncapped, peakNote(week)]).filter(Boolean);
+/** A bold title, then one line each. */
+function readout(title: string, lines: readonly (string | false | undefined)[]): ReactNode {
   return (
     <>
-      <strong>{formatWeekRange(week, summary.timeZone)}</strong>
-      {lines.map(line => `\n${line}`).join('')}
+      <strong>{title}</strong>
+      {lines.filter(Boolean).map(line => `\n${line}`).join('')}
     </>
   );
+}
+
+/** The tooltip of a bar: the week's dates as its title, then what the bar does not say. The week list holds the rest. */
+function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): ReactNode {
+  const fit = uncappedOf(planFit, week);
+  return readout(formatWeekRange(week, summary.timeZone), [fit && `${uncappedText(fit.demand)} without the limit`, peakNote(week)]);
+}
+
+/** The tooltip of one part of a restarted week's bar: its span, its plan and restart, and its estimate without the limit. */
+function partBarTip(week: WeekRow, index: number, planFit: PlanFitInput, timeZone: string, labelShown: boolean): ReactNode {
+  const { lines, title } = partTip(week, index, timeZone, !labelShown);
+  const uncapped = partUncapped(planFit, week, index);
+  return readout(title, [...lines, uncapped !== undefined && `${uncappedText(uncapped)} without the limit`]);
 }
 
 function Tiles({ summary, view }: { summary: Summary; view: LoadedView }) {
@@ -158,7 +163,7 @@ function PeakChart({ summary, view }: { summary: Summary; view: LoadedView }) {
   const { planFit, weekHistory: { stats, weeks } } = view.history;
   const median = stats.medianPercent;
   const tip = useTip();
-  const { ref, width } = useWidth();
+  const { height, ref, width } = useWidth();
   const bars = [...weeks].reverse();
   const { weekLimitThreshold } = summary;
   const perBar = width === undefined ? undefined : width / bars.length;
@@ -192,18 +197,21 @@ function PeakChart({ summary, view }: { summary: Summary; view: LoadedView }) {
             {bars.map((week, index) => {
               const peak = week.planPercent ?? week.percent;
               const parts = partsOf(week);
-              const last = parts?.at(-1);
+              const layout = parts && partLayout(parts.length);
+              const labels = parts && partLabels(parts.map(part => ({ hit: part.hit, percent: part.planPercent, text: partText(part) })), perBar, height).map(fits => fits && every(valueStep, index));
               return (
-                <div className="wk-col" key={week.start} {...tip(barTip(week, planFit, summary))}>
-                  {parts && last && (
-                    <div className="wk-parts">
-                      {parts.map(part => <span className={barClass(part)} key={part.start} style={{ height: heightOf(part.planPercent) }} />)}
-                      {every(valueStep, index) && partLabelFits(perBar, parts.length, index === bars.length - 1) && (
-                        // Over the last part, the one the week ends on; the column's tooltip gives the others.
-                        <span className={`wk-value part${last.hit ? ' hit' : ''}`} style={{ bottom: `calc(${heightOf(last.planPercent)} + 4px)`, left: `${(parts.length - 1) / parts.length * 100}%` }}>{partText(last)}</span>
-                      )}
+                // A restarted week's parts each answer with their own tooltip, so its column has none.
+                <div className="wk-col" key={week.start} {...(parts ? {} : tip(barTip(week, planFit, summary)))}>
+                  {parts?.map((part, i) => (
+                    <div className="wk-part" key={part.start} style={{ left: `${layout![i]!.left}%`, width: `${layout![i]!.width}%` }} {...tip(partBarTip(week, i, planFit, summary.timeZone, labels![i]!))}>
+                      <div className="wk-part-bar" style={{ left: `${layout![i]!.barLeft}%`, right: `${layout![i]!.barRight}%` }}>
+                        <span className={barClass(part)} style={{ height: heightOf(part.planPercent) }} />
+                        {labels![i] && (
+                          <span className={`wk-value${part.hit ? ' hit' : ''}`} style={{ bottom: `calc(${heightOf(part.planPercent)} + 4px)` }}>{partText(part)}</span>
+                        )}
+                      </div>
                     </div>
-                  )}
+                  ))}
                   {!parts && peak !== undefined && (
                     <span className={barClass(week)} style={{ height: heightOf(peak) }} />
                   )}
