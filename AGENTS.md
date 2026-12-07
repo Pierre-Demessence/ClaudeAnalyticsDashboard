@@ -12,7 +12,8 @@ Traefik, the Claude Design canvas). Each says so; skip it when that setup isn't 
 
 ## Commands
 
-Script options are in `CONTRIBUTING.md` ("Setup").
+Script options are in `CONTRIBUTING.md` ("Setup"). Run lint, test and build before
+considering work done.
 
 - Dashboard: `npm run dashboard` (build + preview) or `npm run dev`; `npm run build`
   type-checks both tsconfigs, then runs `vite build`
@@ -31,8 +32,6 @@ Script options are in `CONTRIBUTING.md` ("Setup").
   start` (port 4747, or `CCA_PORT`)
 - Release: the Release workflow, run by hand with a version (`docs/technical/release.md`)
 - Lint and test: `npm run lint` (`lint:fix`), `npm test` (`test:watch`, `test:coverage`)
-
-Run lint, test and build before considering work done.
 
 ## Layout
 
