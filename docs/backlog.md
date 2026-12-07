@@ -59,7 +59,7 @@ Improvements to something that exists.
 
 ### Weeks
 
-- B18 Show which plan the bar and % of a week from an earlier plan are on, without a label on every row: only the plan-change mark (on the week of the change) and, for a restarted week that hit a limit, its tooltip say so (`src/dashboard/Weeks.tsx`).
+- B18 Show which plan the bar and % of a week from an earlier plan are on, without a label on every row: only the week of a plan change says so, by the line under its date on the chart ("Pro → Max") and, when it hit a limit, its peak's tooltip in the list (`src/dashboard/Weeks.tsx`).
 
 ### Plans and what-if
 

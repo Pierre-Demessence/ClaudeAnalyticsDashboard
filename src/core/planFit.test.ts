@@ -522,6 +522,20 @@ describe('buildPlanFitInput', () => {
     expect(input.weeks.map(w => [w.demand, w.estimated, w.hiddenHours])).toEqual([[50, false, 168], [50, false, 168], [50, false, 168]]);
   });
 
+  it('estimates the parts of the week in progress that ended at a restart, not the running one, without comparing them', () => {
+    const from = START + 2 * WEEK_MS;
+    const parts = [
+      { end: iso(from + 3 * DAY_MS), percent: 20, plan: 'pro' as const, planPercent: 100, pressureAt: iso(from + DAY_MS), pressurePercent: 18, start: iso(from) },
+      { end: iso(from + WEEK_MS), percent: 10, plan: 'max5' as const, planPercent: 10, start: iso(from + 3 * DAY_MS) },
+    ];
+    const input = buildPlanFitInput({ ...base, weekHistory: history([row(2, { inProgress: true, parts, percent: 30 }), row(1), row(0)]) });
+    // The pace is the two finished weeks' alone: 50% over 168 h each.
+    expect(input.thisWeekParts).toHaveLength(1);
+    expect(input.thisWeekParts![0]!.demand).toBeCloseTo(18 + 48 * 100 / 336);
+    expect(input.weeks).toHaveLength(2);
+    expect(buildPlanFitInput({ ...base, weekHistory: history([row(1), row(0)]) }).thisWeekParts).toBeUndefined();
+  });
+
   it('keeps each part\'s reading as its demand when the weeks hold too little observed time', () => {
     const restart = START + 3 * DAY_MS;
     const parts = [

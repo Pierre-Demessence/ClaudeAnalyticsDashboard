@@ -184,21 +184,21 @@ describe('weeks tab', () => {
       expect(labels.map(label => label.textContent)).toEqual(['100%', '40%']);
       expect(labels.map(label => label.classList.contains('hit'))).toEqual([true, false]);
       expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('hit the limit (98% or more of the plan then)');
-      // The plan change's icon under the date, and none under a week that did not restart.
-      expect(columns()[2]!.querySelector('.wk-date svg.lucide-arrow-right-left')).toBeTruthy();
-      expect(columns()[1]!.querySelector('.wk-date svg')).toBeNull();
+      // The plan change on a line under the date, and nothing under a week that did not restart.
+      expect(columns()[2]!.querySelector('.wk-restart')!.textContent).toBe('Pro → Max');
+      expect(columns()[1]!.querySelector('.wk-restart')).toBeNull();
     });
 
-    it('marks a free reset with its own icon and shows both parts on the same plan', () => {
+    it('names a free reset under the date and shows both parts on the same plan', () => {
       renderTab(tab(records, [
         reading('2026-10-02T10:00:00Z', 100, '2026-10-08T07:00:00.000Z'),
         reading('2026-10-03T11:00:00Z', 20, '2026-10-08T07:00:00.000Z'),
       ]));
-      expect(columns()[2]!.querySelector('.wk-date svg.lucide-rotate-ccw')).toBeTruthy();
+      expect(columns()[2]!.querySelector('.wk-restart')!.textContent).toBe('free reset');
       expect(listRows()[0]!.querySelector('.week-peak')!.textContent).toBe('100% → 20%');
       expect(partsOf(columns()[2]!).map(part => tipOf(part))).toEqual([
-        'Thu 1 Oct 07:00 → Sat 3 Oct 11:00\nPro, before the usage reset',
-        'Sat 3 Oct 11:00 → Thu 8 Oct 07:00\nPro, after the usage reset',
+        'Thu 1 Oct 07:00 → Sat 3 Oct 11:00',
+        'Sat 3 Oct 11:00 → Thu 8 Oct 07:00',
       ]);
     });
 
@@ -212,13 +212,21 @@ describe('weeks tab', () => {
       expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('estimated');
     });
 
-    it('gives each part its own tooltip, its span, plan and plan change, and the column none', () => {
+    it('gives each part its own tooltip with its span, and the column none', () => {
       renderTab(upgraded());
       expect(partsOf(columns()[2]!).map(part => tipOf(part))).toEqual([
-        'Thu 1 Oct 07:00 → Fri 2 Oct 00:00\nPro, before the switch to Max',
-        'Fri 2 Oct 00:00 → Thu 8 Oct 07:00\nMax, after the switch from Pro',
+        'Thu 1 Oct 07:00 → Fri 2 Oct 00:00',
+        'Fri 2 Oct 00:00 → Thu 8 Oct 07:00',
       ]);
       expect(columns()[2]!.getAttribute('tabindex')).toBeNull();
+    });
+
+    it('gives the estimate without the limit of a part of the week in progress that ended at the restart', () => {
+      const data = upgraded();
+      // 26% of Max is 130% of Pro, above the Pro part's 100%.
+      renderTab(withHistory(data, { planFit: { ...data.view.history.planFit, thisWeekParts: [{ demand: 26 }] } }));
+      expect(tipOf(partsOf(columns()[2]!)[0]!)).toBe('Thu 1 Oct 07:00 → Fri 2 Oct 00:00\n≈ 130% without the limit');
+      expect(tipOf(partsOf(columns()[2]!)[1]!)).not.toContain('without the limit');
     });
 
     it('shows each part\'s peak in the list, red for the one that hit, and names the plan hit in its tooltip', () => {
@@ -232,12 +240,12 @@ describe('weeks tab', () => {
     });
   });
 
-  it('says a week hit the limit before a usage reset on the same plan', () => {
+  it('says a week hit the limit before a free reset on the same plan', () => {
     renderTab(tab(records, [
       reading('2026-10-02T10:00:00Z', 100, '2026-10-08T07:00:00.000Z'),
       reading('2026-10-03T11:00:00Z', 20, '2026-10-08T07:00:00.000Z'),
     ]));
-    expect(tipOf(listRows()[0]!.querySelector('.week-peak-cell')!)).toBe('Hit the Pro limit before the usage reset.');
+    expect(tipOf(listRows()[0]!.querySelector('.week-peak-cell')!)).toBe('Hit the Pro limit before the free reset.');
   });
 
   it('says a week hit the limit of the plan it ended on, when the hit came after a switch', () => {
@@ -271,9 +279,9 @@ describe('weeks tab', () => {
       reading('2026-10-03T11:00:00Z', 20, '2026-10-08T07:00:00.000Z'),
     ]);
     renderTab(data);
-    const pill = [...listRows()[0]!.querySelectorAll('.week-pill')].find(p => p.textContent === 'usage reset')!;
+    const pill = [...listRows()[0]!.querySelectorAll('.week-pill')].find(p => p.textContent === 'free reset')!;
     const text = tipOf(pill);
-    expect(text).toMatch(/^Usage reset\nPro until Sat 3 Oct 11:00: 60%/);
+    expect(text).toMatch(/^Free reset\nPro until Sat 3 Oct 11:00: 60%/);
   });
 
   it('marks a week ended by an early reading as estimated, without a hit', () => {

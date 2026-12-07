@@ -4,7 +4,7 @@ import type { FitWeek, PlanFitInput } from '@/core/planFit';
 import type { WeekPart, WeekRow } from '@/core/weekHistory';
 
 import { chartBars } from '@/dashboard/plansData';
-import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabels, partLayout, partTip, partUncapped, percentText, projectsText, resetText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, uncappedTip, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabels, partLayout, partTip, partUncapped, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, uncappedTip, weeksSpan } from '@/dashboard/weeksData';
 
 function week(extra: Partial<WeekRow> = {}): WeekRow {
   return { blockedSessions: 0, cappedSessions: 0, cost: 0, days: [], end: '2026-10-08T05:00:00.000Z', messages: 0, projectCount: 0, projects: [], sessions: 0, source: 'reading', start: '2026-10-01T05:00:00.000Z', ...extra };
@@ -138,7 +138,7 @@ describe('restartTip', () => {
   });
 
   it('explains a plan change without a reset', () => {
-    expect(restartTip(week({ planChange: true }), 'UTC')).toContain('No usage reset');
+    expect(restartTip(week({ planChange: true }), 'UTC')).toContain('The usage did not restart');
   });
 });
 
@@ -179,6 +179,15 @@ describe('chart and list figures', () => {
     expect(layout[1]!.width).toBeCloseTo(24);
   });
 
+  it('names every restart under its column, unless a newer one is too close for both lines', () => {
+    const texts = ['Pro → Max', undefined, 'free reset', undefined, undefined, undefined, 'free reset'];
+    expect(restartLines(texts, undefined)).toEqual([true, false, true, false, false, false, true]);
+    // 70 px columns: two columns apart is room enough.
+    expect(restartLines(texts, 70)).toEqual([true, false, true, false, false, false, true]);
+    // 30 px columns, as on a phone: the 2 columns between the first two are too few; the newest keeps its line.
+    expect(restartLines(texts, 30)).toEqual([false, false, true, false, false, false, true]);
+  });
+
   describe('part labels', () => {
     const hitThenMax = [{ percent: 100, text: '100%' }, { percent: 57, text: '57%' }];
 
@@ -188,6 +197,8 @@ describe('chart and list figures', () => {
 
     it('labels both parts of a desktop column when the labels clear each other and the bars', () => {
       expect(partLabels(hitThenMax, 63, 230)).toEqual([true, true]);
+      // "~32%" runs under 2 px over the red bar's edge: kept.
+      expect(partLabels([{ hit: true, percent: 100, text: '100%' }, { percent: 32, text: '~32%' }], 69, 230)).toEqual([true, true]);
     });
 
     it('drops a label that would sit on the taller part beside it, in a phone\'s narrow column', () => {
@@ -204,24 +215,19 @@ describe('chart and list figures', () => {
     const part = (extra: Partial<WeekPart>): WeekPart => ({ end: '2026-10-03T10:00:00.000Z', percent: 20, plan: 'pro', planPercent: 100, start: '2026-10-01T05:00:00.000Z', ...extra });
     const upgraded = week({ parts: [part({}), part({ end: '2026-10-08T05:00:00.000Z', percent: 30, plan: 'max5', planPercent: 30, start: '2026-10-03T10:00:00.000Z' })], planChange: true, start: '2026-10-01T05:00:00.000Z' });
 
-    it('names its span, its plan and the plan change that bounds it', () => {
-      expect(partTip(upgraded, 0, 'UTC')).toEqual({ lines: ['Pro, before the switch to Max'], title: 'Thu 1 Oct 05:00 → Sat 3 Oct 10:00' });
-      expect(partTip(upgraded, 1, 'UTC')).toEqual({ lines: ['Max, after the switch from Pro'], title: 'Sat 3 Oct 10:00 → Thu 8 Oct 05:00' });
+    it('titles its tooltip with its span, and says nothing else while its label shows its %', () => {
+      expect(partTip(upgraded, 0, 'UTC')).toEqual({ lines: [], title: 'Thu 1 Oct 05:00 → Sat 3 Oct 10:00' });
+      expect(partTip(upgraded, 1, 'UTC')).toEqual({ lines: [], title: 'Sat 3 Oct 10:00 → Thu 8 Oct 05:00' });
     });
 
-    it('names a usage reset on the same plan, not a switch', () => {
-      const reset = week({ parts: [part({ plan: 'max5' }), part({ plan: 'max5', start: '2026-10-03T10:00:00.000Z' })] });
-      expect(partTip(reset, 0, 'UTC').lines).toEqual(['Max, before the usage reset']);
-      expect(partTip(reset, 1, 'UTC').lines).toEqual(['Max, after the usage reset']);
+    it('gives its % and plan when its label is not drawn', () => {
+      expect(partTip(upgraded, 1, 'UTC', true).lines).toEqual(['30% of Max']);
     });
 
-    it('names both bounds of a part between a plan change and a reset', () => {
-      const both = week({ parts: [part({}), part({ plan: 'max5', start: '2026-10-03T10:00:00.000Z' }), part({ plan: 'max5', start: '2026-10-05T10:00:00.000Z' })] });
-      expect(partTip(both, 1, 'UTC').lines).toEqual(['Max, after the switch from Pro, before the usage reset']);
-    });
-
-    it('gives its % when its label is not drawn', () => {
-      expect(partTip(upgraded, 1, 'UTC', true).lines).toEqual(['30% of Max, after the switch from Pro']);
+    it('names what restarted the week: a plan change by its plans, a reset on the same plan as free', () => {
+      expect(restartText(upgraded)).toBe('Pro → Max');
+      expect(restartText(week({ parts: [part({ plan: 'max5' }), part({ plan: 'max5' })] }))).toBe('free reset');
+      expect(restartText(week({ parts: [part({}), part({ plan: 'max5' }), part({ plan: 'max5' })] }))).toBe('Pro → Max, free reset');
     });
 
     it('gives its own estimate without the limit on its own plan, only when above its %', () => {
@@ -230,7 +236,13 @@ describe('chart and list figures', () => {
       // 26% of Max is 130% of Pro; the Max part's estimate is its reading.
       expect(partUncapped(input, upgraded, 0)).toBeCloseTo(130);
       expect(partUncapped(input, upgraded, 1)).toBeUndefined();
-      expect(partUncapped(input, { ...upgraded, inProgress: true }, 0)).toBeUndefined();
+    });
+
+    it('reads the estimate of a part of the week in progress from the parts before the running one', () => {
+      const running = { ...upgraded, inProgress: true as const };
+      expect(partUncapped({ plan: 'max5', sessions: [], thisWeekParts: [{ demand: 26 }], thisWeekSessions: [], weeks: [] }, running, 0)).toBeCloseTo(130);
+      expect(partUncapped({ plan: 'max5', sessions: [], thisWeekParts: [{ demand: 26 }], thisWeekSessions: [], weeks: [] }, running, 1)).toBeUndefined();
+      expect(partUncapped({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [] }, running, 0)).toBeUndefined();
     });
   });
 

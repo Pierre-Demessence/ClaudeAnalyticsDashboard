@@ -83,6 +83,8 @@ export interface PlanFitInput {
   sessions: FitSession[];
   /** Finished 5-hour windows of the week in progress, estimated the same way: shown on the Sessions tab, never compared. */
   thisWeekSessions: FitSession[];
+  /** For a week in progress whose usage restarted, the demand of each part before the running one, as `FitWeek.parts`: shown on the Weeks tab, never compared. */
+  thisWeekParts?: { demand: number }[];
   /** API-equivalent dollars at 100% of the current plan's weekly limit; from the calibration. */
   weeklyBudget?: number;
   /** Completed weeks, oldest first. */
@@ -450,6 +452,8 @@ export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory
   const thisWeekSessions = thisWeek
     ? finished.filter(w => inWeek(w, thisWeek.start)).flatMap(w => measureWindow(w, plan, planHistory) ?? []).map(toFit)
     : [];
+  // The running part has no final % yet; the ones before it ended at their restart.
+  const thisWeekParts = thisWeek?.parts && weekSpan(thisWeek, sessionWindows, subscriptionStart).parts!.slice(0, -1).map(part => ({ demand: demandOf(part.final, part.cutoffPercent, part.hiddenHours) }));
 
-  return { plan, sessions: kept.map(toFit), thisWeekSessions, weeklyBudget: calibrationK ? LIMIT / calibrationK : undefined, weeks };
+  return { plan, sessions: kept.map(toFit), thisWeekSessions, ...thisWeekParts && { thisWeekParts }, weeklyBudget: calibrationK ? LIMIT / calibrationK : undefined, weeks };
 }

@@ -89,14 +89,14 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
   // (always later) when the two are too close for it; right of its line when even the axis margin leaves no room left of it.
   const restartX = restart && x(restart.at);
   const restartLabel = restart && (restart.plan === restart.previousPlan
-    ? `usage reset ${formatWeekdayTime(restart.at)}`
+    ? `free reset ${formatWeekdayTime(restart.at)}`
     : `${PLAN_LABELS[restart.plan]} from ${formatWeekdayTime(restart.at)}`);
   const restartWidth = (restartLabel?.length ?? 0) * CHAR_WIDTH;
   const restartLeft = restartX !== undefined
     && nowX - restartX < restartWidth + 12
     && restartX - 4 >= restartWidth;
-  const usedSince = restart ? `since the ${restart.plan === restart.previousPlan ? 'reset' : 'plan change'}` : 'so far';
-  const earlierLegend = restart?.plan === restart?.previousPlan ? 'before the reset' : 'before the plan change';
+  const usedSince = restart ? `since the ${restart.plan === restart.previousPlan ? 'free reset' : 'plan change'}` : 'so far';
+  const earlierLegend = restart?.plan === restart?.previousPlan ? 'before the free reset' : 'before the plan change';
 
   return (
     <section className="card">

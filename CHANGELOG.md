@@ -26,14 +26,14 @@ Noteworthy changes for users. The format follows
 - The tabs sit in a side menu with a status bar for your limits, and your plan, Hide names, the theme and Settings are in a menu at its foot. Settings opens as a dialog and confirms a save with a short message.
 - Usage, Breakdown and Sessions are regrouped as Activity (usage, heatmap, sessions), Costs (what it cost) and Tokens (where the tokens go).
 - Each history tab opens on its own date range, and the Default choice is gone.
-- The Weeks tab's week list marks a week in progress, a usage reset or a plan change with an icon only; its tooltip names it.
+- The Weeks tab's week list marks a week in progress, a free reset or a plan change with an icon only; its tooltip names it.
 - The Weeks tab's week list drops the Messages and Source columns and the bar beside each peak, leaves an unused value of $0.00 empty, greys the week in progress's value instead of adding "left", and fits a 1280 px window without scrolling sideways.
 - The Activity tab's 5-hour figures and session list follow the seven days shown on its timeline, ten sessions a page.
 - The Activity chart marks a Claude Code upgrade with a small tick under its day, and the version shows when you point at that day. The When you work heatmap fills its card's height.
 - The Overview shows each limit as a status tile and a reset tile, with your use left on each model beside them, and a new This week card with the week's cost, sessions and top projects. The model ratios are on the Calibration tab.
 - The Overview's "If you only use" list no longer outlines the model of your latest message.
 - The Tokens tab is grouped as Output and context, Cost and Cache, with its cards in pairs. The output table groups its rows under Text and Tool calls, the cache chart is a line per day around the 90% mark with its figures in four tiles, and one card splits the cost between the main agent, by effort level with a shade per level, and its subagents.
-- The Weeks tab has summary tiles and a Peak per week bar chart with the median week and a short tooltip per week, which names the plan whose limit a restarted week hit. Its list fits its card on one line per row, and marks plan changes, usage resets and blocked sessions with small icons, their detail in a tooltip.
+- The Weeks tab has summary tiles and a Peak per week bar chart with the median week and a short tooltip per week. Its list fits its card on one line per row, and marks plan changes, free resets and blocked sessions with small icons, their detail in a tooltip.
 - The Plans tab recommends the cheapest plan that rarely blocks you, judged by the hours a month its limits would have kept you waiting, not by the weeks over the limit. It shows the best plan, one table of the plans with the recommended plan and your plan tagged, and a chart of each past week and the conversion check in the Weeks tab's style.
 - Tooltips are shorter, and those that repeated what is already on screen are gone.
 - The Calibration tab draws the limit drift as dots on a scale zoomed around your usual ratio, shows the fit as two tiles, and leaves out the source and Claude Code share columns when every reading has the same.
@@ -45,7 +45,7 @@ Noteworthy changes for users. The format follows
 - The Tokens tab's "Who spends it" shows the surfaces as one split bar, like the main agent and subagents, and leaves out any part that rounds to 0%.
 - The Weeks tab's week list shows the peak of a week that hit the limit in red instead of with a warning icon.
 - The Activity tab's 5-hour sessions stand out more from the card, so the one you point at is easier to see.
-- The Weeks tab draws a week whose usage restarted (a plan change or a free reset) as one bar per part, each on its plan with its own %, with the restart's icon under its date. Each part has its own tooltip: its dates and times, its plan, whether a reset or a plan change bounds it, and its estimate without the limit. The list shows each part's peak, such as "100% → 57%".
+- The Weeks tab draws a week whose usage restarted (a plan change or a free reset) as one bar per part, each on its plan with its own %, and names the restart under its date ("Pro → Max" or "free reset"). Each part has its own tooltip with its dates and times and its estimate without the limit, this week's parts before the reset included. The list shows each part's peak, such as "100% → 57%". The Weeks and Overview tabs call a usage restart without a plan change a "free reset".
 - A 5-hour session blocked by a rate limit counts as hitting its limit, at 100%, in the Activity tab's figures, timeline and session list, the Weeks tab's session counts and the Plans tab's estimates. The Activity tab marks it with the blocked icon only.
 - The Weeks tab's Sessions column counts the blocked sessions only, not the weekly-limit hits, and says they are part of the sessions that hit the limit ("3 hit the limit, 2 of them blocked").
 

@@ -139,7 +139,7 @@ export function uncappedTip(week: WeekRow, fit: FitWeek, plan: Plan, timeZone: s
 export function restartTip(week: WeekRow, timeZone: string): string {
   const parts = week.parts;
   if (!parts || parts.length < 2)
-    return 'No usage reset: the % covers the whole week on the new plan.';
+    return 'The usage did not restart: the % covers the whole week on the new plan.';
   const when = (iso: string) => `${formatSessionDay(dayKey(Date.parse(iso), timeZone))} ${formatTime(iso, timeZone)}`;
   return parts.map((part, i) => {
     const span = i < parts.length - 1 ? `until ${when(part.end)}` : `from ${when(part.start)}`;
@@ -148,29 +148,35 @@ export function restartTip(week: WeekRow, timeZone: string): string {
 }
 
 /**
- * The tooltip of one part of a restarted week: its span as the title, then its plan and what bounds it (a usage reset
- * or a plan change). Its % only when its label is not drawn (`withPercent`): a narrow column drops it.
+ * The tooltip of one part of a restarted week: its span as the title; the line under the week's date names the
+ * restart. Its % only when its label is not drawn (`withPercent`): a narrow column drops it.
  */
 export function partTip(week: WeekRow, index: number, timeZone: string, withPercent = false): { lines: string[]; title: string } {
-  const parts = week.parts!;
-  const part = parts[index]!;
-  const previous = parts[index - 1];
-  const next = parts[index + 1];
+  const part = week.parts![index]!;
   const when = (iso: string) => `${formatSessionDay(dayKey(Date.parse(iso), timeZone))} ${formatTime(iso, timeZone)}`;
-  const bounds = [
-    previous && (previous.plan === part.plan ? 'after the usage reset' : `after the switch from ${PLAN_LABELS[previous.plan]}`),
-    next && (next.plan === part.plan ? 'before the usage reset' : `before the switch to ${PLAN_LABELS[next.plan]}`),
-  ].filter(Boolean);
-  const plan = withPercent ? `${partText(part)} of ${PLAN_LABELS[part.plan]}` : PLAN_LABELS[part.plan];
-  return { lines: [`${plan}, ${bounds.join(', ')}`], title: `${when(part.start)} → ${when(part.end)}` };
+  return { lines: withPercent ? [`${partText(part)} of ${PLAN_LABELS[part.plan]}`] : [], title: `${when(part.start)} → ${when(part.end)}` };
 }
 
-/** A finished restarted week's part's estimate without the limit, on the part's own plan, when it exceeds the part's %. */
+/** What restarted a week's usage, for the line under its date: "Pro → Max" for a plan change, "free reset" without one. */
+export function restartText(week: WeekRow): string {
+  const parts = week.parts ?? [];
+  return parts.slice(1).map((part, i) => {
+    const previous = parts[i]!;
+    return previous.plan === part.plan ? 'free reset' : `${PLAN_LABELS[previous.plan]} → ${PLAN_LABELS[part.plan]}`;
+  }).join(', ');
+}
+
+/**
+ * A restarted week's part's estimate without the limit, on the part's own plan, when it exceeds the part's %. In the
+ * week in progress, for the parts before the running one.
+ */
 export function partUncapped(planFit: PlanFitInput, week: WeekRow, index: number): number | undefined {
   const part = week.parts?.[index];
-  if (!part || week.inProgress)
+  if (!part)
     return undefined;
-  const demand = planFit.weeks.find(w => w.start === week.start)?.parts?.[index]?.demand;
+  const demand = week.inProgress
+    ? planFit.thisWeekParts?.[index]?.demand
+    : planFit.weeks.find(w => w.start === week.start)?.parts?.[index]?.demand;
   if (demand === undefined)
     return undefined;
   const shown = convertWeekly(demand, planFit.plan, part.plan);
@@ -237,6 +243,8 @@ const LABEL_PADDING = 6;
 const LABEL_HEIGHT = 15;
 /** The gap in px between a bar's top and its label. */
 const LABEL_GAP = 4;
+/** How far in px a label's text may run over the edge of the bar beside it: the glyphs' own side space hides that much. */
+const BAR_OVERLAP = 3;
 
 /**
  * Which parts of a restarted week get their % above their bar, in a column `perBar` px wide of a plot `plotHeight` px
@@ -267,9 +275,29 @@ export function partLabels(parts: readonly { hit?: boolean; percent: number; tex
   const order = parts.map((_, i) => i).sort((a, b) => Number(parts[b]!.hit === true) - Number(parts[a]!.hit === true) || b - a);
   for (const i of order) {
     const { label, padded } = boxes[i]!;
-    const onBar = boxes.some(({ bar }, j) => j !== i && across(label, bar) && label.bottom < bar.top);
+    const onBar = boxes.some(({ bar }, j) => j !== i && across(label, { from: bar.from + BAR_OVERLAP, to: bar.to - BAR_OVERLAP }) && label.bottom < bar.top);
     const onLabel = boxes.some((other, j) => shown[j] && across(padded, other.padded) && Math.abs(label.bottom - other.label.bottom) < LABEL_HEIGHT);
     shown[i] = !onBar && !onLabel;
+  }
+  return shown;
+}
+
+/** Width in px of a character of the line under a restarted week's date (11.5 px, regular), and the room kept between two. */
+const RESTART_CHAR_WIDTH = 6.5;
+const RESTART_GAP = 8;
+
+/**
+ * Which columns, oldest first, get the line saying what restarted them (`texts`, undefined for a week that did not
+ * restart): all of them, unless two restarts so close that their lines would overlap, where the newer one wins.
+ */
+export function restartLines(texts: readonly (string | undefined)[], perBar: number | undefined): boolean[] {
+  const shown = texts.map(text => text !== undefined);
+  if (perBar === undefined)
+    return shown;
+  const half = (i: number) => texts[i]!.length * RESTART_CHAR_WIDTH / 2;
+  for (let i = texts.length - 1; i >= 0; i--) {
+    if (shown[i])
+      shown[i] = !shown.some((other, j) => other && j > i && (j - i) * perBar < half(i) + half(j) + RESTART_GAP);
   }
   return shown;
 }

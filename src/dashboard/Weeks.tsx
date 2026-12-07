@@ -21,7 +21,7 @@ import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
 import { useWidth } from '@/dashboard/useWidth';
-import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabels, partLayout, partText, partTip, partUncapped, PEAK_TICKS, percentText, projectsText, resetText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, uncappedTip, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabels, partLayout, partText, partTip, partUncapped, PEAK_TICKS, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, uncappedTip, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
 import '@/dashboard/costs.css';
 import '@/dashboard/weeks.css';
 
@@ -66,7 +66,7 @@ function hitPlanTip(week: WeekRow): string | undefined {
   if (!next)
     return `Hit the ${PLAN_LABELS[part.plan]} limit.`;
   return next.plan === part.plan
-    ? `Hit the ${PLAN_LABELS[part.plan]} limit before the usage reset.`
+    ? `Hit the ${PLAN_LABELS[part.plan]} limit before the free reset.`
     : `Hit the ${PLAN_LABELS[part.plan]} limit before the switch to ${PLAN_LABELS[next.plan]}.`;
 }
 
@@ -79,7 +79,7 @@ function peakNote(week: WeekRow): string | undefined {
 function restartPillTip(week: WeekRow, timeZone: string): ReactNode {
   return (
     <>
-      <strong>{isReset(week) ? 'Usage reset' : 'Plan change'}</strong>
+      <strong>{isReset(week) ? 'Free reset' : 'Plan change'}</strong>
       {`\n${restartTip(week, timeZone)}`}
     </>
   );
@@ -106,7 +106,7 @@ function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): ReactNo
   return readout(formatWeekRange(week, summary.timeZone), [fit && `${uncappedText(fit.demand)} without the limit`, peakNote(week)]);
 }
 
-/** The tooltip of one part of a restarted week's bar: its span, its plan and restart, and its estimate without the limit. */
+/** The tooltip of one part of a restarted week's bar: its span, its % when its label is dropped, and its estimate without the limit. */
 function partBarTip(week: WeekRow, index: number, planFit: PlanFitInput, timeZone: string, labelShown: boolean): ReactNode {
   const { lines, title } = partTip(week, index, timeZone, !labelShown);
   const uncapped = partUncapped(planFit, week, index);
@@ -169,6 +169,7 @@ function PeakChart({ summary, view }: { summary: Summary; view: LoadedView }) {
   const perBar = width === undefined ? undefined : width / bars.length;
   const valueStep = labelStep(perBar, VALUE_WIDTH);
   const dateStep = labelStep(perBar, DATE_WIDTH);
+  const restarts = restartLines(bars.map(week => (partsOf(week) ? restartText(week) : undefined)), perBar);
   // Counted from the newest week, which always keeps its labels.
   const every = (step: number, index: number) => (bars.length - 1 - index) % step === 0;
   return (
@@ -180,7 +181,7 @@ function PeakChart({ summary, view }: { summary: Summary; view: LoadedView }) {
           {'Each week on the plan it ran on.\nA week whose usage restarted shows one bar per part.'}
         </InfoTip>
       </div>
-      <div className="wk-chart">
+      <div className={bars.some(partsOf) ? 'wk-chart restarts' : 'wk-chart'}>
         <div aria-label="Peak per week" className="wk-plot" role="group">
           {PEAK_TICKS.map(tick => (
             <span aria-hidden="true" className="wk-tick" key={tick} style={{ top: `${100 - tick / CHART_TOP * 100}%` }}>{`${tick}%`}</span>
@@ -218,12 +219,9 @@ function PeakChart({ summary, view }: { summary: Summary; view: LoadedView }) {
                   {!parts && peak !== undefined && every(valueStep, index) && (
                     <span className={`wk-value${week.hit ? ' hit' : ''}`} style={{ bottom: `calc(${heightOf(peak)} + 4px)` }}>{percentText(week)}</span>
                   )}
-                  {every(dateStep, index) && (
-                    <span className={week.inProgress ? 'wk-date now' : 'wk-date'}>
-                      {barDate(week.start, summary.timeZone)}
-                      {parts && (isReset(week) ? <ResetIcon size={12} /> : <PlanChangeIcon size={12} />)}
-                    </span>
-                  )}
+                  {every(dateStep, index) && <span className={week.inProgress ? 'wk-date now' : 'wk-date'}>{barDate(week.start, summary.timeZone)}</span>}
+                  {/* Under a restarted week whether its date shows or not; only a newer restart too close for both lines drops it. */}
+                  {restarts[index] && <span className="wk-restart">{restartText(week)}</span>}
                 </div>
               );
             })}
@@ -348,7 +346,7 @@ function List({ summary, view }: { summary: Summary; view: LoadedView }) {
                       {isRestarted(week) && (
                         <span className="week-pill" {...tip(restartPillTip(week, timeZone))}>
                           {isReset(week) ? <ResetIcon size={13} /> : <PlanChangeIcon size={13} />}
-                          <span className="week-pill-label">{isReset(week) ? 'usage reset' : 'plan change'}</span>
+                          <span className="week-pill-label">{isReset(week) ? 'free reset' : 'plan change'}</span>
                         </span>
                       )}
                     </span>

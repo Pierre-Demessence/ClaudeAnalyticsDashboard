@@ -77,8 +77,8 @@ describe('pacing chart', () => {
     it('says the usage was reset and names the earlier part accordingly', () => {
       const reset: WeekPacing = { ...restarted, restart: { at: RESTART, plan: 'pro', previousPlan: 'pro' } };
       const { container, getByText } = renderChart(reset, 5);
-      expect(container.textContent).toMatch(/usage reset \w{3} \d{2}:\d{2}/);
-      expect(getByText('before the reset')).toBeTruthy();
+      expect(container.textContent).toMatch(/free reset \w{3} \d{2}:\d{2}/);
+      expect(getByText('before the free reset')).toBeTruthy();
     });
   });
 
