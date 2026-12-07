@@ -3,7 +3,7 @@ import type { WindowForecast } from '@/core/forecast';
 import { TIGHT_FROM } from '@/core/forecast';
 import { floorPercentPerDay, formatPercentPerDay, formatResets } from '@/dashboard/format';
 
-/** Drives the verdict icon and the tint of the status tile or verdict box. */
+/** Drives the verdict icon and the tint of a limit card's Used tile or a verdict box. */
 export type VerdictKind = 'cap' | 'good' | 'info' | 'tight';
 
 export interface Verdict {
@@ -57,7 +57,7 @@ export function statusLabel(kind: VerdictKind, used: number): string {
   return { good: 'On track', info: 'Not enough history', tight: 'Tight' }[kind];
 }
 
-/** What the status tile says under its title: when the cap is expected, or that the window lasts. */
+/** What the Used tile says after the verdict: when the cap is expected, or that the window lasts. */
 export function statusFoot({ forecast, now, used }: { forecast?: WindowForecast; now: number; used: number }): string | undefined {
   if (!forecast || used >= 100)
     return undefined;

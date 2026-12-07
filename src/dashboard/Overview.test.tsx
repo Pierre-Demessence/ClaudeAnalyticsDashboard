@@ -45,14 +45,19 @@ describe('overview', () => {
   // Testing Library only cleans up automatically with Vitest globals, which this project does not use.
   afterEach(cleanup);
 
-  it('shows a fine week as an on-track tile, with the used % on the meter', () => {
+  it('shows the used % big in a tile tinted by the verdict, and again on the meter', () => {
     render(<Overview summary={summary()} />);
-    const status = within(weeklyCard()).getByText('On track').closest('.tile')!;
+    const status = within(weeklyCard()).getByText('Used').closest('.tile')!;
     expect(status.className).toContain('tile-good');
-    expect(status.textContent).toContain('At this pace');
-    expect(status.textContent).toContain('lasts the window');
+    expect(status.querySelector('.tile-value')!.textContent).toBe('40%');
+    expect(status.querySelector('.tile-foot')!.textContent).toBe('On track · lasts the window');
     expect(usedLabel()).toBe('used 40%');
     expect(weeklyCard().querySelector('.limit-advice')).toBeNull();
+  });
+
+  it('marks an estimated used % in its tile', () => {
+    render(<Overview summary={summary({ estimatedNow: 64, readAt: new Date(NOW - 2 * DAY_MS).toISOString() })} />);
+    expect(within(weeklyCard()).getByText('Used').closest('.tile')!.querySelector('.tile-value')!.textContent).toBe('≈ 64%');
   });
 
   it('shows when the next reset is, in a tile of its own', () => {
@@ -80,7 +85,9 @@ describe('overview', () => {
     expect(within(sessionCard()).getByText('Slow down or switch to a lighter model.')).toBeTruthy();
     cleanup();
     render(<Overview summary={summary({}, { fiveHourSession: window(100) })} />);
-    expect(within(sessionCard()).getByText('Limit reached')).toBeTruthy();
+    const reached = within(sessionCard()).getByText('Used').closest('.tile')!;
+    expect(reached.querySelector('.tile-value')!.textContent).toBe('100%');
+    expect(reached.querySelector('.tile-foot')!.textContent).toBe('Limit reached');
     expect(sessionCard().querySelector('.limit-advice')).toBeNull();
   });
 

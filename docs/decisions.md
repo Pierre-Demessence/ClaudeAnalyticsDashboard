@@ -327,11 +327,12 @@ a plain 0 % was preferred over marking it `≈`.
 
 ## Limit status: a tinted tile with an icon and a bold title
 
-Each limit card's status tile ("Cap likely", "Tight", "On track") is tinted in the verdict's
-color (red, amber, green) and carries its own icon (triangle, alert circle, check circle). A
-thin colored border was rejected: with deuteranomaly small colored areas are hard to tell
-apart. The icon shape and the title carry the same meaning as the color. A stale reading
-does not change the color; a warning icon by the number explains it.
+Each limit card's Used tile is tinted in the verdict's color (red, amber, green), and its line
+under the % carries the verdict's icon (triangle, alert circle, check circle) and bold title
+("Cap likely", "Tight", "On track"). A thin colored border was rejected: with deuteranomaly
+small colored areas are hard to tell apart. The icon shape and the title carry the same
+meaning as the color. A stale reading does not change the color; a warning icon by the
+number explains it.
 
 ## Session metadata on every record, titles per session
 

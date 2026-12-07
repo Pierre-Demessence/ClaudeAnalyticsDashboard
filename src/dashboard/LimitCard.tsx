@@ -8,7 +8,7 @@ import type { WindowForecast } from '@/core/forecast';
 import type { ModelCap } from '@/core/types';
 
 import { FamilyHours } from '@/dashboard/FamilyHours';
-import { formatCountdown, formatDuration, formatResets } from '@/dashboard/format';
+import { formatCountdown, formatDuration, formatLimitPercent, formatResets } from '@/dashboard/format';
 import { Meter } from '@/dashboard/Meter';
 import { ModelCapRows } from '@/dashboard/ModelCapRows';
 import { Tile } from '@/dashboard/Tile';
@@ -93,6 +93,7 @@ export function LimitCard({ activeLeftByFamily, activeLeftMs, estimated, forecas
   const verdict = limitVerdict({ forecast, used });
   const advice = limitAdvice({ kind: verdict.kind, roomPerDay, used, usedPerDay, window });
   const items = activeLeftByFamily ?? [];
+  const foot = statusFoot({ forecast, now, used });
   return (
     <section className="card limit-card">
       <LimitHead subtitle={subtitle} title={title}>
@@ -101,15 +102,17 @@ export function LimitCard({ activeLeftByFamily, activeLeftMs, estimated, forecas
       </LimitHead>
       <div className="tile-pair">
         <Tile
-          foot={statusFoot({ forecast, now, used })}
-          label="At this pace"
-          tone={verdict.kind}
-          value={(
+          className="tile-used"
+          foot={(
             <>
-              <VerdictIcon kind={verdict.kind} size={20} />
-              {statusLabel(verdict.kind, used)}
+              <VerdictIcon kind={verdict.kind} size={14} />
+              <strong>{statusLabel(verdict.kind, used)}</strong>
+              {foot && ` · ${foot}`}
             </>
           )}
+          label="Used"
+          tone={verdict.kind}
+          value={`${estimated ? '≈ ' : ''}${formatLimitPercent(used)}`}
         />
         <Tile foot={formatResets(resetsAt, now)} label="Resets" value={formatCountdown(resetsAt, now)} />
       </div>

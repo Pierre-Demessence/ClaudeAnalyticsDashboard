@@ -30,6 +30,11 @@ describe('tile', () => {
     expect(cap!.className).toContain('tile-cap');
     expect(info!.className).toBe('tile');
   });
+
+  it('adds the classes it is given', () => {
+    const { container } = render(<Tile className="tile-used" label="Used" tone="good" value="40%" />);
+    expect(container.querySelector('.tile')!.className).toBe('tile tile-good tile-used');
+  });
 });
 
 describe('tile hint', () => {
