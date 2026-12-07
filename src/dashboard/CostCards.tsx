@@ -1,8 +1,11 @@
+import { ChevronRight } from 'lucide-react';
+import { Fragment, useState } from 'react';
+
 import type { Breakdown } from '@/core/breakdown';
 import type { LoadedView } from '@/dashboard/history';
 
 import { ModelBar } from '@/dashboard/CostBars';
-import { isUniform, skillRows } from '@/dashboard/costsData';
+import { branchRows, isUniform, skillRows } from '@/dashboard/costsData';
 import { familySplit, percentOf } from '@/dashboard/costSplit';
 import { formatDateTime, formatDollars, formatDuration, formatInteger, formatPercent, formatTokens } from '@/dashboard/format';
 import { Legend } from '@/dashboard/Legend';
@@ -21,12 +24,23 @@ function ModelLegend({ byModels }: { byModels: Record<string, number>[] }) {
   return <Legend series={SERIES.filter(s => families.has(s.family))} />;
 }
 
-/** Cost per project, with the share of the period's cost and of the input read from the cache. */
+/**
+ * Cost per project, with the share of the period's cost and of the input read
+ * from the cache. A project with more than one row of branches opens to them;
+ * a period with a single project starts open.
+ */
 export function ProjectCard({ breakdown }: { breakdown: Breakdown }) {
   const tip = useTip();
   const { projects, total } = breakdown;
   const largest = projects[0]?.cost ?? 0;
   const showCache = !isUniform(projects.map(project => formatPercent(project.cacheShare * 100)));
+  const branches = projects.map(project => branchRows(project));
+  const canOpen = branches.map(rows => rows.length > 1);
+  const anyCanOpen = canOpen.some(Boolean);
+  // Only what the user toggled; the rest follows the period shown. Costs.tsx remounts the card per range, since a path (a Hide names label) can name another project in the next one.
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const isOpenAt = (path: string) => chosen.get(path) ?? projects.length === 1;
+  const toggle = (path: string) => setChosen(new Map(chosen).set(path, !isOpenAt(path)));
 
   return (
     <section className="card cost-card">
@@ -35,7 +49,7 @@ export function ProjectCard({ breakdown }: { breakdown: Breakdown }) {
         <span className="card-subtitle">{projects.length === 1 ? '1 project' : `${projects.length} projects`}</span>
       </div>
       <div className="cost-scroll">
-        <table className="cost-table">
+        <table className="cost-table project-table">
           <thead>
             <tr>
               <th scope="col">Project</th>
@@ -46,15 +60,40 @@ export function ProjectCard({ breakdown }: { breakdown: Breakdown }) {
             </tr>
           </thead>
           <tbody>
-            {projects.map(project => (
-              <tr key={project.path}>
-                <th scope="row"><span className="cost-name" {...tip(project.path)}>{project.name}</span></th>
-                <td className="cost-bar"><ModelBar byModel={project.byModel} width={Math.max(2, percentOf(project.cost, largest))} /></td>
-                <td className="cost-cost">{formatDollars(project.cost)}</td>
-                <td className={showCache ? 'cost-meta cost-of-cost cost-more' : 'cost-meta cost-of-cost'}>{formatPercent(percentOf(project.cost, total.cost))}</td>
-                {showCache && <td className="cost-meta cost-from-cache">{formatPercent(project.cacheShare * 100)}</td>}
-              </tr>
-            ))}
+            {projects.map((project, index) => {
+              const isOpen = canOpen[index]! && isOpenAt(project.path);
+              return (
+                <Fragment key={project.path}>
+                  <tr>
+                    <th scope="row">
+                      <span className="cost-row-head">
+                        {anyCanOpen && (canOpen[index]
+                          ? (
+                              <button aria-expanded={isOpen} aria-label={`Branches of ${project.name}`} className="cost-toggle" onClick={() => toggle(project.path)} type="button">
+                                <ChevronRight aria-hidden="true" size={16} />
+                              </button>
+                            )
+                          : <span className="cost-toggle" />)}
+                        <span className="cost-name" {...tip(project.path)}>{project.name}</span>
+                      </span>
+                    </th>
+                    <td className="cost-bar"><ModelBar byModel={project.byModel} width={Math.max(2, percentOf(project.cost, largest))} /></td>
+                    <td className="cost-cost">{formatDollars(project.cost)}</td>
+                    <td className={showCache ? 'cost-meta cost-of-cost cost-more' : 'cost-meta cost-of-cost'}>{formatPercent(percentOf(project.cost, total.cost))}</td>
+                    {showCache && <td className="cost-meta cost-from-cache">{formatPercent(project.cacheShare * 100)}</td>}
+                  </tr>
+                  {isOpen && branches[index]!.map(row => (
+                    <tr className={row.muted ? 'cost-branch cost-muted' : 'cost-branch'} key={row.name}>
+                      <th scope="row"><span className="cost-name" {...tip(row.name, { whenClipped: true })}>{row.name}</span></th>
+                      <td className="cost-bar">{row.byModel && <ModelBar byModel={row.byModel} width={Math.max(2, percentOf(row.cost, largest))} />}</td>
+                      <td className="cost-cost">{formatDollars(row.cost)}</td>
+                      <td className="cost-meta cost-of-cost">{formatPercent(percentOf(row.cost, total.cost))}</td>
+                      {showCache && <td />}
+                    </tr>
+                  ))}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>

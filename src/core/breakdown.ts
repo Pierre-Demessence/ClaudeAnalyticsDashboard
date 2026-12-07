@@ -10,6 +10,8 @@ const TOP_CONVERSATIONS = 20;
 /** Tools and skills listed one by one; the rest of each is grouped. */
 const TOP_TOOLS = 8;
 const TOP_SKILLS = 8;
+/** Branches listed one by one within a project; the rest are grouped. */
+const TOP_BRANCHES = 5;
 /** Known effort levels, lowest first; others sort after them. */
 const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -19,10 +21,21 @@ export interface CostSplit {
   cost: number;
 }
 
+/** What one git branch of a project cost. */
+export interface BranchCost extends CostSplit {
+  branch: string;
+}
+
 export interface ProjectCost extends CostSplit {
   name: string;
+  /** Its costliest branches. */
+  branches: BranchCost[];
   /** Share of input tokens read from the prompt cache, 0–1. */
   cacheShare: number;
+  /** Messages that carry no branch (not in a git repository, or imported without one). */
+  noBranch: { cost: number };
+  /** Branches beyond the costliest ones. */
+  otherBranches: { cost: number; count: number };
   path: string;
 }
 
@@ -233,7 +246,7 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
 
   const total = { conversations: 0, cost: 0, messages: 0 };
   const agents = { main: 0, subagents: 0 };
-  const projects = new Map<string, ProjectCost & { cacheRead: number; inputAll: number }>();
+  const projects = new Map<string, ProjectCost & { branchCosts: Map<string, BranchCost>; cacheRead: number; inputAll: number }>();
   const effort = new Map<string, number>();
   const surfaces = new Map<string | undefined, number>();
   const subagentTypes = new Map<string | undefined, SubagentTypeCost>();
@@ -299,10 +312,21 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
 
     let projectRow = projects.get(project.path);
     if (!projectRow) {
-      projectRow = { ...project, byModel: {}, cacheRead: 0, cacheShare: 0, cost: 0, inputAll: 0 };
+      projectRow = { ...project, branchCosts: new Map(), branches: [], byModel: {}, cacheRead: 0, cacheShare: 0, cost: 0, inputAll: 0, noBranch: { cost: 0 }, otherBranches: { cost: 0, count: 0 } };
       projects.set(project.path, projectRow);
     }
     addTo(projectRow, record.model, cost);
+    if (record.gitBranch) {
+      let branchRow = projectRow.branchCosts.get(record.gitBranch);
+      if (!branchRow) {
+        branchRow = { branch: record.gitBranch, byModel: {}, cost: 0 };
+        projectRow.branchCosts.set(record.gitBranch, branchRow);
+      }
+      addTo(branchRow, record.model, cost);
+    }
+    else {
+      projectRow.noBranch.cost += cost;
+    }
     projectRow.cacheRead += record.cacheRead;
     projectRow.inputAll += record.input + record.cacheRead + record.cacheWrite5m + record.cacheWrite1h;
 
@@ -383,7 +407,16 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
       total: output,
     },
     projects: [...projects.values()]
-      .map(({ cacheRead, inputAll, ...project }) => ({ ...project, cacheShare: inputAll > 0 ? cacheRead / inputAll : 0 }))
+      .map(({ branchCosts, cacheRead, inputAll, ...project }) => {
+        const ranked = [...branchCosts.values()].sort((a, b) => byCost(a, b) || a.branch.localeCompare(b.branch));
+        const rest = ranked.slice(TOP_BRANCHES);
+        return {
+          ...project,
+          branches: ranked.slice(0, TOP_BRANCHES),
+          cacheShare: inputAll > 0 ? cacheRead / inputAll : 0,
+          otherBranches: { cost: rest.reduce((sum, branch) => sum + branch.cost, 0), count: rest.length },
+        };
+      })
       .sort((a, b) => byCost(a, b) || a.path.localeCompare(b.path)),
   };
 }

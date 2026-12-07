@@ -37,7 +37,7 @@ function masker() {
     }),
     breakdown: (breakdown: RangedSummary['breakdown']): RangedSummary['breakdown'] => ({
       ...breakdown,
-      projects: maskAll(breakdown.projects),
+      projects: breakdown.projects.map(p => ({ ...mask(p), branches: p.branches.map(b => ({ ...b, branch: branch(b.branch) })) })),
       conversations: breakdown.conversations.map(c => ({
         ...mask(c),
         branch: c.branch === undefined ? undefined : branch(c.branch),

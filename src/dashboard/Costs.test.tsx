@@ -113,6 +113,52 @@ describe('costs tab', () => {
     });
   });
 
+  describe('branches of a project', () => {
+    const branched = [
+      rec(HOUR_MS, { gitBranch: 'main', output: 2_000_000 }),
+      rec(2 * HOUR_MS, { gitBranch: 'feat' }),
+      rec(3 * HOUR_MS, { sessionId: 's2' }),
+      rec(4 * HOUR_MS, { cwd: 'S:\\Dev\\other', gitBranch: 'main', sessionId: 's3' }),
+    ];
+    const names = () => bodyRows('By project').map(row => row.querySelector('th')!.textContent);
+
+    it('opens a project to its branches, the rest and the cost under no branch last, then closes it', () => {
+      renderCosts(branched);
+      const toggle = within(card('By project')).getByRole('button', { name: 'Branches of app' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(names()).toEqual(['app', 'other']);
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(names()).toEqual(['app', 'main', 'feat', 'No branch', 'other']);
+      const rows = bodyRows('By project');
+      expect(rows[1]!.textContent).toBe('main$4040%');
+      expect(rows.map(row => row.className)).toEqual(['', 'cost-branch', 'cost-branch', 'cost-branch cost-muted', '']);
+      fireEvent.click(toggle);
+      expect(names()).toEqual(['app', 'other']);
+    });
+
+    it('gives no toggle to a project with a single branch', () => {
+      renderCosts(branched);
+      expect(within(card('By project')).queryByRole('button', { name: 'Branches of other' })).toBeNull();
+    });
+
+    it('starts open when the period has a single project', () => {
+      renderCosts(branched.slice(0, 3));
+      expect(names()).toEqual(['app', 'main', 'feat', 'No branch']);
+    });
+
+    it('starts over when the range changes, opening a period with a single project', () => {
+      const several = viewOver(inputOf([...branched, rec(10 * DAY_MS, { cwd: 'S:\\Dev\\old', gitBranch: 'main', sessionId: 's4' })]), ALL);
+      const { rerender } = render(<Costs summary={several.summary} view={several.view} />, { wrapper: TipProvider });
+      fireEvent.click(within(card('By project')).getByRole('button', { name: 'Branches of app' }));
+      fireEvent.click(within(card('By project')).getByRole('button', { name: 'Branches of app' }));
+      expect(names()).toEqual(['app', 'old', 'other']);
+      const single = viewOver(inputOf(branched.slice(0, 3)), WEEK);
+      rerender(<Costs summary={single.summary} view={single.view} />);
+      expect(names()).toEqual(['app', 'main', 'feat', 'No branch']);
+    });
+  });
+
   describe('by skill or command', () => {
     const skillRecords = [
       ...Array.from({ length: 10 }, (_, i) => rec(HOUR_MS + i * 60_000, { output: 100_000 * (10 - i), skill: `skill-${i}`, tools: {} })),

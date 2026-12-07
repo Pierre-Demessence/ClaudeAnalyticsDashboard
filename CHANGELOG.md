@@ -8,6 +8,7 @@ Noteworthy changes for users. The format follows
 
 ### Added
 
+- "By project" on the Costs tab opens a project to what each of its git branches cost.
 - "Most expensive conversations" names the skills and slash commands each conversation ran, under its title.
 
 ### Changed

@@ -112,10 +112,10 @@ projects.
       </picture>
     </td>
     <td width="50%">
-      <b>Costs</b>: your usage at API prices against your plan's price, by project, skill and conversation.
+      <b>Costs</b>: your usage at API prices against your plan's price, by project, branch, skill and conversation.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/costs-dark.png">
-        <img alt="Costs tab: this week's API value against the subscription cost, by project and by skill" src="docs/screenshots/costs-light.png">
+        <img alt="Costs tab: this week's API value against the subscription cost, by project, branch and skill" src="docs/screenshots/costs-light.png">
       </picture>
     </td>
   </tr>

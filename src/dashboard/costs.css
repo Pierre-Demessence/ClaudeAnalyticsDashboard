@@ -65,6 +65,57 @@
   min-width: 110px;
 }
 
+/* The toggle and a branch's indent take room from the name, so the column may grow further. */
+.project-table tbody th {
+  max-width: clamp(110px, 42cqi, 280px);
+}
+
+/* A project's name after the toggle that opens its branches, or an empty slot of the same width. */
+.cost-row-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cost-row-head .cost-name {
+  min-width: 0;
+}
+
+.cost-toggle {
+  flex: none;
+  width: 22px;
+}
+
+.cost-table button.cost-toggle {
+  height: 22px;
+  margin: -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--text-secondary);
+}
+
+.cost-table button.cost-toggle:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+.cost-table button.cost-toggle:active:not(:disabled) {
+  transform: none;
+}
+
+.cost-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+/* A branch sits under its project, past the toggle's slot. */
+.cost-table tr.cost-branch th {
+  padding-left: 34px;
+}
+
 .cost-table .model-bar,
 .cost-table .share-track {
   height: 12px;
@@ -166,8 +217,33 @@
   }
 
   /* The row head holds the name and the place; both become items of the row. */
-  .cost-table tbody th {
+  .cost-table tbody th,
+  .cost-row-head {
     display: contents;
+  }
+
+  /* On the first line beside the name, with a taller target for a finger. */
+  .cost-toggle {
+    order: 1;
+    align-self: center;
+  }
+
+  .cost-table button.cost-toggle {
+    height: 32px;
+    margin: -8px 0;
+  }
+
+  .cost-table tr.cost-branch {
+    padding-left: 27px;
+  }
+
+  .cost-table tr.cost-branch .cost-name {
+    font-weight: 400;
+  }
+
+  /* A branch row has no cache figure; its empty cell would only add a gap. */
+  .cost-branch td:empty:not(.cost-bar) {
+    display: none;
   }
 
   .cost-name {

@@ -53,7 +53,7 @@ export function Costs({ summary, view }: { summary: Summary; view: HistoryView }
                 <CostTiles summary={summary} view={loaded} />
                 <CardGrid>
                   <Cell span={6}>
-                    <ProjectCard breakdown={breakdown} />
+                    <ProjectCard breakdown={breakdown} key={`${loaded.range.from}-${loaded.range.to}`} />
                   </Cell>
                   <Cell span={6}>
                     <SkillCard breakdown={breakdown} />

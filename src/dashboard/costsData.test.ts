@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DAY_MS } from '@/core/calibration';
-import { isUniform, ratioText, skillRows, usageDays } from '@/dashboard/costsData';
+import { branchRows, isUniform, ratioText, skillRows, usageDays } from '@/dashboard/costsData';
 
 describe('isUniform', () => {
   it('is true when every row reads the same', () => {
@@ -40,6 +40,24 @@ describe('usageDays', () => {
 
   it('counts the whole range without a first message', () => {
     expect(usageDays({ from: 105 * DAY_MS, to: 108 * DAY_MS }, { now: 110 * DAY_MS })).toBe(3);
+  });
+});
+
+describe('branchRows', () => {
+  const branch = (name: string, cost: number) => ({ branch: name, byModel: { 'claude-opus-5-5': cost }, cost });
+
+  it('puts the cost under no branch last, after the grouped rest', () => {
+    const rows = branchRows({ branches: [branch('feat', 5)], noBranch: { cost: 20 }, otherBranches: { cost: 2, count: 3 } });
+    expect(rows.map(row => [row.name, row.muted, row.byModel !== undefined])).toEqual([
+      ['feat', false, true],
+      ['Other branches (3)', true, false],
+      ['No branch', true, false],
+    ]);
+  });
+
+  it('has no grouped or no-branch row without a rest', () => {
+    const rows = branchRows({ branches: [branch('feat', 5)], noBranch: { cost: 0 }, otherBranches: { cost: 0, count: 0 } });
+    expect(rows.map(row => row.name)).toEqual(['feat']);
   });
 });
 

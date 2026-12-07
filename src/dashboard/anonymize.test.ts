@@ -76,6 +76,9 @@ describe('anonymizeRanged', () => {
     expect(masked.range).toEqual(real.range);
     expect(masked.breakdown.total).toEqual(real.breakdown.total);
     expect(masked.breakdown.conversations.flatMap(c => c.skills)).toEqual(['/commit']);
+    const branches = (summary: typeof real) => summary.breakdown.projects.flatMap(p => p.branches);
+    expect(branches(real)).toHaveLength(2);
+    expect(branches(masked).map(b => [b.branch, b.cost])).toEqual(branches(real).map(b => [expect.stringMatching(/^branch \d+$/), b.cost]));
     expect(new Set(masked.breakdown.projects.map(p => p.name)).size).toBe(2);
     expect(masked.breakdown.conversations.map(c => c.title)).toEqual(expect.arrayContaining(['Conversation 1', 'Conversation 2']));
   });

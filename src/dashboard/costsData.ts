@@ -1,4 +1,4 @@
-import type { Breakdown } from '@/core/breakdown';
+import type { Breakdown, ProjectCost } from '@/core/breakdown';
 import type { Range, RangeContext } from '@/core/range';
 
 import { rangeDays } from '@/core/range';
@@ -25,6 +25,25 @@ export interface SkillRow {
   scaled: boolean;
   /** The rows that come last, in a lighter ink: the skills beyond the largest and the cost under no skill. */
   muted: boolean;
+}
+
+/** A row under an opened project; its name is unique there, since a git branch name holds no space. */
+export interface BranchRow {
+  name: string;
+  /** Absent for the grouped rest and the cost under no branch: they draw no bar. */
+  byModel?: Record<string, number>;
+  cost: number;
+  /** The rows that come last, in a lighter ink. */
+  muted: boolean;
+}
+
+/** A project's branches, largest first, then the rest grouped, then the cost under no branch. */
+export function branchRows({ branches, noBranch, otherBranches }: Pick<ProjectCost, 'branches' | 'noBranch' | 'otherBranches'>): BranchRow[] {
+  return [
+    ...branches.map(branch => ({ name: branch.branch, byModel: branch.byModel, cost: branch.cost, muted: false })),
+    ...(otherBranches.count > 0 ? [{ name: `Other branches (${otherBranches.count})`, cost: otherBranches.cost, muted: true }] : []),
+    ...(noBranch.cost > 0 ? [{ name: 'No branch', cost: noBranch.cost, muted: true }] : []),
+  ];
 }
 
 /** The skills, largest first, then the rest grouped, then the cost under no skill. */

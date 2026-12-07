@@ -171,6 +171,33 @@ describe('buildBreakdown', () => {
     expect(Object.fromEntries(conversations.map(c => [c.sessionId, c.skills]))).toEqual({ a: ['/review', '/commit'], b: [], c: [] });
   });
 
+  it('adds up the cost of each branch within its project, by message, subagents included', () => {
+    const { projects } = buildBreakdown([
+      rec('2026-10-01T10:00:00Z', { gitBranch: 'main' }),
+      rec('2026-10-01T10:05:00Z', { gitBranch: 'feat', output: 3_000_000 }),
+      rec('2026-10-01T10:06:00Z', { gitBranch: 'feat', sidechain: true }),
+      rec('2026-10-01T10:10:00Z', { gitBranch: 'main' }),
+      rec('2026-10-01T11:00:00Z', { cwd: 'S:\\Dev\\other', gitBranch: 'main', sessionId: 's2' }),
+      rec('2026-10-01T12:00:00Z', { sessionId: 's3' }),
+    ], {});
+    const [app, other] = projects;
+    expect(app!.branches).toEqual([
+      { branch: 'feat', byModel: { 'claude-opus-5-5': 80 }, cost: 80 },
+      { branch: 'main', byModel: { 'claude-opus-5-5': 40 }, cost: 40 },
+    ]);
+    expect(app!.noBranch).toEqual({ cost: 20 });
+    expect(app!.otherBranches).toEqual({ cost: 0, count: 0 });
+    expect(other!.branches.map(b => [b.branch, b.cost])).toEqual([['main', 20]]);
+    expect(other!.noBranch).toEqual({ cost: 0 });
+  });
+
+  it('lists the 5 costliest branches of a project and groups the rest', () => {
+    const records = Array.from({ length: 7 }, (_, i) => rec(`2026-10-01T${String(i).padStart(2, '0')}:00:00Z`, { gitBranch: `b${i}`, output: (i + 1) * 1_000_000 }));
+    const [project] = buildBreakdown(records, {}).projects;
+    expect(project!.branches.map(b => b.branch)).toEqual(['b6', 'b5', 'b4', 'b3', 'b2']);
+    expect(project!.otherBranches).toEqual({ cost: 60, count: 2 });
+  });
+
   it('keeps the 20 most expensive conversations and counts them all', () => {
     const records = Array.from({ length: 22 }, (_, i) => rec(`2026-10-01T${String(i).padStart(2, '0')}:00:00Z`, { output: (i + 1) * 1_000_000, sessionId: `s${i}` }));
     const { conversations, total } = buildBreakdown(records, {});
