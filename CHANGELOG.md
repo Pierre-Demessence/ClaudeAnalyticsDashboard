@@ -8,6 +8,7 @@ Noteworthy changes for users. The format follows
 
 ### Changed
 
+- The top status bar is shorter: it no longer shows the cap time or the daily advice, a projection over the limit turns red beside Cap likely, and the 5-hour reset reads "in 3 h 45 min" with the clock time on hover.
 - The Plans tab's what-if prices Fable at the Fable 5.2 price instead of Fable 5.1's.
 
 ### Fixed

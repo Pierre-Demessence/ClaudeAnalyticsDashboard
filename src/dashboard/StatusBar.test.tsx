@@ -60,14 +60,22 @@ describe('status bar', () => {
     const bar = document.querySelector('.status-bar')!;
     expect(bar.textContent).toContain('Weekly');
     expect(screen.getByRole('img', { name: /^Weekly limit 95% used, projected \d+%$/ })).toBeTruthy();
-    expect(bar.querySelector('.status-pill')!.textContent).toMatch(/^Cap likely · /);
-    expect(bar.textContent).toMatch(/→ \d+%/);
-    expect(bar.textContent).toContain('Use under');
+    expect(bar.querySelector('.status-pill')!.textContent).toBe('Cap likely');
+    expect(bar.querySelector('.status-cap-text')!.textContent).toMatch(/^→ \d+%$/);
+    expect(bar.textContent).not.toContain('Use under');
     expect(screen.getByRole('img', { name: '5-hour session 10% used' })).toBeTruthy();
-    expect(bar.textContent).toMatch(/5-hour.*10%.*resets /);
+    expect(bar.textContent).toMatch(/5-hour.*10%.*resets in 2 h/);
     expect(bar.textContent).toContain('Last reading 1 hour ago');
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the projection grey when no cap is expected', () => {
+    renderBar(summary({ weekly: 33 }));
+    const bar = document.querySelector('.status-bar')!;
+    expect(bar.querySelector('.status-pill')!.textContent).not.toBe('Cap likely');
+    expect(bar.querySelector('.status-cap-text')).toBeNull();
+    expect(bar.textContent).toMatch(/→ \d+%/);
   });
 
   it('reads one decimal, rounded down, from 99% to under 100%, never 100%', () => {
@@ -85,8 +93,13 @@ describe('status bar', () => {
     const bar = document.querySelector('.status-bar')!;
     expect(bar.querySelector('.status-pill')).toBeNull();
     expect(bar.textContent).not.toContain('→');
-    expect(bar.textContent).not.toContain('Use under');
     expect(screen.getByRole('img', { name: 'Weekly limit 95% used' })).toBeTruthy();
+  });
+
+  it('shows the 5-hour reset time on hover', () => {
+    renderBar(summary());
+    fireEvent.focus(screen.getByText(/^resets in /));
+    expect(screen.getByRole('tooltip').textContent).toMatch(/^Resets (today|\w+ \d+ \w+), \d/);
   });
 
   it('leaves out the 5-hour part without a session', () => {

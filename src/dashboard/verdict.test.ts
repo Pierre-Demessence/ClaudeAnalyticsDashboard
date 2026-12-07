@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { limitAdvice, limitVerdict, roomAdvice, statusFoot } from '@/dashboard/verdict';
+import { limitAdvice, limitVerdict, statusFoot } from '@/dashboard/verdict';
 
 const now = new Date(2026, 9, 2, 12, 0).getTime();
 
@@ -25,18 +25,6 @@ describe('limitVerdict', () => {
 
   it('is informational, with what to wait for, without a projection', () => {
     expect(limitVerdict({ used: 40 })).toEqual({ detail: 'The first projection comes after a few readings.', kind: 'info' });
-  });
-});
-
-describe('roomAdvice', () => {
-  it('rounds the room down, to one decimal under 10', () => {
-    expect(roomAdvice(12.7)).toBe('Use under 12% a day to last until the reset.');
-    expect(roomAdvice(3.47)).toBe('Use under 3.4% a day to last until the reset.');
-  });
-
-  it('says nothing when no room is left or it is unknown', () => {
-    expect(roomAdvice(0.04)).toBeUndefined();
-    expect(roomAdvice(undefined)).toBeUndefined();
   });
 });
 

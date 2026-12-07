@@ -351,18 +351,17 @@
   white-space: nowrap;
 }
 
+.status-cap-text {
+  color: var(--critical-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .status-divider {
   flex: none;
   width: 1px;
   height: 18px;
   background: var(--border);
-}
-
-.status-advice {
-  flex: 1 1 160px;
-  min-width: 0;
-  line-height: 1.3;
-  color: var(--text-secondary);
 }
 
 /* The last reading and Refresh stay together at the right end, and wrap as one. */

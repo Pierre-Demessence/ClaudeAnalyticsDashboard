@@ -4,11 +4,11 @@ import type { CurrentWeek, FiveHourSession } from '@/core/summary';
 import type { Summary } from '@/dashboard/api';
 
 import { FIVE_HOURS_MS, STALE_WARNING_MS } from '@/core/calibration';
-import { formatLimitPercent, formatPercent, formatRelative, formatResets } from '@/dashboard/format';
+import { formatCountdown, formatLimitPercent, formatPercent, formatRelative, formatResets } from '@/dashboard/format';
 import { LastReading, RefreshButton } from '@/dashboard/Refresh';
 import { useNow } from '@/dashboard/useNow';
 import { useTip } from '@/dashboard/useTip';
-import { limitVerdict, roomAdvice, statusLabel } from '@/dashboard/verdict';
+import { limitVerdict, statusLabel } from '@/dashboard/verdict';
 
 interface MiniMeterProps {
   label: string;
@@ -72,25 +72,20 @@ function WeeklyPart({ current, now }: { current?: CurrentWeek; now: number }) {
   const estimated = current.estimatedNow !== undefined;
   const { forecast } = current;
   const verdict = limitVerdict({ forecast, used });
-  const capText = verdict.kind === 'cap' && used < 100 && forecast?.capAt !== undefined ? ` · ${formatResets(forecast.capAt, now)}` : '';
-  const advice = verdict.kind === 'cap' && used < 100 ? roomAdvice(current.pacing.roomPerDay) : undefined;
   return (
-    <>
-      <span className="status-group">
-        <span className="status-label">Weekly</span>
-        <MiniMeter label={`Weekly limit ${formatLimitPercent(used)} used${forecast ? `, projected ${formatPercent(forecast.median)}` : ''}`} projected={forecast?.median} used={used} />
-        <span className="status-number">{`${estimated || stale ? '≈ ' : ''}${formatLimitPercent(used)}`}</span>
-        {stale && <StaleMark now={now} readAt={current.readAt} />}
-        {forecast && <span className="status-muted">{`→ ${formatPercent(forecast.median)}`}</span>}
-      </span>
+    <span className="status-group">
+      <span className="status-label">Weekly</span>
+      <MiniMeter label={`Weekly limit ${formatLimitPercent(used)} used${forecast ? `, projected ${formatPercent(forecast.median)}` : ''}`} projected={forecast?.median} used={used} />
+      <span className="status-number">{`${estimated || stale ? '≈ ' : ''}${formatLimitPercent(used)}`}</span>
+      {stale && <StaleMark now={now} readAt={current.readAt} />}
+      {forecast && <span className={verdict.kind === 'cap' ? 'status-cap-text' : 'status-muted'}>{`→ ${formatPercent(forecast.median)}`}</span>}
       {forecast && (
         <span className={`status-pill status-${verdict.kind}`}>
           <StatusIcon kind={verdict.kind} />
-          {`${statusLabel(verdict.kind, used)}${capText}`}
+          {statusLabel(verdict.kind, used)}
         </span>
       )}
-      {advice && <span className="status-advice">{advice}</span>}
-    </>
+    </span>
   );
 }
 
@@ -98,6 +93,7 @@ function SessionPart({ fiveHour, now }: { fiveHour: FiveHourSession; now: number
   // A manual reading has no reset time: it counts for 5 hours from when it was taken.
   const resetsAt = fiveHour.resetsAt ? Date.parse(fiveHour.resetsAt) : Date.parse(fiveHour.readAt) + FIVE_HOURS_MS;
   const used = fiveHour.estimatedNow ?? fiveHour.percent;
+  const tip = useTip();
   return (
     <>
       <span aria-hidden="true" className="status-divider" />
@@ -105,7 +101,7 @@ function SessionPart({ fiveHour, now }: { fiveHour: FiveHourSession; now: number
         <span className="status-label">5-hour</span>
         <MiniMeter label={`5-hour session ${formatLimitPercent(used)} used`} used={used} />
         <span className="status-number">{`${fiveHour.estimatedNow !== undefined ? '≈ ' : ''}${formatLimitPercent(used)}`}</span>
-        <span className="status-muted">{`resets ${formatResets(resetsAt, now)}`}</span>
+        <span className="status-muted" {...tip(`Resets ${formatResets(resetsAt, now)}`)}>{`resets ${formatCountdown(resetsAt, now)}`}</span>
       </span>
     </>
   );

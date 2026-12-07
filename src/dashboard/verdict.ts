@@ -26,12 +26,6 @@ function roomLead(roomPerDay: number | undefined): string | undefined {
   return room > 0 ? `Use under ${formatPercentPerDay(room)}` : undefined;
 }
 
-/** The weekly room left a day, as advice; undefined when none is left. */
-export function roomAdvice(roomPerDay: number | undefined): string | undefined {
-  const lead = roomLead(roomPerDay);
-  return lead === undefined ? undefined : `${lead} ${ROOM_REST}`;
-}
-
 /** The line under a limit card's meter: its bold lead, then the rest. */
 export interface LimitAdvice {
   lead: string;
