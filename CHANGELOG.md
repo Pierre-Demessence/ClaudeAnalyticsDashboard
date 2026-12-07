@@ -9,6 +9,7 @@ Noteworthy changes for users. The format follows
 ### Fixed
 
 - All time no longer leaves your first week out of the Weeks and Plans tabs: the range starts when that week began.
+- Tooltips in the Settings dialog now show in front of it instead of behind.
 
 ## [0.6.1]
 

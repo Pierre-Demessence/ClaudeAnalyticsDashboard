@@ -988,7 +988,8 @@ details .table {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 10;
+  /* Above the dialogs (30-31) and toasts (40), since a dialog holds tooltips too. */
+  z-index: 50;
   max-width: min(320px, calc(100vw - 16px));
   box-shadow: var(--shadow);
   color: var(--text-primary);
