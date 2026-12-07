@@ -89,12 +89,6 @@ export function FitChart({ input, onPlanChange, pair, plan, share, timeZone }: P
             measured
           </li>
         )}
-        {bars.some(b => b.over) && (
-          <li>
-            <span className="legend-swatch over" />
-            {`over the limit (cut at ${CHART_CAP}%)`}
-          </li>
-        )}
         {bars.some(b => b.estimated) && (
           <li>
             <span className="legend-swatch estimated" />
@@ -105,6 +99,12 @@ export function FitChart({ input, onPlanChange, pair, plan, share, timeZone }: P
           <span className="fit-swatch-limit" />
           limit (100%)
         </li>
+        {bars.some(b => b.over) && (
+          <li>
+            <span className="legend-swatch over" />
+            {`over the limit (cut at ${CHART_CAP}%)`}
+          </li>
+        )}
       </ul>
     </section>
   );

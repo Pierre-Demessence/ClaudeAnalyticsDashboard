@@ -362,6 +362,8 @@ describe('plans tab', () => {
     expect(chart.querySelector('.legend')!.textContent).not.toContain('over the limit');
     fireEvent.click(within(chart).getByRole('button', { name: 'Pro' }));
     expect(chart.querySelector('.legend')!.textContent).toContain('over the limit (cut at 150%)');
+    // The red entry closes the legend.
+    expect(chart.querySelector('.legend li:last-child')!.textContent).toBe('over the limit (cut at 150%)');
   });
 
   it('shows the measured multiplier, or says it is not measured', () => {
