@@ -579,11 +579,10 @@ describe('unused value', () => {
     expect(stats.unusedValue).toEqual({ amount: 0, weeks: 2 });
   });
 
-  it('values the % left of a week that only reached the hit threshold, and flags it as near the limit', () => {
+  it('values the % left of a week that only reached the hit threshold', () => {
     const { stats, weeks: rows } = weeks({ shares: [share(1, 95), share(2, 98), share(3, 99.5, { estimated: true })], snapshots: [snap(1), snap(2), snap(3)] });
     expect(row(rows, 2).unusedValue).toBeCloseTo(MAX5_WEEK * 0.02);
     expect(row(rows, 3).unusedValue).toBeCloseTo(MAX5_WEEK * 0.005);
-    expect([1, 2, 3].map(n => row(rows, n).unusedNearLimit)).toEqual([undefined, true, true]);
     expect(stats.unusedValue!.amount).toBeCloseTo(MAX5_WEEK * (0.05 + 0.02 + 0.005));
   });
 
@@ -597,10 +596,8 @@ describe('unused value', () => {
     expect(weeks({ shares: [reset], snapshots: [snap(2)] }).weeks[0]!.unusedValue).toBeCloseTo(MAX5_WEEK * ((3 / 7) * 0.6 + (4 / 7) * 0.95));
     const hitFirst = share(2, 100, { parts: [{ percent: 99, plan: 'max5' as const, start: iso(weekStart(2)) }, { percent: 5, plan: 'max5' as const, start: iso(weekStart(2) + 3 * DAY_MS) }] });
     expect(weeks({ shares: [hitFirst], snapshots: [snap(2, 100)] }).weeks[0]!.unusedValue).toBeCloseTo(MAX5_WEEK * (4 / 7) * 0.95);
-    // Not stopped, the first part keeps its 1%; the second part's value is not near the limit, so neither is the week's.
-    const row = weeks({ shares: [hitFirst], snapshots: [snap(2)] }).weeks[0]!;
-    expect(row.unusedValue).toBeCloseTo(MAX5_WEEK * ((3 / 7) * 0.01 + (4 / 7) * 0.95));
-    expect(row.unusedNearLimit).toBeUndefined();
+    // Not stopped, the first part keeps its 1%.
+    expect(weeks({ shares: [hitFirst], snapshots: [snap(2)] }).weeks[0]!.unusedValue).toBeCloseTo(MAX5_WEEK * ((3 / 7) * 0.01 + (4 / 7) * 0.95));
   });
 
   it('counts only the time from the subscription start (AC3)', () => {

@@ -155,7 +155,6 @@ describe('weeks tab', () => {
     // Its plan is not named on the row, only in the tooltips.
     expect(row.querySelector('.week-peak-text')!.textContent).toBe('100%');
     expect(row.querySelector('.week-uncapped')!.textContent).toBe('≈ 210%');
-    expect(tipOf(row.querySelector('.week-uncapped')!)).toContain('At least 100% of Pro.\n3.6 days hidden');
     expect(tipOf(columns()[1]!)).toBe('Thu 24 Sept → Thu 1 Oct\n≈ 210% without the limit');
     // The week in progress restarted with the upgrade: its parts add up on Max.
     expect(listRows()[0]!.querySelector('.week-peak-text')!.textContent).not.toContain('Pro');
@@ -227,6 +226,20 @@ describe('weeks tab', () => {
       renderTab(withHistory(data, { planFit: { ...data.view.history.planFit, thisWeekParts: [{ demand: 26 }] } }));
       expect(tipOf(partsOf(columns()[2]!)[0]!)).toBe('Thu 1 Oct 07:00 → Fri 2 Oct 00:00\n≈ 130% without the limit');
       expect(tipOf(partsOf(columns()[2]!)[1]!)).not.toContain('without the limit');
+    });
+
+    it('lists the estimate without the limit per part like the peak, with no tooltip', () => {
+      const data = upgraded();
+      renderTab(withHistory(data, { planFit: { ...data.view.history.planFit, thisWeekParts: [{ demand: 26 }] } }));
+      const cell = listRows()[0]!.querySelector('.week-uncapped')!;
+      expect(cell.textContent).toBe('≈ 130% → –');
+      expect(cell.getAttribute('tabindex')).toBeNull();
+    });
+
+    it('leaves the list\'s estimate empty when no part has one, not the whole week\'s', () => {
+      const data = upgraded();
+      renderTab(withHistory(data, { planFit: { ...data.view.history.planFit, thisWeekParts: undefined } }));
+      expect(listRows()[0]!.querySelector('.week-uncapped')?.textContent ?? '').toBe('');
     });
 
     it('shows each part\'s peak in the list, red for the one that hit, and names the plan hit in its tooltip', () => {
@@ -379,17 +392,6 @@ describe('weeks tab', () => {
       expect(unusedCells()[1]!.textContent).toBe('');
       expect(value('Unused value')).toBe('$0');
     });
-
-    it('dims the value left in a week that hit the limit without being stopped, and says why', () => {
-      const data = tab(records, snapshots);
-      const { weeks } = data.view.history.weekHistory;
-      weeks[1] = { ...weeks[1]!, hit: true, unusedNearLimit: true, unusedValue: 0.09 };
-      renderTab(data);
-      expect(unusedCells()[1]!.textContent).toBe('$0.09');
-      expect(unusedCells()[1]!.className).toContain('near');
-      expect(tipOf(unusedCells()[1]!)).toBe('Left below 100% in a week that hit the limit.');
-      expect(unusedCells()[0]!.className).not.toContain('near');
-    });
   });
 
   it('writes the cost of each day, empty after now', () => {
@@ -489,13 +491,13 @@ describe('weeks tab', () => {
       expect(tile('Median peak').querySelector('.tile-foot')!.textContent).toBe('≈ 212% without the limit');
     });
 
-    it('keeps the reading as the bar and the hit in red, and explains the estimate in a tooltip', () => {
+    it('keeps the reading as the bar and the hit in red, and gives the estimate no tooltip', () => {
       renderTab(withUncapped(tab(records, snapshots)));
       const row = listRows()[1]!;
       expect(row.querySelector('.week-peak-text.hit')).toBeTruthy();
       expect(row.querySelector('.week-peak svg')).toBeNull();
       expect(row.querySelector('.week-peak-text')!.textContent).toBe('100%');
-      expect(tipOf(row.querySelector('.week-uncapped')!)).toContain('At least 100%.\n3.6 days hidden');
+      expect(row.querySelector('.week-uncapped')!.getAttribute('tabindex')).toBeNull();
     });
   });
 

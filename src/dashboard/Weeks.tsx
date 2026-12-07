@@ -21,7 +21,7 @@ import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
 import { useWidth } from '@/dashboard/useWidth';
-import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabels, partLayout, partText, partTip, partUncapped, PEAK_TICKS, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, uncappedTip, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabels, partLayout, partsUncappedText, partText, partTip, partUncapped, PEAK_TICKS, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
 import '@/dashboard/costs.css';
 import '@/dashboard/weeks.css';
 
@@ -42,9 +42,6 @@ const hasUnused = (weeks: readonly WeekRow[]) => weeks.some(week => week.unusedV
 
 /** Rows per page of the week list. */
 const LIST_ROWS = 12;
-
-/** The tooltip of an unused value left in a week that hit the limit, which the limit did not stop. */
-const NEAR_LIMIT_TIP = 'Left below 100% in a week that hit the limit.';
 
 /** What the sessions pill counts, in words: the sessions at the threshold, then how many of them a rate limit blocked. */
 function sessionsTip(week: WeekRow, threshold: number): string {
@@ -264,8 +261,13 @@ function List({ summary, view }: { summary: Summary; view: LoadedView }) {
   const { planFit, weekHistory: { weeks } } = view.history;
   const tip = useTip();
   const { end, page, pages, setPage, start } = usePage(weeks.length, LIST_ROWS, `${view.range.from}-${view.range.to}`);
-  const uncappeds = weeks.map(week => uncappedOf(planFit, week));
-  const uncappedTexts = uncappeds.map(uncapped => (uncapped ? uncappedText(uncapped.demand) : ''));
+  // A restarted week's estimate is told per part, like its peak: the parts' total on one plan matches neither part.
+  const uncappedTexts = weeks.map((week) => {
+    if (partsOf(week))
+      return partsUncappedText(week.parts!.map((_, i) => partUncapped(planFit, week, i)));
+    const fit = uncappedOf(planFit, week);
+    return fit ? uncappedText(fit.demand) : '';
+  });
   // Empty on every row, a single one included; the same estimate on every row goes too.
   const showUncapped = uncappedTexts.some(text => text !== '') && !isUniform(uncappedTexts);
   // Like the estimate's: a column empty on every row goes.
@@ -329,14 +331,11 @@ function List({ summary, view }: { summary: Summary; view: LoadedView }) {
           </thead>
           <tbody>
             {weeks.slice(start, end).map((week, index) => {
-              const uncapped = uncappeds[start + index];
               const flag = sessionsFlag(week);
               const counts = sessionsCounts(week);
               const headers = dayHeaders(week.start, timeZone);
               const hitTip = hitPlanTip(week);
               const parts = partsOf(week);
-              // Left in a week that hit the limit without it stopping you: dimmed, as so little is hard to use.
-              const near = !week.inProgress && week.unusedNearLimit && unusedText(week) !== '';
               return (
                 <tr key={week.start}>
                   <th scope="row">
@@ -387,8 +386,8 @@ function List({ summary, view }: { summary: Summary; view: LoadedView }) {
                           </div>
                         )}
                   </td>
-                  {showUncapped && <td className="cost-meta week-uncapped cost-more" {...(uncapped ? tip(uncappedTip(week, uncapped, planFit.plan, timeZone)) : {})}>{uncappedTexts[start + index]}</td>}
-                  {showUnused && <td className={`cost-meta week-unused cost-more${week.inProgress ? ' left' : near ? ' near' : ''}`} {...(near ? tip(NEAR_LIMIT_TIP) : {})}>{unusedText(week)}</td>}
+                  {showUncapped && <td className="cost-meta week-uncapped cost-more">{uncappedTexts[start + index]}</td>}
+                  {showUnused && <td className={week.inProgress ? 'cost-meta week-unused cost-more left' : 'cost-meta week-unused cost-more'}>{unusedText(week)}</td>}
                   <td className="cost-cost">{formatUsd(week.cost)}</td>
                   <td className="cost-meta week-sessions cost-more">
                     <span className="week-count" data-unit={week.sessions === 1 ? 'session' : 'sessions'}>{week.sessions}</span>

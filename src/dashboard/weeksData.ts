@@ -1,5 +1,4 @@
 import type { FitWeek, PlanFitInput } from '@/core/planFit';
-import type { Plan } from '@/core/types';
 import type { WeekHistory, WeekPart, WeekRow } from '@/core/weekHistory';
 
 import { dayKey } from '@/core/aggregate';
@@ -7,7 +6,7 @@ import { DAY_MS } from '@/core/calibration';
 import { convertWeekly, PLAN_LABELS } from '@/core/plans';
 import { median } from '@/core/stats';
 import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
-import { daysText, differs } from '@/dashboard/plansData';
+import { differs } from '@/dashboard/plansData';
 import { formatSessionDay, formatTime } from '@/dashboard/sessionsData';
 
 /** Upper bounds of heat levels 1 to 4: the costliest day split in five equal steps. Empty before any cost. */
@@ -60,12 +59,6 @@ export function dayHeaders(startIso: string, timeZone: string): string[] {
   const start = Date.parse(startIso);
   return Array.from({ length: 7 }, (_, i) => weekdayOf(start + i * DAY_MS, timeZone));
 }
-
-/**
- * The plan a week's peak is shown on when it is not `plan`, the current one: a week shows on the plan it was read on,
- * and a restarted one adds its parts up on `plan`.
- */
-const otherPlan = (week: WeekRow, plan: Plan): Plan | undefined => (week.plan !== undefined && week.plan !== plan ? week.plan : undefined);
 
 /** "47%", "~47%" when estimated, "–" without a percent; on the week's own plan. */
 export function percentText(week: WeekRow): string {
@@ -121,14 +114,6 @@ export function uncappedMedian(planFit: PlanFitInput, medianPercent: number | un
   return typical !== undefined && differs(typical, medianPercent) ? typical : undefined;
 }
 
-/** Why a week's estimate (from `uncappedOf`, so the limit stopped it) is above its reading: how long was hidden, and from when. */
-export function uncappedTip(week: WeekRow, fit: FitWeek, plan: Plan, timeZone: string): string {
-  const when = (iso: string) => `${formatSessionDay(dayKey(Date.parse(iso), timeZone))} ${formatTime(iso, timeZone)}`;
-  const limitedAt = week.pressureAt ?? week.hitAt!;
-  const other = otherPlan(week, plan);
-  return `At least ${formatPercent(fit.floor)}${other ? ` of ${PLAN_LABELS[other]}` : ''}.\n${daysText(fit.hiddenHours)} hidden after ${when(limitedAt)}, filled at your typical pace.`;
-}
-
 /**
  * A restarted week's parts, one line each: its plan, its span and its %. The pill says whether it was a reset or a
  * plan change. Only for a week with `parts` or a plan change.
@@ -178,6 +163,11 @@ export function partUncapped(planFit: PlanFitInput, week: WeekRow, index: number
     return undefined;
   const shown = convertWeekly(demand, planFit.plan, part.plan);
   return differs(shown, part.planPercent) ? shown : undefined;
+}
+
+/** The week list's estimate of a restarted week, one per part as its peak shows them: "≈ 136% → –"; empty when no part has one. */
+export function partsUncappedText(estimates: readonly (number | undefined)[]): string {
+  return estimates.some(estimate => estimate !== undefined) ? estimates.map(estimate => (estimate === undefined ? '–' : uncappedText(estimate))).join(' → ') : '';
 }
 
 /** Up to two project names, then "+n". */

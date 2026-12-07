@@ -331,8 +331,7 @@
 }
 
 /* The week in progress: room left, not a loss. */
-.week-table td.week-unused.left,
-.week-table td.week-unused.near {
+.week-table td.week-unused.left {
   color: var(--text-secondary);
 }
 

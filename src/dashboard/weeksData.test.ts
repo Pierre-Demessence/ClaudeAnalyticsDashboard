@@ -4,7 +4,7 @@ import type { FitWeek, PlanFitInput } from '@/core/planFit';
 import type { WeekPart, WeekRow } from '@/core/weekHistory';
 
 import { chartBars } from '@/dashboard/plansData';
-import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabels, partLayout, partTip, partUncapped, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, uncappedTip, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabels, partLayout, partsUncappedText, partTip, partUncapped, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, weeksSpan } from '@/dashboard/weeksData';
 
 function week(extra: Partial<WeekRow> = {}): WeekRow {
   return { blockedSessions: 0, cappedSessions: 0, cost: 0, days: [], end: '2026-10-08T05:00:00.000Z', messages: 0, projectCount: 0, projects: [], sessions: 0, source: 'reading', start: '2026-10-01T05:00:00.000Z', ...extra };
@@ -97,24 +97,14 @@ describe('estimate without the limit', () => {
     expect(uncappedMedian(input(weeks), undefined)).toBeUndefined();
   });
 
-  it('says how many days were hidden, and from when', () => {
-    const limited = stopped({ percent: 99, pressureAt: '2026-10-03T10:00:00.000Z' });
-    expect(uncappedTip(limited, fitWeek(), 'pro', 'UTC')).toBe('At least 99%.\n3.6 days hidden after Sat 3 Oct 10:00, filled at your typical pace.');
-    // Without a reading at the pressure point, from when the limit stopped it.
-    expect(uncappedTip(stopped({ percent: 99 }), fitWeek(), 'pro', 'UTC')).toContain('hidden after Sun 4 Oct 08:00');
-  });
-
   it('shows the estimate of a week from another plan on that plan, like its peak', () => {
     // On Max, a Pro week at its limit reads 20% and is estimated at 42% without it: 210% of Pro.
     const planFit = { ...input([fitWeek({ demand: 42, floor: 20 })]), plan: 'max5' as const };
     const pro = stopped({ percent: 20, plan: 'pro', planPercent: 100 });
-    const uncapped = uncappedOf(planFit, pro)!;
-    expect(uncapped).toMatchObject({ demand: 210, floor: 100 });
-    expect(uncappedTip(pro, uncapped, planFit.plan, 'UTC')).toMatch(/^At least 100% of Pro\.\n3\.6 days hidden/);
+    expect(uncappedOf(planFit, pro)).toMatchObject({ demand: 210, floor: 100 });
     // A week on the current plan keeps the Plans tab's numbers.
     const max5 = stopped({ percent: 20, plan: 'max5', planPercent: 20 });
     expect(uncappedOf(planFit, max5)).toMatchObject({ demand: 42, floor: 20 });
-    expect(uncappedTip(max5, uncappedOf(planFit, max5)!, planFit.plan, 'UTC')).toMatch(/^At least 20%\.\n/);
   });
 
   it('keeps the estimate of each week and its median, whatever the Plans tab shows on the plan a week ran on', () => {
@@ -250,6 +240,12 @@ describe('chart and list figures', () => {
       expect(partUncapped({ plan: 'max5', sessions: [], thisWeekParts: [{ demand: 26 }], thisWeekSessions: [], weeks: [] }, running, 0)).toBeCloseTo(130);
       expect(partUncapped({ plan: 'max5', sessions: [], thisWeekParts: [{ demand: 26 }], thisWeekSessions: [], weeks: [] }, running, 1)).toBeUndefined();
       expect(partUncapped({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks: [] }, running, 0)).toBeUndefined();
+    });
+
+    it('writes the list\'s estimate per part like the peak, a dash for a part without one', () => {
+      expect(partsUncappedText([136.2, undefined])).toBe('≈ 136% → –');
+      expect(partsUncappedText([undefined, 103])).toBe('– → ≈ 103%');
+      expect(partsUncappedText([undefined, undefined])).toBe('');
     });
   });
 

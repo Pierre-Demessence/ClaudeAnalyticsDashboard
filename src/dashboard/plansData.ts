@@ -193,7 +193,7 @@ export interface ChartBar {
 }
 
 /** "3.6 days", "1 day". */
-export function daysText(hours: number): string {
+function daysText(hours: number): string {
   const days = Math.round(hours / 24 * 10) / 10;
   return `${days} ${days === 1 ? 'day' : 'days'}`;
 }
