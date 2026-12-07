@@ -28,7 +28,7 @@ describe('api routes', () => {
     await store.ensureDir();
     await store.saveSettings({ endpointEnabled: false, limitThreshold: 95, planHistory: [], throttleMinutes: 15, weekLimitThreshold: 98 });
 
-    const server = createServer(createApiMiddleware({ lockWaitMs: 200 }));
+    const server = createServer(createApiMiddleware({ deadLockMs: 400, lockWaitMs: 200, refreshWaitMs: 1_500 }));
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     close = () => server.close();
@@ -143,12 +143,51 @@ describe('api routes', () => {
     const release = await acquireLock(process.env.CCA_DATA_DIR!);
     try {
       expect((await post('/settings', { endpointEnabled: false })).status).toBe(409);
-      expect((await post('/collect', {})).status).toBe(409);
       expect((await post('/readings/delete', { ts: '2026-10-01T11:00:00.000Z' })).status).toBe(409);
     }
     finally {
       await release!();
     }
+  });
+
+  describe('refresh', () => {
+    const dir = () => process.env.CCA_DATA_DIR!;
+    const statusFile = () => join(dir(), 'status.json');
+
+    it('runs once the collector run holding the lock finishes', async () => {
+      await rm(statusFile(), { force: true });
+      const release = await acquireLock(dir());
+      setTimeout(() => void release!(), 100);
+      expect((await post('/collect', {})).status).toBe(200);
+      await expect(readFile(statusFile(), 'utf8')).resolves.toContain('lastRunAt');
+    });
+
+    it('waits for a run that keeps its lock alive past the dead-lock delay', async () => {
+      const release = await acquireLock(dir(), Date.now(), 20);
+      const started = Date.now();
+      setTimeout(() => void release!(), 800);
+      expect((await post('/collect', {})).status).toBe(200);
+      expect(Date.now() - started).toBeGreaterThanOrEqual(750);
+    });
+
+    it('takes over the lock of a run that stopped mid-run', async () => {
+      // A container stopped mid-run leaves a lock nobody keeps alive, younger than the stale age.
+      await writeFile(join(dir(), 'lock'), 'stopped-container');
+      await rm(statusFile(), { force: true });
+      expect((await post('/collect', {})).status).toBe(200);
+      await expect(readFile(statusFile(), 'utf8')).resolves.toContain('lastRunAt');
+      await expect(readFile(join(dir(), 'lock'))).rejects.toThrow();
+    });
+
+    it('answers 409 when the run holding the lock outlasts the wait', async () => {
+      const release = await acquireLock(dir(), Date.now(), 20);
+      try {
+        expect((await post('/collect', {})).status).toBe(409);
+      }
+      finally {
+        await release!();
+      }
+    });
   });
 
   it('applies a settings write that waited for a running collector', async () => {

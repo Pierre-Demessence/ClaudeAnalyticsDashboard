@@ -4,7 +4,7 @@ import { planFromSubscription, withDetectedPlan } from '../core/plans.ts';
 import { compareVersions } from '../core/versions.ts';
 import { readSubscriptionStart } from './account.ts';
 import { fetchUsage, readCredentials } from './endpoint.ts';
-import { acquireLock } from './lock.ts';
+import { acquireLock, waitForLock } from './lock.ts';
 import { malformedLineCount, scanTranscripts } from './scan.ts';
 import { SCAN_FORMAT, Store } from './store.ts';
 
@@ -24,6 +24,11 @@ export interface CollectOptions {
   force?: boolean;
   now?: number;
   /**
+   * Wait up to `timeoutMs` for a run holding the lock (default: skip at once), taking
+   * over a lock left unchanged for `deadAfterMs` (`waitForLock`).
+   */
+  lockWait?: { deadAfterMs?: number; timeoutMs: number };
+  /**
    * The stored records, read after the lock is taken (default: the month files).
    * The run changes the map but never a record in it, so a cache may hold them.
    */
@@ -37,12 +42,18 @@ export type CollectResult = { skipped: 'locked' } | { skipped?: undefined; statu
  * throttle allows. Endpoint failures are recorded in the status, never thrown.
  */
 export async function collect(options: CollectOptions): Promise<CollectResult> {
-  const now = options.now ?? Date.now();
+  const startedAt = Date.now();
+  let now = options.now ?? startedAt;
   const store = new Store(options.dataDir);
   await store.ensureDir();
-  const release = await acquireLock(store.dir, now);
+  const release = options.lockWait
+    ? await waitForLock(store.dir, options.lockWait.timeoutMs, options.lockWait.deadAfterMs)
+    : await acquireLock(store.dir, now);
   if (!release)
     return { skipped: 'locked' };
+  // The run happens after the wait: its readings must not predate the run it waited for.
+  if (options.lockWait)
+    now += Date.now() - startedAt;
 
   let status: Status = {};
   try {

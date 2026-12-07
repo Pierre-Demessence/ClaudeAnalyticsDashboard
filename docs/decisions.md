@@ -134,10 +134,24 @@ No auth: anyone with local access can already read `~/.claude`.
 
 Collector runs and the dashboard's writes (settings, manual readings) take the
 same lock, so a run cannot overwrite a plan change made during its endpoint
-call; the dashboard waits up to 5 s, then answers 409. A run takes about a
-second; a lock older than 2 minutes was left by a crashed run and is taken
-over. The lock file holds a random token, so a slow run never deletes the lock
-of the run that took over.
+call; the dashboard waits up to 5 s, then answers 409. Refresh waits up to a
+minute instead of answering 409, then calls the endpoint even if the run it
+waited for just did: one extra call per press, which the press asks for. The
+timer and hook runs never wait: they skip, and the next one catches up. A run
+takes about a second; a lock older than 2 minutes was left by a crashed run and
+is taken over. The lock file holds a random token, so a slow run never deletes
+the lock of the run that took over.
+
+A holder touches its lock every 5 s, and a waiter takes over a lock it has seen
+unchanged for 20 s: a container stopped mid-run leaves a lock nobody touches.
+The 20 s check reads only the waiter's clock. Rejected: checking the holder's
+process id, which a host process cannot see in a container and a restarted
+container reuses; comparing the lock's time with the clock, which the Docker
+Desktop VM can skew from the host's (the 2-minute takeover above does, and
+misfires only past 2 minutes of skew). Two waiters taking over the same dead lock at
+once share the race accepted under "non-atomic lock on Docker". A run of a release
+before the heartbeat that lasts over 20 s can be taken over; such runs are rare
+and mixed versions short-lived.
 
 ## Read transcripts incrementally
 

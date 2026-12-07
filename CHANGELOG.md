@@ -21,6 +21,7 @@ Noteworthy changes for users. The format follows
 - Claude Fable 5.2 messages cost their own API price, not Fable 5's: their dollar figures read 20% or more lower.
 - All time no longer leaves your first week out of the Weeks and Plans tabs: the range starts when that week began.
 - Tooltips in the Settings dialog now show in front of it instead of behind.
+- Refresh no longer fails with "A collector run is already in progress": it waits for that run to finish, then refreshes. After the Docker dashboard restarts in the middle of a run, Refresh waits about 20 seconds instead of failing for 2 minutes.
 
 ## [0.6.1]
 

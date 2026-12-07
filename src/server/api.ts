@@ -7,7 +7,7 @@ import type { SummaryInput } from '../core/summary.ts';
 import type { Plan, PlanPeriod, Settings, Snapshot } from '../core/types.ts';
 
 import { collect } from '../collector/collect.ts';
-import { waitForLock } from '../collector/lock.ts';
+import { DEAD_LOCK_MS, waitForLock } from '../collector/lock.ts';
 import { recordCacheOf } from '../collector/recordCache.ts';
 import { claudeDir, dataDir, Store } from '../collector/store.ts';
 import { PLANS } from '../core/plans.ts';
@@ -20,6 +20,8 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_RESET_AHEAD_MS = 7 * 86_400_000 + 60_000;
 /** A collector run takes about a second, longer only while the endpoint call is slow. */
 const LOCK_WAIT_MS = 5_000;
+/** Refresh waits out a slow run (a 15-second endpoint call, a full Docker scan) and a dead lock. */
+const REFRESH_WAIT_MS = 60_000;
 /** The endpoint shares Claude Code's rate limit: never poll faster than the 15-minute default. */
 const MIN_THROTTLE_MINUTES = 15;
 const MAX_THROTTLE_MINUTES = 1440;
@@ -248,7 +250,16 @@ async function ranged(store: Store, timeZone: string, query: URLSearchParams) {
   return buildRanged((await loadInput(store, timeZone)).input, { from, to });
 }
 
-async function handle(req: IncomingMessage, res: ServerResponse, lockWaitMs: number): Promise<void> {
+interface ApiOptions {
+  /** How long a lock left unchanged has no live holder (`waitForLock`). */
+  deadLockMs: number;
+  /** How long a write waits for a collector run. */
+  lockWaitMs: number;
+  /** How long Refresh waits for a collector run. */
+  refreshWaitMs: number;
+}
+
+async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, lockWaitMs, refreshWaitMs }: ApiOptions): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const store = new Store(dataDir());
   const timeZone = validTimeZone(url.searchParams.get('tz'));
@@ -282,9 +293,11 @@ async function handle(req: IncomingMessage, res: ServerResponse, lockWaitMs: num
   }
   if (req.method === 'POST' && url.pathname === '/collect') {
     await readBody(req);
-    const result = await collectOnSchedule({ claudeDir: claudeDir(), dataDir: store.dir, force: true });
+    // The run waited for may have just called the endpoint; Refresh still calls it, so the numbers are current.
+    const lockWait = { deadAfterMs: deadLockMs, timeoutMs: refreshWaitMs };
+    const result = await collectOnSchedule({ claudeDir: claudeDir(), dataDir: store.dir, force: true, lockWait });
     if (result.skipped)
-      throw new HttpError(409, 'A collector run is already in progress');
+      throw new HttpError(409, 'A collector run is still in progress; try again in a minute');
     return send(res, 200, await summary(store, timeZone, true));
   }
   if (req.method === 'POST' && url.pathname === '/settings') {
@@ -313,9 +326,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, lockWaitMs: num
 }
 
 /** Connect-style handler for the `/api` routes (paths relative to the mount point). */
-export function createApiMiddleware({ lockWaitMs = LOCK_WAIT_MS } = {}) {
+export function createApiMiddleware({ deadLockMs = DEAD_LOCK_MS, lockWaitMs = LOCK_WAIT_MS, refreshWaitMs = REFRESH_WAIT_MS }: Partial<ApiOptions> = {}) {
+  const options = { deadLockMs, lockWaitMs, refreshWaitMs };
   return (req: IncomingMessage, res: ServerResponse) => {
-    handle(req, res, lockWaitMs).catch((error: unknown) => onError(res, error));
+    handle(req, res, options).catch((error: unknown) => onError(res, error));
   };
 }
 

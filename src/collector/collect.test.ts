@@ -237,6 +237,19 @@ describe('collect', () => {
     expect(await new Store(dataDir).loadRecords()).toHaveProperty('size', 0);
   });
 
+  it('dates a run that waited for the lock from when it ran, not from when it began waiting', async () => {
+    await mkdir(dataDir, { recursive: true });
+    const release = await acquireLock(dataDir, NOW);
+    const started = Date.now();
+    setTimeout(() => void release!(), 200);
+    const result = await collect({ claudeDir, dataDir, fetchImpl, lockWait: { timeoutMs: 2_000 }, now: NOW });
+    const waited = Date.now() - started;
+    expect(result.skipped).toBeUndefined();
+    const ranAt = Date.parse((await new Store(dataDir).loadStatus()).lastRunAt!);
+    expect(ranAt).toBeGreaterThanOrEqual(NOW + 150);
+    expect(ranAt).toBeLessThanOrEqual(NOW + waited);
+  });
+
   it('keeps the conversation titles in sessions.json', async () => {
     await writeFile(join(claudeDir, 'projects', 'proj-a', 's2.jsonl'), `${JSON.stringify({ aiTitle: 'Plan the parser', sessionId: 's2', type: 'ai-title' })}\n`);
     await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
