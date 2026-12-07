@@ -291,9 +291,9 @@ describe('shifts', () => {
       rec('2026-10-02T09:00:00Z'),
       rec('2026-10-02T09:30:00Z', { model: 'claude-sonnet-5-5' }),
     ]);
-    // $20 of Opus would cost $10 on Sonnet, $50 on Fable and $0.5 on Haiku; the $10 Sonnet message costs $20 on Opus.
+    // $20 of Opus would cost $10 on Sonnet, $40 on Fable and $0.5 on Haiku; the $10 Sonnet message costs $20 on Opus.
     expect(shifts!['opus>sonnet']).toBeCloseTo(10 / 30);
-    expect(shifts!['opus>fable']).toBeCloseTo(-30 / 30);
+    expect(shifts!['opus>fable']).toBeCloseTo(-20 / 30);
     expect(shifts!['opus>haiku']).toBeCloseTo(19.5 / 30);
     expect(shifts!['sonnet>opus']).toBeCloseTo(-10 / 30);
     expect(shifts!['sonnet>haiku']).toBeCloseTo(9.5 / 30);

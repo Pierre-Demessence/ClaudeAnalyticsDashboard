@@ -8,11 +8,12 @@ export interface ModelPrice {
   output: number;
 }
 
-// Anthropic API list prices (checked 2026-10-26). Matched by longest prefix so
+// Anthropic API list prices (checked 2026-12-07). Matched by longest prefix so
 // dated ids like `claude-haiku-4-5-20251001` resolve.
 const PRICES: Record<string, ModelPrice> = {
   'claude-fable-5': { cacheRead: 1, input: 10, output: 50 },
   'claude-fable-5-1': { cacheRead: 0.25, input: 10, output: 50 },
+  'claude-fable-5-2': { cacheRead: 0.2, input: 8, output: 40 },
   'claude-haiku-4-5': { cacheRead: 0.1, input: 1, output: 5 },
   'claude-haiku-5-5': { cacheRead: 0.01, input: 0.1, output: 0.5 },
   'claude-opus-4-6': { cacheRead: 0.5, input: 5, output: 25 },
@@ -129,7 +130,7 @@ export function costAt(record: UsageRecord, model: string): number | undefined {
 
 /** The model of each family a message is re-priced at when its work moves there: what the same work costs today. */
 const NEWEST_MODEL: Record<NamedFamily, string> = {
-  fable: 'claude-fable-5-1',
+  fable: 'claude-fable-5-2',
   haiku: 'claude-haiku-5-5',
   opus: 'claude-opus-5-5',
   sonnet: 'claude-sonnet-5-5',

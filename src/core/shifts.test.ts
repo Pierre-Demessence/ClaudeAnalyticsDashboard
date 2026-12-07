@@ -23,7 +23,7 @@ describe('addSavings', () => {
   it('adds the saving of a record to each pair leaving its family', () => {
     const sums = savingsOf(['claude-opus-5-5', 'claude-opus-5-5']);
     expect(Object.keys(sums).toSorted()).toEqual(['opus>fable', 'opus>haiku', 'opus>sonnet']);
-    expect(sums).toMatchObject({ 'opus>fable': expect.closeTo(-60), 'opus>sonnet': expect.closeTo(20) });
+    expect(sums).toMatchObject({ 'opus>fable': expect.closeTo(-40), 'opus>sonnet': expect.closeTo(20) });
   });
 
   it('leaves out a record of no named family, or without a price', () => {

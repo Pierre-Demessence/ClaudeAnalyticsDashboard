@@ -6,8 +6,13 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The Plans tab's what-if prices Fable at the Fable 5.2 price instead of Fable 5.1's.
+
 ### Fixed
 
+- Claude Fable 5.2 messages cost their own API price, not Fable 5's: their dollar figures read 20% or more lower.
 - All time no longer leaves your first week out of the Weeks and Plans tabs: the range starts when that week began.
 - Tooltips in the Settings dialog now show in front of it instead of behind.
 

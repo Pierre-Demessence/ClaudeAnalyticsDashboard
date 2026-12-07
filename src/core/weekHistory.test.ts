@@ -508,10 +508,10 @@ describe('shifts', () => {
   const sonnet = (ms: number) => rec(ms, { model: 'claude-sonnet-5-5' });
 
   it('is the share of the cost saved by moving each family to each other', () => {
-    // $20 of Opus 5.5 output would cost $10 on Sonnet 5.5 and $50 on Fable 5.1; a $10 Sonnet message stays, or costs $20 on Opus.
+    // $20 of Opus 5.5 output would cost $10 on Sonnet 5.5 and $40 on Fable 5.2; a $10 Sonnet message stays, or costs $20 on Opus.
     const { weeks: rows } = weeks({ records: [rec(weekStart(1) + DAY_MS), sonnet(weekStart(1) + DAY_MS)], snapshots: [snap(1)] });
     expect(rows[0]!.shifts!['opus>sonnet']).toBeCloseTo(10 / 30);
-    expect(rows[0]!.shifts!['opus>fable']).toBeCloseTo(-30 / 30);
+    expect(rows[0]!.shifts!['opus>fable']).toBeCloseTo(-20 / 30);
     expect(rows[0]!.shifts!['sonnet>opus']).toBeCloseTo(-10 / 30);
   });
 

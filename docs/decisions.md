@@ -85,8 +85,8 @@ misses by 7.5 points against 6.9, the 5-hour one stays at 6.2 (the kinds alone: 
 5.9). Their error comes from the pace, not the ratio, while every place a cost becomes a
 % would need the weighted cost. The weights also disagree between Pro and Max and between
 the weekly and 5-hour fits (cache reads 0 to 0.8 of their price), so they are no stable
-property of the limit. These figures price Fable 5.2 as Fable 5 (B76); at its list price
-the comparisons come out the same.
+property of the limit. These figures price Fable 5.2 at the Fable 5 price; at its list
+price the comparisons come out the same.
 
 ## Calibrate on Claude Code's share of the weekly %
 
@@ -312,15 +312,17 @@ is the reason: on 126 calls over 7 weeks (heavily overlapping) it misses by a me
 of 6.9 points with the own ratio and 7.5 with the pooled one, with the same warnings.
 As a ratio, the own one is the worse: `npm run backtest -- --ratios` scores each ratio
 on the rise of the % to a later reading, and over the next 24 hours the own ratio
-misses by a median of 1.04 points against 0.81, by the most below 20 % of the week.
-It runs high, about 1 point a day at any %, which probably offsets part of the
+misses by a median of 1.14 points against 0.91, by the most below 20 % of the week.
+It runs high, 0.7 to 1.2 points a day at any %, which probably offsets part of the
 forecast's low misses on weeks that speed up (B75; untested). The pooled ratio ran low
 on the Pro weeks, whose ratio rose every week, and up to 0.85 points a day high on Max
-weeks, yet beat the own ratio on every Max week. The estimate since a stale reading and
-the active time keep the own ratio too, at that cost, so that the week's numbers and
-its forecast start from one estimate. Rejected: the pooled ratio for the week, for the
-forecast's sake; a blend leaning on the own ratio as the week's % grows, which scores
-between the two on the next readings and as the pooled ratio on the forecast.
+weeks, yet beat the own ratio on every Max week but the first. The estimate since a
+stale reading and the active time keep the own ratio too, at that cost, so that the
+week's numbers and its forecast start from one estimate. Rejected: the pooled ratio
+for the week, for the forecast's sake; a blend leaning on the own ratio as the week's
+% grows, which scores best on the next readings (0.79 points over 24 hours when the
+pooled ratio counts as 50 points of the week) but misses the forecast by 7.3 to 7.4,
+near the pooled ratio.
 
 A restarted week counts from its restart: its own fit takes the running part's
 readings on the current plan, the pace

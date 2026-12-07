@@ -23,6 +23,10 @@ describe('priceFor', () => {
     expect(priceFor('claude-haiku-4-5-20251001')?.input).toBe(1);
   });
 
+  it('prices Fable 5.2 at its own list price, not at the Fable 5 price', () => {
+    expect(priceFor('claude-fable-5-2')).toEqual({ cacheRead: 0.2, input: 8, output: 40 });
+  });
+
   it('returns undefined for unknown models', () => {
     expect(priceFor('claude-unknown-9')).toBeUndefined();
     expect(priceFor('claude-unknown-9')).toBeUndefined();
@@ -94,9 +98,9 @@ describe('saving', () => {
   });
 
   it('is negative when the target is dearer', () => {
-    // Sonnet 5.5 costs 18.6 and Opus 5.5 37.2; Fable 5.1 costs 10 + 50 + 12.5 + 20 + 0.25 = 92.75.
+    // Sonnet 5.5 costs 18.6 and Opus 5.5 37.2; Fable 5.2 costs 8 + 40 + 10 + 16 + 0.2 = 74.2.
     expect(saving({ ...base, model: 'claude-sonnet-5-5' }, 'opus')).toBeCloseTo(-18.6);
-    expect(saving(base, 'fable')).toBeCloseTo(37.2 - 92.75);
+    expect(saving(base, 'fable')).toBeCloseTo(37.2 - 74.2);
   });
 
   it('prices the target by the prompt, as it would on its own', () => {
