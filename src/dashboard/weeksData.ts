@@ -165,9 +165,13 @@ export function partUncapped(planFit: PlanFitInput, week: WeekRow, index: number
   return differs(shown, part.planPercent) ? shown : undefined;
 }
 
-/** The week list's estimate of a restarted week, one per part as its peak shows them: "≈ 136% → –"; empty when no part has one. */
-export function partsUncappedText(estimates: readonly (number | undefined)[]): string {
-  return estimates.some(estimate => estimate !== undefined) ? estimates.map(estimate => (estimate === undefined ? '–' : uncappedText(estimate))).join(' → ') : '';
+/**
+ * The week list's estimate without the limit, one per part of a restarted week as its peak shows them: "136% → –";
+ * empty when no part has one. No "≈": beside the peak it read as one expression ("33% ≈ 103%"), and the column's
+ * header says it is an estimate.
+ */
+export function listUncappedText(estimates: readonly (number | undefined)[]): string {
+  return estimates.some(estimate => estimate !== undefined) ? estimates.map(estimate => (estimate === undefined ? '–' : formatPercent(estimate))).join(' → ') : '';
 }
 
 /** Up to two project names, then "+n". */

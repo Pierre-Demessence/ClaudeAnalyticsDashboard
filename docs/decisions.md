@@ -467,7 +467,7 @@ tab shows the same windows with more. A week whose usage restarted keeps its one
 slot but draws one bar per part, each on its own plan with its own label and tooltip (its
 span and estimate without the limit), names the restart on a line under its date ("Pro →
 Max", "free reset"), and the list shows each part's peak ("100% → 57%") and estimate without the
-limit ("≈ 136% → –"); its amounts (cost, sessions, unused value) add the parts up. The parts' total on the current
+limit ("136% → –"); its amounts (cost, sessions, unused value) add the parts up. The parts' total on the current
 plan is shown nowhere, while the median peak and the typical week count it. A total on one plan matches
 neither part: the whole week's estimate on Max read 85% for a week whose Pro part alone needed 136%. Rejected:
 one bar of the total, which read 77% in red for a week that hit Pro and then ran on Max,

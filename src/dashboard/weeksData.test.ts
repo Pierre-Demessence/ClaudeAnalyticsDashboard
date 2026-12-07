@@ -4,7 +4,7 @@ import type { FitWeek, PlanFitInput } from '@/core/planFit';
 import type { WeekPart, WeekRow } from '@/core/weekHistory';
 
 import { chartBars } from '@/dashboard/plansData';
-import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabels, partLayout, partsUncappedText, partTip, partUncapped, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, listUncappedText, partLabels, partLayout, partTip, partUncapped, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, weeksSpan } from '@/dashboard/weeksData';
 
 function week(extra: Partial<WeekRow> = {}): WeekRow {
   return { blockedSessions: 0, cappedSessions: 0, cost: 0, days: [], end: '2026-10-08T05:00:00.000Z', messages: 0, projectCount: 0, projects: [], sessions: 0, source: 'reading', start: '2026-10-01T05:00:00.000Z', ...extra };
@@ -243,9 +243,12 @@ describe('chart and list figures', () => {
     });
 
     it('writes the list\'s estimate per part like the peak, a dash for a part without one', () => {
-      expect(partsUncappedText([136.2, undefined])).toBe('≈ 136% → –');
-      expect(partsUncappedText([undefined, 103])).toBe('– → ≈ 103%');
-      expect(partsUncappedText([undefined, undefined])).toBe('');
+      expect(listUncappedText([136.2, undefined])).toBe('136% → –');
+      expect(listUncappedText([undefined, 103])).toBe('– → 103%');
+      expect(listUncappedText([undefined, undefined])).toBe('');
+      // A week that never restarted: its one estimate, with no "≈" beside the peak.
+      expect(listUncappedText([212.4])).toBe('212%');
+      expect(listUncappedText([undefined])).toBe('');
     });
   });
 

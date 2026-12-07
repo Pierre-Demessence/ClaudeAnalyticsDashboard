@@ -154,7 +154,7 @@ describe('weeks tab', () => {
     expect(row.querySelector('.week-peak-text.hit')).toBeTruthy();
     // Its plan is not named on the row, only in the tooltips.
     expect(row.querySelector('.week-peak-text')!.textContent).toBe('100%');
-    expect(row.querySelector('.week-uncapped')!.textContent).toBe('≈ 210%');
+    expect(row.querySelector('.week-uncapped')!.textContent).toBe('210%');
     expect(tipOf(columns()[1]!)).toBe('Thu 24 Sept → Thu 1 Oct\n≈ 210% without the limit');
     // The week in progress restarted with the upgrade: its parts add up on Max.
     expect(listRows()[0]!.querySelector('.week-peak-text')!.textContent).not.toContain('Pro');
@@ -232,7 +232,7 @@ describe('weeks tab', () => {
       const data = upgraded();
       renderTab(withHistory(data, { planFit: { ...data.view.history.planFit, thisWeekParts: [{ demand: 26 }] } }));
       const cell = listRows()[0]!.querySelector('.week-uncapped')!;
-      expect(cell.textContent).toBe('≈ 130% → –');
+      expect(cell.textContent).toBe('130% → –');
       expect(cell.getAttribute('tabindex')).toBeNull();
     });
 
@@ -486,7 +486,7 @@ describe('weeks tab', () => {
     it('writes the estimate in the list, under the median peak and beside the bar', () => {
       renderTab(withUncapped(tab(records, snapshots)));
       expect(within(card('Week list')).getByRole('columnheader', { name: /Without the limit/ })).toBeTruthy();
-      expect(listRows()[1]!.querySelector('.week-uncapped')!.textContent).toBe('≈ 212%');
+      expect(listRows()[1]!.querySelector('.week-uncapped')!.textContent).toBe('212%');
       expect(listRows()[0]!.querySelector('.week-uncapped')!.textContent).toBe('');
       expect(tile('Median peak').querySelector('.tile-foot')!.textContent).toBe('≈ 212% without the limit');
     });
