@@ -41,7 +41,6 @@ backtest, pace per model, model ratios (2b), schedule profile.
   mark it as low-confidence.
 - WHEN a calibration exists, THE SYSTEM SHALL show the active use left per
   family on both limit cards, next to the figure for the usual mix.
-- THE SYSTEM SHALL highlight the family of the latest message.
 - THE SYSTEM SHALL carry no meaning by color alone: each family keeps its
   existing pattern and label.
 - WHILE no calibration exists, THE SYSTEM SHALL show no active time left, as today.
@@ -159,7 +158,7 @@ the flat pace for irregular hours; that is why stage 3 is gated on the backtest.
 - [x] `core/activeTime.ts`: active ms and cost per family, with tests (gaps, idle, parallel sessions, unpriced model)
 - [x] Per-family pace, thin-data fallback and mix, with tests
 - [x] `summary.ts`: expose per-family active time left on both limit cards
-- [x] `Overview.tsx`: per-family hours, current family highlighted, pattern + label, `InfoTip` for the fallback; update `Overview.test.tsx`
+- [x] `Overview.tsx`: per-family hours, pattern + label, `InfoTip` for the fallback; update `Overview.test.tsx`
 - [x] Backtest unchanged or better; check in the browser
 
 ### Stage 2b: model ratios

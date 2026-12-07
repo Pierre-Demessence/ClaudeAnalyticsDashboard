@@ -376,7 +376,7 @@ the range start is ranked and measured by its messages inside the range only.
 An upgrade is a local day on which the highest Claude Code version seen so far
 rose: several surfaces run at once (the Python SDK stayed on 2.1.281 while VS
 Code ran 2.1.287), so comparing each message with the previous one would mark
-false downgrades and upgrades. Markers are dashed lines at the start of the
+false downgrades and upgrades. Markers are short ticks under the x-axis at the
 day's bar, with no label: the day's tooltip names the version. A label per upgrade
 overlaps the next one (13 upgrades in 4 weeks).
 

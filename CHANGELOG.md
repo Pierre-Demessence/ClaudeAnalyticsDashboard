@@ -29,13 +29,15 @@ Noteworthy changes for users. The format follows
 - The Weeks tab's week list marks a week in progress, a usage reset or a plan change with an icon only; its tooltip names it.
 - The Weeks tab's week list drops the Messages and Source columns and the bar beside each peak, leaves an unused value of $0.00 empty, greys the week in progress's value instead of adding "left", and fits a 1280 px window without scrolling sideways.
 - The Activity tab's 5-hour figures and session list follow the seven days shown on its timeline, ten sessions a page.
-- The Activity chart marks a Claude Code upgrade with a dashed line, and the version shows when you point at that day. The When you work heatmap fills its card's height.
+- The Activity chart marks a Claude Code upgrade with a small tick under its day, and the version shows when you point at that day. The When you work heatmap fills its card's height.
 - The Overview shows each limit as a status tile and a reset tile, with your use left on each model beside them, and a new This week card with the week's cost, sessions and top projects. The model ratios are on the Calibration tab.
+- The Overview's "If you only use" list no longer outlines the model of your latest message.
 - The Tokens tab is grouped as Output and context, Cost and Cache, with its cards in pairs. The output table groups its rows under Text and Tool calls, the cache chart is a line per day around the 90% mark with its figures in four tiles, and one card splits the cost between the main agent, by effort level with a shade per level, and its subagents.
 - The Weeks tab has summary tiles and a Peak per week bar chart with the median week and a short tooltip per week, which names the plan whose limit a restarted week hit. Its list fits its card on one line per row, and marks plan changes, usage resets and blocked sessions with small icons, their detail in a tooltip.
 - The Plans tab recommends the cheapest plan that rarely blocks you, judged by the hours a month its limits would have kept you waiting, not by the weeks over the limit. It shows the best plan, one table of the plans with the recommended plan and your plan tagged, and a chart of each past week and the conversion check in the Weeks tab's style.
 - Tooltips are shorter, and those that repeated what is already on screen are gone.
 - The Calibration tab draws the limit drift as dots on a scale zoomed around your usual ratio, shows the fit as two tiles, and leaves out the source and Claude Code share columns when every reading has the same.
+- The Calibration tab's Model ratios card names each model once: one row per heavier model, and one group of columns (hours, price, tokens per hour) per lighter one. The days measured show when you point at or tap the hours.
 - The Calibration tab shows the collection status inside the Calibration card, and the readings table and its form take the whole width, so the "Weekly reset" field shows its full date and time.
 - On a phone, the Overview names the parts of each limit bar in a row under it, and the pacing chart fits the screen.
 - On a phone, the dashboard has a bottom bar with a More sheet, a range sheet and a My dashboard sheet, and long tables stack their rows.
@@ -43,6 +45,7 @@ Noteworthy changes for users. The format follows
 
 ### Fixed
 
+- The Overview's pacing chart names each weekday under its own day, and its labels no longer overlap the now line or each other.
 - The taskbar widget no longer turns to offline while the Docker dashboard is running.
 - Refresh is about twice as fast with the Docker dashboard.
 - Refresh is faster with many conversations. A conversation picked up again after more than 3 days shows its new messages within the hour.

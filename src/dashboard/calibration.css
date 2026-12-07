@@ -220,6 +220,76 @@
   white-space: nowrap;
 }
 
+/* Model ratios: heavier models down, lighter ones across; each pair once, above the staircase. */
+.ratio-family {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ratio-table th,
+.ratio-table td {
+  vertical-align: top;
+}
+
+.ratio-table thead th {
+  vertical-align: bottom;
+}
+
+/* The metric heads of the second row are numbers' heads, though one opens its row. */
+.table.ratio-table thead tr + tr th {
+  text-align: right;
+}
+
+/* The model heads read like the model names down the side, not like the metric heads under them. */
+.ratio-table .ratio-model {
+  color: var(--text-primary);
+  font-size: inherit;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-align: center;
+  text-transform: none;
+}
+
+.ratio-table tbody th {
+  padding-right: 24px;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* A line opens each model's three columns. */
+.ratio-table .ratio-start {
+  padding-left: 16px;
+  border-left: 1px solid var(--grid);
+}
+
+/* The two factors explain the hours: they stay quieter than them. */
+.ratio-factor {
+  font-size: 0.85rem;
+}
+
+.ratio-range {
+  display: block;
+  font-size: 0.8rem;
+}
+
+.ratio-of {
+  display: none;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+@media (max-width: 767px) {
+  .ratio-of {
+    display: inline;
+  }
+
+  .ratio-range {
+    display: inline;
+    margin-left: 8px;
+  }
+}
+
 .cal-muted {
   color: var(--text-secondary);
 }

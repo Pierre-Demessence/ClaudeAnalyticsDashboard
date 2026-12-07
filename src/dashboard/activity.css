@@ -2,8 +2,17 @@
 
 .legend-upgrade {
   display: inline-block;
+  width: 14px;
   height: 14px;
-  border-left: 2px dashed var(--text-secondary);
+  /* An axis with a tick under its middle, as the chart draws it. */
+  background:
+    linear-gradient(var(--text-secondary), var(--text-secondary)) center 7px / 100% 1px no-repeat,
+    linear-gradient(var(--text-primary), var(--text-primary)) center 7px / 2px 6px no-repeat;
+}
+
+.upgrade-tick {
+  stroke: var(--text-primary);
+  stroke-width: 2;
 }
 
 .heatmap-card {

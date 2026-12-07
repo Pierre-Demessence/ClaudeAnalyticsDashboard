@@ -4,7 +4,6 @@ import { Info, TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import type { FamilyActiveLeft } from '@/core/activePace';
-import type { Family } from '@/core/family';
 import type { WindowForecast } from '@/core/forecast';
 import type { ModelCap } from '@/core/types';
 
@@ -59,8 +58,6 @@ interface Props {
   activeLeftByFamily?: readonly FamilyActiveLeft[];
   /** Active use (ms) left before the limit. */
   activeLeftMs?: number;
-  /** Family of the latest message. */
-  currentFamily?: Family;
   /** The percent is an estimate: it reads "≈" and the head explains it. */
   estimated: boolean;
   forecast?: WindowForecast;
@@ -84,7 +81,7 @@ interface Props {
  * the meter, and what to do when the cap is expected. The weekly and the 5-hour card
  * share this structure so their parts line up side by side.
  */
-export function LimitCard({ activeLeftByFamily, activeLeftMs, currentFamily, estimated, forecast, modelCaps, now, phone, resetsAt, roomPerDay, title, used, usedPerDay, warning, window }: Props) {
+export function LimitCard({ activeLeftByFamily, activeLeftMs, estimated, forecast, modelCaps, now, phone, resetsAt, roomPerDay, title, used, usedPerDay, warning, window }: Props) {
   const verdict = limitVerdict({ forecast, used });
   const advice = limitAdvice({ kind: verdict.kind, roomPerDay, used, usedPerDay, window });
   const items = activeLeftByFamily ?? [];
@@ -117,7 +114,7 @@ export function LimitCard({ activeLeftByFamily, activeLeftMs, currentFamily, est
               <span className="tile-foot">of active use, at your pace</span>
             </div>
           )}
-          <FamilyHours current={currentFamily} items={items} />
+          <FamilyHours items={items} />
         </div>
       )}
       <Meter estimated={estimated} forecast={forecast} legend={phone} used={used} />

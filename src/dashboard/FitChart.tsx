@@ -82,16 +82,11 @@ export function FitChart({ input, onPlanChange, pair, plan, share, timeZone }: P
         </div>
       </div>
       <ul className="legend wk-legend fit-legend">
-        {bars.some(b => !b.over && !b.estimated) && (
+        {/* Solid: a whole bar that fits, or the use read under an estimate's stripes. */}
+        {bars.some(b => (!b.over && !b.estimated) || b.floorHeight !== undefined) && (
           <li>
             <span className="legend-swatch" />
-            fits the plan
-          </li>
-        )}
-        {bars.some(b => b.over) && (
-          <li>
-            <span className="legend-swatch over" />
-            {`over the limit (cut at ${CHART_CAP}%)`}
+            measured
           </li>
         )}
         {bars.some(b => b.estimated) && (
@@ -104,6 +99,12 @@ export function FitChart({ input, onPlanChange, pair, plan, share, timeZone }: P
           <span className="fit-swatch-limit" />
           limit (100%)
         </li>
+        {bars.some(b => b.over) && (
+          <li>
+            <span className="legend-swatch over" />
+            {`over the limit (cut at ${CHART_CAP}%)`}
+          </li>
+        )}
       </ul>
     </section>
   );

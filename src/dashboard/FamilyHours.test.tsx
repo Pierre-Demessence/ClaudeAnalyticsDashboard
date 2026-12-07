@@ -22,14 +22,6 @@ describe('familyHours', () => {
     expect(list.textContent).toContain('12 h 0 min');
   });
 
-  it('outlines the family of the latest message and marks it for assistive technology', () => {
-    render(<FamilyHours current="sonnet" items={items} />, { wrapper: TipProvider });
-    const sonnet = screen.getByText('Sonnet').closest('li')!;
-    expect(sonnet.className).toContain('current');
-    expect(sonnet.getAttribute('aria-current')).toBe('true');
-    expect(screen.getByText('Opus').closest('li')!.getAttribute('aria-current')).toBeNull();
-  });
-
   it('says "lasts" for a family that does not hit the limit before the reset', () => {
     render(<FamilyHours items={[{ family: 'haiku', lasts: true, ms: 40 * HOUR_MS }, items[0]]} />, { wrapper: TipProvider });
     expect(screen.getByText('Haiku').closest('li')!.textContent).toContain('lasts');

@@ -1,7 +1,6 @@
 import type { FamilyActiveLeft } from './activePace.ts';
 import type { FamilyPace } from './activeTime.ts';
 import type { Calibration } from './calibration.ts';
-import type { Family } from './family.ts';
 import type { WindowForecast } from './forecast.ts';
 import type { Limits } from './limits.ts';
 import type { ModelRatio } from './modelRatio.ts';
@@ -21,7 +20,6 @@ import { activeByFamily, familyPaces, sumActiveMs } from './activeTime.ts';
 import { dailyCostSeriesIndexed, dayKey, startOfDay } from './aggregate.ts';
 import { calibrationPoints, DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibrationPoints, HOUR_MS, STALE_WARNING_MS, WEEK_MS } from './calibration.ts';
 import { dedupeHits, hitScope } from './events.ts';
-import { familyOf } from './family.ts';
 import { forecastWindow } from './forecast.ts';
 import { buildLimits } from './limits.ts';
 import { modelRatios } from './modelRatio.ts';
@@ -125,8 +123,6 @@ export interface DashboardSummary {
   calibration?: Calibration;
   /** The current weekly window, from its reading or, without one yet, from the last known reset. */
   current?: CurrentWeek;
-  /** The model family of the latest message. */
-  currentFamily?: Family;
   /** The plan the latest reading reports, whether or not it is the active one. */
   detected?: Plan;
   /** A detected plan that differs from a manual setting. */
@@ -461,7 +457,6 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   const prepared = prepareSummary(input);
   const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, index, limitThreshold, noFiveHourLimit, paceByFamily, plan, recordWeekStarts, resets, sessionWindows, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
   const latest = snapshots.at(-1);
-  const latestRecord = index.newest;
 
   const detected = latest && planFromSubscription(latest.subscriptionType, latest.rateLimitTier);
   const unknownModels = [...index.models].filter(model => !priceFor(model)).sort();
@@ -493,7 +488,6 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   return {
     calibration,
     current,
-    currentFamily: latestRecord && familyOf(latestRecord.model),
     detected,
     detectedPlan: detected && detected !== plan ? detected : undefined,
     endpointEnabled: input.endpointEnabled,

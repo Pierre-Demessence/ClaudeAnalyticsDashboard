@@ -10,12 +10,39 @@ function headText(head: Element): string {
 }
 
 /**
+ * One label per column: every head above it, top row first, joined with " · ".
+ * A head spanning columns (`colSpan`) labels each of them; one spanning rows (`rowSpan`) is counted once.
+ */
+function columnLabels(table: HTMLTableElement): string[] {
+  const parts: (string[] | undefined)[] = [];
+  // Per column, the head rows still covered by a head from a row above.
+  let covered: (number | undefined)[] = [];
+  for (const row of table.querySelectorAll('thead tr')) {
+    let column = 0;
+    for (const head of row.children) {
+      while ((covered[column] ?? 0) > 0)
+        column++;
+      const span = (head as HTMLTableCellElement).colSpan || 1;
+      const text = headText(head);
+      for (let i = column; i < column + span; i++) {
+        if (text)
+          (parts[i] ??= []).push(text);
+        covered[i] = (head as HTMLTableCellElement).rowSpan || 1;
+      }
+      column += span;
+    }
+    covered = Array.from(covered, rows => Math.max(0, (rows ?? 0) - 1));
+  }
+  return Array.from(parts, labels => labels?.join(' · ') ?? '');
+}
+
+/**
  * Copies each column head onto the cells below it, for the stacked rows of the phone (`phone.css` prints it before the value),
  * and marks the cells with nothing in them (`:empty` misses a cell holding only a blank text node).
  */
 function labelCells(root: HTMLElement): void {
   for (const table of root.querySelectorAll('table')) {
-    const labels = Array.from(table.querySelectorAll('thead th'), headText);
+    const labels = columnLabels(table);
     for (const row of table.querySelectorAll('tbody tr, tfoot tr')) {
       Array.from(row.children).forEach((cell, index) => {
         if (labels[index])
