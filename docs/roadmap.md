@@ -6,4 +6,3 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-- **B36**: compare the demand of Pro and Max weeks.

@@ -51,7 +51,6 @@ Improvements to something that exists.
 ### Plans and what-if
 
 - B21 The current week's pace without the limit on the Overview, next to the forecast (which predicts the real, capped % at reset).
-- B36 Plan fit (`src/core/planFit.ts`) assumes a week's demand does not depend on the plan, but the user paces to the room the plan gives (see the pace model under "12 weeks"), so the demand estimated from capped Pro weeks likely understates what Max weeks use. Compare the two using Max weeks' usage before the end-of-week push. Weeks pushed to 100% would otherwise read as needing all of the plan.
 
 ### Taskbar widget
 

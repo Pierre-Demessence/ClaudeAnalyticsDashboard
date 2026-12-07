@@ -642,7 +642,25 @@ were measured under the smaller plan's limits, so the user likely held back and 
 use more once they are lifted. Calling it too big would steer away from the only plan
 that works. When a week used on a plan cheaper than the best one reached that plan's
 limit, the best plan's line says the numbers may be a minimum, without naming that
-plan. On the plan a week ran on, the tab shows its reading (× (1 − share × shift)),
+plan.
+
+That held-back effect is large. `npm run backtest -- --demand` sets each plan's weeks
+side by side. In the maintainer's data, the Max 5x weeks used 88% of Max 5x at the
+median a day before the reset. That excludes the end-of-week push. It is 2.0× the plan
+fit's estimate for the Pro weeks (45%), and a minimum: one Max week was already at its
+limit then, and the Pro weeks' hidden time is filled at a pace pooled with the Max weeks.
+The work per week went from about $250 to $1,000 in API dollars at the switch, and stayed
+flat on each side of it. Neither the effort level (Medium on most Pro weeks, High on Max)
+nor a workload that grew at the same date can be ruled out: a capped Pro week's cost
+shows the cap, not what High effort would have cost. Whatever the cause, a smaller plan's
+weeks give only a minimum for a bigger plan. The tab keeps them as measured and
+warns with the held-back line. Rejected: scaling a smaller plan's demand by the measured
+ratio (one user and three Pro weeks set it, and a user who never changed plan has none);
+reading a plan's own weeks before their push in the fit (the push reaches the limit in
+the last hours, which blocks almost nothing, under an hour a month on Max 5x here, and it
+is use the user chose).
+
+On the plan a week ran on, the tab shows its reading (× (1 − share × shift)),
 not the estimate, so the busiest week of a plan that was hit reads 100%. The
 thresholds are named constants in `core/planFit.ts`. With 3 weeks compared, one
 long block weighs more than with 10; the minimum stays 3.

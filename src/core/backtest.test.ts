@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BacktestSample, DemandSample, RatioSample } from './backtest.ts';
+import type { BacktestSample, DemandSample, PlanWeekSample, RatioSample } from './backtest.ts';
 import type { SummaryInput } from './summary.ts';
 import type { PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
@@ -483,13 +483,33 @@ describe('runDemandBacktest', () => {
     const report = run(steady, [{ from: new Date(T0 - WEEK_MS).toISOString(), plan: 'pro', source: 'manual' }, { from: new Date(T0 + 2 * WEEK_MS).toISOString(), plan: 'max5', source: 'manual' }]);
     expect(report.samples.map(s => s.start)).toEqual([new Date(T0 + 2 * WEEK_MS).toISOString(), new Date(T0 + 3 * WEEK_MS).toISOString()]);
   });
+
+  it('sets every week on one plan beside its real % a day before the reset, both on the current plan', () => {
+    const report = run(steady, [{ from: new Date(T0 - WEEK_MS).toISOString(), plan: 'pro', source: 'manual' }, { from: new Date(T0 + 2 * WEEK_MS).toISOString(), plan: 'max5', source: 'manual' }]);
+    expect(report.byPlan.map(w => w.plan)).toEqual(['pro', 'pro', 'max5', 'max5']);
+    const [pro, , max] = report.byPlan;
+    // 72 % of Pro a day before the reset is 14.4 % of Max 5x.
+    expect(pro!.real).toBeCloseTo(14.4);
+    expect(max!.real).toBe(72);
+    // The push to 100 % an hour before the reset is each week's cutoff (20 % of Max 5x on Pro): one hour is filled, at
+    // the pace pooled over the cutoffs, 240 % in 4 × 167 observed hours.
+    const pace = 240 / (4 * 167);
+    expect(pro!.hiddenHours).toBeCloseTo(1);
+    expect(pro!.demand).toBeCloseTo(20 + pace);
+    expect(max!.demand).toBeCloseTo(100 + pace);
+  });
+
+  it('leaves a week whose plan changed without a restart out of the plans side by side', () => {
+    const report = run(steady, [{ from: new Date(T0 - WEEK_MS).toISOString(), plan: 'pro', source: 'manual' }, { from: new Date(T0 + WEEK_MS + 3 * DAY_MS).toISOString(), plan: 'max5', source: 'manual' }]);
+    expect(report.byPlan.map(w => w.start)).toEqual([0, 2, 3].map(n => new Date(T0 + n * WEEK_MS).toISOString()));
+  });
 });
 
 describe('formatDemandReport', () => {
   const sample: DemandSample = { cutAt: '2026-09-02T12:00:00.000Z', cutPercent: 18, ownEstimate: 60, plan: 'max5', real: 50, start: '2026-09-01T00:00:00.000Z', typicalEstimate: 45 };
 
   it('prints each week and the errors of both paces', () => {
-    const text = formatDemandReport({ atLimit: 1, noTarget: 0, notCut: 2, plan: 'max5', samples: [sample], typicalPace: 0.5 });
+    const text = formatDemandReport({ atLimit: 1, byPlan: [], noTarget: 0, notCut: 2, plan: 'max5', samples: [sample], typicalPace: 0.5 });
     expect(text).toContain('real 50.0%  typical 45.0% (-10%)  own 60.0% (+20%)');
     expect(text).toContain('typical   median error 5.0 pts, 10% of the real %; mean bias -10%');
     expect(text).toContain('Typical pace: 12.0% of max5 a day.');
@@ -497,6 +517,32 @@ describe('formatDemandReport', () => {
   });
 
   it('says so when there is nothing to check', () => {
-    expect(formatDemandReport({ atLimit: 0, noTarget: 0, notCut: 0, plan: 'pro', samples: [] })).toContain('No Max week');
+    const text = formatDemandReport({ atLimit: 0, byPlan: [], noTarget: 0, notCut: 0, plan: 'pro', samples: [] });
+    expect(text).toContain('No Max week');
+    expect(text).toContain('No week ran on one plan');
+  });
+
+  it('prints the plans side by side, with how far the current plan went beyond another\'s demand', () => {
+    const byPlan: PlanWeekSample[] = [
+      { cost: 250, demand: 30, hiddenHours: 25, plan: 'pro', real: 18, start: '2026-09-01T00:00:00.000Z' },
+      { cost: 230, demand: 50, hiddenHours: 55, plan: 'pro', real: 20, start: '2026-09-08T00:00:00.000Z' },
+      { cost: 1000, demand: 99, hiddenHours: 20, plan: 'max5', real: 80, start: '2026-09-15T00:00:00.000Z' },
+    ];
+    const text = formatDemandReport({ atLimit: 0, byPlan, noTarget: 0, notCut: 0, plan: 'max5', samples: [sample] });
+    expect(text).toContain('Demand by plan, in % of max5:');
+    expect(text).toContain('plan fit 30.0% (25 h filled)');
+    expect(text).toContain('pro    2 weeks: median plan fit 40.0%; real a day before the reset 19.0% (2 weeks, 1 at the limit); cost $240');
+    expect(text).toContain('The max5 weeks used 2.0x the plan fit\'s demand of the pro weeks, a day before the reset.');
+  });
+
+  it('prints a dash for a week without a reading a day before the reset, and no ratio without one on the current plan', () => {
+    const byPlan: PlanWeekSample[] = [
+      { cost: 250, demand: 30, hiddenHours: 25, plan: 'pro', real: 18, start: '2026-09-01T00:00:00.000Z' },
+      { cost: 1000, demand: 99, hiddenHours: 20, plan: 'max5', start: '2026-09-15T00:00:00.000Z' },
+    ];
+    const text = formatDemandReport({ atLimit: 0, byPlan, noTarget: 0, notCut: 0, plan: 'max5', samples: [sample] });
+    expect(text).toContain('real a day before the reset -');
+    expect(text).toContain('max5   1 weeks: median plan fit 99.0%; real a day before the reset - (0 weeks, 0 at the limit)');
+    expect(text).not.toContain('The max5 weeks used');
   });
 });

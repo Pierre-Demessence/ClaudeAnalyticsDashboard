@@ -509,9 +509,26 @@ export interface DemandSample {
   typicalEstimate: number;
 }
 
+/** A week of the Plans tab as it is, on the one plan it ran on: the plan fit's demand and what the week used before its end-of-week push. */
+export interface PlanWeekSample {
+  /** API-equivalent dollars of the week: the work done, whatever the plan's limit. */
+  cost: number;
+  /** The plan fit's demand, on the report's plan. */
+  demand: number;
+  /** Hours the plan fit filled at the typical pace: after the cutoff, in capped sessions and before the subscription. */
+  hiddenHours: number;
+  plan: Plan;
+  /** The week's real % a day before the reset, on the report's plan; absent without a reading then. */
+  real?: number;
+  /** ISO, the week's start. */
+  start: string;
+}
+
 export interface DemandReport {
   /** Cut weeks whose real % a day before the reset was at the limit: their demand is unknown. */
   atLimit: number;
+  /** The Plans tab's weeks with readings on one plan, uncut, oldest first: the demand of each plan side by side. */
+  byPlan: PlanWeekSample[];
   /** Cut weeks without a reading near a day before the reset. */
   noTarget: number;
   /** Max weeks that never reached Pro's pressure point before the target instant: Pro would not have cut them. */
@@ -530,17 +547,34 @@ export interface DemandReport {
  * as the plan fit fills a capped Pro week, and the estimate is compared with the real % a day before the reset
  * (`weeklyTargets`), which leaves out the end-of-week push. A week Pro would not have cut stays in the pool at its
  * final %, as on the Plans tab. A week on several plans, or with an extended final %, is left out of the pool and the
- * score. Max's own 5-hour caps after the cut lower the real % but not the estimate. Read-only.
+ * score. Max's own 5-hour caps after the cut lower the real % but not the estimate. `byPlan` sets the plan fit's demand
+ * of every week that ran on one plan, as the Plans tab has it, beside its real % a day before the reset. Read-only.
  */
 export function runDemandBacktest(input: Omit<BacktestInput, 'stepMs' | 'summarize' | 'weeks'> & Pick<SummaryInput, 'events' | 'subscriptionStart'>): DemandReport {
   const summaryInput: SummaryInput = { ...input, endpointEnabled: true };
-  const { plan, weekHistory } = buildSummary(summaryInput);
+  const { plan, planFit, weekHistory } = buildSummary(summaryInput);
   const { costBetween, sessionWindows, snapshots, subscriptionStart } = prepareSummary(summaryInput);
   const targets = weeklyTargets(snapshots, input.now);
 
-  const maxWeeks = weekHistory.weeks.filter(week =>
-    !week.inProgress && week.source === 'reading' && !week.parts && !week.planChange && !week.percentEstimated && week.plan !== undefined && week.plan !== 'pro');
-  const report: DemandReport = { atLimit: 0, noTarget: 0, notCut: 0, plan, samples: [] };
+  // A week on one plan, whose readings are all on that plan's limit.
+  const onePlan = weekHistory.weeks.filter(week =>
+    !week.inProgress && week.source === 'reading' && !week.parts && !week.planChange && !week.percentEstimated && week.plan !== undefined);
+  const byPlan = planFit.weeks.flatMap((fitWeek): PlanWeekSample[] => {
+    const week = onePlan.find(w => w.start === fitWeek.start);
+    if (!week)
+      return [];
+    const real = finalFor(targets, Date.parse(week.end));
+    return [{
+      cost: fitWeek.cost,
+      demand: fitWeek.demand,
+      hiddenHours: fitWeek.hiddenHours,
+      plan: week.plan!,
+      ...real !== undefined && { real: convertWeekly(real, week.plan!, plan) },
+      start: fitWeek.start,
+    }];
+  });
+  const maxWeeks = onePlan.filter(week => week.plan !== 'pro');
+  const report: DemandReport = { atLimit: 0, byPlan, noTarget: 0, notCut: 0, plan, samples: [] };
   const cuts = new Map<string, { at: string; percent: number; real: number }>();
   const simulated = maxWeeks.map((week) => {
     const end = Date.parse(week.end);
@@ -597,11 +631,41 @@ function demandErrors(samples: readonly DemandSample[], estimate: (s: DemandSamp
   };
 }
 
-/** The demand check as text: one line per week, then the errors of the typical pace and of the week's own. */
+/** The plans side by side as text: one line per week, each plan's medians, then how far the report's plan went beyond another's demand. */
+function formatByPlan(report: DemandReport): string[] {
+  if (report.byPlan.length === 0)
+    return ['No week ran on one plan with readings.'];
+  const lines = report.byPlan.map(w => [
+    w.start.slice(0, 10),
+    w.plan.padEnd(5),
+    `plan fit ${w.demand.toFixed(1)}% (${Math.round(w.hiddenHours)} h filled)`.padEnd(30),
+    `real a day before the reset ${w.real === undefined ? '-' : `${w.real.toFixed(1)}%`}`.padEnd(36),
+    `$${Math.round(w.cost)}`,
+  ].join('  '));
+  lines.push('');
+  const medians = new Map<Plan, { demand: number; real?: number }>();
+  for (const plan of new Set(report.byPlan.map(w => w.plan))) {
+    const weeks = report.byPlan.filter(w => w.plan === plan);
+    const reals = weeks.flatMap(w => w.real ?? []);
+    const m = { demand: median(weeks.map(w => w.demand))!, real: median(reals) };
+    medians.set(plan, m);
+    const atLimit = reals.filter(r => r >= convertWeekly(100, plan, report.plan)).length;
+    lines.push(`${plan.padEnd(5)}  ${weeks.length} weeks: median plan fit ${m.demand.toFixed(1)}%; real a day before the reset ${m.real === undefined ? '-' : `${m.real.toFixed(1)}%`} (${reals.length} weeks, ${atLimit} at the limit); cost $${Math.round(median(weeks.map(w => w.cost))!)}`);
+  }
+  const own = medians.get(report.plan)?.real;
+  for (const [plan, m] of medians) {
+    if (plan !== report.plan && own !== undefined && m.demand > 0)
+      lines.push(`The ${report.plan} weeks used ${(own / m.demand).toFixed(1)}x the plan fit's demand of the ${plan} weeks, a day before the reset.`);
+  }
+  return lines;
+}
+
+/** The demand check as text: one line per week, the errors of the typical pace and of the week's own, then the plans side by side. */
 export function formatDemandReport(report: DemandReport): string {
   const counts = `Not cut by Pro: ${report.notCut}; cut, at the limit a day before the reset: ${report.atLimit}; cut, without a reading then: ${report.noTarget}.`;
+  const byPlan = ['', `Demand by plan, in % of ${report.plan}:`, ...formatByPlan(report)];
   if (report.samples.length === 0)
-    return `No Max week could be checked. ${counts}`;
+    return [`No Max week could be checked. ${counts}`, ...byPlan].join('\n');
   const signed = (share: number) => `${share >= 0 ? '+' : ''}${Math.round(share * 100)}%`;
   const lines = report.samples.map(s => [
     s.start.slice(0, 10),
@@ -622,6 +686,7 @@ export function formatDemandReport(report: DemandReport): string {
     summary('own', s => s.ownEstimate),
     report.typicalPace === undefined ? 'Typical pace: none (too little time observed), so the estimate is the cut.' : `Typical pace: ${(report.typicalPace * 24).toFixed(1)}% of ${report.plan} a day.`,
     counts,
+    ...byPlan,
   );
   return lines.join('\n');
 }
