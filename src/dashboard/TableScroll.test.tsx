@@ -47,6 +47,38 @@ describe('table scroll', () => {
     expect(empties(container)).toEqual([[false, false, false], [false, true, false]]);
   });
 
+  it('joins the heads of grouped columns, top row first', () => {
+    const { container } = render(
+      <TableScroll>
+        <table>
+          <thead>
+            <tr>
+              <th rowSpan={2}>Model</th>
+              <th colSpan={2}>Opus</th>
+              <th colSpan={2}>Haiku</th>
+            </tr>
+            <tr>
+              <th>Hours</th>
+              <th>Price</th>
+              <th>Hours</th>
+              <th>Price</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Fable</th>
+              <td>3.5 h</td>
+              <td>× 5.2</td>
+              <td>31.8 h</td>
+              <td>× 42.4</td>
+            </tr>
+          </tbody>
+        </table>
+      </TableScroll>,
+    );
+    expect(labels(container)).toEqual([['Model', 'Opus · Hours', 'Opus · Price', 'Haiku · Hours', 'Haiku · Price']]);
+  });
+
   it('labels rows that appear later', async () => {
     const { container, rerender } = render(<Table rows={[['Mon', '$1']]} />);
     rerender(<Table rows={[['Mon', '$1'], ['Wed', '$3']]} />);

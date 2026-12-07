@@ -36,6 +36,7 @@ Noteworthy changes for users. The format follows
 - The Plans tab recommends the cheapest plan that rarely blocks you, judged by the hours a month its limits would have kept you waiting, not by the weeks over the limit. It shows the best plan, one table of the plans with the recommended plan and your plan tagged, and a chart of each past week and the conversion check in the Weeks tab's style.
 - Tooltips are shorter, and those that repeated what is already on screen are gone.
 - The Calibration tab draws the limit drift as dots on a scale zoomed around your usual ratio, shows the fit as two tiles, and leaves out the source and Claude Code share columns when every reading has the same.
+- The Calibration tab's Model ratios card names each model once: one row per heavier model, and one group of columns (hours, price, tokens per hour) per lighter one. The days measured show when you point at or tap the hours.
 - The Calibration tab shows the collection status inside the Calibration card, and the readings table and its form take the whole width, so the "Weekly reset" field shows its full date and time.
 - On a phone, the Overview names the parts of each limit bar in a row under it, and the pacing chart fits the screen.
 - On a phone, the dashboard has a bottom bar with a More sheet, a range sheet and a My dashboard sheet, and long tables stack their rows.

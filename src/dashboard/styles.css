@@ -466,18 +466,6 @@ small {
   flex-grow: 1;
 }
 
-.ratio-family {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* The two model columns are names, not numbers. */
-.ratio-table th:nth-child(-n + 2),
-.ratio-table td:nth-child(-n + 2) {
-  text-align: left;
-}
-
 .verdict {
   display: flex;
   align-items: flex-start;
