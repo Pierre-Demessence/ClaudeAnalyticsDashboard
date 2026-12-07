@@ -51,10 +51,10 @@
   box-shadow: none;
 }
 
-/* Use left and, beside it, the use left on each model alone. */
+/* Use left and, beside it, the use left on each model alone. The models keep about 145 px a cell, the narrowest that holds the longest time; a wider card shares its room 2 : 3. */
 .use-left {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
+  grid-template-columns: minmax(140px, 2fr) minmax(310px, 3fr);
   align-items: center;
   padding: 10px 14px 10px 8px;
   border-radius: 8px;
