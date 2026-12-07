@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { DAY_MS, HOUR_MS } from './calibration.ts';
+import { buildRanged } from './ranged.ts';
 import { sessionStats } from './sessions.ts';
 import { buildSummary, prepareSummary } from './summary.ts';
 
@@ -21,6 +22,8 @@ function snap(ts: number, weekly: number, weeklyResetsAt: string, extra: Partial
 describe('buildSummary', () => {
   // One record per day at noon UTC for 3 weeks: $20/day.
   const records = Array.from({ length: 21 }, (_, i) => rec(NOW - (i + 1) * DAY_MS));
+  /** The 7 days up to the end of today, the span of the former default sessions. */
+  const lastSevenDays = { from: Date.parse('2026-10-14T00:00:00Z'), to: Date.parse('2026-10-21T00:00:00Z') };
 
   it('shows the current week with a forecast and the plan conversions', () => {
     const windowStart = Date.parse(RESET) - 7 * DAY_MS;
@@ -108,15 +111,15 @@ describe('buildSummary', () => {
   });
 
   it('buckets weekly usage on the reset anchor and daily usage by local day', () => {
-    const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots: [snap(NOW, 10, RESET)], timeZone: 'UTC' });
+    const usage = buildRanged({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots: [snap(NOW, 10, RESET)], timeZone: 'UTC' }, { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-21T00:00:00Z') }).usage;
     // The first record (29 Sep noon) falls in the window starting 23 Sep 20:00.
-    expect(summary.weekly.map(row => row.bucket)).toEqual([
+    expect(usage.week.map(row => row.bucket)).toEqual([
       '2026-09-23T20:00:00.000Z',
       '2026-09-30T20:00:00.000Z',
       '2026-10-07T20:00:00.000Z',
       '2026-10-14T20:00:00.000Z',
     ]);
-    expect(summary.daily.at(-1)).toMatchObject({ bucket: '2026-10-19', cost: 20 });
+    expect(usage.day?.at(-1)).toMatchObject({ bucket: '2026-10-19', cost: 20 });
   });
 
   it('flags unknown models and a detected plan that differs from a manual one', () => {
@@ -600,10 +603,11 @@ describe('buildSummary', () => {
     const summary = buildSummary(input);
     expect(summary.limitThreshold).toBe(95);
     expect(summary.weekLimitThreshold).toBe(98);
-    expect(summary.sessions.windows[0]).toMatchObject({ inProgress: true, peak: 20, source: 'reading', start: '2026-10-20T10:00:00.000Z' });
+    const { windows } = buildRanged(input, lastSevenDays).sessions;
+    expect(windows[0]).toMatchObject({ inProgress: true, peak: 20, source: 'reading', start: '2026-10-20T10:00:00.000Z' });
     // Yesterday's $20 at k = 0.5 %/$.
-    expect(summary.sessions.windows[1]).toMatchObject({ peak: 10, peakEstimated: true, source: 'estimated' });
-    expect(sessionStats(buildSummary({ ...input, limitThreshold: 20 }).sessions.windows).capped).toBe(1);
+    expect(windows[1]).toMatchObject({ peak: 10, peakEstimated: true, source: 'estimated' });
+    expect(sessionStats(buildRanged({ ...input, limitThreshold: 20 }, lastSevenDays).sessions.windows).capped).toBe(1);
   });
 
   it('places the rate-limit hits of the transcripts in their 5-hour windows and weeks', () => {
@@ -618,10 +622,12 @@ describe('buildSummary', () => {
       hit('c', '12:10', { limitType: 'seven_day' }),
       { key: 'o', kind: 'overload', ts: new Date(at('12:20')).toISOString() },
     ] satisfies ApiEvent[];
-    const summary = buildSummary({ endpointEnabled: true, events, now: NOW, planHistory: [], records: [...records, rec(at('10:00'))], snapshots, timeZone: 'UTC' });
+    const input = { endpointEnabled: true, events, now: NOW, planHistory: [], records: [...records, rec(at('10:00'))], snapshots, timeZone: 'UTC' };
+    const summary = buildSummary(input);
+    const { windows } = buildRanged(input, lastSevenDays).sessions;
 
-    expect(summary.sessions.windows[0]!.limitHits).toEqual([new Date(at('12:00')).toISOString()]);
-    expect(sessionStats(summary.sessions.windows).blocked).toBe(1);
+    expect(windows[0]!.limitHits).toEqual([new Date(at('12:00')).toISOString()]);
+    expect(sessionStats(windows).blocked).toBe(1);
     expect(summary.weekHistory.weeks[0]).toMatchObject({ blockedSessions: 1, limitHits: [new Date(at('12:10')).toISOString()] });
   });
 
@@ -647,15 +653,18 @@ describe('buildSummary', () => {
     const today = [at('10:00'), at('11:00'), at('11:55')].map(ts => rec(ts));
     const withWindow = [['10:30', 10], ['11:30', 20], ['11:50', 20]].map(([time, fiveHour]) =>
       snap(at(time as string), 30, RESET, { fiveHour: fiveHour as number, fiveHourResetsAt }));
-    const run = (snapshots: Snapshot[]) => buildSummary({ endpointEnabled: true, now: NOW, planHistory: ultra, records: [...records, ...today], snapshots, timeZone: 'UTC' });
+    const input = (snapshots: Snapshot[]) => ({ endpointEnabled: true, now: NOW, planHistory: ultra, records: [...records, ...today], snapshots, timeZone: 'UTC' });
+    const run = (snapshots: Snapshot[]) => buildSummary(input(snapshots));
+    const windowsOf = (snapshots: Snapshot[]) => buildRanged(input(snapshots), lastSevenDays).sessions.windows;
 
     it('has no 5-hour session when the readings show no 5-hour window', () => {
       const summary = run([snap(at('11:50'), 30, RESET)]);
       expect(summary.noFiveHourLimit).toBe(true);
       expect(summary.fiveHourSession).toBeUndefined();
       // The estimated windows from transcripts carry no % either: there is no limit to read them on.
-      expect(summary.sessions.windows.length).toBeGreaterThan(0);
-      expect(summary.sessions.windows.every(w => w.peak === undefined)).toBe(true);
+      const windows = windowsOf([snap(at('11:50'), 30, RESET)]);
+      expect(windows.length).toBeGreaterThan(0);
+      expect(windows.every(w => w.peak === undefined)).toBe(true);
     });
 
     it('does not claim the absence of a limit before any reading', () => {
@@ -671,11 +680,12 @@ describe('buildSummary', () => {
 
     it('stops expecting a 5-hour limit once a week passes without a 5-hour reading', () => {
       const old = withWindow.map(s => ({ ...s, ts: new Date(Date.parse(s.ts) - 8 * DAY_MS).toISOString() }));
-      const summary = run([...old, snap(at('11:50'), 30, RESET)]);
+      const readings = [...old, snap(at('11:50'), 30, RESET)];
+      const summary = run(readings);
       expect(summary.noFiveHourLimit).toBe(true);
       // The old readings no longer calibrate a limit that is gone.
       expect(summary.fiveHourCalibration).toBeUndefined();
-      expect(summary.sessions.windows.filter(w => w.source === 'estimated').every(w => w.peak === undefined)).toBe(true);
+      expect(windowsOf(readings).filter(w => w.source === 'estimated').every(w => w.peak === undefined)).toBe(true);
     });
 
     it('is never set on the other plans', () => {
@@ -699,9 +709,9 @@ describe('buildSummary', () => {
     expect(summary.fiveHourSession).toMatchObject({ percent: 30 });
   });
 
-  it('breaks usage down for this week', () => {
+  it('breaks usage down for the weekly window of a range', () => {
     const older = rec(NOW - 30 * DAY_MS);
-    const summary = buildSummary({
+    const input = {
       endpointEnabled: true,
       now: NOW,
       planHistory: [],
@@ -709,30 +719,32 @@ describe('buildSummary', () => {
       snapshots: [snap(NOW, 10, RESET)],
       timeZone: 'UTC',
       titles: { s1: { title: 'Daily work' } },
-    });
-    // This week starts 14 Oct 20:00: records of 15–19 Oct.
-    expect(summary.breakdown.total).toEqual({ conversations: 1, cost: 100, messages: 5 });
-    expect(summary.breakdown.conversations[0]?.title).toBe('Daily work');
-    // Message costs share the Breakdown's week: 5 messages of $20.
-    expect(summary.activity.messageCost.bins.reduce((a, b) => a + b)).toBe(5);
-    expect(summary.activity.messageCost.outlierCount).toBe(5);
+    };
+    // The week starts 14 Oct 20:00: records of 15–19 Oct.
+    const week = buildRanged(input, { from: Date.parse('2026-10-14T20:00:00Z'), to: Date.parse(RESET) });
+    expect(week.breakdown.total).toEqual({ conversations: 1, cost: 100, messages: 5 });
+    expect(week.breakdown.conversations[0]?.title).toBe('Daily work');
+    // Message costs share the Breakdown's range: 5 messages of $20.
+    expect(week.activity.messageCost.bins.reduce((a, b) => a + b)).toBe(5);
+    expect(week.activity.messageCost.outlierCount).toBe(5);
   });
 
-  it('starts this week on local Monday before any reading', () => {
+  it('starts the week on local Monday before any reading', () => {
     const sunday = rec(Date.parse('2026-10-18T23:00:00Z'));
-    const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [sunday], snapshots: [], timeZone: 'Europe/Paris' });
-    // Sunday 23:00 UTC is Monday 01:00 in Paris.
-    expect(summary.breakdown.total.messages).toBe(1);
-    const utc = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [sunday], snapshots: [], timeZone: 'UTC' });
-    expect(utc.breakdown.total.messages).toBe(0);
+    const prepare = (timeZone: string) => prepareSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [sunday], snapshots: [], timeZone });
+    // Sunday 23:00 UTC is Monday 01:00 in Paris: the week there starts before the record.
+    expect(prepare('Europe/Paris').weekStartOf(NOW)).toBe(Date.parse('2026-10-18T22:00:00Z'));
+    expect(prepare('UTC').weekStartOf(NOW)).toBe(Date.parse('2026-10-19T00:00:00Z'));
   });
 
   it('works without any data', () => {
     const input = { endpointEnabled: true, now: NOW, planHistory: [], records: [], snapshots: [], timeZone: 'UTC' };
     const summary = buildSummary(input);
-    expect(summary).toMatchObject({ current: undefined, daily: [], weekly: [] });
+    expect(summary.current).toBeUndefined();
     expect(prepareSummary(input).weeks).toEqual([]);
-    expect(summary.activity.cache.week).toBeUndefined();
-    expect(summary.activity.heatmap.cells.flat().every(v => v === 0)).toBe(true);
+    const ranged = buildRanged(input, { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-21T00:00:00Z') });
+    expect(ranged.usage).toEqual({ day: [], week: [] });
+    expect(ranged.activity.cache.week).toBeUndefined();
+    expect(ranged.activity.heatmap.cells.flat().every(v => v === 0)).toBe(true);
   });
 });

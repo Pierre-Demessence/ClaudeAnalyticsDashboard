@@ -31,11 +31,11 @@ function masker() {
   const maskAll = <T extends { name: string; path: string }>(items: T[]): T[] => items.map(mask);
 
   return {
-    activity: (activity: Summary['activity']): Summary['activity'] => ({
+    activity: (activity: RangedSummary['activity']): RangedSummary['activity'] => ({
       ...activity,
       messageCost: { ...activity.messageCost, outliers: maskAll(activity.messageCost.outliers) },
     }),
-    breakdown: (breakdown: Summary['breakdown']): Summary['breakdown'] => ({
+    breakdown: (breakdown: RangedSummary['breakdown']): RangedSummary['breakdown'] => ({
       ...breakdown,
       projects: maskAll(breakdown.projects),
       conversations: breakdown.conversations.map(c => ({
@@ -44,7 +44,7 @@ function masker() {
         title: c.title === undefined ? undefined : conversation(c.sessionId),
       })),
     }),
-    sessions: (sessions: Summary['sessions']): Summary['sessions'] => ({
+    sessions: (sessions: RangedSummary['sessions']): RangedSummary['sessions'] => ({
       ...sessions,
       windows: sessions.windows.map(w => ({ ...w, projects: maskAll(w.projects) })),
     }),
@@ -65,9 +65,6 @@ export function anonymizeSummary(summary: Summary): Summary {
   return {
     ...summary,
     // Node file errors quote absolute paths (user name, project folders).
-    activity: masks.activity(summary.activity),
-    breakdown: masks.breakdown(summary.breakdown),
-    sessions: masks.sessions(summary.sessions),
     status: { ...summary.status, lastError: undefined },
     weekHistory: masks.weekHistory(summary.weekHistory),
   };

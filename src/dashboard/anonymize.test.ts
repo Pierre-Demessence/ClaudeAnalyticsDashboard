@@ -36,24 +36,13 @@ describe('anonymizeSummary', () => {
       expect(json).not.toContain(secret);
   });
 
-  it('gives the same project the same label in every view', () => {
+  it('masks the projects of the week history and keeps its numbers', () => {
     const summary = realSummary();
     const masked = anonymizeSummary(summary);
-    const labels = (names: { name: string }[]) => names.map(p => p.name);
-    const fromBreakdown = masked.breakdown.projects;
-    expect(labels(fromBreakdown)).toHaveLength(2);
-    expect(new Set(labels(fromBreakdown)).size).toBe(2);
-    for (const label of masked.weekHistory.weeks.flatMap(w => labels(w.projects)).concat(masked.sessions.windows.flatMap(w => labels(w.projects))))
-      expect(labels(fromBreakdown)).toContain(label);
-  });
-
-  it('keeps the numbers and a missing title missing', () => {
-    const summary = realSummary();
-    summary.breakdown.conversations[0]!.title = undefined;
-    const masked = anonymizeSummary(summary);
-    expect(masked.breakdown.conversations[0]!.title).toBeUndefined();
-    expect(masked.breakdown.total).toEqual(summary.breakdown.total);
-    expect(masked.breakdown.projects.map(p => p.cost)).toEqual(summary.breakdown.projects.map(p => p.cost));
+    const projects = masked.weekHistory.weeks.flatMap(w => w.projects);
+    expect(projects.length).toBeGreaterThan(0);
+    expect(projects.every(p => /^Project \d+$/.test(p.name) && p.path === p.name)).toBe(true);
+    expect(masked.weekHistory.weeks.map(w => w.projects.map(p => p.cost))).toEqual(summary.weekHistory.weeks.map(w => w.projects.map(p => p.cost)));
   });
 
   it('drops the last collector error, which can hold file paths', () => {
@@ -88,6 +77,25 @@ describe('anonymizeRanged', () => {
     expect(masked.breakdown.total).toEqual(real.breakdown.total);
     expect(new Set(masked.breakdown.projects.map(p => p.name)).size).toBe(2);
     expect(masked.breakdown.conversations.map(c => c.title)).toEqual(expect.arrayContaining(['Conversation 1', 'Conversation 2']));
+  });
+
+  it('gives the same project the same label in every view', () => {
+    const masked = anonymizeRanged(ranged());
+    const labels = (names: { name: string }[]) => names.map(p => p.name);
+    const fromBreakdown = masked.breakdown.projects;
+    expect(labels(fromBreakdown)).toHaveLength(2);
+    const others = masked.weekHistory.weeks.flatMap(w => labels(w.projects)).concat(masked.sessions.windows.flatMap(w => labels(w.projects)));
+    expect(others.length).toBeGreaterThan(0);
+    for (const label of others)
+      expect(labels(fromBreakdown)).toContain(label);
+  });
+
+  it('keeps a missing title missing and the projects\' numbers', () => {
+    const real = ranged();
+    real.breakdown.conversations[0]!.title = undefined;
+    const masked = anonymizeRanged(real);
+    expect(masked.breakdown.conversations[0]!.title).toBeUndefined();
+    expect(masked.breakdown.projects.map(p => p.cost)).toEqual(real.breakdown.projects.map(p => p.cost));
   });
 
   it('does not change the original', () => {

@@ -1,8 +1,5 @@
 import type { FamilyActiveLeft } from './activePace.ts';
 import type { FamilyPace } from './activeTime.ts';
-import type { Activity } from './activity.ts';
-import type { UsageRow } from './aggregate.ts';
-import type { Breakdown } from './breakdown.ts';
 import type { Calibration } from './calibration.ts';
 import type { Family } from './family.ts';
 import type { WindowForecast } from './forecast.ts';
@@ -14,16 +11,14 @@ import type { PlanFitInput } from './planFit.ts';
 import type { LimitWindow } from './plans.ts';
 import type { RecordIndex } from './recordIndex.ts';
 import type { PartPercent } from './restarts.ts';
-import type { FiveHourSpan, Sessions } from './sessions.ts';
+import type { FiveHourSpan } from './sessions.ts';
 import type { WeekShare } from './share.ts';
 import type { ApiEvent, ModelCap, Plan, PlanPeriod, SessionInfo, Snapshot, UsageRecord } from './types.ts';
 import type { WeekHistory } from './weekHistory.ts';
 
 import { activeHourlyPace, activeLeftByFamily, activeTimeLeft } from './activePace.ts';
 import { activeByFamily, familyPaces, sumActiveMs } from './activeTime.ts';
-import { buildActivity } from './activity.ts';
-import { aggregateIndexed, dailyCostSeriesIndexed, dayKey, startOfDay } from './aggregate.ts';
-import { buildBreakdown } from './breakdown.ts';
+import { dailyCostSeriesIndexed, dayKey, startOfDay } from './aggregate.ts';
 import { calibrationPoints, DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibrationPoints, HOUR_MS, STALE_WARNING_MS, WEEK_MS } from './calibration.ts';
 import { dedupeHits, hitScope } from './events.ts';
 import { familyOf } from './family.ts';
@@ -39,15 +34,13 @@ import { priceFor } from './pricing.ts';
 import { addDays } from './range.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { endedPartPercent, fiveHourRestartAt, partStartOf, windowParts } from './restarts.ts';
-import { buildSessions, DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShifts } from './sessions.ts';
+import { DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShifts } from './sessions.ts';
 import { typicalWeek, weeklyShares } from './share.ts';
 import { buildWeekHistory, DEFAULT_WEEK_LIMIT_THRESHOLD } from './weekHistory.ts';
-import { recordWeekStarts, snapResets, weekBucketer, weekStarter, weekValidUntil, windowStartOf } from './weekWindows.ts';
+import { recordWeekStarts, snapResets, weekStarter, windowStartOf } from './weekWindows.ts';
 
 /** Days of daily cost and 5-hour sessions used as "typical" for forecasts. */
 const TYPICAL_DAYS = 28;
-/** Days shown in the daily usage chart. */
-const DAILY_CHART_DAYS = 35;
 /** Readings older than this get an estimated current % from transcripts. */
 const STALE_READING_MS = 30 * 60_000;
 /** Fewer days than this under the current plan give no weekly pace of their own: the forecast keeps the full typical days. */
@@ -129,17 +122,11 @@ export interface CurrentWeek {
 }
 
 export interface DashboardSummary {
-  /** Heatmap, cache use, message costs (this weekly window) and Claude Code upgrades. */
-  activity: Activity;
-  /** Where the usage went in the current weekly window. */
-  breakdown: Breakdown;
   calibration?: Calibration;
   /** The current weekly window, from its reading or, without one yet, from the last known reset. */
   current?: CurrentWeek;
   /** The model family of the latest message. */
   currentFamily?: Family;
-  /** Usage per local day and model, for the last weeks. */
-  daily: UsageRow[];
   /** The plan the latest reading reports, whether or not it is the active one. */
   detected?: Plan;
   /** A detected plan that differs from a manual setting. */
@@ -168,15 +155,11 @@ export interface DashboardSummary {
   planSource?: PlanPeriod['source'];
   /** What the history ranges resolve against: the weekly reset times and the first stored message. */
   rangeBasis: { firstMessage?: number; resets: number[] };
-  /** Past 5-hour windows of the last 7 days. */
-  sessions: Sessions;
   /** Minutes between endpoint calls. */
   throttleMinutes: number;
   timeZone: string;
   /** Models without a known price; their cost counts as zero. */
   unknownModels: string[];
-  /** Usage per weekly window (bucket = window start, ISO) and model. */
-  weekly: UsageRow[];
   /** The last 12 weekly windows: final %, cost per day, sessions and projects. */
   weekHistory: WeekHistory;
   /** Weekly % from which a week counts as having hit the limit. */
@@ -476,23 +459,13 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   const { now, planHistory, records, timeZone } = input;
   const nowIso = new Date(now).toISOString();
   const prepared = prepareSummary(input);
-  const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, index, limitThreshold, noFiveHourLimit, paceByFamily, plan, recordWeekStarts, resets, sessionHits, sessionWindows, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
+  const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, index, limitThreshold, noFiveHourLimit, paceByFamily, plan, recordWeekStarts, resets, sessionWindows, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
   const latest = snapshots.at(-1);
   const latestRecord = index.newest;
-
-  const chartFrom = dayKey(now - (DAILY_CHART_DAYS - 1) * DAY_MS, timeZone);
-  // The chart's first day starts within a day of its local midnight, whatever the clock changes: the rows of the days before are dropped.
-  const daily = aggregateIndexed(index, startOfDay(chartFrom, timeZone) - DAY_MS, Infinity, ms => dayKey(ms, timeZone)).filter(row => row.bucket >= chartFrom);
-  const weekly = aggregateIndexed(index, -Infinity, Infinity, weekBucketer(resets, timeZone), ms => weekValidUntil(ms, resets));
-
-  const weekStart = weekStartOf(now);
-  const breakdown = buildBreakdown(records, input.titles ?? {}, weekStart, Infinity, index);
 
   const detected = latest && planFromSubscription(latest.subscriptionType, latest.rateLimitTier);
   const unknownModels = [...index.models].filter(model => !priceFor(model)).sort();
 
-  const activity = buildActivity({ chartFrom, events: input.events, index, now, records, timeZone, weekStart });
-  const sessions = buildSessions({ hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, planHistory, records, snapshots, spans: sessionWindows, timeZone });
   const weekHistory = buildWeekHistory({
     calibrationK: calibration?.k,
     current,
@@ -518,12 +491,9 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     oldestWeek = Math.min(oldestWeek, Date.parse(week.start));
 
   return {
-    activity,
-    breakdown,
     calibration,
     current,
     currentFamily: latestRecord && familyOf(latestRecord.model),
-    daily,
     detected,
     detectedPlan: detected && detected !== plan ? detected : undefined,
     endpointEnabled: input.endpointEnabled,
@@ -540,12 +510,10 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     planHistory,
     planSource: (planHistory.findLast(period => Date.parse(period.from) <= now) ?? planHistory[0])?.source,
     rangeBasis: { firstMessage: records.length > 0 ? first : undefined, resets },
-    sessions,
     throttleMinutes: input.throttleMinutes ?? 15,
     timeZone,
     unknownModels,
     weekHistory,
     weekLimitThreshold,
-    weekly,
   };
 }

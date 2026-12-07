@@ -1,6 +1,6 @@
 # B58 Drop the summary's default windows
 
-Status: next open item B58.2 (the summary stops building the default windows).
+Status: finished, waiting for the user's review.
 
 ## Goal
 
@@ -98,17 +98,17 @@ Decided during the run: `CacheCard`, `MessageCostCard` and `SpendCard` lose thei
 
 ### B58.2 The summary stops building the default windows
 
-- [ ] Before any edit: copy the data dir into the scratchpad; with `CCA_DATA_DIR` on that
+- [x] Before any edit: copy the data dir into the scratchpad; with `CCA_DATA_DIR` on that
   copy, `npm run bench` (stored size and `--extra-months 24`) and
   `npm run bench -- --now <iso> --out <old>`.
-- [ ] `src/core/summary.ts`, `src/dashboard/anonymize.ts` as in Design.
-- [ ] Tests: `summary.test.ts`, `ranged.test.ts`, `anonymize.test.ts`,
+- [x] `src/core/summary.ts`, `src/dashboard/anonymize.ts` as in Design.
+- [x] Tests: `summary.test.ts`, `ranged.test.ts`, `anonymize.test.ts`,
   `src/server/routes.test.ts` (the conversation title and the sessions windows read from
   `/api/range`).
-- [ ] Docs: `src/core/ranged.ts`'s comments on `RangedSummary` and `buildRanged`;
+- [x] Docs: `src/core/ranged.ts`'s comments on `RangedSummary` and `buildRanged`;
   `AGENTS.md`'s history tabs line (`RangeFrame` renders the content once the range's data
   is there); delete B58 from `docs/backlog.md` and the `weekly` rows from B73's list.
-- [ ] Check: the same benches on the copy after the change; a scratchpad script parses
+- [x] Check: the same benches on the copy after the change; a scratchpad script parses
   both `--out` files and asserts the old `summary` without the five keys equals the new
   one, and `ranged` and `widget` are equal (AC3). Lint, tests, build. Headless browser on
   a preview server over the copy: each history tab shows its content after "Loading…",

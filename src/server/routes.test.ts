@@ -165,17 +165,17 @@ describe('api routes', () => {
     const record = { cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, input: 0, key: 'm1|r1', model: 'claude-opus-5-5', output: 1000, project: 'p', sessionId: 's1', ts };
     await store.saveRecords(new Map([[record.key, record]]), [ts.slice(0, 7)]);
     await store.saveSessions({ s1: { title: 'Plan the Breakdown tab' } });
-    const summary = await (await fetch(`${base}/summary`)).json() as { breakdown: { conversations: { title?: string }[] } };
-    expect(summary.breakdown.conversations[0]?.title).toBe('Plan the Breakdown tab');
+    const view = await (await fetch(`${base}/range?from=${Date.now() - 86_400_000}&to=${Date.now() + 86_400_000}`)).json() as { breakdown: { conversations: { title?: string }[] } };
+    expect(view.breakdown.conversations[0]?.title).toBe('Plan the Breakdown tab');
   });
 
   it('marks the 5-hour window of a stored rate-limit hit', async () => {
     const store = new Store(process.env.CCA_DATA_DIR!);
     const ts = new Date(Date.now() - 30_000).toISOString();
     await store.saveEvents(new Map([['hit-1', { key: 'hit-1', kind: 'limit', limitType: 'five_hour', ts }]]));
-    const summary = await (await fetch(`${base}/summary`)).json() as { sessions: { windows: { limitHits?: string[] }[] } };
-    expect(summary.sessions.windows[0]?.limitHits).toEqual([ts]);
-    expect(summary.sessions.windows.filter(w => w.limitHits).length).toBe(1);
+    const view = await (await fetch(`${base}/range?from=${Date.now() - 86_400_000}&to=${Date.now() + 86_400_000}`)).json() as { sessions: { windows: { limitHits?: string[] }[] } };
+    expect(view.sessions.windows[0]?.limitHits).toEqual([ts]);
+    expect(view.sessions.windows.filter(w => w.limitHits).length).toBe(1);
   });
 
   describe('range', () => {

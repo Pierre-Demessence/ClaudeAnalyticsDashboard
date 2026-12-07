@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { SummaryInput } from './summary.ts';
 import type { Snapshot, UsageRecord } from './types.ts';
 
-import { startOfDay } from './aggregate.ts';
+import { buildActivity } from './activity.ts';
+import { aggregateIndexed, dayKey, startOfDay } from './aggregate.ts';
+import { buildBreakdown } from './breakdown.ts';
 import { DAY_MS, WEEK_MS } from './calibration.ts';
 import { addDays } from './range.ts';
 import { buildRanged } from './ranged.ts';
-import { buildSummary } from './summary.ts';
+import { buildSessions } from './sessions.ts';
+import { buildSummary, prepareSummary } from './summary.ts';
 
 const NOW = Date.parse('2026-10-20T12:00:00Z');
 const RESET = '2026-10-21T20:00:00.000Z';
@@ -42,13 +45,25 @@ const input: SummaryInput = {
 const summary = buildSummary(input);
 const rangedOver = (from: number, to: number) => buildRanged(input, { from, to });
 
-describe('buildRanged on the default windows', () => {
+describe('buildRanged on the former default windows', () => {
+  // The builders the summary called with its own windows before the history tabs read their ranges.
+  const prepared = prepareSummary(input);
+  const { index } = prepared;
+  const weekStart = prepared.weekStartOf(NOW);
+  const chartFrom = dayKey(NOW - 34 * DAY_MS, 'UTC');
+  const former = {
+    activity: buildActivity({ chartFrom, events: input.events, index, now: NOW, records: input.records, timeZone: 'UTC', weekStart }),
+    breakdown: buildBreakdown(input.records, input.titles ?? {}, weekStart, Infinity, index),
+    daily: aggregateIndexed(index, startOfDay(chartFrom, 'UTC') - DAY_MS, Infinity, ms => dayKey(ms, 'UTC')).filter(row => row.bucket >= chartFrom),
+    sessions: buildSessions({ hits: prepared.sessionHits, index, k: prepared.fiveHourCalibration?.k, limitThreshold: prepared.limitThreshold, now: NOW, planHistory: input.planHistory, records: input.records, snapshots: prepared.snapshots, spans: prepared.sessionWindows, timeZone: 'UTC' }),
+  };
+
   it('gives the Breakdown of the current weekly window', () => {
-    expect(rangedOver(WEEK_START, WEEK_START + WEEK_MS).breakdown).toEqual(summary.breakdown);
+    expect(rangedOver(WEEK_START, WEEK_START + WEEK_MS).breakdown).toEqual(former.breakdown);
   });
 
   it('gives the 7-day Sessions', () => {
-    expect(rangedOver(startOfDay('2026-10-14', 'UTC'), END_OF_TODAY).sessions).toEqual(summary.sessions);
+    expect(rangedOver(startOfDay('2026-10-14', 'UTC'), END_OF_TODAY).sessions).toEqual(former.sessions);
   });
 
   it('gives the last 12 weeks of the Weeks tab', () => {
@@ -59,16 +74,16 @@ describe('buildRanged on the default windows', () => {
 
   it('gives the 35 days of the daily chart', () => {
     const range = rangedOver(startOfDay('2026-09-16', 'UTC'), END_OF_TODAY);
-    expect(range.usage.day).toEqual(summary.daily);
-    expect(range.activity.upgrades).toEqual(summary.activity.upgrades);
+    expect(range.usage.day).toEqual(former.daily);
+    expect(range.activity.upgrades).toEqual(former.activity.upgrades);
   });
 
   it('gives the heatmap, the cache chart and the message costs of the activity', () => {
-    expect(rangedOver(startOfDay('2026-09-23', 'UTC'), END_OF_TODAY).activity.heatmap).toEqual(summary.activity.heatmap);
-    expect(rangedOver(startOfDay('2026-10-07', 'UTC'), END_OF_TODAY).activity.cache.daily).toEqual(summary.activity.cache.daily);
+    expect(rangedOver(startOfDay('2026-09-23', 'UTC'), END_OF_TODAY).activity.heatmap).toEqual(former.activity.heatmap);
+    expect(rangedOver(startOfDay('2026-10-07', 'UTC'), END_OF_TODAY).activity.cache.daily).toEqual(former.activity.cache.daily);
     const week = rangedOver(WEEK_START, WEEK_START + WEEK_MS).activity;
-    expect(week.messageCost).toEqual(summary.activity.messageCost);
-    expect(week.cache.week).toEqual(summary.activity.cache.week);
+    expect(week.messageCost).toEqual(former.activity.messageCost);
+    expect(week.cache.week).toEqual(former.activity.cache.week);
   });
 });
 

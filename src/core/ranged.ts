@@ -19,7 +19,7 @@ import { prepareSummary } from './summary.ts';
 import { buildWeekHistory } from './weekHistory.ts';
 import { weekBucketer, weekValidUntil } from './weekWindows.ts';
 
-/** The views of the history tabs over one range. The tabs' default windows hold the same sections in `DashboardSummary`. */
+/** The views of the history tabs over one range. */
 export interface RangedSummary {
   /** Heatmap, cache and message costs over the range; upgrades within it. */
   activity: Activity;
@@ -35,7 +35,7 @@ export interface RangedSummary {
   weekHistory: WeekHistory;
 }
 
-/** What the history tabs show for a range, computed by the builders of the default summary. */
+/** What the history tabs show for a range. */
 export function buildRanged(input: SummaryInput, range: Range): RangedSummary {
   const { now, records, timeZone } = input;
   const { calibration, costBetween, current, first, fiveHourCalibration, index, limitThreshold, plan, recordWeekStarts, resets, sessionHits, sessionWindows, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepareSummary(input);

@@ -81,8 +81,8 @@ Run lint, test and build before considering work done.
   plus its branch in `App.tsx`. The history tabs (`HISTORY_TABS`) share a range kept in
   the hash's query (`?range=<preset>[&back=<n>]` or `?from=YYYY-MM-DD&to=YYYY-MM-DD`;
   none = the tab's own preset, `DEFAULT_PRESETS`); they read
-  `HistoryView` (`dashboard/history.ts`), wrap their content in `RangeFrame`, and page
-  long lists with `Pager`/`usePage`.
+  `HistoryView` (`dashboard/history.ts`), wrap their content in `RangeFrame` (it renders
+  the content once the range's data is there), and page long lists with `Pager`/`usePage`.
 - Two shells, by width (`usePhone`, 768 px): the side menu, or `PhoneShell` with its
   bottom bar and `Sheet` bottom sheets. A table wider than a phone goes in `TableScroll`.
 - Theme: `data-theme` on `<html>`. Dark variables exist twice in `styles.css`
