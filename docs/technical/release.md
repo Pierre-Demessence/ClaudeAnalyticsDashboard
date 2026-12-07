@@ -10,8 +10,9 @@ starts it, one version for the project) are in `AGENTS.md`.
 ## What the workflow does
 
 1. The `verify` job runs only for the workflow on `main` (Run workflow offers each
-   branch's copy). It checks out `main`'s tip and runs `scripts/release-prepare.ts`
-   with the version. The script writes it into `package.json`, `package-lock.json`,
+   branch's copy). It checks out `main`'s tip and stops unless the CI workflow passed
+   on that commit (a run still going counts as not passed). It runs
+   `scripts/release-prepare.ts` with the version. The script writes it into `package.json`, `package-lock.json`,
    `widget/Cargo.toml` and `widget/Cargo.lock`, and turns CHANGELOG.md's Unreleased
    section into it, with its compare link. It refuses anything but the next patch,
    minor or major of the current version, and an empty Unreleased section; the job
@@ -35,16 +36,19 @@ starts it, one version for the project) are in `AGENTS.md`.
 
 The workflow pushes with its own token, so `main`'s ruleset blocks deletion and force
 pushes but requires no status check: a required check would refuse the bot's commit.
-That token starts no other workflow, so CI does not run on the release commit; the
-`verify` job ran the same checks.
+That token starts no other workflow, so CI does not run on the release commit: CI
+passed on the commit it was made from, and the `verify` and `widget` jobs ran lint,
+tests and builds on the release commit's files. Until another commit lands on `main`
+and passes CI, a new release is refused.
 
 `node scripts/release-prepare.ts X.Y.Z` run locally shows the release commit's
 changes before a release; discard them afterwards.
 
 ## When a run fails
 
-- Before the push (a check, the widget, or `main` moving during the run): nothing was
-  pushed. Fix the cause on `main` and run the workflow again with the same version.
+- Before the push (CI not passed yet, a check, the widget, or `main` moving during the
+  run): nothing was pushed. Fix the cause on `main`, or wait for CI, and run the
+  workflow again with the same version.
 - After the push (staging, the image or the GitHub Release): the commit and tag are
   on `main`. Use Re-run failed jobs on the same run; a new run would refuse the
   version, since it is now the current one.

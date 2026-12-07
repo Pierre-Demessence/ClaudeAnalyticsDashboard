@@ -29,6 +29,9 @@ jobs:
   verify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     outputs:
       base: ${{ steps.base.outputs.sha }}
     steps:
@@ -38,6 +41,24 @@ jobs:
       # The later jobs prepare the same commit, so they verify and push exactly what this one checked.
       - id: base
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # Only a commit CI passed on is released, CI's widget clippy included. A run still going
+      # counts as not passed: wait for it, then start the release again.
+      - name: Check that CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          result=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&branch=main&event=push" \
+            --jq '.workflow_runs[0] | if . == null then "no run" else (.conclusion // .status) end')
+          case "${result}" in
+            success) ;;
+            queued|in_progress|waiting|pending|requested)
+              echo "::error::CI is still running on ${SHA}. Wait for it to pass, then run the release again."
+              exit 1 ;;
+            *)
+              echo "::error::CI has not passed on ${SHA} (${result}). Release a commit CI passes on."
+              exit 1 ;;
+          esac
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -798,9 +798,10 @@ downgrades `@antfu/eslint-config`; leaving the audit failing.
 A release is started with a version, and the workflow writes it in, checks the result and
 pushes the commit and its tag (`docs/technical/release.md`), so no version is ever edited by
 hand. It pushes with the workflow's own token, which a required status check would refuse:
-`main`'s ruleset keeps only the deletion and force-push rules. The release commit gets no CI
-run of its own, since that token starts no workflow, but the `verify` job ran the same checks
-on the same tree before the push. Rejected: a tag pushed by hand after a hand-made release
+`main`'s ruleset keeps only the deletion and force-push rules. The gate moves into the
+workflow instead: it releases only a commit CI passed on. The release commit gets no CI run
+of its own, since that token starts no workflow, but it changes only version lines, and the
+workflow ran lint, tests and builds on its files before the push. Rejected: a tag pushed by hand after a hand-made release
 commit (five files to keep in step); a release pull request (a second step for one
 maintainer); a deploy key or personal token allowed past the required checks (a stored secret
 that can push to `main`).
