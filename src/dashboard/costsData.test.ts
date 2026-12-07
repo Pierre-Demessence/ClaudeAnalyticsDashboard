@@ -33,8 +33,7 @@ describe('usageDays', () => {
     expect(usageDays({ from: 105 * DAY_MS, to: 108 * DAY_MS }, ctx)).toBe(3);
   });
 
-  it('is 0 without a range, before the first message and after now', () => {
-    expect(usageDays(undefined, ctx)).toBe(0);
+  it('is 0 before the first message and after now', () => {
     expect(usageDays({ from: 0, to: 50 * DAY_MS }, ctx)).toBe(0);
     expect(usageDays({ from: 120 * DAY_MS, to: 130 * DAY_MS }, ctx)).toBe(0);
   });

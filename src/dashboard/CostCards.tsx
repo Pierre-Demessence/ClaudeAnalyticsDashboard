@@ -1,5 +1,5 @@
 import type { Breakdown } from '@/core/breakdown';
-import type { HistoryView } from '@/dashboard/history';
+import type { LoadedView } from '@/dashboard/history';
 
 import { ModelBar } from '@/dashboard/CostBars';
 import { isUniform, skillRows } from '@/dashboard/costsData';
@@ -114,10 +114,10 @@ export function SkillCard({ breakdown }: { breakdown: Breakdown }) {
 }
 
 /** The costliest conversations of the range, ten a page. */
-export function ConversationCard({ breakdown, view }: { breakdown: Breakdown; view: HistoryView }) {
+export function ConversationCard({ breakdown, view }: { breakdown: Breakdown; view: LoadedView }) {
   const tip = useTip();
   const { conversations, total } = breakdown;
-  const { end, page, pages, setPage, start } = usePage(conversations.length, CONVERSATIONS_PER_PAGE, `${view.range?.from}-${view.range?.to}`);
+  const { end, page, pages, setPage, start } = usePage(conversations.length, CONVERSATIONS_PER_PAGE, `${view.range.from}-${view.range.to}`);
   const shares = conversations.map(c => formatPercent(percentOf(c.subagentCost, c.cost)));
   const showSubagents = !isUniform(shares);
 

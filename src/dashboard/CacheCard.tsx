@@ -20,11 +20,10 @@ function flushText({ extra, idleGap, noGap }: DayFlushes): string {
   return `${kinds.length > 1 ? `${count}: ${kinds.join(', ')}` : `${count} ${idleGap > 0 ? 'after a pause' : 'mid-conversation'}`}\n${formatUsd(extra)} extra`;
 }
 
-/** Cache use over the range, or this week, and the cache-read share per day (per weekly window for a long range). */
-export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: string }) {
+/** Cache use over the range, and the cache-read share per day (per weekly window for a long range). */
+export function CacheCard({ cache }: { cache: Activity['cache'] }) {
   const { bucket, daily, week } = cache;
   const tip = useTip();
-  const scope = range ? 'in this range' : 'this week';
   const unit = bucket === 'week' ? 'weekly window' : 'day';
   const bucketText = (day: string) => (bucket === 'week' ? `Week of ${formatSessionDay(day)}` : formatSessionDay(day));
   const hasDaily = daily.some(d => d.readShare !== undefined);
@@ -43,7 +42,7 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
   });
   const step = labelStep(daily.length, bucket);
   // The range is in the title row; only a chart that is not the range's own days says its span.
-  const subtitle = !range ? 'last 14 days' : bucket === 'week' ? 'per weekly window' : undefined;
+  const subtitle = bucket === 'week' ? 'per weekly window' : undefined;
 
   return (
     <section className="card cache-card">
@@ -55,7 +54,7 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
       {week
         ? (
             <div className="cache-tiles">
-              <Tile foot={scope} label="Input from cache" value={formatPercent(week.readShare * 100)} />
+              <Tile foot="in this range" label="Input from cache" value={formatPercent(week.readShare * 100)} />
               <Tile
                 foot="versus no cache"
                 hint="What cache reads saved, after paying for cache writes."
@@ -63,7 +62,7 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
                 value={formatUsdShort(week.saved)}
               />
               <Tile
-                foot={range ? 'of the range' : 'of the week'}
+                foot="of the range"
                 hint="High when the cache often expired between turns."
                 label="Cost on cache writes"
                 value={formatPercent(week.writeCostShare * 100)}
@@ -76,10 +75,10 @@ export function CacheCard({ cache, range }: { cache: Activity['cache']; range?: 
               />
             </div>
           )
-        : <p className="empty">{range ? 'No usage in this range.' : 'No usage this week yet.'}</p>}
+        : <p className="empty">No usage in this range.</p>}
       {hasDaily && (
         <>
-          <div className="cache-plot" role="img" aria-label={`Share of input read from the cache per ${unit}${range ? '' : ', last 14 days'}`}>
+          <div className="cache-plot" role="img" aria-label={`Share of input read from the cache per ${unit}`}>
             <div className="cache-area">
               {ticks.map(share => (
                 <span className="cache-tick" key={share} style={{ top: `${top(share)}%` }}>{formatPercent(share * 100)}</span>

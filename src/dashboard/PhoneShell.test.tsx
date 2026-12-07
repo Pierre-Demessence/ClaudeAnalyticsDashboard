@@ -22,7 +22,7 @@ function summary(status: Status = {}): Summary {
 
 function viewOf(choice: RangeChoice) {
   const onChoose = vi.fn();
-  const view: HistoryView = { choice, ctx, history: {} as HistoryView['history'], loading: false, onChoose, pending: false, range: resolveRange(choice, ctx) };
+  const view: HistoryView = { choice, ctx, loading: false, onChoose, range: resolveRange(choice, ctx) };
   return { onChoose, view };
 }
 

@@ -10,9 +10,7 @@ export const isUniform = (values: readonly string[]) => values.length > 1 && val
 export const ratioText = (ratio: number) => `${ratio < 10 ? ratio.toFixed(1) : Math.round(ratio)}×`;
 
 /** The days of the range that can hold usage: from the first message to now. 0 for none. */
-export function usageDays(range: Range | undefined, ctx: Pick<RangeContext, 'firstMessage' | 'now'>): number {
-  if (!range)
-    return 0;
+export function usageDays(range: Range, ctx: Pick<RangeContext, 'firstMessage' | 'now'>): number {
   const from = Math.max(range.from, ctx.firstMessage ?? range.from);
   const to = Math.min(range.to, ctx.now);
   return to > from ? rangeDays({ from, to }) : 0;

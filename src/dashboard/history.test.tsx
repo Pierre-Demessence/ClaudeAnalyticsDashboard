@@ -9,7 +9,7 @@ import { DAY_MS } from '@/core/calibration';
 import { resolveRange } from '@/core/range';
 import { buildRanged } from '@/core/ranged';
 import { buildSummary } from '@/core/summary';
-import { defaultHistory, rangeContext, useHistoryView } from '@/dashboard/history';
+import { rangeContext, useHistoryView } from '@/dashboard/history';
 
 const NOW = Date.parse('2026-10-19T12:00:00Z');
 
@@ -53,19 +53,17 @@ describe('useHistoryView', () => {
   it('opens a history tab on its own preset, and fetches it', async () => {
     const fetch = serve();
     const { result } = renderHook(() => useHistoryView(summary, false, 'costs'));
-    expect(result.current).toMatchObject({ choice: { back: 0, kind: 'preset', preset: 'week' }, loading: true, pending: true, picked: undefined });
-    expect(result.current!.history).toEqual(defaultHistory(summary));
-    await waitFor(() => expect(result.current!.pending).toBe(false));
+    expect(result.current).toMatchObject({ choice: { back: 0, kind: 'preset', preset: 'week' }, history: undefined, loading: true, picked: undefined });
+    await waitFor(() => expect(result.current!.history).toBeDefined());
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it('carries the plan fit of the range, and the summary plan fit before it arrives', async () => {
+  it('carries the plan fit of the range once it arrives', async () => {
     serve();
     const { result } = renderHook(() => useHistoryView(summary, false, 'weeks'));
-    expect(result.current!.history.planFit).toBe(summary.planFit);
-    await waitFor(() => expect(result.current!.pending).toBe(false));
+    await waitFor(() => expect(result.current!.history).toBeDefined());
     const range = result.current!.range!;
-    expect(result.current!.history.planFit).toEqual(buildRanged(input, { from: range.from, to: range.to }).planFit);
+    expect(result.current!.history!.planFit).toEqual(buildRanged(input, { from: range.from, to: range.to }).planFit);
   });
 
   it('gives each history tab its own preset', () => {
@@ -84,17 +82,17 @@ describe('useHistoryView', () => {
     expect(result.current).toBeUndefined();
   });
 
-  it('fetches the range from the hash, keeping the summary until the answer arrives', async () => {
+  it('fetches the range from the hash, with no data until the answer arrives', async () => {
     location.hash = '#/costs?range=3months';
     const fetch = serve();
     const { result } = renderHook(() => useHistoryView(summary, false, 'costs'));
     expect(result.current!.loading).toBe(true);
-    expect(result.current!.history).toEqual(defaultHistory(summary));
+    expect(result.current!.history).toBeUndefined();
     await waitFor(() => expect(result.current!.loading).toBe(false));
 
     const range = resolveRange({ back: 0, kind: 'preset', preset: '3months' }, rangeContext(summary));
     expect(result.current!.range).toEqual(range);
-    expect(result.current!.history.breakdown).toEqual(buildRanged(input, range).breakdown);
+    expect(result.current!.history!.breakdown).toEqual(buildRanged(input, range).breakdown);
     expect(fetch).toHaveBeenCalledOnce();
     const url = new URL(fetch.mock.calls[0]![0], 'http://localhost');
     expect(url.pathname).toBe('/api/range');
@@ -106,14 +104,14 @@ describe('useHistoryView', () => {
     serve();
     const { result } = renderHook(() => useHistoryView(summary, false, 'costs'));
     await waitFor(() => expect(result.current!.loading).toBe(false));
-    const three = result.current!.history;
+    const three = result.current!.history!;
 
     act(() => result.current!.onChoose({ back: 0, kind: 'preset', preset: 'all' }));
     act(() => void dispatchEvent(new HashChangeEvent('hashchange')));
     expect(result.current!.loading).toBe(true);
     expect(result.current!.history).toBe(three);
     await waitFor(() => expect(result.current!.loading).toBe(false));
-    expect(result.current!.history.breakdown.total.messages).toBe(3);
+    expect(result.current!.history!.breakdown.total.messages).toBe(3);
     expect(three.breakdown.total.messages).toBe(2);
   });
 
@@ -124,7 +122,7 @@ describe('useHistoryView', () => {
     await waitFor(() => expect(result.current!.loading).toBe(false));
     const json = JSON.stringify(result.current!.history);
     expect(json).not.toContain('secret');
-    expect(result.current!.history.breakdown.projects[0]!.name).toBe('Project 1');
+    expect(result.current!.history!.breakdown.projects[0]!.name).toBe('Project 1');
   });
 
   it('reports a failed fetch and stops loading', async () => {
@@ -133,7 +131,7 @@ describe('useHistoryView', () => {
     const { result } = renderHook(() => useHistoryView(summary, false, 'costs'));
     await waitFor(() => expect(result.current!.error).toBe('Range too long'));
     expect(result.current!.loading).toBe(false);
-    expect(result.current!.history).toEqual(defaultHistory(summary));
+    expect(result.current!.history).toBeUndefined();
   });
 
   it('fetches nothing while the open tab does not read a range, and keeps what was picked', () => {
@@ -141,8 +139,7 @@ describe('useHistoryView', () => {
     const fetch = serve();
     const { result } = renderHook(() => useHistoryView(summary, false, 'plans'));
     expect(fetch).not.toHaveBeenCalled();
-    expect(result.current).toMatchObject({ choice: undefined, pending: false, picked: { back: 0, kind: 'preset', preset: '3months' }, range: undefined });
-    expect(result.current!.history).toEqual(defaultHistory(summary));
+    expect(result.current).toMatchObject({ choice: undefined, history: undefined, picked: { back: 0, kind: 'preset', preset: '3months' }, range: undefined });
   });
 
   it('abandons the request of a range left behind', async () => {

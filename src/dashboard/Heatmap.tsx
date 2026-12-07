@@ -9,8 +9,8 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const hour = (h: number) => `${String(h % 24).padStart(2, '0')}:00`;
 
-/** Average cost per weekday and hour, in one hue so it reads without color vision. `ranged` is whether a range was picked, for the empty text. */
-export function Heatmap({ heatmap, ranged }: { heatmap: Activity['heatmap']; ranged: boolean }) {
+/** Average cost per weekday and hour, in one hue so it reads without color vision. */
+export function Heatmap({ heatmap }: { heatmap: Activity['heatmap'] }) {
   const { cells } = heatmap;
   const tip = useTip();
   let max = 0;
@@ -30,7 +30,7 @@ export function Heatmap({ heatmap, ranged }: { heatmap: Activity['heatmap']; ran
         <span className="card-subtitle">average cost per hour</span>
       </div>
       {!busiest
-        ? <p className="empty">{ranged ? 'No usage in this range.' : 'No usage in the last 4 weeks.'}</p>
+        ? <p className="empty">No usage in this range.</p>
         : (
             <>
               <div className="heatmap" role="img" aria-label={`Average cost per weekday and hour; busiest ${busiestText}`}>

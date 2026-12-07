@@ -1,5 +1,7 @@
 # B58 Drop the summary's default windows
 
+Status: next open item B58.2 (the summary stops building the default windows).
+
 ## Goal
 
 Stop building, for every `/api/summary` answer, the history tabs' sections that only
@@ -48,9 +50,9 @@ fill their placeholder while their first range loads: the tabs already show
   - `Weeks.tsx`: "No weekly window yet.", the list's `'default'` page key.
   - `UsageChart.tsx`: "No usage imported yet."
   - `Heatmap.tsx`: the `ranged` prop and "No usage in the last 4 weeks."
-  - `CacheCard`, `MessageCostCard`, `SpendCard`: `range` becomes required, and their
-    "this week", "last 14 days" and "No usage this week yet." texts go.
-  - `Tokens.tsx`: `view.range &&` before `rangeText`; `rangeText` loses its fallback.
+  - `CacheCard`, `MessageCostCard`, `SpendCard`: their "this week", "last 14 days" and
+    "No usage this week yet." texts go, and with them their `range` prop.
+  - `Tokens.tsx`: `rangeText` (`history.ts`) is deleted, as is `Tokens`'s unused `summary` prop.
   - `Costs.tsx`: `isCurrentWeek`'s `!choice ||`, the `planCost &&` and `planCost?.`
     guards (the `cost > 0` and `ratio !== undefined` tests stay); `CostCards.tsx`'s
     `view.range?.from`.
@@ -83,15 +85,16 @@ fill their placeholder while their first range loads: the tabs already show
 
 ### B58.1 The history tabs render only loaded data
 
-- [ ] `src/dashboard/history.ts`, `RangePicker.tsx` and the tab files as in Design.
-- [ ] Tests: `Activity`, `Costs`, `Sessions`, `Tokens`, `Weeks`, `history`, `RangePicker`,
+- [x] `src/dashboard/history.ts`, `RangePicker.tsx` and the tab files as in Design.
+- [x] Tests: `Activity`, `Costs`, `Sessions`, `Tokens`, `Weeks`, `history`, `RangePicker`,
   `PhoneShell` and `costsData` tests drop `pending` and the default view; the Costs test
   "leaves out the plan tiles when the view has no plan cost" goes (that case no longer
   exists). `rangeTesting.ts` builds its view without `defaultView`.
-- [ ] Check: lint, tests, build. Commit.
+- [x] Check: lint, tests, build. Commit.
 
 Visible after: nothing: the tabs already show "Loading…" until their range arrives.
 Needs you: nothing.
+Decided during the run: `CacheCard`, `MessageCostCard` and `SpendCard` lose their `range` prop instead of taking it required, and `rangeText` (`history.ts`) is deleted, since once the no-range texts go the prop is never read (it was only tested for truthiness); `Tokens` drops its unused `summary` prop for the same reason (`App.tsx` passes `view` only). Alternative: keep a required, unused `range: string`. To change: re-add the prop and `rangeText` and pass `rangeLabel(view.range, view.ctx.timeZone)` from `Tokens`.
 
 ### B58.2 The summary stops building the default windows
 

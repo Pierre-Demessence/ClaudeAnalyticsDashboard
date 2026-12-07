@@ -13,7 +13,7 @@ const ctx: RangeContext = { firstMessage: NOW - 200 * DAY_MS, now: NOW, resets: 
 
 function viewOf(choice: RangeChoice, extra: Partial<HistoryView> = {}) {
   const onChoose = vi.fn();
-  const view: HistoryView = { choice, ctx, history: {} as HistoryView['history'], loading: false, onChoose, pending: false, range: resolveRange(choice, ctx), ...extra };
+  const view: HistoryView = { choice, ctx, history: {} as HistoryView['history'], loading: false, onChoose, range: resolveRange(choice, ctx), ...extra };
   return { onChoose, view };
 }
 
@@ -89,7 +89,7 @@ describe('range picker', () => {
 
   it('dims the previous data while a range loads, and says nothing in the picker', () => {
     const { view } = viewOf({ back: 0, kind: 'preset', preset: 'all' }, { loading: true });
-    render(<RangeFrame view={view}><p>Content</p></RangeFrame>);
+    render(<RangeFrame view={view}>{() => <p>Content</p>}</RangeFrame>);
     const content = screen.getByText('Content').parentElement!;
     expect(content.className).toContain('loading');
     expect(content.getAttribute('aria-busy')).toBe('true');
@@ -97,22 +97,22 @@ describe('range picker', () => {
   });
 
   it('shows "Loading…" instead of the content until the first range arrives', () => {
-    const { view } = viewOf({ back: 0, kind: 'preset', preset: 'week' }, { loading: true, pending: true });
-    render(<RangeFrame view={view}><p>Content</p></RangeFrame>);
+    const { view } = viewOf({ back: 0, kind: 'preset', preset: 'week' }, { history: undefined, loading: true });
+    render(<RangeFrame view={view}>{() => <p>Content</p>}</RangeFrame>);
     expect(screen.getByRole('status').textContent).toBe('Loading…');
     expect(screen.queryByText('Content')).toBeNull();
   });
 
   it('shows why a range could not be loaded, with the previous data dimmed', () => {
     const { view } = viewOf({ back: 0, kind: 'preset', preset: 'all' }, { error: 'Bad range' });
-    render(<RangeFrame view={view}><p>Content</p></RangeFrame>);
+    render(<RangeFrame view={view}>{() => <p>Content</p>}</RangeFrame>);
     expect(screen.getByRole('alert').textContent).toBe('Bad range');
     expect(screen.getByText('Content').parentElement!.className).toContain('loading');
   });
 
   it('shows the error alone when the first range failed', () => {
-    const { view } = viewOf({ back: 0, kind: 'preset', preset: 'week' }, { error: 'Bad range', pending: true });
-    render(<RangeFrame view={view}><p>Content</p></RangeFrame>);
+    const { view } = viewOf({ back: 0, kind: 'preset', preset: 'week' }, { error: 'Bad range', history: undefined });
+    render(<RangeFrame view={view}>{() => <p>Content</p>}</RangeFrame>);
     expect(screen.getByRole('alert').textContent).toBe('Bad range');
     expect(screen.queryByText('Content')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();

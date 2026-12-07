@@ -19,7 +19,7 @@ const SURFACES: Record<string, string> = {
 };
 
 /** The cost split between the main agent and its subagents, the main agent's by effort level, then the subagents by type and everything by surface. */
-export function SpendCard({ breakdown, range }: { breakdown: Breakdown; range?: string }) {
+export function SpendCard({ breakdown }: { breakdown: Breakdown }) {
   const tip = useTip();
   const { agents, effort, subagentTypes, surfaces, total } = breakdown;
   const effortTotal = effort.reduce((sum, e) => sum + e.cost, 0);
@@ -34,7 +34,7 @@ export function SpendCard({ breakdown, range }: { breakdown: Breakdown; range?: 
     <section className="card spend-card">
       <div className="card-head">
         <h2>Who spends it</h2>
-        <span className="card-subtitle">{range ? formatDollars(total.cost) : `${formatDollars(total.cost)} this week`}</span>
+        <span className="card-subtitle">{formatDollars(total.cost)}</span>
       </div>
       <div aria-label={`${main}, ${subagents}`} className="spend-split" role="img">
         <span className="spend-main" style={{ flexGrow: percentOf(agents.main, total.cost) }} {...tip(main, { focusable: false, whenClipped: true })}>{main}</span>

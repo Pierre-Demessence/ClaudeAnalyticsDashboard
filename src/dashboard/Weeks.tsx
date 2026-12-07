@@ -5,14 +5,13 @@ import { ArrowRightLeft, Clock, RotateCcw, TriangleAlert } from 'lucide-react';
 import type { PlanFitInput } from '@/core/planFit';
 import type { WeekRow } from '@/core/weekHistory';
 import type { Summary } from '@/dashboard/api';
-import type { HistoryView } from '@/dashboard/history';
+import type { HistoryView, LoadedView } from '@/dashboard/history';
 
 import { dayKey } from '@/core/aggregate';
 import { PLAN_LABELS } from '@/core/plans';
 import { BlockedIcon } from '@/dashboard/BlockedIcon';
 import { isUniform } from '@/dashboard/costsData';
 import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
-import { defaultView } from '@/dashboard/history';
 import { Pager } from '@/dashboard/Pager';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { formatSessionDay, formatTime } from '@/dashboard/sessionsData';
@@ -42,8 +41,6 @@ const hasUnused = (weeks: readonly WeekRow[]) => weeks.some(week => week.unusedV
 
 /** Rows per page of the week list. */
 const LIST_ROWS = 12;
-
-const emptyText = (view: HistoryView) => (view.range ? 'No weekly window in this range.' : 'No weekly window yet.');
 
 /** What the rate limits seen in the transcripts did to a week: blocked 5-hour sessions, weekly-limit hits and when. */
 function blockedTip({ blockedSessions, limitHits }: WeekRow, timeZone: string): string {
@@ -108,7 +105,7 @@ function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): ReactNo
   );
 }
 
-function Tiles({ summary, view }: { summary: Summary; view: HistoryView }) {
+function Tiles({ summary, view }: { summary: Summary; view: LoadedView }) {
   const { planFit, weekHistory: { stats, weeks } } = view.history;
   const uncapped = uncappedMedian(planFit, stats.medianPercent);
   const unused = stats.unusedValue;
@@ -154,7 +151,7 @@ function Tiles({ summary, view }: { summary: Summary; view: HistoryView }) {
 const heightOf = (percent: number) => `${Math.min(percent, CHART_TOP) / CHART_TOP * 100}%`;
 
 /** One bar per week, oldest left: the peak, with the limit and the median week as lines. */
-function PeakChart({ summary, view }: { summary: Summary; view: HistoryView }) {
+function PeakChart({ summary, view }: { summary: Summary; view: LoadedView }) {
   const { planFit, weekHistory: { stats, weeks } } = view.history;
   const median = stats.medianPercent;
   const tip = useTip();
@@ -236,11 +233,11 @@ function PeakChart({ summary, view }: { summary: Summary; view: HistoryView }) {
   );
 }
 
-function List({ summary, view }: { summary: Summary; view: HistoryView }) {
+function List({ summary, view }: { summary: Summary; view: LoadedView }) {
   const { limitThreshold, timeZone } = summary;
   const { planFit, weekHistory: { weeks } } = view.history;
   const tip = useTip();
-  const { end, page, pages, setPage, start } = usePage(weeks.length, LIST_ROWS, view.range ? `${view.range.from}-${view.range.to}` : 'default');
+  const { end, page, pages, setPage, start } = usePage(weeks.length, LIST_ROWS, `${view.range.from}-${view.range.to}`);
   const uncappeds = weeks.map(week => uncappedOf(planFit, week));
   const uncappedTexts = uncappeds.map(uncapped => (uncapped ? uncappedText(uncapped.demand) : ''));
   // Empty on every row, a single one included; the same estimate on every row goes too.
@@ -401,18 +398,18 @@ function List({ summary, view }: { summary: Summary; view: HistoryView }) {
 }
 
 /** Past weekly windows: summary tiles, the peak of each week as a bar, and the list with each day's cost. */
-export function Weeks({ summary, view = defaultView(summary) }: { summary: Summary; view?: HistoryView }) {
+export function Weeks({ summary, view }: { summary: Summary; view: HistoryView }) {
   return (
     <RangeFrame view={view}>
-      {view.history.weekHistory.weeks.length === 0
-        ? <p className="empty">{emptyText(view)}</p>
+      {loaded => (loaded.history.weekHistory.weeks.length === 0
+        ? <p className="empty">No weekly window in this range.</p>
         : (
             <>
-              <Tiles summary={summary} view={view} />
-              <PeakChart summary={summary} view={view} />
-              <List summary={summary} view={view} />
+              <Tiles summary={summary} view={loaded} />
+              <PeakChart summary={summary} view={loaded} />
+              <List summary={summary} view={loaded} />
             </>
-          )}
+          ))}
     </RangeFrame>
   );
 }

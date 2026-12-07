@@ -1,12 +1,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { RangeChoice } from '@/core/range';
 import type { SummaryInput } from '@/core/summary';
 import type { UsageRecord } from '@/core/types';
-import type { Summary } from '@/dashboard/api';
 
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
-import { buildSummary } from '@/core/summary';
 import { formatTokens } from '@/dashboard/format';
 import { viewOver } from '@/dashboard/rangeTesting';
 import { TipProvider } from '@/dashboard/Tip';
@@ -41,7 +40,10 @@ function inputOf(records: UsageRecord[]): SummaryInput {
   };
 }
 
-const summary = (records: UsageRecord[]): Summary => ({ ...buildSummary(inputOf(records)), status: {} });
+const day = (ago: number) => new Date(NOW - ago * DAY_MS).toISOString().slice(0, 10);
+
+/** The view of a tab with `choice` picked, this week by default. */
+const viewOf = (records: UsageRecord[], choice: RangeChoice = { back: 0, kind: 'preset', preset: 'week' }) => viewOver(inputOf(records), choice).view;
 
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!;
 
@@ -56,7 +58,7 @@ describe('tokens tab', () => {
   ];
 
   it('groups its cards under Output and context, Cost and Cache', () => {
-    render(<Tokens summary={summary(records)} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf(records)} />, { wrapper: TipProvider });
     const groups = screen.getAllByRole('region').map(group => [group.querySelector('.group-title')!.textContent, [...group.querySelectorAll('h2:not(.group-title)')].map(h => h.textContent)]);
     expect(groups).toEqual([
       ['Output and context', ['Where output goes', 'Where context grows']],
@@ -66,7 +68,7 @@ describe('tokens tab', () => {
   });
 
   it('splits agents, effort and surfaces with labels', () => {
-    render(<Tokens summary={summary(records)} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf(records)} />, { wrapper: TipProvider });
     const spend = card('Who spends it');
     expect(spend.textContent).toContain('Subagents 44%');
     expect(within(spend).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Explore100%', 'VS Code89%', 'Terminal11%']);
@@ -77,7 +79,7 @@ describe('tokens tab', () => {
   });
 
   it('shows a single effort level as one whole part and leaves out the surface list', () => {
-    render(<Tokens summary={summary([rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' }), rec(2 * HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' }), rec(2 * HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' })])} />, { wrapper: TipProvider });
     const spend = card('Who spends it');
     expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
     expect(within(spend).getByRole('img', { name: 'High 100%' }).children).toHaveLength(1);
@@ -86,7 +88,7 @@ describe('tokens tab', () => {
   });
 
   it('leaves out the effort bar and its heading when no effort level was recorded', () => {
-    render(<Tokens summary={summary([rec(HOUR_MS), rec(2 * HOUR_MS, { entrypoint: 'cli' })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(HOUR_MS), rec(2 * HOUR_MS, { entrypoint: 'cli' })])} />, { wrapper: TipProvider });
     const spend = card('Who spends it');
     expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
     expect(within(spend).getAllByRole('img')).toHaveLength(1);
@@ -99,7 +101,7 @@ describe('tokens tab', () => {
       rec(3 * HOUR_MS, { effort: 'high', output: 600_000 }),
       rec(4 * HOUR_MS, { effort: 'max', output: 100_000 }),
     ];
-    render(<Tokens summary={summary(levels)} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf(levels)} />, { wrapper: TipProvider });
     const bar = within(card('Who spends it')).getByRole('img', { name: 'Medium 30%, High 60%, Max 10%' });
     expect([...bar.children].map(part => part.textContent)).toEqual(['Medium 30%', 'High 60%', 'Max 10%']);
     expect([...bar.children].map(part => part.className)).toEqual(['spend-part spend-level-2', 'spend-part spend-level-3', 'spend-part spend-level-5']);
@@ -107,7 +109,7 @@ describe('tokens tab', () => {
 
   it('keeps a level at 0.5% of the effort cost, shown as 1%, and hides one just under', () => {
     const effortBar = (lowTokens: number) => {
-      render(<Tokens summary={summary([rec(HOUR_MS, { effort: 'low', output: lowTokens }), rec(2 * HOUR_MS, { effort: 'high', output: 200_000 - lowTokens })])} />, { wrapper: TipProvider });
+      render(<Tokens view={viewOf([rec(HOUR_MS, { effort: 'low', output: lowTokens }), rec(2 * HOUR_MS, { effort: 'high', output: 200_000 - lowTokens })])} />, { wrapper: TipProvider });
       const bar = within(card('Who spends it')).getByRole('img', { name: /^(Low|High)/ });
       const text = [...bar.children].map(part => part.textContent);
       cleanup();
@@ -118,14 +120,14 @@ describe('tokens tab', () => {
   });
 
   it('draws no effort bar and no heading when every level rounds to 0%', () => {
-    render(<Tokens summary={summary([rec(HOUR_MS, { effort: 'high', output: 0 }), rec(2 * HOUR_MS, { entrypoint: 'cli' })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(HOUR_MS, { effort: 'high', output: 0 }), rec(2 * HOUR_MS, { entrypoint: 'cli' })])} />, { wrapper: TipProvider });
     const spend = card('Who spends it');
     expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
     expect(within(spend).getAllByRole('img')).toHaveLength(1);
   });
 
   it('keeps a screen-reader head over the output names without showing it', () => {
-    render(<Tokens summary={summary(records)} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf(records)} />, { wrapper: TipProvider });
     const head = within(card('Where output goes')).getByRole('columnheader', { name: 'Where it goes' });
     expect(head.querySelector('.visually-hidden')?.textContent).toBe('Where it goes');
   });
@@ -137,7 +139,7 @@ describe('tokens tab', () => {
       rec(2 * HOUR_MS, { effort: 'xhigh', output: 3000 }),
       rec(3 * HOUR_MS, { agentType: 'Explore', output: 1000, sidechain: true }),
     ];
-    render(<Tokens summary={summary(cheap)} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf(cheap)} />, { wrapper: TipProvider });
     const spend = card('Who spends it');
     const growths = (bar: Element) => [...bar.children].map(part => Number((part as HTMLElement).style.flexGrow));
     const [agents, effort] = within(spend).getAllByRole('img');
@@ -148,7 +150,7 @@ describe('tokens tab', () => {
   });
 
   it('names the whole label of a share row in its tooltip', () => {
-    render(<Tokens summary={summary(records)} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf(records)} />, { wrapper: TipProvider });
     const row = within(card('Who spends it')).getAllByRole('listitem')[0]!;
     expect(tipOf(row)).toMatch(/^Explore: \$/);
   });
@@ -162,7 +164,7 @@ describe('tokens tab', () => {
     const rowsOf = (name: string) => within(card(name)).getAllByRole('row').slice(1).map(row => row.textContent);
 
     it('splits the output by thinking, reply text and tool, under a heading for each', () => {
-      render(<Tokens summary={summary(outputRecords)} />, { wrapper: TipProvider });
+      render(<Tokens view={viewOf(outputRecords)} />, { wrapper: TipProvider });
       const output = card('Where output goes');
       // Token counts as the formatter writes them: "3m" or "3M", depending on the ICU data.
       expect(output.textContent).toContain(`${formatTokens(3_000_000)} output tokens, 17% thinking`);
@@ -180,7 +182,7 @@ describe('tokens tab', () => {
 
     it('ends the tool calls with the tools beyond the largest ones, as one row', () => {
       const names = Array.from({ length: 10 }, (_, i) => `Tool${i}`);
-      render(<Tokens summary={summary([rec(HOUR_MS, { tools: Object.fromEntries(names.map(name => [name, 1])) })])} />, { wrapper: TipProvider });
+      render(<Tokens view={viewOf([rec(HOUR_MS, { tools: Object.fromEntries(names.map(name => [name, 1])) })])} />, { wrapper: TipProvider });
       const rows = rowsOf('Where output goes');
       expect(rows.at(-1)).toMatch(/^Other tools \(2\)/);
       const heading = rows.findIndex(row => row?.startsWith('Tool calls · '));
@@ -189,7 +191,7 @@ describe('tokens tab', () => {
     });
 
     it('explains the estimate and the untracked messages behind the info icon', () => {
-      render(<Tokens summary={summary(outputRecords)} />, { wrapper: TipProvider });
+      render(<Tokens view={viewOf(outputRecords)} />, { wrapper: TipProvider });
       expect(card('Where output goes').textContent).not.toContain('estimates');
       const text = tipOf(within(card('Where output goes')).getByRole('button', { name: 'About the output split' }));
       expect(text).toContain('tool figures are estimates');
@@ -197,7 +199,7 @@ describe('tokens tab', () => {
     });
 
     it('leaves out the untracked row and its explanation when every message kept its tool calls', () => {
-      render(<Tokens summary={summary([rec(HOUR_MS, { tools: {} })])} />, { wrapper: TipProvider });
+      render(<Tokens view={viewOf([rec(HOUR_MS, { tools: {} })])} />, { wrapper: TipProvider });
       const output = card('Where output goes');
       expect(output.textContent).not.toContain('Untracked');
       expect(tipOf(within(output).getByRole('button', { name: 'About the output split' }))).not.toContain('Untracked');
@@ -206,7 +208,7 @@ describe('tokens tab', () => {
 
   it('shows the context each tool added, with its screenshots', () => {
     render(
-      <Tokens summary={summary([
+      <Tokens view={viewOf([
         rec(HOUR_MS, { context: { Read: { chars: 8_000_000, images: 0, results: 4 } } }),
         rec(2 * HOUR_MS, { context: { mcp__plugin_playwright_playwright__browser_take_screenshot: { chars: 0, images: 625, results: 625 } } }),
       ])}
@@ -222,20 +224,20 @@ describe('tokens tab', () => {
   });
 
   it('leaves out the screenshots column when no tool sent a screenshot', () => {
-    render(<Tokens summary={summary([rec(HOUR_MS, { context: { Read: { chars: 8_000_000, images: 0, results: 4 } } })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(HOUR_MS, { context: { Read: { chars: 8_000_000, images: 0, results: 4 } } })])} />, { wrapper: TipProvider });
     const context = card('Where context grows');
     expect(within(context).queryByRole('columnheader', { name: 'Screenshots' })).toBeNull();
     expect(within(context).getAllByRole('row').slice(1).map(row => row.textContent)).toEqual([`Read${formatTokens(2_000_000)}100%`]);
   });
 
   it('says so when no tool result was sized in the period', () => {
-    render(<Tokens summary={summary([rec(HOUR_MS)])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(HOUR_MS)])} />, { wrapper: TipProvider });
     expect(card('Where context grows').textContent).toContain('No tool results in this period.');
   });
 
   it('shows this week\'s cache figures and flags poor days', () => {
     // Whole days apart, so the two days never merge whatever the time of the run.
-    render(<Tokens summary={summary([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 }), rec(2 * DAY_MS, { cacheRead: 100, input: 900 })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 }), rec(2 * DAY_MS, { cacheRead: 100, input: 900 })])} />, { wrapper: TipProvider });
     const cache = card('Cache efficiency');
     expect(within(cache).getByText('Input from cache').nextElementSibling!.textContent).toBe('90%');
     const columns = [...cache.querySelectorAll('.cache-col')].filter(col => tipOf(col).endsWith('of input from cache'));
@@ -245,7 +247,7 @@ describe('tokens tab', () => {
 
   it('draws the cache share as a line over the days with usage, labelled by weekday and day', () => {
     // Whole days apart; the two middle days are empty, so the line breaks between the two groups of days.
-    render(<Tokens summary={summary([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 }), rec(2 * DAY_MS, { cacheRead: 800_000, input: 200_000 }), rec(5 * DAY_MS, { cacheRead: 950_000, input: 50_000 })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 }), rec(2 * DAY_MS, { cacheRead: 800_000, input: 200_000 }), rec(5 * DAY_MS, { cacheRead: 950_000, input: 50_000 })], { from: day(13), kind: 'custom', to: day(0) })} />, { wrapper: TipProvider });
     const cache = card('Cache efficiency');
     const lines = [...cache.querySelectorAll('.cache-line polyline')];
     expect(lines).toHaveLength(1);
@@ -257,7 +259,7 @@ describe('tokens tab', () => {
   });
 
   it('starts the cache scale under the lowest day instead of at 50%', () => {
-    render(<Tokens summary={summary([rec(DAY_MS, { cacheRead: 970_000, input: 30_000 }), rec(2 * DAY_MS, { cacheRead: 930_000, input: 70_000 })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(DAY_MS, { cacheRead: 970_000, input: 30_000 }), rec(2 * DAY_MS, { cacheRead: 930_000, input: 70_000 })])} />, { wrapper: TipProvider });
     const ticks = [...card('Cache efficiency').querySelectorAll('.cache-tick')].map(tick => tick.textContent);
     expect(ticks).toEqual(['85%', '90%', '100%']);
   });
@@ -266,7 +268,7 @@ describe('tokens tab', () => {
     // Ten steady turns three days ago, then one after a 10-minute pause that writes their 20.2k-token prompt again: $0.10 more than reading it.
     const steady = Array.from({ length: 10 }, (_, i) => rec(3 * DAY_MS - i * 30_000, { cacheRead: 20_000, cacheWrite5m: 200, output: 0 }));
     const flush = rec(3 * DAY_MS - 270_000 - 600_000, { cacheRead: 0, cacheWrite5m: 50_000, output: 0 });
-    render(<Tokens summary={summary([...steady, flush])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([...steady, flush])} />, { wrapper: TipProvider });
     const cache = card('Cache efficiency');
     const flushed = [...cache.querySelectorAll('.cache-col')].filter(col => tipOf(col).includes('flush'));
     expect(flushed).toHaveLength(1);
@@ -281,14 +283,14 @@ describe('tokens tab', () => {
   });
 
   it('shows no flushes in the tile or the days without any', () => {
-    render(<Tokens summary={summary([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 })])} />, { wrapper: TipProvider });
     const cache = card('Cache efficiency');
     expect([...cache.querySelectorAll('.cache-col')].some(col => tipOf(col).includes('flush'))).toBe(false);
     expect(within(cache).getByText('Cache flushes').parentElement!.textContent).toContain('none');
   });
 
   it('explains its figures behind info icons, not under the title', () => {
-    render(<Tokens summary={summary([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 })])} />, { wrapper: TipProvider });
     const cache = card('Cache efficiency');
     expect(cache.textContent).not.toContain('Drops mean');
     expect(tipOf(within(cache).getByRole('button', { name: 'About the cache chart' }))).toContain('Drops mean long pauses');
@@ -298,9 +300,9 @@ describe('tokens tab', () => {
   it('lists the outliers with their cause, and the total count', () => {
     // Two hours apart: each one's 1-hour cache had expired.
     const outliers = [1, 2, 3, 4, 5, 6].map(n => rec(n * 2 * HOUR_MS, { cacheWrite1h: 500_000, output: 0 }));
-    render(<Tokens summary={summary(outliers)} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf(outliers)} />, { wrapper: TipProvider });
     const costs = card('Cost per message');
-    expect(costs.textContent).toContain('Over $1 this week · the 5 costliest of 6');
+    expect(costs.textContent).toContain('Over $1 · the 5 costliest of 6');
     expect(within(costs).getAllByRole('row')).toHaveLength(6);
     expect(within(costs).getAllByText(new RegExp(`^1h cache write, ${formatTokens(500_000)} tokens`))).toHaveLength(5);
     // The 5 newest tie on cost and stay in order: each has an older message 2 hours before it.
@@ -308,30 +310,28 @@ describe('tokens tab', () => {
   });
 
   it('draws the cost bins over $1 apart and counts the messages', () => {
-    render(<Tokens summary={summary([rec(HOUR_MS, { cacheWrite1h: 500_000, output: 0 }), rec(2 * HOUR_MS, { output: 0 })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(HOUR_MS, { cacheWrite1h: 500_000, output: 0 }), rec(2 * HOUR_MS, { output: 0 })])} />, { wrapper: TipProvider });
     const costs = card('Cost per message');
     expect(costs.textContent).toContain('2 messages, bar heights on a log scale');
     expect(costs.querySelectorAll('.cost-bin-bar.over')).toHaveLength(3);
     expect(costs.querySelectorAll('.cost-bin-bar')).toHaveLength(8);
   });
 
-  it('shows empty states for the cache and the cost per message without usage this week', () => {
-    render(<Tokens summary={summary([rec(40 * DAY_MS)])} />, { wrapper: TipProvider });
-    expect(within(card('Cache efficiency')).getByText('No usage this week yet.')).toBeTruthy();
-    expect(within(card('Cost per message')).getByText('No usage this week yet.')).toBeTruthy();
+  it('shows empty states for the cache and the cost per message without usage in the range', () => {
+    render(<Tokens view={viewOf([rec(40 * DAY_MS)])} />, { wrapper: TipProvider });
+    expect(within(card('Cache efficiency')).getByText('No usage in this range.')).toBeTruthy();
+    expect(within(card('Cost per message')).getByText('No usage in this range.')).toBeTruthy();
   });
 
-  it('names the range in the cache tiles and leaves the period out of the cost card', () => {
+  it('names the range in the cache tiles', () => {
     const input = { endpointEnabled: true, now: NOW, planHistory: [], records: [rec(5 * DAY_MS), rec(40 * DAY_MS)].map(r => ({ ...r, cacheRead: 900, input: 100 })), snapshots: [], timeZone: 'UTC' };
-    const { summary: data, view } = viewOver(input, { back: 0, kind: 'preset', preset: '4weeks' });
-    render(<Tokens summary={data} view={view} />, { wrapper: TipProvider });
-    expect(card('Cost per message').textContent).not.toContain('this week');
+    const { view } = viewOver(input, { back: 0, kind: 'preset', preset: '4weeks' });
+    render(<Tokens view={view} />, { wrapper: TipProvider });
     expect(card('Cache efficiency').textContent).toContain('in this range');
-    expect(card('Who spends it').textContent).not.toContain('this week');
   });
 
   it('shows the cache and the cost per message without usage in the period', () => {
-    render(<Tokens summary={summary([rec(10 * DAY_MS)])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(10 * DAY_MS)])} />, { wrapper: TipProvider });
     expect(screen.getByText('No usage in this period.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Cache efficiency' })).toBeTruthy();

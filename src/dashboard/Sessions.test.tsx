@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { FitSession } from '@/core/planFit';
 import type { FiveHourWindow } from '@/core/sessions';
-import type { ApiEvent, Snapshot, UsageRecord } from '@/core/types';
+import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
+import type { LoadedView } from '@/dashboard/history';
 
 import { HOUR_MS } from '@/core/calibration';
-import { buildSummary } from '@/core/summary';
 import { viewOver } from '@/dashboard/rangeTesting';
 import { Sessions } from '@/dashboard/Sessions';
 import { TipProvider } from '@/dashboard/Tip';
@@ -32,11 +32,17 @@ function reading(ago: number, fiveHour: number, resetsIn: number): Snapshot {
   return { fiveHour, fiveHourResetsAt: new Date(NOW + resetsIn).toISOString(), source: 'endpoint', ts: new Date(NOW - ago).toISOString(), weekly: 30, weeklyResetsAt: new Date(NOW + 3 * 86_400_000).toISOString() };
 }
 
-function summary(records: UsageRecord[], snapshots: Snapshot[] = [], limitThreshold?: number, events: ApiEvent[] = []): Summary {
-  return { ...buildSummary({ endpointEnabled: true, events, limitThreshold, now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' }), status: {} };
+/** What the tab reads: the summary and the view of the last 4 weeks. */
+interface Tab {
+  summary: Summary;
+  view: LoadedView;
 }
 
-const renderTab = (data: Summary) => render(<TipProvider><Sessions summary={data} /></TipProvider>);
+function tab(records: UsageRecord[], snapshots: Snapshot[] = [], limitThreshold?: number, events: ApiEvent[] = [], now = NOW, planHistory: PlanPeriod[] = []): Tab {
+  return viewOver({ endpointEnabled: true, events, limitThreshold, now, planHistory, records, snapshots, timeZone: 'UTC' }, { back: 0, kind: 'preset', preset: '4weeks' });
+}
+
+const renderTab = ({ summary, view }: Tab) => render(<TipProvider><Sessions summary={summary} view={view} /></TipProvider>);
 /** The summary tile named `label`. */
 const tile = (label: string) => [...within(screen.getByRole('group', { name: 'Sessions summary' })).getAllByText(label, { selector: '.tile-label' })][0]!.closest('.tile')!;
 const tileValue = (label: string) => tile(label).querySelector('.tile-value')!.textContent;
@@ -46,15 +52,15 @@ describe('sessions tab', () => {
   afterEach(cleanup);
 
   it('shows empty states without any window', () => {
-    renderTab(summary([]));
-    expect(within(card('5-hour sessions')).getByText('No 5-hour session in the last 7 days.')).toBeTruthy();
-    expect(within(card('Session list')).getByText('No 5-hour session in the last 7 days.')).toBeTruthy();
+    renderTab(tab([]));
+    expect(within(card('5-hour sessions')).getByText('No 5-hour session in this range.')).toBeTruthy();
+    expect(within(card('Session list')).getByText('No 5-hour session in this range.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Sessions summary' })).toBeNull();
   });
 
   it('names the threshold and flags the windows that hit it', () => {
     // A finished window 30 h ago read at 97%, and the one in progress (resets in 2 h) at 40%.
-    renderTab(summary([rec(30 * HOUR_MS), rec(2 * HOUR_MS, { cwd: 'S:\\Dev\\tool', sessionId: 's2' })], [reading(28 * HOUR_MS, 97, -27 * HOUR_MS), reading(HOUR_MS, 40, 2 * HOUR_MS)]));
+    renderTab(tab([rec(30 * HOUR_MS), rec(2 * HOUR_MS, { cwd: 'S:\\Dev\\tool', sessionId: 's2' })], [reading(28 * HOUR_MS, 97, -27 * HOUR_MS), reading(HOUR_MS, 40, 2 * HOUR_MS)]));
     expect(tileValue('Hit the limit')).toBe('1');
     expect(tile('Hit the limit').className).toContain('tile-cap');
     expect(tipOf(within(tile('Hit the limit') as HTMLElement).getByRole('button', { name: 'About hit the limit' }))).toContain('reached 95%');
@@ -71,9 +77,10 @@ describe('sessions tab', () => {
   });
 
   it('draws an estimated session at the limit as a hit, its peak marked as an estimate', () => {
-    const data = summary([rec(30 * HOUR_MS)], [reading(28 * HOUR_MS, 97, -27 * HOUR_MS)]);
+    const data = tab([rec(30 * HOUR_MS)], [reading(28 * HOUR_MS, 97, -27 * HOUR_MS)]);
     // The session read at 97%, as if estimated from the transcripts alone.
-    data.sessions.windows[0] = { ...data.sessions.windows[0]!, capped: true, peakEstimated: true, source: 'estimated' };
+    const { windows } = data.view.history.sessions;
+    windows[0] = { ...windows[0]!, capped: true, peakEstimated: true, source: 'estimated' };
     renderTab(data);
     const row = within(card('Session list')).getAllByRole('row')[1]!;
     expect(row.querySelector('.session-peak-bar.capped')).toBeTruthy();
@@ -90,7 +97,7 @@ describe('sessions tab', () => {
 
     it('names today and marks the current time on its row', () => {
       vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
-      renderTab(summary([rec(30 * HOUR_MS)]));
+      renderTab(tab([rec(30 * HOUR_MS)]));
       const timeline = card('5-hour sessions');
       const today = timeline.querySelector('.session-day.today')!;
       expect(today.textContent).toBe('Sat 3 Octtoday');
@@ -106,8 +113,7 @@ describe('sessions tab', () => {
       // 22:00, in a window opened at 21:30 that ends at 02:30.
       const late = NOW + 10 * HOUR_MS;
       vi.useFakeTimers({ now: late, toFake: ['Date'] });
-      const data = { ...buildSummary({ endpointEnabled: true, events: [], now: late, planHistory: [], records: [rec(-9.5 * HOUR_MS)], snapshots: [], timeZone: 'UTC' }), status: {} };
-      renderTab(data);
+      renderTab(tab([rec(-9.5 * HOUR_MS)], [], undefined, [], late));
       const days = [...card('5-hour sessions').querySelectorAll('.session-day')].map(day => day.textContent);
       expect(days.slice(0, 2)).toEqual(['Sun 4 Octtomorrow', 'Sat 3 Octtoday']);
       expect(days).toHaveLength(8);
@@ -115,13 +121,13 @@ describe('sessions tab', () => {
   });
 
   it('follows a custom threshold', () => {
-    renderTab(summary([rec(HOUR_MS)], [reading(HOUR_MS, 40, 2 * HOUR_MS)], 50));
+    renderTab(tab([rec(HOUR_MS)], [reading(HOUR_MS, 40, 2 * HOUR_MS)], 50));
     expect(tipOf(within(tile('Hit the limit') as HTMLElement).getByRole('button', { name: 'About hit the limit' }))).toContain('reached 50%');
     expect(screen.getByText('peak ≥ 50%')).toBeTruthy();
   });
 
   it('marks estimated windows and gives each block a tooltip', () => {
-    renderTab(summary([rec(30 * HOUR_MS)]));
+    renderTab(tab([rec(30 * HOUR_MS)]));
     const [row] = within(card('Session list')).getAllByRole('row').slice(1);
     expect(row!.textContent).toContain('estimated');
     expect(row!.textContent).toContain('–');
@@ -131,7 +137,7 @@ describe('sessions tab', () => {
   });
 
   it('dims the other windows while one is focused', () => {
-    renderTab(summary([rec(30 * HOUR_MS), rec(2 * HOUR_MS, { sessionId: 's2' })]));
+    renderTab(tab([rec(30 * HOUR_MS), rec(2 * HOUR_MS, { sessionId: 's2' })]));
     const blocks = [...card('5-hour sessions').querySelectorAll('.session-block')];
     expect(blocks).toHaveLength(2);
     fireEvent.focus(blocks[0]!);
@@ -141,7 +147,7 @@ describe('sessions tab', () => {
   });
 
   it('shows more than two projects as "+n", all in the tooltip', () => {
-    renderTab(summary(['a', 'b', 'c'].map((name, i) => rec(30 * HOUR_MS - i * 60_000, { cwd: `S:\\Dev\\${name}`, sessionId: name }))));
+    renderTab(tab(['a', 'b', 'c'].map((name, i) => rec(30 * HOUR_MS - i * 60_000, { cwd: `S:\\Dev\\${name}`, sessionId: name }))));
     const cell = within(card('Session list')).getByText(/\+1$/);
     expect(tipOf(cell)).toContain('s:\\Dev\\c');
   });
@@ -149,7 +155,7 @@ describe('sessions tab', () => {
   describe('rate-limit hits seen in the transcripts', () => {
     // The window in progress (resets in 2 h) was blocked 1 h ago, at 11:00.
     const hit: ApiEvent = { key: 'hit-1', kind: 'limit', limitType: 'five_hour', resetsAt: new Date(NOW + 2 * HOUR_MS).toISOString(), ts: new Date(NOW - HOUR_MS).toISOString() };
-    const blockedTab = () => renderTab(summary([rec(2 * HOUR_MS)], [reading(HOUR_MS, 40, 2 * HOUR_MS)], undefined, [hit]));
+    const blockedTab = () => renderTab(tab([rec(2 * HOUR_MS)], [reading(HOUR_MS, 40, 2 * HOUR_MS)], undefined, [hit]));
 
     it('counts the blocked windows apart from the ones that reached the threshold', () => {
       blockedTab();
@@ -171,7 +177,7 @@ describe('sessions tab', () => {
     });
 
     it('shows no mark without a hit', () => {
-      renderTab(summary([rec(2 * HOUR_MS)], [reading(HOUR_MS, 40, 2 * HOUR_MS)]));
+      renderTab(tab([rec(2 * HOUR_MS)], [reading(HOUR_MS, 40, 2 * HOUR_MS)]));
       expect(document.querySelectorAll('.session-block .icon-blocked, .session-peak-blocked')).toHaveLength(0);
     });
   });
@@ -243,14 +249,14 @@ describe('sessions tab estimate without the limit', () => {
   const records = [rec(30 * HOUR_MS), rec(10 * HOUR_MS, { sessionId: 's2' })];
   const snapshots = [reading(29 * HOUR_MS, 100, -26 * HOUR_MS), reading(9 * HOUR_MS, 40, -6 * HOUR_MS)];
   const fitOf = (start: string, extra: Partial<FitSession> = {}): FitSession => ({ demand: 160, estimated: true, floor: 100, hiddenHours: 2.5, hours: 5, pace: 'typical', plan: 'pro', shifts: {}, start, ...extra });
-  const withFits = (data: Summary, fits: (windows: FiveHourWindow[]) => FitSession[]): Summary => ({ ...data, planFit: { ...data.planFit, sessions: fits(data.sessions.windows) } });
+  const withFits = ({ summary, view }: Tab, fits: (windows: FiveHourWindow[]) => FitSession[]): Tab => ({ summary: { ...summary, planFit: { ...summary.planFit, sessions: fits(view.history.sessions.windows) } }, view });
   const cappedOf = (windows: FiveHourWindow[]) => windows.find(w => w.peak === 100)!;
   const rows = () => within(card('Session list')).getAllByRole('row').slice(1);
   /** The "Without the limit" cell of each row, newest first. */
   const cells = () => rows().map(row => row.querySelectorAll('td')[4]!);
 
   it('writes the estimate of a capped session after its peak, with a tooltip', () => {
-    renderTab(withFits(summary(records, snapshots), windows => [fitOf(cappedOf(windows).start)]));
+    renderTab(withFits(tab(records, snapshots), windows => [fitOf(cappedOf(windows).start)]));
     const headers = within(card('Session list')).getAllByRole('columnheader').map(th => th.textContent);
     // Both windows come from a reading: the source says nothing apart.
     expect(headers.slice(4)).toEqual(['Peak', 'Without the limit']);
@@ -260,15 +266,15 @@ describe('sessions tab estimate without the limit', () => {
   });
 
   it('names the own pace of the session in the tooltip when it filled the time, and describes it in the header', () => {
-    renderTab(withFits(summary(records, snapshots), windows => [fitOf(cappedOf(windows).start, { pace: 'own' })]));
+    renderTab(withFits(tab(records, snapshots), windows => [fitOf(cappedOf(windows).start, { pace: 'own' })]));
     expect(tipOf(cells()[1]!)).toBe('At least 100%.\n2 h 30 min hidden after 07:00, filled at this session\'s pace.');
     expect(tipOf(screen.getByRole('button', { name: 'About without the limit' }))).toBe('The peak plus the time the limit hid, at the session\'s own pace.');
   });
 
   it('shows a session on the plan it ran on and names it in the tooltip', () => {
     const planHistory = [{ from: '2026-01-01T00:00:00.000Z', plan: 'max5' as const, source: 'manual' as const }];
-    const data: Summary = { ...buildSummary({ endpointEnabled: true, events: [], now: NOW, planHistory, records, snapshots, timeZone: 'UTC' }), status: {} };
-    expect(data.planFit.plan).toBe('max5');
+    const data = tab(records, snapshots, undefined, [], NOW, planHistory);
+    expect(data.summary.planFit.plan).toBe('max5');
     // The Plans tab holds the Pro session on Max: 32% of Max is 160% of Pro.
     renderTab(withFits(data, windows => [fitOf(cappedOf(windows).start, { demand: 32, floor: 20 })]));
     expect(cells()[1]!.textContent).toBe('≈ 160%');
@@ -276,13 +282,13 @@ describe('sessions tab estimate without the limit', () => {
   });
 
   it('leaves the cell empty when the estimate equals the peak', () => {
-    renderTab(withFits(summary(records, snapshots), windows => [fitOf(cappedOf(windows).start, { demand: 100, hiddenHours: 0 })]));
+    renderTab(withFits(tab(records, snapshots), windows => [fitOf(cappedOf(windows).start, { demand: 100, hiddenHours: 0 })]));
     // Empty on every row: the column goes.
     expect(screen.queryByRole('button', { name: 'About without the limit' })).toBeNull();
   });
 
   it('leaves the timeline and the stats as they are', () => {
-    const data = summary(records, snapshots);
+    const data = tab(records, snapshots);
     renderTab(data);
     const before = card('5-hour sessions').innerHTML;
     cleanup();
@@ -351,8 +357,7 @@ describe('sessions tab columns', () => {
 
   it('shows the source only when the windows differ in it', () => {
     // A window with a reading (24 h ago) and one without (2 h ago).
-    const data = summary([rec(24 * HOUR_MS), rec(2 * HOUR_MS, { sessionId: 's2' })], [reading(23 * HOUR_MS, 40, -20 * HOUR_MS)]);
-    render(<TipProvider><Sessions summary={data} /></TipProvider>);
+    renderTab(tab([rec(24 * HOUR_MS), rec(2 * HOUR_MS, { sessionId: 's2' })], [reading(23 * HOUR_MS, 40, -20 * HOUR_MS)]));
     const headers = within(card('Session list')).getAllByRole('columnheader').map(th => th.textContent);
     expect(headers.at(-1)).toBe('Source');
     expect(within(card('Session list')).getAllByRole('row').slice(1).map(row => row.lastElementChild!.textContent)).toEqual(['estimated', 'reading']);
@@ -370,7 +375,7 @@ describe('sessions tab columns', () => {
   });
 
   it('leaves out the empty "Without the limit" column of a list with a single row', () => {
-    renderTab(summary([rec(2 * HOUR_MS)]));
+    renderTab(tab([rec(2 * HOUR_MS)]));
     expect(within(card('Session list')).getAllByRole('row')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'About without the limit' })).toBeNull();
   });

@@ -5,14 +5,13 @@ import { useState } from 'react';
 
 import type { FiveHourWindow } from '@/core/sessions';
 import type { Summary } from '@/dashboard/api';
-import type { HistoryView } from '@/dashboard/history';
+import type { LoadedView } from '@/dashboard/history';
 
 import { dayKey } from '@/core/aggregate';
 import { sessionStats } from '@/core/sessions';
 import { BlockedIcon } from '@/dashboard/BlockedIcon';
 import { isUniform } from '@/dashboard/costsData';
 import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
-import { defaultView } from '@/dashboard/history';
 import { Pager } from '@/dashboard/Pager';
 import { formatSessionDay, formatSpan, formatTime, nowMark, peakText, projectsText, timelineRows, uncappedSessionOf, uncappedSessionTip, windowsOnDays } from '@/dashboard/sessionsData';
 import { Tile } from '@/dashboard/Tile';
@@ -33,12 +32,10 @@ const CHART_DAYS = 7;
 /** Rows per page of the session list. */
 const LIST_ROWS = 10;
 
-/** "in the last 7 days" or "in this range". */
-const scopeOf = (view: HistoryView) => (view.range ? 'in this range' : 'in the last 7 days');
 /** "in these 7 days", "on this day" for a page of one. */
 const daysScope = (count: number) => (count === 1 ? 'on this day' : `in these ${count} days`);
 /** A range key, so a page resets to the first when another range is picked. */
-const keyOf = (view: HistoryView) => (view.range ? `${view.range.from}-${view.range.to}` : 'default');
+const keyOf = (view: LoadedView) => `${view.range.from}-${view.range.to}`;
 
 const SOURCE_TEXT: Record<FiveHourWindow['source'], string> = { estimated: 'estimated', reading: 'reading' };
 
@@ -67,7 +64,7 @@ interface Shown {
   windows: FiveHourWindow[];
 }
 
-function useShown(summary: Summary, view: HistoryView): Shown {
+function useShown(summary: Summary, view: LoadedView): Shown {
   const { days, windows } = view.history.sessions;
   // Tomorrow's row, while the window in progress runs into it, stays on the first page without using one of its days.
   const leading = days[0] !== undefined && days[0] > dayKey(view.ctx.now, summary.timeZone) ? 1 : 0;
@@ -207,7 +204,7 @@ function Timeline({ shown, summary }: { shown: Shown; summary: Summary }) {
 }
 
 /** Seven days of 5-hour windows: their figures, then each window as a block on its day. */
-function FiveHourCard({ shown, summary, view }: { shown: Shown; summary: Summary; view: HistoryView }) {
+function FiveHourCard({ shown, summary, view }: { shown: Shown; summary: Summary; view: LoadedView }) {
   return (
     <section className="card sessions-card">
       <div className="card-head">
@@ -226,7 +223,7 @@ function FiveHourCard({ shown, summary, view }: { shown: Shown; summary: Summary
         )}
       </div>
       {view.history.sessions.windows.length === 0
-        ? <p className="empty">{`No 5-hour session ${scopeOf(view)}.`}</p>
+        ? <p className="empty">No 5-hour session in this range.</p>
         : (
             <>
               <Tiles shown={shown} summary={summary} />
@@ -237,7 +234,7 @@ function FiveHourCard({ shown, summary, view }: { shown: Shown; summary: Summary
   );
 }
 
-function List({ shown, summary, view }: { shown: Shown; summary: Summary; view: HistoryView }) {
+function List({ shown, summary, view }: { shown: Shown; summary: Summary; view: LoadedView }) {
   const { planFit, timeZone } = summary;
   const { windows } = shown;
   const tip = useTip();
@@ -255,7 +252,7 @@ function List({ shown, summary, view }: { shown: Shown; summary: Summary; view: 
         <span className="card-subtitle">{windows.length === 1 ? '1 session' : `${windows.length} sessions`}</span>
       </div>
       {view.history.sessions.windows.length === 0
-        ? <p className="empty">{`No 5-hour session ${scopeOf(view)}.`}</p>
+        ? <p className="empty">No 5-hour session in this range.</p>
         : windows.length === 0
           ? <p className="empty">{`No 5-hour session ${daysScope(shown.count)}.`}</p>
           : (
@@ -347,7 +344,7 @@ function List({ shown, summary, view }: { shown: Shown; summary: Summary; view: 
 }
 
 /** Past 5-hour windows, seven days at a time: summary figures, a day × hour timeline and the list; the Activity tab's frame holds the range. */
-export function Sessions({ summary, view = defaultView(summary) }: { summary: Summary; view?: HistoryView }) {
+export function Sessions({ summary, view }: { summary: Summary; view: LoadedView }) {
   const shown = useShown(summary, view);
   return (
     <>

@@ -83,12 +83,6 @@ describe('costs tab', () => {
       expect(tiles()[0]).toBe('API value$65$7 a day');
     });
 
-    it('leaves out the plan tiles when the view has no plan cost', () => {
-      const { summary, view } = viewOver(inputOf(records), WEEK);
-      render(<Costs summary={summary} view={{ ...view, history: { ...view.history, planCost: undefined } }} />);
-      expect(tiles()).toEqual(['API value$4542% of the weekly limit', 'Conversations23 messages']);
-    });
-
     it('leaves the plan name out of the subscription tile when the plan changed', () => {
       const { summary, view } = viewOver(inputOf(records), WEEK);
       const planCost = { ...view.history.planCost!, plan: undefined };

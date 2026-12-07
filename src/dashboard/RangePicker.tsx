@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { ChevronLeft, ChevronRight, CircleX, LoaderCircle } from 'lucide-react';
 
-import type { HistoryView } from '@/dashboard/history';
+import type { HistoryView, LoadedView } from '@/dashboard/history';
 
 import { dayKey } from '@/core/aggregate';
 import { rangeLabel, stepRange } from '@/core/range';
@@ -63,9 +63,10 @@ export function RangePicker({ view }: { view: HistoryView }) {
   );
 }
 
-/** A history tab's content, dimmed while the range's data is on its way; "Loading…" when none has arrived yet. */
-export function RangeFrame({ children, view }: { children: ReactNode; view: HistoryView }) {
-  const waiting = view.pending && !view.error;
+/** A history tab's content, dimmed while the range's data is on its way; "Loading…" when none has arrived yet. The content is built only once data exists. */
+export function RangeFrame({ children, view }: { children: (view: LoadedView) => ReactNode; view: HistoryView }) {
+  const { choice, history, range } = view;
+  const loaded = choice && history && range ? { ...view, choice, history, range } : undefined;
   return (
     <>
       {view.error && (
@@ -74,18 +75,18 @@ export function RangeFrame({ children, view }: { children: ReactNode; view: Hist
           {view.error}
         </p>
       )}
-      {view.pending
-        ? waiting && (
-          <p className="empty" role="status">
-            <LoaderCircle aria-hidden="true" className="icon-inline spin" size={16} />
-            Loading…
-          </p>
-        )
-        : (
+      {loaded
+        ? (
             // After a failure the content still holds the previous range's data: it stays dimmed beside the error.
             <div aria-busy={view.loading} className={view.loading || view.error ? 'range-content loading' : 'range-content'}>
-              {children}
+              {children(loaded)}
             </div>
+          )
+        : !view.error && (
+            <p className="empty" role="status">
+              <LoaderCircle aria-hidden="true" className="icon-inline spin" size={16} />
+              Loading…
+            </p>
           )}
     </>
   );

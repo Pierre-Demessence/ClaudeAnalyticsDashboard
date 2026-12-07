@@ -1,12 +1,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { SummaryInput } from '@/core/summary';
 import type { UsageRecord } from '@/core/types';
-import type { Summary } from '@/dashboard/api';
 import type { Bucket } from '@/dashboard/usageData';
 
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
-import { buildSummary } from '@/core/summary';
 import { Activity } from '@/dashboard/Activity';
 import { formatUsd } from '@/dashboard/format';
 import { viewOver } from '@/dashboard/rangeTesting';
@@ -29,19 +28,19 @@ function rec(ago: number, extra: Partial<UsageRecord> = {}): UsageRecord {
   return { cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, cwd: 'S:\\Dev\\app', input: 0, key: ts + JSON.stringify(extra), model: 'claude-opus-5-5', output: 1_000_000, project: 'p', sessionId: 's1', ts, ...extra };
 }
 
-function summary(records: UsageRecord[]): Summary {
+/** The Activity tab over the last 4 weeks. */
+function renderTab(records: UsageRecord[], wrapper?: typeof TipProvider) {
   const resetsAt = new Date(NOW + 3 * DAY_MS).toISOString();
-  return {
-    ...buildSummary({
-      endpointEnabled: true,
-      now: NOW,
-      planHistory: [],
-      records,
-      snapshots: [{ source: 'endpoint', ts: new Date(NOW - 10 * 60_000).toISOString(), weekly: 42, weeklyResetsAt: resetsAt }],
-      timeZone: 'UTC',
-    }),
-    status: {},
+  const input: SummaryInput = {
+    endpointEnabled: true,
+    now: NOW,
+    planHistory: [],
+    records,
+    snapshots: [{ source: 'endpoint', ts: new Date(NOW - 10 * 60_000).toISOString(), weekly: 42, weeklyResetsAt: resetsAt }],
+    timeZone: 'UTC',
   };
+  const { summary, view } = viewOver(input, { back: 0, kind: 'preset', preset: '4weeks' });
+  return render(<Activity summary={summary} view={view} />, { wrapper });
 }
 
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!;
@@ -50,7 +49,7 @@ describe('activity tab', () => {
   afterEach(cleanup);
 
   it('switches the chart between days and weeks', () => {
-    render(<Activity summary={summary([rec(HOUR_MS)])} />);
+    renderTab([rec(HOUR_MS)]);
     expect(screen.getByRole('heading', { name: 'Daily usage by model' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Week' }));
     expect(screen.getByRole('heading', { name: 'Weekly usage by model' })).toBeTruthy();
@@ -59,7 +58,7 @@ describe('activity tab', () => {
   it('names the busiest hour and gives every cell a tooltip', () => {
     const at = new Date(NOW - DAY_MS);
     at.setUTCHours(14, 30);
-    render(<Activity summary={summary([rec(NOW - at.getTime()), rec(2 * DAY_MS, { output: 100_000 })])} />, { wrapper: TipProvider });
+    renderTab([rec(NOW - at.getTime()), rec(2 * DAY_MS, { output: 100_000 })], TipProvider);
     const heatmap = card('When you work');
     const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][at.getUTCDay()];
     expect(heatmap.querySelector('.heatmap-busiest')!.textContent).toBe(`Busiest: ${weekday} 14:00–15:00`);
@@ -71,12 +70,12 @@ describe('activity tab', () => {
   });
 
   it('names the upgrade mark in the chart legend only when a day has an upgrade', () => {
-    render(<Activity summary={summary([rec(3 * DAY_MS, { version: '2.1.300' }), rec(DAY_MS, { version: '2.1.325' })])} />);
+    renderTab([rec(3 * DAY_MS, { version: '2.1.300' }), rec(DAY_MS, { version: '2.1.325' })]);
     expect(within(card('Daily usage by model')).getByText('Claude Code upgrade')).toBeTruthy();
   });
 
   it('has no upgrade legend without an upgrade', () => {
-    render(<Activity summary={summary([rec(DAY_MS, { version: '2.1.300' })])} />);
+    renderTab([rec(DAY_MS, { version: '2.1.300' })]);
     expect(within(card('Daily usage by model')).queryByText('Claude Code upgrade')).toBeNull();
   });
 });

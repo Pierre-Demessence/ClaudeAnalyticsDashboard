@@ -2,10 +2,10 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { RangeChoice } from '@/core/range';
-import type { ApiEvent, Snapshot, UsageRecord } from '@/core/types';
+import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
+import type { History, LoadedView } from '@/dashboard/history';
 
-import { buildSummary } from '@/core/summary';
 import { viewOver } from '@/dashboard/rangeTesting';
 import { TipProvider } from '@/dashboard/Tip';
 import { Weeks } from '@/dashboard/Weeks';
@@ -29,9 +29,18 @@ function reading(ts: string, weekly: number, weeklyResetsAt: string): Snapshot {
   return { source: 'endpoint', ts, weekly, weeklyResetsAt };
 }
 
-function summary(records: UsageRecord[], snapshots: Snapshot[] = [], events: ApiEvent[] = []): Summary {
-  return { ...buildSummary({ endpointEnabled: true, events, now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' }), status: {} };
+/** What the tab reads: the summary and the view of 1 Sep to 3 Oct. */
+interface Tab {
+  summary: Summary;
+  view: LoadedView;
 }
+
+function tab(records: UsageRecord[], snapshots: Snapshot[] = [], events: ApiEvent[] = [], planHistory: readonly PlanPeriod[] = []): Tab {
+  return viewOver({ endpointEnabled: true, events, now: NOW, planHistory, records, snapshots, timeZone: 'UTC' }, { from: '2026-09-01', kind: 'custom', to: '2026-10-03' });
+}
+
+/** `data` with some of its history's sections replaced. */
+const withHistory = ({ summary, view }: Tab, patch: Partial<History>): Tab => ({ summary, view: { ...view, history: { ...view.history, ...patch } } });
 
 /** Thu 1 Oct 07:00 starts the running window; the week before ended at a 100% reading; the one before has none. */
 const records = [
@@ -46,7 +55,7 @@ const snapshots = [
   reading('2026-10-03T11:00:00Z', 40, '2026-10-08T07:00:00.000Z'),
 ];
 
-const renderTab = (data: Summary) => render(<TipProvider><Weeks summary={data} /></TipProvider>);
+const renderTab = ({ summary, view }: Tab) => render(<TipProvider><Weeks summary={summary} view={view} /></TipProvider>);
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!;
 
 /** The tile whose label starts with `label`. */
@@ -59,24 +68,25 @@ const columns = () => [...card('Peak per week').querySelectorAll('.wk-col')];
 const listRows = () => within(card('Week list')).getAllByRole('row').slice(1);
 
 /** The week ended by the 100% reading, with an estimate of 212% without the limit; the week before has no percent. */
-function withUncapped(data: Summary): Summary {
-  const finished = data.weekHistory.weeks.find(w => w.percent === 100)!;
+function withUncapped(data: Tab): Tab {
+  const { planFit, weekHistory } = data.view.history;
+  const finished = weekHistory.weeks.find(w => w.percent === 100)!;
   const fit = { cost: 40, demand: 212, estimated: true, floor: 100, hiddenHours: 86.4, hours: 168, plans: ['max5' as const], shifts: {}, start: finished.start };
-  return { ...data, planFit: { ...data.planFit, weeks: [fit] } };
+  return withHistory(data, { planFit: { ...planFit, weeks: [fit] } });
 }
 
 describe('weeks tab', () => {
   afterEach(cleanup);
 
   it('shows one empty state without any window', () => {
-    renderTab(summary([]));
-    expect(screen.getByText('No weekly window yet.')).toBeTruthy();
+    renderTab(tab([]));
+    expect(screen.getByText('No weekly window in this range.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Weeks summary' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Week list' })).toBeNull();
   });
 
   it('counts the weeks, the hits and the medians of the finished ones', () => {
-    renderTab(summary(records, snapshots));
+    renderTab(tab(records, snapshots));
     expect(value('Weeks')).toBe('3');
     expect(tile('Weeks').querySelector('.tile-foot')!.textContent).toBe('17 Sept – 8 Oct');
     expect(value('Hit the limit')).toBe('1');
@@ -87,7 +97,7 @@ describe('weeks tab', () => {
   });
 
   it('lists the weeks newest first, flagging the one in progress, the hit and the missing percent', () => {
-    renderTab(summary(records, snapshots));
+    renderTab(tab(records, snapshots));
     const rows = listRows();
     expect(rows).toHaveLength(3);
     expect(rows[0]!.textContent).toContain('Thu 1 Oct');
@@ -100,15 +110,16 @@ describe('weeks tab', () => {
   });
 
   it('has no source or messages column: the "~" marks an estimated peak', () => {
-    const data = summary(records, snapshots);
-    const [first, ...rest] = data.weekHistory.weeks;
-    renderTab({ ...data, weekHistory: { ...data.weekHistory, weeks: [first!, { ...rest[0]!, source: 'estimated' }, ...rest.slice(1)] } });
+    const data = tab(records, snapshots);
+    const { weekHistory } = data.view.history;
+    const [first, ...rest] = weekHistory.weeks;
+    renderTab(withHistory(data, { weekHistory: { ...weekHistory, weeks: [first!, { ...rest[0]!, source: 'estimated' }, ...rest.slice(1)] } }));
     expect(within(card('Week list')).queryByRole('columnheader', { name: /source|messages/i })).toBeNull();
     expect(listRows()[1]!.textContent).not.toContain('estimated');
   });
 
   it('puts a triangle beside the peak of a week that hit the limit, and no bar: the chart above draws the peaks', () => {
-    renderTab(summary(records, snapshots));
+    renderTab(tab(records, snapshots));
     const peaks = listRows().map(row => row.querySelector('.week-peak')!);
     expect(peaks[1]!.querySelector('svg')).toBeTruthy();
     expect(peaks[0]!.querySelector('svg')).toBeNull();
@@ -120,7 +131,7 @@ describe('weeks tab', () => {
       { from: '2026-09-01T00:00:00Z', plan: 'pro', source: 'detected' },
       { from: '2026-10-02T00:00:00Z', plan: 'max5', source: 'manual' },
     ] as const;
-    renderTab({ ...buildSummary({ endpointEnabled: true, events: [], now: NOW, planHistory, records, snapshots, timeZone: 'UTC' }), status: {} });
+    renderTab(tab(records, snapshots, [], planHistory));
     const rows = listRows();
     const pill = [...rows[0]!.querySelectorAll('.week-pill')].find(p => p.textContent === 'plan change')!;
     const text = tipOf(pill);
@@ -133,10 +144,10 @@ describe('weeks tab', () => {
       { from: '2026-09-01T00:00:00Z', plan: 'pro', source: 'detected' },
       { from: '2026-10-02T00:00:00Z', plan: 'max5', source: 'manual' },
     ] as const;
-    const data: Summary = { ...buildSummary({ endpointEnabled: true, events: [], now: NOW, planHistory, records, snapshots, timeZone: 'UTC' }), status: {} };
+    const data = tab(records, snapshots, [], planHistory);
     // The week before the upgrade read 100% of Pro: 20% of Max, and 42% of Max without the limit.
-    const pro = data.weekHistory.weeks[1]!;
-    renderTab({ ...data, planFit: { ...data.planFit, weeks: [{ cost: 40, demand: 42, estimated: true, floor: 20, hiddenHours: 86.4, hours: 168, plans: ['pro'], shifts: {}, start: pro.start }] } });
+    const pro = data.view.history.weekHistory.weeks[1]!;
+    renderTab(withHistory(data, { planFit: { ...data.view.history.planFit, weeks: [{ cost: 40, demand: 42, estimated: true, floor: 20, hiddenHours: 86.4, hours: 168, plans: ['pro'], shifts: {}, start: pro.start }] } }));
     const row = listRows()[1]!;
     expect(row.querySelector('.week-peak-icon svg')).toBeTruthy();
     // Its plan is not named on the row, only in the tooltips.
@@ -153,19 +164,7 @@ describe('weeks tab', () => {
       { from: '2026-09-01T00:00:00Z', plan: 'pro', source: 'detected' },
       { from: '2026-10-02T00:00:00Z', plan: 'max5', source: 'manual' },
     ] as const;
-    const data: Summary = {
-      ...buildSummary({
-        endpointEnabled: true,
-        events: [],
-        now: NOW,
-        planHistory,
-        records,
-        snapshots: [reading('2026-10-01T20:00:00Z', 100, '2026-10-08T07:00:00.000Z'), reading('2026-10-03T11:00:00Z', 40, '2026-10-08T07:00:00.000Z')],
-        timeZone: 'UTC',
-      }),
-      status: {},
-    };
-    renderTab(data);
+    renderTab(tab(records, [reading('2026-10-01T20:00:00Z', 100, '2026-10-08T07:00:00.000Z'), reading('2026-10-03T11:00:00Z', 40, '2026-10-08T07:00:00.000Z')], [], planHistory));
     const week = listRows()[0]!;
     expect(week.querySelector('.week-peak-icon svg')).toBeTruthy();
     expect(tipOf(week.querySelector('.week-peak-cell')!)).toBe('Hit the Pro limit before the switch to Max.');
@@ -175,7 +174,7 @@ describe('weeks tab', () => {
   });
 
   it('says a week hit the limit before a usage reset on the same plan', () => {
-    renderTab(summary(records, [
+    renderTab(tab(records, [
       reading('2026-10-02T10:00:00Z', 100, '2026-10-08T07:00:00.000Z'),
       reading('2026-10-03T11:00:00Z', 20, '2026-10-08T07:00:00.000Z'),
     ]));
@@ -187,40 +186,28 @@ describe('weeks tab', () => {
       { from: '2026-09-01T00:00:00Z', plan: 'pro', source: 'detected' },
       { from: '2026-10-02T00:00:00Z', plan: 'max5', source: 'manual' },
     ] as const;
-    const data: Summary = {
-      ...buildSummary({
-        endpointEnabled: true,
-        events: [],
-        now: NOW,
-        planHistory,
-        records,
-        timeZone: 'UTC',
-        snapshots: [
-          reading('2026-10-01T20:00:00Z', 40, '2026-10-08T07:00:00.000Z'),
-          reading('2026-10-02T10:00:00Z', 20, '2026-10-08T07:00:00.000Z'),
-          reading('2026-10-03T11:00:00Z', 100, '2026-10-08T07:00:00.000Z'),
-        ],
-      }),
-      status: {},
-    };
-    renderTab(data);
+    renderTab(tab(records, [
+      reading('2026-10-01T20:00:00Z', 40, '2026-10-08T07:00:00.000Z'),
+      reading('2026-10-02T10:00:00Z', 20, '2026-10-08T07:00:00.000Z'),
+      reading('2026-10-03T11:00:00Z', 100, '2026-10-08T07:00:00.000Z'),
+    ], [], planHistory));
     expect(tipOf(listRows()[0]!.querySelector('.week-peak-cell')!)).toBe('Hit the Max limit.');
   });
 
   it('tells what the in-progress pill is, whatever its width', () => {
-    renderTab(summary(records, snapshots));
+    renderTab(tab(records, snapshots));
     const pill = [...listRows()[0]!.querySelectorAll('.week-pill')].find(p => p.textContent === 'in progress')!;
     expect(tipOf(pill)).toBe('In progress');
   });
 
   it('adds no plan line to a week that did not restart', () => {
-    renderTab(summary(records, snapshots));
+    renderTab(tab(records, snapshots));
     expect(tipOf(columns()[1]!)).not.toContain('Hit the');
     expect(listRows()[1]!.querySelector('.week-peak-cell')!.getAttribute('tabindex')).toBeNull();
   });
 
   it('flags a week whose usage reset without a plan change, with its own badge', () => {
-    const data = summary(records, [
+    const data = tab(records, [
       reading('2026-10-02T10:00:00Z', 60, '2026-10-08T07:00:00.000Z'),
       reading('2026-10-03T11:00:00Z', 20, '2026-10-08T07:00:00.000Z'),
     ]);
@@ -232,7 +219,7 @@ describe('weeks tab', () => {
 
   it('marks a week ended by an early reading as estimated, without a hit', () => {
     // The last reading is 2 days before the reset, under the threshold: extended, so only an estimate.
-    renderTab(summary([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 90, '2026-09-17T07:00:00.000Z')]));
+    renderTab(tab([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 90, '2026-09-17T07:00:00.000Z')]));
     const [, row] = listRows();
     expect(row!.querySelector('.week-peak-icon svg')).toBeNull();
     expect(row!.querySelector('.week-peak-text')!.textContent).toMatch(/^~/);
@@ -244,7 +231,7 @@ describe('weeks tab', () => {
   });
 
   it('counts a week whose early last reading was already at 100% as a hit', () => {
-    renderTab(summary([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 100, '2026-09-17T07:00:00.000Z')]));
+    renderTab(tab([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 100, '2026-09-17T07:00:00.000Z')]));
     const [, row] = listRows();
     expect(row!.querySelector('.week-peak-icon svg')).toBeTruthy();
     expect(row!.textContent).toContain('100%');
@@ -253,10 +240,10 @@ describe('weeks tab', () => {
   });
 
   it('draws an estimated week at the limit as a hit, its peak marked as an estimate', () => {
-    const data = summary(records, snapshots);
+    const data = tab(records, snapshots);
     // The week ended by the 100% reading, as if estimated from the transcripts alone.
-    const week = data.weekHistory.weeks[1]!;
-    data.weekHistory.weeks[1] = { ...week, hit: true, percentEstimated: true, source: 'estimated' };
+    const { weeks } = data.view.history.weekHistory;
+    weeks[1] = { ...weeks[1]!, hit: true, percentEstimated: true, source: 'estimated' };
     renderTab(data);
     const row = listRows()[1]!;
     expect(row.querySelector('.week-peak-icon svg')).toBeTruthy();
@@ -271,7 +258,7 @@ describe('weeks tab', () => {
     const unusedCells = () => listRows().map(row => row.querySelector('.week-unused')!);
 
     it('values each week in its column: empty for a hit or without a %, the room left of the week in progress greyed', () => {
-      renderTab(summary(records, snapshots));
+      renderTab(tab(records, snapshots));
       expect(within(card('Week list')).getByRole('columnheader', { name: /Unused value/ })).toBeTruthy();
       // Pro: $20 a month, so $4.62 a week; 60% of it is left in the week in progress.
       expect(unusedCells().map(cell => cell.textContent)).toEqual(['$2.77', '', '']);
@@ -280,46 +267,47 @@ describe('weeks tab', () => {
     });
 
     it('totals the finished weeks in a tile, leaving out the week in progress', () => {
-      renderTab(summary(records, snapshots));
+      renderTab(tab(records, snapshots));
       expect(value('Unused value')).toBe('$0');
       expect(tile('Unused value').querySelector('.tile-foot')!.textContent).toBe('over 1 week');
       expect(tipOf(within(tile('Unused value') as HTMLElement).getByRole('button', { name: 'About unused value' }))).toBe('What the weekly limit left unused at each reset was worth.');
     });
 
     it('shows a dash in the tile when only the week in progress has a value', () => {
-      renderTab(summary(records, [snapshots[1]!]));
+      renderTab(tab(records, [snapshots[1]!]));
       expect(unusedCells().map(cell => cell.textContent)).toEqual(['$2.77', '', '']);
       expect(value('Unused value')).toBe('–');
       expect(tile('Unused value').querySelector('.tile-foot')).toBeNull();
     });
 
     it('hides the column when every value rounds to $0.00, keeping the tile', () => {
-      const data = summary(records, snapshots);
-      const [progress, hit, ...rest] = data.weekHistory.weeks;
-      renderTab({ ...data, weekHistory: { ...data.weekHistory, weeks: [{ ...progress!, unusedValue: 0.004 }, { ...hit!, unusedValue: 0 }, ...rest] } });
+      const data = tab(records, snapshots);
+      const { weekHistory } = data.view.history;
+      const [progress, hit, ...rest] = weekHistory.weeks;
+      renderTab(withHistory(data, { weekHistory: { ...weekHistory, weeks: [{ ...progress!, unusedValue: 0.004 }, { ...hit!, unusedValue: 0 }, ...rest] } }));
       expect(within(card('Week list')).queryByRole('columnheader', { name: /Unused value/ })).toBeNull();
       expect(document.querySelector('.week-unused')).toBeNull();
       expect(value('Unused value')).toBe('$0');
     });
 
     it('shows neither the column nor the tile when no week has a value', () => {
-      renderTab(summary(records));
+      renderTab(tab(records));
       expect(within(card('Week list')).queryByRole('columnheader', { name: /Unused value/ })).toBeNull();
       expect(document.querySelector('.week-unused')).toBeNull();
       expect(tile('Unused value')).toBeUndefined();
     });
 
     it('marks an estimated value with "~", in its cell and in the total', () => {
-      renderTab(summary([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 90, '2026-09-17T07:00:00.000Z')]));
+      renderTab(tab([rec('2026-09-10T09:00:00Z')], [reading('2026-09-15T07:00:00Z', 90, '2026-09-17T07:00:00.000Z')]));
       // ~90% of a Pro week left: $0.46.
       expect(listRows()[1]!.querySelector('.week-unused')!.textContent).toBe('~$0.46');
       expect(value('Unused value')).toBe('~$0');
     });
 
     it('leaves a hit week empty, even when its peak is estimated', () => {
-      const data = summary(records, snapshots);
-      const week = data.weekHistory.weeks[1]!;
-      data.weekHistory.weeks[1] = { ...week, hit: true, percentEstimated: true, source: 'estimated' };
+      const data = tab(records, snapshots);
+      const { weeks } = data.view.history.weekHistory;
+      weeks[1] = { ...weeks[1]!, hit: true, percentEstimated: true, source: 'estimated' };
       renderTab(data);
       expect(unusedCells()[1]!.textContent).toBe('');
       expect(value('Unused value')).toBe('$0');
@@ -327,7 +315,7 @@ describe('weeks tab', () => {
   });
 
   it('writes the cost of each day, empty after now', () => {
-    renderTab(summary(records, snapshots));
+    renderTab(tab(records, snapshots));
     const cells = [...listRows()[0]!.querySelectorAll('.week-cell')];
     expect(cells.map(cell => cell.textContent)).toEqual(['$0', '$20', '$20', '', '', '', '']);
     expect(listRows()[0]!.querySelectorAll('.week-cell.later')).toHaveLength(4);
@@ -335,25 +323,25 @@ describe('weeks tab', () => {
   });
 
   it('gives each week name a tooltip with its range only: the row shows the rest', () => {
-    renderTab(summary(records, snapshots));
+    renderTab(tab(records, snapshots));
     const name = listRows()[0]!.querySelector('.cost-name > span')!;
     expect(tipOf(name)).toBe('Thu 1 Oct → Thu 8 Oct');
   });
 
   it('explains the sessions column and the chart in tooltips', () => {
-    renderTab(summary(records, snapshots));
+    renderTab(tab(records, snapshots));
     expect(tipOf(screen.getByRole('button', { name: 'About sessions' }))).toContain('5-hour windows started in the week');
     expect(tipOf(screen.getByRole('button', { name: 'About peak per week' }))).toContain('adds its parts up');
   });
 
   it('says the day cells are 24-hour blocks from the weekly reset', () => {
-    renderTab(summary(records, snapshots));
+    renderTab(tab(records, snapshots));
     expect(tipOf(screen.getByRole('button', { name: 'About cost per day' }))).toBe('Each cell is the cost of 24 hours from the weekly reset (Thu 07:00), not of a calendar day.');
   });
 
   describe('peak per week chart', () => {
     it('draws one bar per week, oldest first, with its peak and date', () => {
-      renderTab(summary(records, snapshots));
+      renderTab(tab(records, snapshots));
       const cols = columns();
       expect(cols).toHaveLength(3);
       // The oldest week has no percent: no bar.
@@ -366,7 +354,7 @@ describe('weeks tab', () => {
     });
 
     it('draws the limit and the median week as lines, and nothing else', () => {
-      renderTab(withUncapped(summary(records, snapshots)));
+      renderTab(withUncapped(tab(records, snapshots)));
       const chart = card('Peak per week');
       expect(chart.querySelector('.wk-limit')!.textContent).toBe('limit 100%');
       expect(chart.querySelector('.wk-median')!.textContent).toBe('median 100%');
@@ -376,15 +364,15 @@ describe('weeks tab', () => {
     });
 
     it('leaves out the median line and its legend entry without a finished week to take it from', () => {
-      renderTab(summary([rec('2026-10-02T09:00:00Z')]));
+      renderTab(tab([rec('2026-10-02T09:00:00Z')]));
       expect(card('Peak per week').querySelector('.wk-median')).toBeNull();
       expect(card('Peak per week').querySelector('.wk-legend')!.textContent).not.toContain('median');
     });
 
     it('keeps the column tooltip to the dates, the estimate without the limit, and one note', () => {
-      const data = withUncapped(summary(records, snapshots));
+      const data = withUncapped(tab(records, snapshots));
       // A week estimated from the transcripts alone.
-      data.weekHistory.weeks[1]!.source = 'estimated';
+      data.view.history.weekHistory.weeks[1]!.source = 'estimated';
       renderTab(data);
       // Dates, the estimate, one note: nothing of the peak (the bar says it), cost, sessions or blocks.
       expect(tipOf(columns()[1]!)).toBe(['Thu 24 Sept → Thu 1 Oct', '≈ 212% without the limit', 'Estimated from transcripts.'].join('\n'));
@@ -396,8 +384,8 @@ describe('weeks tab', () => {
     });
 
     it('leaves out the legend entries nothing in the chart uses', () => {
-      const data = summary(records, snapshots);
-      renderTab({ ...data, current: { ...data.current!, forecast: undefined }, planFit: { ...data.planFit, weeks: [] } });
+      const data = tab(records, snapshots);
+      renderTab(withHistory(data, { planFit: { ...data.view.history.planFit, weeks: [] } }));
       const legend = card('Peak per week').querySelector('.wk-legend')!.textContent;
       expect(legend).toContain('peak of the week');
       expect(legend).not.toContain('estimated');
@@ -407,15 +395,16 @@ describe('weeks tab', () => {
 
   describe('estimate without the limit', () => {
     it('hides the column and the figure when the estimate equals the readings', () => {
-      const data = summary(records, snapshots);
-      renderTab({ ...data, planFit: { ...data.planFit, weeks: data.planFit.weeks.map(w => ({ ...w, demand: w.floor })) } });
+      const data = tab(records, snapshots);
+      const { planFit } = data.view.history;
+      renderTab(withHistory(data, { planFit: { ...planFit, weeks: planFit.weeks.map(w => ({ ...w, demand: w.floor })) } }));
       expect(document.querySelector('.week-uncapped')).toBeNull();
       expect(within(card('Week list')).queryByRole('columnheader', { name: /Without the limit/ })).toBeNull();
       expect(tile('Median peak').querySelector('.tile-foot')).toBeNull();
     });
 
     it('writes the estimate in the list, under the median peak and beside the bar', () => {
-      renderTab(withUncapped(summary(records, snapshots)));
+      renderTab(withUncapped(tab(records, snapshots)));
       expect(within(card('Week list')).getByRole('columnheader', { name: /Without the limit/ })).toBeTruthy();
       expect(listRows()[1]!.querySelector('.week-uncapped')!.textContent).toBe('≈ 212%');
       expect(listRows()[0]!.querySelector('.week-uncapped')!.textContent).toBe('');
@@ -423,7 +412,7 @@ describe('weeks tab', () => {
     });
 
     it('keeps the reading as the bar and the hit icon, and explains the estimate in a tooltip', () => {
-      renderTab(withUncapped(summary(records, snapshots)));
+      renderTab(withUncapped(tab(records, snapshots)));
       const row = listRows()[1]!;
       expect(row.querySelector('.week-peak svg')).toBeTruthy();
       expect(row.querySelector('.week-peak-text')!.textContent).toBe('100%');
@@ -440,13 +429,13 @@ describe('weeks tab', () => {
     ];
 
     it('counts the weeks apart from the ones that reached the threshold', () => {
-      renderTab(summary(records, snapshots, events));
+      renderTab(tab(records, snapshots, events));
       expect(tile('Hit the limit').querySelector('.tile-foot')!.textContent).toBe('2 blocked by a rate limit');
       expect(value('Hit the limit')).toBe('1');
     });
 
     it('flags each week in the list with what blocked it, and says when in the tooltip', () => {
-      renderTab(summary(records, snapshots, events));
+      renderTab(tab(records, snapshots, events));
       const pill = (i: number) => listRows()[i]!.querySelector('.week-sessions .week-pill');
       // An icon and a count; the words are the accessible name and the tooltip's.
       expect(pill(0)!.textContent).toBe('1');
@@ -460,8 +449,8 @@ describe('weeks tab', () => {
     });
 
     it('counts the sessions that hit the limit and the blocked ones apart, with the words in the name and the tooltip', () => {
-      const data = summary(records, snapshots, events);
-      const week = data.weekHistory.weeks[0]!;
+      const data = tab(records, snapshots, events);
+      const week = data.view.history.weekHistory.weeks[0]!;
       week.cappedSessions = 2;
       renderTab(data);
       const pill = listRows()[0]!.querySelector('.week-sessions .week-pill')!;

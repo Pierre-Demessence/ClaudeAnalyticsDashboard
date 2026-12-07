@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import type { Family } from '@/core/family';
-import type { HistoryView } from '@/dashboard/history';
+import type { LoadedView } from '@/dashboard/history';
 import type { Bucket, Metric, Period } from '@/dashboard/usageData';
 
 import { familyOf } from '@/core/family';
@@ -41,7 +41,7 @@ export function UsageTooltip({ active, format, payload }: Pick<TooltipContentPro
 }
 
 /** Daily or weekly usage per model family, with the Claude Code upgrades marked by a dashed line on their day (the version is in the day's tooltip). */
-export function UsageChart({ view }: { view: HistoryView }) {
+export function UsageChart({ view }: { view: LoadedView }) {
   const { activity, usage } = view.history;
   const [chosen, setChosen] = useState<Period>('day');
   const [metric, setMetric] = useState<Metric>('cost');
@@ -67,7 +67,7 @@ export function UsageChart({ view }: { view: HistoryView }) {
         </div>
       </div>
       {data.length === 0
-        ? <p className="empty">{view.range ? 'No usage in this range.' : 'No usage imported yet.'}</p>
+        ? <p className="empty">No usage in this range.</p>
         : (
             <>
               <div className="chart" role="img" aria-label={`Usage ${period === 'day' ? 'per day' : 'per week'} by model family`}>

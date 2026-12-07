@@ -112,7 +112,7 @@ export function App() {
               {tab === 'overview' && <Overview phone={phone} summary={shown} />}
               {tab === 'activity' && <Activity summary={shown} view={view} />}
               {tab === 'costs' && <Costs summary={shown} view={view} />}
-              {tab === 'tokens' && <Tokens summary={shown} view={view} />}
+              {tab === 'tokens' && <Tokens view={view} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}
               {tab === 'plans' && <Plans onWhatIfChange={setWhatIf} phone={phone} summary={shown} whatIf={whatIf} />}
               {tab === 'calibration' && (

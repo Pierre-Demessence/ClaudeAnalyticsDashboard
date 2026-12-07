@@ -1,21 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { PlanCost } from '@/core/planCost';
 import type { Range, RangeChoice, RangeContext } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
 import type { Summary } from '@/dashboard/api';
 import type { TabId } from '@/dashboard/tabs';
 
-import { includesNow, rangeLabel, resolveRange } from '@/core/range';
+import { includesNow, resolveRange } from '@/core/range';
 import { anonymizeRanged } from '@/dashboard/anonymize';
 import { loadRange } from '@/dashboard/api';
 import { defaultChoice, hasRange, useRangeChoice } from '@/dashboard/tabs';
 
-/** The sections the history tabs read: the summary's default windows or the views of a range. */
-export interface History extends Omit<RangedSummary, 'planCost' | 'range'> {
-  /** What the plan cost for the range's days; the summary's default windows have none. */
-  planCost?: PlanCost;
-}
+/** The sections the history tabs read: the views of a range. */
+export type History = Omit<RangedSummary, 'range'>;
 
 /** A history tab's data and the range controls. */
 export interface HistoryView {
@@ -24,17 +20,19 @@ export interface HistoryView {
   ctx: RangeContext;
   /** Why the range could not be loaded. */
   error?: string;
-  history: History;
-  /** The range's data has not arrived yet: `history` is the previous one. */
+  /** The range's data; absent until the tab's first range has loaded, and on a tab without a range. */
+  history?: History;
+  /** The range's data has not arrived yet: `history`, when present, is the previous one. */
   loading: boolean;
   onChoose: (choice: RangeChoice) => void;
-  /** No range has been loaded yet, so `history` holds only the summary's default windows. */
-  pending: boolean;
   /** What the user picked, kept while a tab without a range is open: the other tabs' links carry it. */
   picked?: RangeChoice;
   /** The span of `choice`, now. */
   range?: Range;
 }
+
+/** What a history tab's content reads: a view whose range and data have arrived. */
+export type LoadedView = HistoryView & Required<Pick<HistoryView, 'choice' | 'history' | 'range'>>;
 
 export function rangeContext(summary: Summary): RangeContext {
   return {
@@ -44,26 +42,6 @@ export function rangeContext(summary: Summary): RangeContext {
     timeZone: summary.timeZone,
   };
 }
-
-/** The sections of the summary, each over its own default window. */
-export function defaultHistory(summary: Summary): History {
-  return {
-    activity: summary.activity,
-    breakdown: summary.breakdown,
-    planFit: summary.planFit,
-    sessions: summary.sessions,
-    usage: { day: summary.daily, week: summary.weekly },
-    weekHistory: summary.weekHistory,
-  };
-}
-
-/** The view of a tab without a range picked. */
-export function defaultView(summary: Summary, onChoose: HistoryView['onChoose'] = () => {}): HistoryView {
-  return { ctx: rangeContext(summary), history: defaultHistory(summary), loading: false, onChoose, pending: false };
-}
-
-/** "15 Oct – 22 Oct 2026" for the range picked; the card's own wording without one. */
-export const rangeText = (view: HistoryView, fallback: string) => (view.range ? rangeLabel(view.range, view.ctx.timeZone) : fallback);
 
 /**
  * The history tabs' data. A history tab reads the range in the hash or, without
@@ -115,10 +93,9 @@ export function useHistoryView(summary: Summary | undefined, anonymous: boolean,
     choice,
     ctx,
     error: failure?.key === key ? failure?.message : undefined,
-    history: range && ranged ? ranged : defaultHistory(summary),
+    history: range ? ranged : undefined,
     loading: range !== undefined && answer?.key !== key && failure?.key !== key,
     onChoose,
-    pending: range !== undefined && ranged === undefined,
     picked,
     range,
   };
