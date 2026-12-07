@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B76
+Next ID: B77
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -20,6 +20,7 @@ Something that exists and shows a wrong number or fails.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`readSubscriptionStart`, `src/collector/account.ts`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
 - B49 `[widget]` The widget looks for the npm server on port 4747 only (`widget/src/fetch.rs`, `NPM`); with `CCA_PORT` or `--port` set to another port it shows nothing and a click opens the wrong address. Let the widget read the port from a setting or the data dir.
 - B53 Refresh fails at once with "A collector run is already in progress" when another run holds the lock (`POST /collect`, `src/server/api.ts`): the timer starts one every minute and the hook one after each response, each holding it for seconds, so a press often lands on one. A container stopped mid-run (`docker:up`) also leaves its lock, refusing every Refresh for 2 minutes (`STALE_MS`, `src/collector/lock.ts`). Wait for the running run to finish, then force the endpoint call, instead of answering 409.
+- B76 Claude Fable 5.2 (`claude-fable-5-2`) has no entry in the price table (`PRICES`, `src/core/pricing.ts`), so it is priced as Fable 5: $10 and $50 per million input and output tokens and $1 for cache reads, against its list price of $8, $40 and $0.20. Its input, output and cache writes read 25% high, its cache reads 5×. The fix also moves the what-if's Fable target (`NEWEST_MODEL`) to Fable 5.2, then re-runs `npm run backtest` and `npm run backtest -- --ratios`, whose figures in `docs/decisions.md` (weekly forecast, B75) use the old price: in a trial run the right price moved the pooled ratio's 24-hour error from 0.81 to 0.91 points.
 
 ## Features
 
@@ -53,7 +54,6 @@ Improvements to something that exists.
 - B69 `[forecast]` Check with the ratio backtest (`npm run backtest -- --ratios`) whether the fit gains from the endpoint's one-decimal percentages, once 3 weeks of them are stored: whole readings are rounded up, about half a point high on average, which biases the % per dollar upward, most at low % (a week's first readings). Older and manual readings keep their whole numbers.
 - B70 `[forecast]` The "If you only use Fable" time left (`activeLeftByFamily` in `src/core/activePace.ts`, `FamilyHours`) ignores the Fable cap: the weekly limit lasts that long, but Fable runs out of its own cap (`current.modelCaps`) first. Show the sooner of the two, or say which binds.
 - B71 `[forecast]` Check whether the Fable cap explains weeks of one plan disagreeing on the % per dollar (`fitRatio`, `src/core/calibration.ts`): compare the weeks' fit with the share of their cost on Fable, once the readings hold caps for a few weeks.
-- B74 `[forecast]` Fit the limit per token kind (output, cache read, cache write) instead of one `k` on the total API price: model, effort and subagents act on the limit through this mix. It needs no mix of effort levels; B31 adds the effort comparison. A least-squares fit on 25 5-hour windows gave cache writes about twice the weight of cache reads per API dollar, output in between. It priced Sonnet 5.5 cache reads at $0.20 per million tokens, twice the list price the price table holds: re-measure.
 - B75 `[forecast]` The weekly forecast misses low on weeks that start slow and then speed up (`forecastWindow`, `src/core/forecast.ts`): over the backtest's 126 calls its error has a median of 0 points but a mean of −4. The week's own % per dollar runs about 1 point a day high and probably offsets part of it (untested) (decisions: "Weekly forecast: the week's own ratio and pace"); once the forecast follows a speed-up, re-run `npm run backtest -- --ratios` and the forecast backtest with the pooled ratio for the week, which predicts the next readings better.
 
 ### Weeks
@@ -78,7 +78,7 @@ moves to its kind's section once the data it waits for exists.
 
 ### 6 weeks
 
-- B31 `[forecast]` Check whether effort changes the limit per API dollar through the token mix (B74), on weeks that mix Medium and High effort. Seen on 2026-10-19: the first High-effort week (from 2026-10-14) used 40.7% of the weekly limit per $100 against 35.2 and 33.5 on Medium. 5-hour windows agree (median 325 vs 285 % per $100, 5 vs 19 windows). All High windows come after the Medium ones, so a limit change on 2026-10-14 cannot be ruled out; the maintainer's data has no week mixing both (from 2026-10-14 every week is 95% High or more), and its Medium weeks are all on Pro, its High ones on Max. These figures price Sonnet 5.5 cache reads at twice the list price: re-measure.
+- B31 `[forecast]` Check whether effort changes the limit per API dollar, on weeks that mix Medium and High effort. Seen on 2026-10-19: the first High-effort week (from 2026-10-14) used 40.7% of the weekly limit per $100 against 35.2 and 33.5 on Medium. 5-hour windows agree (median 325 vs 285 % per $100, 5 vs 19 windows). All High windows come after the Medium ones, so a limit change on 2026-10-14 cannot be ruled out; the maintainer's data has no week mixing both (from 2026-10-14 every week is 95% High or more), and its Medium weeks are all on Pro, its High ones on Max. These figures price Sonnet 5.5 cache reads at twice the list price: re-measure.
 
 ### 12 weeks
 

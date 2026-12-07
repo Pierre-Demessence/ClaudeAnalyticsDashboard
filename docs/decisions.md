@@ -70,6 +70,24 @@ Dollars stay wherever usage is compared or attributed (projects, sessions,
 models, past weeks), since a % depends on the plan and does not compare across a
 plan change.
 
+Rejected: weighting the token kinds apart, or adding a charge per request, instead of one
+`k` on the total API price, with the weights fitted on the readings. Measured with
+scripts kept out of the repository on the maintainer's data (12 weekly windows on Pro
+and Max, 170 5-hour windows): at each reading the fits take only the readings before it,
+and are scored on the rise to later readings of the same window. With output, cache
+reads and cache writes (5-minute and 1-hour together) weighted apart, the weekly rise
+over the next 24 hours is missed by a median of 0.79 points against 0.90 for the one
+`k` (674 predictions), and the 5-hour rise over the next 2 hours by 1.55 against 1.49
+(1598). Fresh input costs too little to weigh on its own. A charge per request on top,
+one US cent of API price times `k`, brings these to 0.68 and 0.96, but not the
+forecasts: replayed through `npm run backtest` with fixed weights, the weekly forecast
+misses by 7.5 points against 6.9, the 5-hour one stays at 6.2 (the kinds alone: 6.7 and
+5.9). Their error comes from the pace, not the ratio, while every place a cost becomes a
+% would need the weighted cost. The weights also disagree between Pro and Max and between
+the weekly and 5-hour fits (cache reads 0 to 0.8 of their price), so they are no stable
+property of the limit. These figures price Fable 5.2 as Fable 5 (B76); at its list price
+the comparisons come out the same.
+
 ## Calibrate on Claude Code's share of the weekly %
 
 The endpoint's `seven_day_breakdown` gives Claude Code's share of weekly usage;
