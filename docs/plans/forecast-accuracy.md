@@ -77,7 +77,8 @@ backtest, pace per model, model ratios (2b), schedule profile.
 - IF fewer than 3 weeks of history exist, THEN THE SYSTEM SHALL fall back to the
   flat pace.
 - IF the backtest does not show a lower median absolute error than the flat
-  method on the weekly forecast, THEN stage 3 SHALL NOT ship; its code is deleted
+  method on the weekly forecast, scored against the % a day before the reset
+  (B26), THEN stage 3 SHALL NOT ship; its code is deleted
   and the finding goes to `docs/decisions.md`.
 
 ## Design
@@ -181,7 +182,7 @@ the flat pace for irregular hours; that is why stage 3 is gated on the backtest.
 - [ ] `docs/backlog.md`: delete "Weekday-aware daily usage" if stage 3 ships
 - [ ] Delete this plan in the final commit, naming its path in the message
 
-Status: stages 1 and 2 committed, stage 2b done (uncommitted), all in the `forecast-backtest` worktree. The data
-dir holds about a week of readings, so the backtest has one completed weekly
-window and a dozen 5-hour windows: stage 3 cannot be judged yet (see its gate).
-Next: stage 3, once enough completed weeks exist.
+Status: stages 1, 2 and 2b are on `main`; 2b's browser check is open. The data
+dir holds enough completed weeks to build the profile and score it (the backtest
+scores 6 weekly windows). Next: B26, which moves the backtest's weekly target to
+the % a day before the reset, then stage 3.

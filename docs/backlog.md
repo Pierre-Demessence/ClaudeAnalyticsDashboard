@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B74
+Next ID: B75
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -47,15 +47,18 @@ Improvements to something that exists.
 
 ### Forecast
 
+- B11 `[forecast]` Carry the uncertainty of `k` into the weekly forecast band, so a weakly calibrated plan shows a wider band; check it after B26. On the 5-hour forecast it moved "final in range" only from 34% to 38% over 58 windows, so measure the gain before building it. Count distinct readings, not all of them: the endpoint repeats the same (%, cost) point while the PC idles, so about two thirds of the points are repeats and would overstate the evidence. The fit itself barely moves without them (`k` 2.2% higher on Pro, 0.2% on Max).
 - B12 `[forecast]` Say which limit binds first (5-hour or weekly) and show a probability of hitting each, once B27's schedule-based forecast exists.
 - B24 `[forecast]` Backtest the week's own ratio (`weekCalibration` in `prepareSummary`, `src/core/summary.ts`), used from the week's 3rd reading of 5% or more: a whole-percent reading at 5% is worth ±10%, and the endpoint takes 3 readings within half an hour. Compare it with the pooled ratio and with a blend that leans on the own ratio as the week's cost grows. Score each ratio on the next readings (the cost over the next hours × the ratio, against the real rise of the %), not on the final %: capped weeks end at 100% whatever the ratio, but their readings before the cap still count. The backtest has one method, so this needs a variant. Pro's 4 weeks had own ratios of 0.36, 0.41, 0.45 and 0.50 % per $, rising every week.
-- B27 Forecast stage 3 (expected active hours from a weekday × hour profile): build the profile (3 weeks of history) and score it against the flat pace with the backtest (about 3 more weeks). Plan: `docs/plans/forecast-accuracy.md`.
+- B26 `[forecast]` Check the weekly forecast band as the 5-hour one was checked. Score against the % a day before the reset, not the final: most weeks end at the cap, which a forecast capped at 100% matches trivially, and the end-of-week push to 100% is a choice made after reading the forecast, not something it predicts. Count the weeks that reach 100% a day or more before their reset: the backtest leaves them out for lack of a reading within 12 h of the reset (`weeklyFinals`, `src/core/backtest.ts`), although their final value is known. B27's gate scores against the same target.
+- B27 Forecast stage 3 (expected active hours from a weekday × hour profile): build the profile (3 weeks of history) and score it against the flat pace with the backtest, on B26's target. Plan: `docs/plans/forecast-accuracy.md`.
 - B28 Weekday-aware daily usage (weekends differ) for the forecast. Covered by stage 3 of `docs/plans/forecast-accuracy.md`.
 - B29 `[forensics]` Calibration cross-check from observed limit hits: the median cost of limit-hit windows is a capacity estimate, floored by the highest cost of a window that did not hit the limit; compare with the demand estimates of limit-hit weeks. Server overloads are stored (`events.jsonl`) but not shown anywhere.
 - B30 `[forensics]` Test the credit scheme cached in `~/.claude.json` (`tengu_amber_tally`: 5-hour credits 10000 / 50000 / 200000 for Pro / Max / Ultra, and credits per million tokens per model) against the readings: replay the usage under it with the backtest and compare its error with the API-price model. Unverified: units, which token types count, whether the flag is live. Opus 5.5 : Sonnet 5.5 : Haiku 4.5 is 1833 : 1250 : 833 there, against 4 : 2 : 1 by API output price.
 - B69 `[forecast]` Check with the backtest (`npm run backtest`) whether the fit gains from the endpoint's one-decimal percentages, once 3 weeks of them are stored: whole readings are rounded up, about half a point high on average, which biases the % per dollar upward, most at low % (a week's first readings, B24). Older and manual readings keep their whole numbers.
 - B70 `[forecast]` The "If you only use Fable" time left (`activeLeftByFamily` in `src/core/activePace.ts`, `FamilyHours`) ignores the Fable cap: the weekly limit lasts that long, but Fable runs out of its own cap (`current.modelCaps`) first. Show the sooner of the two, or say which binds.
 - B71 `[forecast]` Check whether the Fable cap explains weeks of one plan disagreeing on the % per dollar (`fitRatio`, `src/core/calibration.ts`): compare the weeks' fit with the share of their cost on Fable, once the readings hold caps for a few weeks.
+- B74 `[forecast]` Fit the limit per token kind (output, cache read, cache write) instead of one `k` on the total API price: model, effort and subagents act on the limit through this mix. It needs no mix of effort levels; B31 adds the effort comparison. A least-squares fit on 25 5-hour windows gave cache writes about twice the weight of cache reads per API dollar, output in between. It priced Sonnet 5.5 cache reads at $0.20 per million tokens, twice the list price the price table holds: re-measure.
 
 ### Weeks
 
@@ -79,9 +82,7 @@ moves to its kind's section once the data it waits for exists.
 
 ### 6 weeks
 
-- B11 `[forecast]` Carry the uncertainty of `k` into the weekly forecast band, so a weakly calibrated plan shows a wider band; check it once B26's weeks exist. On the 5-hour forecast it moved "final in range" only from 34% to 38% over 58 windows, so measure the gain before building it. Count distinct readings, not all of them: the endpoint repeats the same (%, cost) point while the PC idles, so about two thirds of the points are repeats and would overstate the evidence. The fit itself barely moves without them (`k` 2.2% higher on Pro, 0.2% on Max).
-- B26 `[forecast]` Check the weekly forecast band as the 5-hour one was checked, once about 3 weeks end below the weekly hit threshold (98%): most weeks end at the cap, which a forecast capped at 100% matches trivially. Score against the % a day before the reset, not the final: the end-of-week push to 100% is a choice made after reading the forecast, not something it predicts.
-- B31 `[forecast]` Fit the limit per token kind (output, cache read, cache write) instead of one `k` on the total API price; effort, model and subagents act on the limit through this mix. Seen on 2026-10-19: the first High-effort week (from 2026-10-14) used 40.7% of the weekly limit per $100 against 35.2 and 33.5 on Medium. 5-hour windows agree (median 325 vs 285 % per $100, 5 vs 19 windows). A least-squares fit on 25 windows gave cache writes about twice the weight of cache reads per API dollar, output in between. All High windows come after the Medium ones, so a limit change on 2026-10-14 cannot be ruled out; needs weeks that mix both efforts. These figures price Sonnet 5.5 cache reads at $0.20 per million tokens, twice the list price the price table holds: re-measure.
+- B31 `[forecast]` Check whether effort changes the limit per API dollar through the token mix (B74), on weeks that mix Medium and High effort. Seen on 2026-10-19: the first High-effort week (from 2026-10-14) used 40.7% of the weekly limit per $100 against 35.2 and 33.5 on Medium. 5-hour windows agree (median 325 vs 285 % per $100, 5 vs 19 windows). All High windows come after the Medium ones, so a limit change on 2026-10-14 cannot be ruled out; the maintainer's data has no week mixing both (from 2026-10-14 every week is 95% High or more), and its Medium weeks are all on Pro, its High ones on Max. These figures price Sonnet 5.5 cache reads at twice the list price: re-measure.
 
 ### 12 weeks
 
@@ -91,7 +92,7 @@ moves to its kind's section once the data it waits for exists.
 
 ### Needs a second plan
 
-- B35 Convert between plans with the measured multipliers (Plans tab, "How far to trust the conversions") when both plans have enough weeks, instead of the advertised ones; the same for the fit borrowed right after a plan change (`borrowedFit`, `src/core/summary.ts`).
+- B35 Convert between plans with the measured multipliers (Plans tab, "How far to trust the conversions") when both plans have enough weeks, instead of the advertised ones; the same for the fit borrowed right after a plan change (`borrowedFit`, `src/core/summary.ts`). Weeks whose effort level changed with the plan mix both effects: on the maintainer's data Pro was Medium and Max High (B31).
 
 ### No week count (waits for an event)
 

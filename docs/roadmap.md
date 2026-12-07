@@ -6,7 +6,9 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-- **B27**: forecast accuracy, stage 3 (`docs/plans/forecast-accuracy.md`).
+- **B26**: check the weekly forecast band against the % a day before the reset.
+- **B27**: forecast accuracy, stage 3 (`docs/plans/forecast-accuracy.md`); comes
+  after B26, whose target its gate scores against.
 
 ## Waiting for data
 
