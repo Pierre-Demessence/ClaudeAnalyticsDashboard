@@ -242,7 +242,7 @@ function PeakChart({ summary, view }: { summary: Summary; view: LoadedView }) {
         {bars.some(week => week.hit) && (
           <li>
             <span className="legend-swatch over" />
-            {`hit the limit (${weekLimitThreshold}% or more of the plan then)`}
+            {`hit the limit (${weekLimitThreshold}% or more)`}
           </li>
         )}
         {median !== undefined && (

@@ -183,7 +183,7 @@ describe('weeks tab', () => {
       const labels = partsOf(columns()[2]!).map(part => part.querySelector('.wk-part-bar > .wk-value')!);
       expect(labels.map(label => label.textContent)).toEqual(['100%', '40%']);
       expect(labels.map(label => label.classList.contains('hit'))).toEqual([true, false]);
-      expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('hit the limit (98% or more of the plan then)');
+      expect(card('Peak per week').querySelector('.wk-legend')!.textContent).toContain('hit the limit (98% or more)');
       // The plan change on a line under the date, and nothing under a week that did not restart.
       expect(columns()[2]!.querySelector('.wk-restart')!.textContent).toBe('Pro → Max');
       expect(columns()[1]!.querySelector('.wk-restart')).toBeNull();
