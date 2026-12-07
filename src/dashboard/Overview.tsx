@@ -70,7 +70,6 @@ export function Overview({ phone, summary }: { phone?: boolean; summary: Summary
               <LimitCard
                 activeLeftByFamily={current.activeLeftByFamily}
                 activeLeftMs={current.activeLeftMs}
-                currentFamily={summary.currentFamily}
                 estimated={current.estimatedNow !== undefined}
                 forecast={current.forecast}
                 modelCaps={current.modelCaps?.caps}
@@ -108,7 +107,6 @@ export function Overview({ phone, summary }: { phone?: boolean; summary: Summary
               <LimitCard
                 activeLeftByFamily={fiveHour.activeLeftByFamily}
                 activeLeftMs={fiveHour.activeLeftMs}
-                currentFamily={summary.currentFamily}
                 estimated={fiveHour.estimatedNow !== undefined}
                 forecast={fiveHour.forecast}
                 now={now}

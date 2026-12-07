@@ -1,13 +1,12 @@
 import type { FamilyActiveLeft } from '@/core/activePace';
-import type { Family } from '@/core/family';
 
 import { formatDuration } from '@/dashboard/format';
 import { Swatch } from '@/dashboard/Legend';
 import { SERIES } from '@/dashboard/models';
 import { InfoTip } from '@/dashboard/Tip';
 
-/** Active use left if only one model family were used: the answer depends on how fast each one burns the limit. The family of the latest message is outlined. */
-export function FamilyHours({ current, items }: { current?: Family; items: readonly FamilyActiveLeft[] }) {
+/** Active use left if only one model family were used: the answer depends on how fast each one burns the limit. */
+export function FamilyHours({ items }: { items: readonly FamilyActiveLeft[] }) {
   if (items.length === 0)
     return null;
   return (
@@ -18,7 +17,7 @@ export function FamilyHours({ current, items }: { current?: Family; items: reado
         {items.map((item) => {
           const series = SERIES.find(s => s.family === item.family)!;
           return (
-            <li aria-current={item.family === current ? 'true' : undefined} className={item.family === current ? 'current' : undefined} key={item.family}>
+            <li key={item.family}>
               <Swatch series={series} />
               <span>{series.label}</span>
               {item.lasts

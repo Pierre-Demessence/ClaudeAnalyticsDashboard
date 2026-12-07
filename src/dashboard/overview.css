@@ -50,7 +50,7 @@
   box-shadow: none;
 }
 
-/* Use left and, beside it, the use left on each model alone; the model of the latest message is outlined. */
+/* Use left and, beside it, the use left on each model alone. */
 .use-left {
   display: grid;
   grid-template-columns: 140px minmax(0, 1fr);
@@ -149,11 +149,6 @@
 
 .family-lasts {
   color: var(--text-secondary);
-}
-
-.family-hours li.current {
-  background: var(--surface-2);
-  box-shadow: 0 0 0 1.5px var(--text-primary);
 }
 
 /* Meter: filled = used, hatched = projection, striped = past the limit, bracket = likely range. */

@@ -24,8 +24,6 @@ export interface RecordIndex {
   origin: (position: number) => number;
   /** Index of the first record at or after `ms` (`records.length` past the last). */
   lowerBound: (ms: number) => number;
-  /** The newest record; the first of those sharing the newest time. */
-  readonly newest: UsageRecord | undefined;
   /** Every record, oldest first; records of one time keep their input order. */
   readonly records: readonly UsageRecord[];
   /** `saving` of the record at a position for each target its work could move to, worked out on first use and kept across builds. */
@@ -125,7 +123,6 @@ export function createRecordIndex(input: readonly UsageRecord[]): RecordIndex {
     costs,
     lowerBound,
     models,
-    newest: count > 0 ? records[lowerBound(times[count - 1]!)] : undefined,
     records,
     times,
     between: (from, to) => (to <= from ? [] : records.slice(lowerBound(from), lowerBound(to))),

@@ -4,7 +4,6 @@ import type { Activity } from './activity.ts';
 import type { UsageRow } from './aggregate.ts';
 import type { Breakdown } from './breakdown.ts';
 import type { Calibration } from './calibration.ts';
-import type { Family } from './family.ts';
 import type { WindowForecast } from './forecast.ts';
 import type { Limits } from './limits.ts';
 import type { ModelRatio } from './modelRatio.ts';
@@ -26,7 +25,6 @@ import { aggregateIndexed, dailyCostSeriesIndexed, dayKey, startOfDay } from './
 import { buildBreakdown } from './breakdown.ts';
 import { calibrationPoints, DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibrationPoints, HOUR_MS, STALE_WARNING_MS, WEEK_MS } from './calibration.ts';
 import { dedupeHits, hitScope } from './events.ts';
-import { familyOf } from './family.ts';
 import { forecastWindow } from './forecast.ts';
 import { buildLimits } from './limits.ts';
 import { modelRatios } from './modelRatio.ts';
@@ -136,8 +134,6 @@ export interface DashboardSummary {
   calibration?: Calibration;
   /** The current weekly window, from its reading or, without one yet, from the last known reset. */
   current?: CurrentWeek;
-  /** The model family of the latest message. */
-  currentFamily?: Family;
   /** Usage per local day and model, for the last weeks. */
   daily: UsageRow[];
   /** The plan the latest reading reports, whether or not it is the active one. */
@@ -478,7 +474,6 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   const prepared = prepareSummary(input);
   const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, index, limitThreshold, noFiveHourLimit, paceByFamily, plan, recordWeekStarts, resets, sessionHits, sessionWindows, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
   const latest = snapshots.at(-1);
-  const latestRecord = index.newest;
 
   const chartFrom = dayKey(now - (DAILY_CHART_DAYS - 1) * DAY_MS, timeZone);
   // The chart's first day starts within a day of its local midnight, whatever the clock changes: the rows of the days before are dropped.
@@ -522,7 +517,6 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     breakdown,
     calibration,
     current,
-    currentFamily: latestRecord && familyOf(latestRecord.model),
     daily,
     detected,
     detectedPlan: detected && detected !== plan ? detected : undefined,

@@ -163,12 +163,12 @@ describe('overview', () => {
     expect(screen.queryByText('Use left')).toBeNull();
   });
 
-  it('shows the active use left per model family on each card, with the family in use', () => {
+  it('shows the active use left per model family on each card', () => {
     const fiveHourSession: FiveHourSession = { activeLeftByFamily: [{ family: 'haiku', ms: 90 * 60_000 }], percent: 30, readAt: new Date(NOW - HOUR_MS).toISOString(), resetsAt: new Date(NOW + 2 * HOUR_MS).toISOString() };
-    render(<Overview summary={summary({ activeLeftByFamily: [{ family: 'opus', ms: 2 * HOUR_MS }, { family: 'sonnet', ms: 5 * HOUR_MS }] }, { currentFamily: 'opus', fiveHourSession })} />, { wrapper: TipProvider });
+    render(<Overview summary={summary({ activeLeftByFamily: [{ family: 'opus', ms: 2 * HOUR_MS }, { family: 'sonnet', ms: 5 * HOUR_MS }] }, { fiveHourSession })} />, { wrapper: TipProvider });
     expect(weeklyCard().textContent).toContain('Sonnet');
     expect(weeklyCard().textContent).toContain('5 h 0 min');
-    expect(weeklyCard().querySelector('li.current')!.textContent).toContain('Opus');
+    expect(weeklyCard().textContent).toContain('2 h 0 min');
     expect(screen.getByRole('heading', { name: '5-hour session' }).closest('section')!.textContent).toContain('1 h 30 min');
   });
 

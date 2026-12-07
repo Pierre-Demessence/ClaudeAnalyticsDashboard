@@ -42,7 +42,6 @@ describe('createRecordIndex', () => {
     const index = createRecordIndex([]);
     expect(index.between(0, Infinity)).toEqual([]);
     expect(index.costBetween(0, Infinity)).toBe(0);
-    expect(index.newest).toBeUndefined();
     expect(index.sessionsTouching(0, Infinity)).toEqual([]);
   });
 
@@ -82,11 +81,6 @@ describe('createRecordIndex', () => {
         total += cost;
       expect(index.costBetween(-Infinity, Infinity)).toBe(total);
     });
-  });
-
-  it('names the newest record, the first of those sharing its time', () => {
-    const index = createRecordIndex([rec('2026-10-01T10:00:00Z', { key: 'old' }), rec('2026-10-02T10:00:00Z', { key: 'new-a' }), rec('2026-10-02T10:00:00Z', { key: 'new-b' })]);
-    expect(index.newest?.key).toBe('new-a');
   });
 
   it('gives the saving of a record per target, as `saving` does', () => {
