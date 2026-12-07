@@ -50,14 +50,10 @@ Improvements to something that exists.
 - B12 `[forecast]` Say which limit binds first (5-hour or weekly) and show a probability of hitting each.
 - B29 `[forensics]` Calibration cross-check from observed limit hits: the median cost of limit-hit windows is a capacity estimate, floored by the highest cost of a window that did not hit the limit; compare with the demand estimates of limit-hit weeks. Server overloads are stored (`events.jsonl`) but not shown anywhere.
 - B30 `[forensics]` Test the credit scheme cached in `~/.claude.json` (`tengu_amber_tally`: 5-hour credits 10000 / 50000 / 200000 for Pro / Max / Ultra, and credits per million tokens per model) against the readings: replay the usage under it with the backtest and compare its error with the API-price model. Unverified: units, which token types count, whether the flag is live. Opus 5.5 : Sonnet 5.5 : Haiku 4.5 is 1833 : 1250 : 833 there, against 4 : 2 : 1 by API output price.
-- B69 `[forecast]` Check with the ratio backtest (`npm run backtest -- --ratios`) whether the fit gains from the endpoint's one-decimal percentages, once 3 weeks of them are stored: whole readings are rounded up, about half a point high on average, which biases the % per dollar upward, most at low % (a week's first readings). Older and manual readings keep their whole numbers.
 - B70 `[forecast]` The "If you only use Fable" time left (`activeLeftByFamily` in `src/core/activePace.ts`, `FamilyHours`) ignores the Fable cap: the weekly limit lasts that long, but Fable runs out of its own cap (`current.modelCaps`) first. Show the sooner of the two, or say which binds.
-- B71 `[forecast]` Check whether the Fable cap explains weeks of one plan disagreeing on the % per dollar (`fitRatio`, `src/core/calibration.ts`): compare the weeks' fit with the share of their cost on Fable, once the readings hold caps for a few weeks.
 - B75 `[forecast]` The weekly forecast misses low on weeks that start slow and then speed up (`forecastWindow`, `src/core/forecast.ts`): over the backtest's 126 calls its error has a median of 0 points but a mean of −4. The week's own % per dollar runs about 1 point a day high and probably offsets part of it (untested) (decisions: "Weekly forecast: the week's own ratio and pace"); once the forecast follows a speed-up, re-run `npm run backtest -- --ratios` and the forecast backtest with the pooled ratio for the week, which predicts the next readings better.
 
 ### Weeks
-
-- B18 Show which plan the bar and % of a week from an earlier plan are on, without a label on every row: only the week of a plan change says so, by the line under its date on the chart ("Pro → Max") and, when it hit a limit, its peak's tooltip in the list (`src/dashboard/Weeks.tsx`).
 
 ### Plans and what-if
 
@@ -75,9 +71,12 @@ ordered by how many completed weeks of data the item needs; the week counts are
 estimates of when the result becomes judgeable, not limits in the code. An item
 moves to its kind's section once the data it waits for exists.
 
-### 6 weeks
+### 3 weeks
 
-- B31 `[forecast]` Check whether effort changes the limit per API dollar, on weeks that mix Medium and High effort. Seen on 2026-10-19: the first High-effort week (from 2026-10-14) used 40.7% of the weekly limit per $100 against 35.2 and 33.5 on Medium. 5-hour windows agree (median 325 vs 285 % per $100, 5 vs 19 windows). All High windows come after the Medium ones, so a limit change on 2026-10-14 cannot be ruled out; the maintainer's data has no week mixing both (from 2026-10-14 every week is 95% High or more), and its Medium weeks are all on Pro, its High ones on Max. These figures price Sonnet 5.5 cache reads at twice the list price: re-measure.
+- B69 `[forecast]` Check with the ratio backtest (`npm run backtest -- --ratios`) whether the fit gains from the endpoint's one-decimal percentages, once 3 weeks of them are stored (from 2026-12-06): whole readings are rounded up, about half a point high on average, which biases the % per dollar upward, most at low % (a week's first readings). Older and manual readings keep their whole numbers.
+- B71 `[forecast]` Check whether the Fable cap explains weeks of one plan disagreeing on the % per dollar (`fitRatio`, `src/core/calibration.ts`): compare the weeks' fit with the share of their cost on Fable, once the readings hold caps for a few weeks (stored from 2026-12-06).
+
+### 6 weeks
 
 ### 12 weeks
 
@@ -87,16 +86,16 @@ moves to its kind's section once the data it waits for exists.
 
 ### Needs a second plan
 
-- B35 Convert between plans with the measured multipliers (Plans tab, "How far to trust the conversions") when both plans have enough weeks, instead of the advertised ones; the same for the fit borrowed right after a plan change (`borrowedFit`, `src/core/summary.ts`). Weeks whose effort level changed with the plan mix both effects: on the maintainer's data Pro was Medium and Max High (B31).
-
 ### No week count (waits for an event)
 
-- B38 Price the 4.5-generation models (Opus 4.5, Sonnet 4.5) and long-context premiums if they show up in transcripts; they are flagged as unknown today.
+- B31 `[forecast]` Check whether effort changes the limit per API dollar, once a week mixes Medium and High effort. Seen on 2026-10-19: the first High-effort week (from 2026-10-14) used 40.7% of the weekly limit per $100 against 35.2 and 33.5 on Medium. 5-hour windows agree (median 325 vs 285 % per $100, 5 vs 19 windows). All High windows come after the Medium ones, so a limit change on 2026-10-14 cannot be ruled out; the maintainer's data has no week mixing both (from 2026-10-14 every week is 95% High or more), and its Medium weeks are all on Pro, its High ones on Max. These figures price Sonnet 5.5 cache reads at twice the list price: re-measure.
+- B35 Convert between plans with the measured multipliers (Plans tab, "How far to trust the conversions") instead of the advertised ones; the same for the fit borrowed right after a plan change (`borrowedFit`, `src/core/summary.ts`). Waits for weeks that tell plan from effort: the maintainer's data has the 3 weeks on each plan the card needs (`MIN_DRIFT_WEEKS`), but its Pro weeks ran on Medium effort and its Max weeks on High, so the measured multiplier mixes both effects (B31).
+- B38 Price the 4.5-generation models (Opus 4.5, Sonnet 4.5), with their long-prompt prices (`LONG_PROMPT_PRICES`, `src/core/pricing.ts`), if they show up in transcripts; they are flagged as unknown today.
 - B39 Treat a `seven_day.resets_at` of null (if the endpoint ever returns it) as "no usage yet" rather than `bad-shape`.
 - B40 Check whether a downgrade restarts the weekly usage as the Pro to Max upgrade did on 2026-10-26 (100% to 0%, same reset time); only that upgrade has been seen.
 
 ## Technical debt
 
 - B72 The dev server's memory climbed to 3.9 GB over 11 hours while it and the Docker container re-read every transcript at each run. Watch it for a few hours with both running; if it still climbs, find whether the record cache (`src/collector/recordCache.ts`) or kept summaries leak, or whether it is heap Node does not return.
-- B73 The summary build grows with the whole history, not the weeks shown: `npm run bench` takes about 0.25 s on 154k messages (about 2 months) and about 0.8 s with `--extra-months 24` (1.8M), about 23 ms more per month of history, and the server builds one per page load, per widget poll and each minute; a range build grows the same through `prepareSummary`, and more (about 0.34 s and 0.79 s). A CPU profile at 1.8M puts the growth in: `createRecordIndex` (`src/core/recordIndex.ts:63`, about 360 ms: `Date.parse` and `messageCost` of every record) and `fiveHourSpans` (`src/core/sessions.ts:114`, about 27 ms, every 5-hour window since the first message), which the summary and the range builds both pay; and, for the range builds only, the session map (`positionsOf`, about 65 ms, built over every record on the first `sessionRecords`) and `upgradesOf` (`src/core/activity.ts:271`, about 18 ms). Keep the index, with its session map and upgrades, across builds while the record cache hands the same array (`src/collector/recordCache.ts`), and build the 5-hour windows from the oldest span a view reads only; make the bench pass a fresh array per run, or it times a kept index. A collector run that writes still rebuilds the whole index: if that matters, build it per month file.
+- B73 The summary build grows with the whole history, not the weeks shown: `npm run bench` takes about 0.25 s on 154k messages (about 2 months) and about 0.8 s with `--extra-months 24` (1.8M), about 23 ms more per month of history, and the server builds one per page load, per widget poll and each minute; a range build grows the same through `prepareSummary`, and more (about 0.34 s and 0.79 s). A CPU profile at 1.8M puts the growth in: `createRecordIndex` (`src/core/recordIndex.ts:61`, about 360 ms: `Date.parse` and `messageCost` of every record) and `fiveHourSpans` (`src/core/sessions.ts:114`, about 27 ms, every 5-hour window since the first message), which the summary and the range builds both pay; and, for the range builds only, the session map (`positionsOf`, about 65 ms, built over every record on the first `sessionRecords`) and `upgradesOf` (`src/core/activity.ts:271`, about 18 ms). Keep the index, with its session map and upgrades, across builds while the record cache hands the same array (`src/collector/recordCache.ts`), and build the 5-hour windows from the oldest span a view reads only; make the bench pass a fresh array per run, or it times a kept index. A collector run that writes still rebuilds the whole index: if that matters, build it per month file.
 - B77 The README screenshots (`docs/screenshots/`) still show the old status bar (grey `→ %`, "resets today, 17:10", the cap time and daily advice); retake the six tabs that show it, light and dark, as `AGENTS.md` describes.
