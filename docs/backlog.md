@@ -50,9 +50,7 @@ Improvements to something that exists.
 
 ### Plans and what-if
 
-- B20 An upper bound for capped weeks: fill the hidden time at the week's own pace before the cutoff, next to the typical-pace estimate (`src/core/planFit.ts`).
 - B21 The current week's pace without the limit on the Overview, next to the forecast (which predicts the real, capped % at reset).
-- B25 Uncapped demand on real data: check how close the typical-pace estimate (`src/core/planFit.ts`) gets to what a capped week really needed. Pro weeks almost always reach the pressure point, so the answer key is Max weeks: cut each one where Pro's limit would have stopped it (90% of Pro, about 18% of Max), fill the rest with the estimate, and compare with the real % a day before the reset, leaving out the end-of-week push to 100% (see the pace model under "12 weeks").
 - B36 Plan fit (`src/core/planFit.ts`) assumes a week's demand does not depend on the plan, but the user paces to the room the plan gives (see the pace model under "12 weeks"), so the demand estimated from capped Pro weeks likely understates what Max weeks use. Compare the two using Max weeks' usage before the end-of-week push. Weeks pushed to 100% would otherwise read as needing all of the plan.
 
 ### Taskbar widget

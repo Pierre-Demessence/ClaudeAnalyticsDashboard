@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BacktestSample, RatioSample } from './backtest.ts';
+import type { BacktestSample, DemandSample, RatioSample } from './backtest.ts';
 import type { SummaryInput } from './summary.ts';
-import type { Snapshot, UsageRecord } from './types.ts';
+import type { PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
-import { blendRatio, fiveHourFinals, formatRatioReport, formatReport, runBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples, weeklyTargets } from './backtest.ts';
+import { blendRatio, fiveHourFinals, formatDemandReport, formatRatioReport, formatReport, runBacktest, runDemandBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples, weeklyTargets } from './backtest.ts';
 import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { TIGHT_FROM } from './forecast.ts';
 import { createRecordIndex } from './recordIndex.ts';
@@ -417,5 +417,86 @@ describe('formatRatioReport', () => {
 
   it('says so when there is nothing to score', () => {
     expect(formatRatioReport([])).toContain('No ratio');
+  });
+});
+
+describe('runDemandBacktest', () => {
+  const NOW = T0 + 5 * WEEK_MS + DAY_MS;
+  const maxFrom = [{ from: new Date(T0 - WEEK_MS).toISOString(), plan: 'max5' as const, source: 'manual' as const }];
+
+  /** Readings every 6 hours of the week resetting at `reset`, at `pace` %/hour, then a final one pushed to `pushTo` in its last day. */
+  function week(reset: number, pace: number, pushTo?: number): Snapshot[] {
+    const start = reset - WEEK_MS;
+    const at = (ms: number) => Math.min(100, pace * (ms - start) / HOUR_MS);
+    const readings: Snapshot[] = [];
+    for (let ms = start + 6 * HOUR_MS; ms <= reset - DAY_MS; ms += 6 * HOUR_MS)
+      readings.push(snap(ms, at(ms), reset));
+    readings.push(snap(reset - HOUR_MS, pushTo ?? at(reset - HOUR_MS), reset));
+    return readings;
+  }
+
+  function run(snapshots: Snapshot[], planHistory: PlanPeriod[] = maxFrom) {
+    return runDemandBacktest({ limitThreshold: 95, now: NOW, planHistory, records: [], snapshots, timeZone: 'UTC', weekLimitThreshold: 98 });
+  }
+
+  const steady = [1, 2, 3, 4].flatMap(n => week(T0 + n * WEEK_MS, 0.5, 100));
+
+  it('cuts each Max week at Pro\'s pressure point and fills the rest at the typical pace, to a day before the reset', () => {
+    // 18 % after 36 h at 0.5 %/h; a day before the reset, 144 h in: 72 %.
+    const report = run(steady);
+    expect(report.samples).toHaveLength(4);
+    for (const s of report.samples) {
+      expect(s.cutPercent).toBe(18);
+      expect(s.real).toBe(72);
+      expect(s.typicalEstimate).toBeCloseTo(72);
+      expect(s.ownEstimate).toBeCloseTo(72);
+    }
+    expect(report.typicalPace).toBeCloseTo(0.5);
+  });
+
+  it('pools the pace over the weeks, while the own pace follows the week', () => {
+    const report = run([...week(T0 + WEEK_MS, 0.25), ...week(T0 + 2 * WEEK_MS, 0.75), ...week(T0 + 3 * WEEK_MS, 0.5), ...week(T0 + 4 * WEEK_MS, 0.5)]);
+    const slow = report.samples.find(s => s.start === new Date(T0).toISOString())!;
+    expect(slow.real).toBe(36);
+    expect(slow.ownEstimate).toBeCloseTo(36);
+    // 72 % at the cuts over 168 observed hours, for the 72 hours from the slow week's cut to its target.
+    expect(slow.typicalEstimate).toBeCloseTo(18 + 72 * 72 / 168);
+    expect(report.typicalPace).toBeCloseTo(72 / 168);
+  });
+
+  it('counts a week Pro would not have cut before the target, one at the limit and one without a target, without scoring them', () => {
+    const reset4 = T0 + 4 * WEEK_MS;
+    const noTarget = week(reset4, 0.5).filter(s => Date.parse(s.ts) <= reset4 - 2 * DAY_MS || Date.parse(s.ts) >= reset4 - HOUR_MS);
+    const report = run([...week(T0 + WEEK_MS, 0.5), ...week(T0 + 2 * WEEK_MS, 0.5), ...week(T0 + 3 * WEEK_MS, 1.2), ...noTarget, ...week(T0 + 5 * WEEK_MS, 0.1)]);
+    expect(report.notCut).toBe(1);
+    expect(report.atLimit).toBe(1);
+    expect(report.noTarget).toBe(1);
+    expect(report.samples).toHaveLength(2);
+  });
+
+  it('leaves out a week whose plan changed without a restart: its readings are on two plans', () => {
+    const report = run(steady, [{ from: new Date(T0 - WEEK_MS).toISOString(), plan: 'pro', source: 'manual' }, { from: new Date(T0 + WEEK_MS + 3 * DAY_MS).toISOString(), plan: 'max5', source: 'manual' }]);
+    expect(report.samples.map(s => s.start)).toEqual([new Date(T0 + 2 * WEEK_MS).toISOString(), new Date(T0 + 3 * WEEK_MS).toISOString()]);
+  });
+
+  it('leaves out the weeks on Pro', () => {
+    const report = run(steady, [{ from: new Date(T0 - WEEK_MS).toISOString(), plan: 'pro', source: 'manual' }, { from: new Date(T0 + 2 * WEEK_MS).toISOString(), plan: 'max5', source: 'manual' }]);
+    expect(report.samples.map(s => s.start)).toEqual([new Date(T0 + 2 * WEEK_MS).toISOString(), new Date(T0 + 3 * WEEK_MS).toISOString()]);
+  });
+});
+
+describe('formatDemandReport', () => {
+  const sample: DemandSample = { cutAt: '2026-09-02T12:00:00.000Z', cutPercent: 18, ownEstimate: 60, plan: 'max5', real: 50, start: '2026-09-01T00:00:00.000Z', typicalEstimate: 45 };
+
+  it('prints each week and the errors of both paces', () => {
+    const text = formatDemandReport({ atLimit: 1, noTarget: 0, notCut: 2, plan: 'max5', samples: [sample], typicalPace: 0.5 });
+    expect(text).toContain('real 50.0%  typical 45.0% (-10%)  own 60.0% (+20%)');
+    expect(text).toContain('typical   median error 5.0 pts, 10% of the real %; mean bias -10%');
+    expect(text).toContain('Typical pace: 12.0% of max5 a day.');
+    expect(text).toContain('Not cut by Pro: 2');
+  });
+
+  it('says so when there is nothing to check', () => {
+    expect(formatDemandReport({ atLimit: 0, noTarget: 0, notCut: 0, plan: 'pro', samples: [] })).toContain('No Max week');
   });
 });

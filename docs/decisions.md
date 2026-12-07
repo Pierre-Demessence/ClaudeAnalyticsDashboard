@@ -675,8 +675,10 @@ comparison, so idle days count and one week cannot set it; under 72 h (weeks) or
 the pressure point is left out of the pace: it is the slowed tail the estimate
 replaces. Rejected: raising a capped week with `k × cost` (that cost stopped at
 the same limit and only repeats the reading, without the claude.ai use); the week's
-own pre-cap pace (assumes full speed through holidays: an upper bound, in the
-backlog); a setting for the 90% (no data to tune it with).
+own pre-cap pace (on the Max weeks cut where Pro's limit would have stopped
+them, `npm run backtest -- --demand`, it missed the real % a day before the reset
+by 28% at the median, too high and too low, against 14% for the typical pace); a
+setting for the 90% (no data to tune it with).
 
 A capped 5-hour session is filled at its own pace, not the typical one: `c %` after
 `T` hours gives `c / T` %/hour, slowed by `s`, the way the busiest uncapped sessions

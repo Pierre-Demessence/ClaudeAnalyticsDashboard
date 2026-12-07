@@ -1,6 +1,6 @@
 import process from 'node:process';
 
-import { formatRatioReport, formatReport, runBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples } from '../../core/backtest.ts';
+import { formatDemandReport, formatRatioReport, formatReport, runBacktest, runDemandBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples } from '../../core/backtest.ts';
 import { buildSummary } from '../../core/summary.ts';
 import { dataDir, Store } from '../store.ts';
 
@@ -12,7 +12,7 @@ function numberArg(name: string): number | undefined {
 
 // Read-only: the lock is for writers, and every file is replaced atomically.
 const store = new Store(dataDir());
-const [records, snapshots, settings] = await Promise.all([store.loadRecords(), store.loadSnapshots(), store.loadSettings()]);
+const [records, snapshots, settings, events, status] = await Promise.all([store.loadRecords(), store.loadSnapshots(), store.loadSettings(), store.loadEvents(), store.loadStatus()]);
 const stepHours = numberArg('--step-hours');
 
 const input = {
@@ -26,7 +26,11 @@ const input = {
   weekLimitThreshold: settings.weekLimitThreshold,
   weeks: numberArg('--weeks'),
 };
-if (process.argv.includes('--ratios')) {
+if (process.argv.includes('--demand')) {
+  const subscriptionStart = status.subscriptionStartedAt ? Date.parse(status.subscriptionStartedAt) : undefined;
+  console.log(formatDemandReport(runDemandBacktest({ ...input, events: [...events.values()], subscriptionStart })));
+}
+else if (process.argv.includes('--ratios')) {
   console.log(formatRatioReport(scoreRatios(runRatioBacktest(input))));
 }
 else {

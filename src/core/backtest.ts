@@ -1,15 +1,17 @@
 import type { WindowForecast } from './forecast.ts';
 import type { DashboardSummary, SummaryInput } from './summary.ts';
-import type { PlanPeriod, Snapshot, UsageRecord } from './types.ts';
+import type { Plan, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { TIGHT_FROM } from './forecast.ts';
-import { planAt } from './plans.ts';
+import { buildPlanFitInput } from './planFit.ts';
+import { convertWeekly, planAt } from './plans.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { partStartOf, windowParts } from './restarts.ts';
 import { FINAL_READING_MS } from './share.ts';
 import { median } from './stats.ts';
 import { buildSummary, prepareSummary } from './summary.ts';
+import { PRESSURE_PERCENT } from './weekHistory.ts';
 import { RESET_TOLERANCE_MS, snapResets } from './weekWindows.ts';
 
 /** Replay an instant every 6 hours: often enough to see a week's trajectory, rare enough to stay fast. */
@@ -488,4 +490,138 @@ export function formatRatioReport(scores: readonly RatioScore[]): string {
     `median error ${s.medianAbsError.toFixed(2)} pts`,
     `bias ${s.bias >= 0 ? '+' : ''}${s.bias.toFixed(2)} pts`,
   ].join('  ')).join('\n');
+}
+
+/** A Max week cut where Pro's weekly limit would have stopped it, with the demand estimated after the cut. */
+export interface DemandSample {
+  /** ISO; the first reading at Pro's pressure point, where the cut falls. */
+  cutAt: string;
+  /** The week's % at the cut, on its plan. */
+  cutPercent: number;
+  /** % at the target instant from the cut at the week's own pace before it, on its plan: the alternative the plan fit rejects. */
+  ownEstimate: number;
+  plan: Plan;
+  /** The week's real % a day before the reset, on its plan. */
+  real: number;
+  /** ISO, the week's start. */
+  start: string;
+  /** % at the target instant from the cut at the typical pace, on its plan: the plan fit's estimate. */
+  typicalEstimate: number;
+}
+
+export interface DemandReport {
+  /** Cut weeks whose real % a day before the reset was at the limit: their demand is unknown. */
+  atLimit: number;
+  /** Cut weeks without a reading near a day before the reset. */
+  noTarget: number;
+  /** Max weeks that never reached Pro's pressure point before the target instant: Pro would not have cut them. */
+  notCut: number;
+  /** The plan the pace is expressed on: the current one. */
+  plan: Plan;
+  samples: DemandSample[];
+  /** The typical pace that filled the hidden time, % of `plan` an hour; absent when too little time was observed. */
+  typicalPace?: number;
+}
+
+/**
+ * Checks the plan fit's uncapped demand (`buildPlanFitInput`) on the weeks it can be checked on: the completed Max
+ * weeks with readings among the Plans tab's (the last 12). Each is cut where Pro's weekly limit would have stopped it
+ * (its pressure point, 90 % of Pro), the time after the cut is filled at the typical pace pooled over all those weeks,
+ * as the plan fit fills a capped Pro week, and the estimate is compared with the real % a day before the reset
+ * (`weeklyTargets`), which leaves out the end-of-week push. A week Pro would not have cut stays in the pool at its
+ * final %, as on the Plans tab. A week on several plans, or with an extended final %, is left out of the pool and the
+ * score. Max's own 5-hour caps after the cut lower the real % but not the estimate. Read-only.
+ */
+export function runDemandBacktest(input: Omit<BacktestInput, 'stepMs' | 'summarize' | 'weeks'> & Pick<SummaryInput, 'events' | 'subscriptionStart'>): DemandReport {
+  const summaryInput: SummaryInput = { ...input, endpointEnabled: true };
+  const { plan, weekHistory } = buildSummary(summaryInput);
+  const { costBetween, sessionWindows, snapshots, subscriptionStart } = prepareSummary(summaryInput);
+  const targets = weeklyTargets(snapshots, input.now);
+
+  const maxWeeks = weekHistory.weeks.filter(week =>
+    !week.inProgress && week.source === 'reading' && !week.parts && !week.planChange && !week.percentEstimated && week.plan !== undefined && week.plan !== 'pro');
+  const report: DemandReport = { atLimit: 0, noTarget: 0, notCut: 0, plan, samples: [] };
+  const cuts = new Map<string, { at: string; percent: number; real: number }>();
+  const simulated = maxWeeks.map((week) => {
+    const end = Date.parse(week.end);
+    const real = finalFor(targets, end);
+    const cutoff = convertWeekly(PRESSURE_PERCENT, 'pro', week.plan!);
+    const cut = snapshots.find(s => Date.parse(s.weeklyResetsAt) === end && s.weekly >= cutoff);
+    if (!cut || Date.parse(cut.ts) >= end - WEEKLY_TARGET_LEAD_MS) {
+      report.notCut++;
+      return week;
+    }
+    if (real === undefined)
+      report.noTarget++;
+    else if (real >= 100)
+      report.atLimit++;
+    else
+      cuts.set(week.start, { at: cut.ts, percent: cut.weekly, real });
+    // On Pro the week would have read the cut and no more: its real final % must not floor the estimate.
+    const atCut = convertWeekly(cut.weekly, week.plan!, plan);
+    return { ...week, percent: atCut, pressureAt: cut.ts, pressurePercent: atCut };
+  });
+
+  const fit = buildPlanFitInput({ costBetween, plan, planHistory: input.planHistory, sessionWindows, subscriptionStart, weekHistory: { ...weekHistory, weeks: simulated } });
+  for (const week of fit.weeks) {
+    const cut = cuts.get(week.start);
+    if (!cut)
+      continue;
+    // The estimate fills every hidden hour at one pace; the real % holds only the hours from the cut to the target.
+    const typicalPace = week.hiddenHours > 0 ? (week.demand - week.floor) / week.hiddenHours : 0;
+    const ownPace = week.floor / Math.max(week.hours - week.hiddenHours, Number.EPSILON);
+    const ranOn = week.plans[0]!;
+    const afterCut = (Date.parse(week.start) + week.hours * HOUR_MS - WEEKLY_TARGET_LEAD_MS - Date.parse(cut.at)) / HOUR_MS;
+    const atTarget = (pace: number) => convertWeekly(week.floor + afterCut * pace, plan, ranOn);
+    if (typicalPace > 0)
+      report.typicalPace = typicalPace;
+    report.samples.push({
+      cutAt: cut.at,
+      cutPercent: cut.percent,
+      ownEstimate: atTarget(ownPace),
+      plan: ranOn,
+      real: cut.real,
+      start: week.start,
+      typicalEstimate: atTarget(typicalPace),
+    });
+  }
+  return report;
+}
+
+/** Median |error| in points and as a share of the real %, and the mean signed share: positive when the estimate is too high. */
+function demandErrors(samples: readonly DemandSample[], estimate: (s: DemandSample) => number) {
+  return {
+    bias: samples.reduce((sum, s) => sum + (estimate(s) - s.real) / s.real, 0) / samples.length,
+    points: median(samples.map(s => Math.abs(estimate(s) - s.real)))!,
+    relative: median(samples.map(s => Math.abs(estimate(s) - s.real) / s.real))!,
+  };
+}
+
+/** The demand check as text: one line per week, then the errors of the typical pace and of the week's own. */
+export function formatDemandReport(report: DemandReport): string {
+  const counts = `Not cut by Pro: ${report.notCut}; cut, at the limit a day before the reset: ${report.atLimit}; cut, without a reading then: ${report.noTarget}.`;
+  if (report.samples.length === 0)
+    return `No Max week could be checked. ${counts}`;
+  const signed = (share: number) => `${share >= 0 ? '+' : ''}${Math.round(share * 100)}%`;
+  const lines = report.samples.map(s => [
+    s.start.slice(0, 10),
+    s.plan.padEnd(5),
+    `cut at ${s.cutPercent.toFixed(1)}% on ${s.cutAt.slice(0, 16).replace('T', ' ')}`,
+    `real ${s.real.toFixed(1)}%`,
+    `typical ${s.typicalEstimate.toFixed(1)}% (${signed((s.typicalEstimate - s.real) / s.real)})`,
+    `own ${s.ownEstimate.toFixed(1)}% (${signed((s.ownEstimate - s.real) / s.real)})`,
+  ].join('  '));
+  const summary = (label: string, estimate: (s: DemandSample) => number) => {
+    const e = demandErrors(report.samples, estimate);
+    return `${label.padEnd(8)}  median error ${e.points.toFixed(1)} pts, ${Math.round(e.relative * 100)}% of the real %; mean bias ${signed(e.bias)}`;
+  };
+  lines.push(
+    '',
+    `${report.samples.length} weeks, in % of their own plan a day before the reset:`,
+    summary('typical', s => s.typicalEstimate),
+    summary('own', s => s.ownEstimate),
+    report.typicalPace === undefined ? 'Typical pace: none (too little time observed), so the estimate is the cut.' : `Typical pace: ${(report.typicalPace * 24).toFixed(1)}% of ${report.plan} a day.`,
+    counts,
+  );
+  return lines.join('\n');
 }

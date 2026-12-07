@@ -6,6 +6,4 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-- **B25**: check the uncapped-demand estimate on the Max weeks.
-- **B36**: compare the demand of Pro and Max weeks; comes after B25, whose
-  estimate it uses for capped weeks.
+- **B36**: compare the demand of Pro and Max weeks.

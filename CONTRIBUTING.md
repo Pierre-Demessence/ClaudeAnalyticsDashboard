@@ -38,7 +38,7 @@ copy; it asks the Docker dashboard, which runs the version it was built from.
 | `npm run dev` | Dashboard with hot reload. |
 | `npm run dashboard` | Build and open the dashboard (`vite preview`). |
 | `npm run collect` | Run the collector once (`-- --force` skips the endpoint throttle). |
-| `npm run backtest` | Replay the forecasts on your data and score them against how each window ended, then the flat weekly pace at the same instants (`-- --weeks 8 --step-hours 6`). `-- --ratios` scores the weekly % per dollar instead: the pooled fit, the week's own and blends, on the rise to the last reading within the next 6 and 24 hours (step 1 hour). |
+| `npm run backtest` | Replay the forecasts on your data and score them against how each window ended, then the flat weekly pace at the same instants (`-- --weeks 8 --step-hours 6`). `-- --ratios` scores the weekly % per dollar instead: the pooled fit, the week's own and blends, on the rise to the last reading within the next 6 and 24 hours (step 1 hour). `-- --demand` checks the Plans tab's estimate of a capped week: each Max week cut where Pro's limit would have stopped it, its estimate against the real % a day before the reset, over the Plans tab's last 12 weeks. |
 | `npm run bench` | Time building the summary, the widget view and a 4-week range on your data (`-- --extra-months 12` adds copied older history; `-- --now <iso> --out <file>` saves the results as JSON, in UTC or `--tz`, to compare two versions byte for byte). |
 | `npm run hook:install` | Print the hook for the Docker dashboard (`-- --apply` adds it). |
 | `npm run docker:up` | Build and (re)start the always-on Docker dashboard. |
