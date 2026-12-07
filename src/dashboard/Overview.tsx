@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Summary } from '@/dashboard/api';
 
 import { FIVE_HOURS_MS, STALE_WARNING_MS } from '@/core/calibration';
+import { PLAN_LABELS } from '@/core/plans';
 import { endpointResultText } from '@/dashboard/endpoint';
 import { formatRelative } from '@/dashboard/format';
 import { LimitCard, LimitHead } from '@/dashboard/LimitCard';
@@ -12,16 +13,19 @@ import { useNow } from '@/dashboard/useNow';
 import '@/dashboard/overview.css';
 import { VerdictBox } from '@/dashboard/VerdictBox';
 
-function EmptyCard({ children, title }: { children: ReactNode; title: string }) {
+function EmptyCard({ children, subtitle, title }: { children: ReactNode; subtitle?: string; title: string }) {
   return (
     <section className="card limit-card">
-      <LimitHead title={title} />
+      <LimitHead subtitle={subtitle} title={title} />
       {children}
     </section>
   );
 }
 
 const CALIBRATION_LINK = <a href="#/calibration">Calibration</a>;
+
+/** On the weekly card instead of a 5-hour card, so nobody looks for the missing card. */
+const NO_FIVE_HOUR_LIMIT = `No 5-hour limit on ${PLAN_LABELS.max20}`;
 
 /** Why the weekly number is an estimate, when that matters: no reading this week, or a stale one. */
 function weeklyWarning(summary: Summary, now: number): ReactNode {
@@ -61,6 +65,7 @@ export function Overview({ phone, summary }: { phone?: boolean; summary: Summary
   const thisWeek = summary.weekHistory.weeks.find(week => week.inProgress);
   // A manual reading has no reset time: it counts for 5 hours from when it was taken.
   const fiveHourResetsAt = fiveHour && (fiveHour.resetsAt ? Date.parse(fiveHour.resetsAt) : Date.parse(fiveHour.readAt) + FIVE_HOURS_MS);
+  const weeklySubtitle = summary.noFiveHourLimit ? NO_FIVE_HOUR_LIMIT : undefined;
 
   return (
     <>
@@ -77,6 +82,7 @@ export function Overview({ phone, summary }: { phone?: boolean; summary: Summary
                 phone={phone}
                 resetsAt={current.resetsAt}
                 roomPerDay={current.pacing.roomPerDay}
+                subtitle={weeklySubtitle}
                 title="Weekly limit"
                 used={current.estimatedNow ?? current.weekly}
                 usedPerDay={current.pacing.usedPerDay}
@@ -85,7 +91,7 @@ export function Overview({ phone, summary }: { phone?: boolean; summary: Summary
               />
             )
           : (
-              <EmptyCard title="Weekly limit">
+              <EmptyCard subtitle={weeklySubtitle} title="Weekly limit">
                 <VerdictBox
                   detail={(
                     <>
@@ -117,11 +123,9 @@ export function Overview({ phone, summary }: { phone?: boolean; summary: Summary
                 window="fiveHour"
               />
             )
-          : (
+          : !summary.noFiveHourLimit && (
               <EmptyCard title="5-hour session">
-                {summary.noFiveHourLimit
-                  ? <VerdictBox detail="Only the weekly limit applies to your Ultra plan." kind="info" title="No 5-hour limit on this account." />
-                  : <VerdictBox detail="A new 5-hour window starts with your next message." kind="info" title="No session in progress." />}
+                <VerdictBox detail="A new 5-hour window starts with your next message." kind="info" title="No session in progress." />
               </EmptyCard>
             )}
         <ThisWeekCard activeMs={current?.activeMs} row={thisWeek} />

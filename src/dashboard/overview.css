@@ -16,8 +16,9 @@
   }
 }
 
+/* Without a 5-hour card, the weekly limit and the week in progress stay a pair. */
 @media (min-width: 1440px) {
-  .overview-limits {
+  .overview-limits:has(> :nth-child(3)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 

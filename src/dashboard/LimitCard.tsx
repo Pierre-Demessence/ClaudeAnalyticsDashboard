@@ -43,12 +43,18 @@ function EstimateWarning({ children }: { children: ReactNode }) {
   );
 }
 
-/** The title row of a card in the Overview's limit row: its name, with what to know before trusting a number. */
-export function LimitHead({ children, title }: { children?: ReactNode; title: string }) {
+/** The title row of a card in the Overview's limit row: its name, with what to know before trusting a number, and a note at its right end. */
+export function LimitHead({ children, subtitle, title }: { children?: ReactNode; subtitle?: string; title: string }) {
   return (
     <div className="limit-head">
       <h2>{title}</h2>
       {children}
+      {subtitle && (
+        <>
+          <span className="card-head-spacer" />
+          <span className="card-subtitle">{subtitle}</span>
+        </>
+      )}
     </div>
   );
 }
@@ -69,6 +75,8 @@ interface Props {
   phone?: boolean;
   resetsAt: number | string;
   roomPerDay?: number;
+  /** A short note at the right end of the title row. */
+  subtitle?: string;
   title: string;
   used: number;
   usedPerDay?: number;
@@ -81,13 +89,13 @@ interface Props {
  * the meter, and what to do when the cap is expected. The weekly and the 5-hour card
  * share this structure so their parts line up side by side.
  */
-export function LimitCard({ activeLeftByFamily, activeLeftMs, estimated, forecast, modelCaps, now, phone, resetsAt, roomPerDay, title, used, usedPerDay, warning, window }: Props) {
+export function LimitCard({ activeLeftByFamily, activeLeftMs, estimated, forecast, modelCaps, now, phone, resetsAt, roomPerDay, subtitle, title, used, usedPerDay, warning, window }: Props) {
   const verdict = limitVerdict({ forecast, used });
   const advice = limitAdvice({ kind: verdict.kind, roomPerDay, used, usedPerDay, window });
   const items = activeLeftByFamily ?? [];
   return (
     <section className="card limit-card">
-      <LimitHead title={title}>
+      <LimitHead subtitle={subtitle} title={title}>
         {estimated && <InfoTip label="About this estimate">Last reading plus the usage seen in transcripts since.</InfoTip>}
         {warning && <EstimateWarning>{warning}</EstimateWarning>}
       </LimitHead>

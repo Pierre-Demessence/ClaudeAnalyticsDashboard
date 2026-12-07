@@ -134,10 +134,14 @@ describe('overview', () => {
     expect(screen.getByText('No session in progress.')).toBeTruthy();
   });
 
-  it('says there is no 5-hour limit on an account without one', () => {
+  it('leaves out the 5-hour card on an account without that limit, and says so on the weekly card', () => {
     render(<Overview summary={summary({}, { noFiveHourLimit: true })} />);
-    expect(screen.getByText('No 5-hour limit on this account.')).toBeTruthy();
-    expect(screen.queryByText('No session in progress.')).toBeNull();
+    expect(screen.queryByRole('heading', { name: '5-hour session' })).toBeNull();
+    expect(within(weeklyCard()).getByText('No 5-hour limit on Ultra')).toBeTruthy();
+    cleanup();
+    render(<Overview summary={summary(null, { noFiveHourLimit: true })} />);
+    expect(screen.queryByRole('heading', { name: '5-hour session' })).toBeNull();
+    expect(within(weeklyCard()).getByText('No 5-hour limit on Ultra')).toBeTruthy();
   });
 
   it('shows the 5-hour session with its own verdict', () => {
