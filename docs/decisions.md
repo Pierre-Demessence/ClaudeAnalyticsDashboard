@@ -317,6 +317,40 @@ day extrapolated to a week swings 4× on this data; and a band from blended quar
 (own pace and resampled ones alike), which collapses to a line as the own pace takes
 over, since the week's own pace is a single value.
 
+## Pace per active hour measured per model family, not scaled by price
+
+Each family's $ per active hour is measured on its own messages (the gap before
+a message goes to its family). Scaling the pooled pace by each model's price was
+rejected: a model can run slower per message, so the ratio of prices is not the
+ratio of paces. The price ratio is only the fallback for a family with under 2
+active hours in the last 28 days, marked as low-confidence.
+
+## Weekly forecast: the active hours past weeks had until the reset
+
+Once 3 whole weeks of history exist, the weekly forecast counts the time to the
+reset as the active hours the user usually has in it, not clock days: a profile
+of active time per local weekday × hour over the last 8 weeks. Each past week
+gives the active hours of the slice left (the current hour pro-rata); paired with
+each recent day's $ per active hour, these give a fixed set of projections whose
+quartiles are low/median/high. A day with under 15 active minutes gives no pace (a
+few seconds between two messages would make it huge), and fewer than 3 paced days
+keep the flat pace. The 3-day blend toward the week's own pace stays, with the own
+pace per active hour the profile expected so far, so a week busier than usual keeps
+its pace. The handover counts in expected active hours too, and both count at
+least one, since a start the profile expects to be idle would otherwise turn a few
+% into hundreds. The cap
+time spreads the median over the profile's mean week. On 7 weeks of the
+maintainer's data, scored on the % a day before the reset at the same instants,
+the median error fell from 9.8 to 6.9 points, the share of targets inside the band
+rose from 44 % to 71 %, and "Cap likely" precision from 38 % to 67 % (recall 100 %
+to 88 %). The flat pace stays as the
+fallback and as the backtest's baseline (`flatForecast`). Rejected: one percentile
+day applied to every day left, which ignores that weekends and evenings differ.
+
+The 5-hour forecast keeps the tails of past sessions: with the profile it caught
+2 of 6 windows that hit the limit instead of 5, since a session's own hours are
+much busier than the same clock hours averaged over weeks.
+
 ## A week without a reading still gets a card
 
 Weekly windows are fixed 7-day blocks, so a week with no reading yet (nothing

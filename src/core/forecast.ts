@@ -1,3 +1,6 @@
+import type { Schedule } from './schedule.ts';
+
+import { sliceHours, timeAfterActiveHours } from './schedule.ts';
 import { quantile, seeded } from './stats.ts';
 
 export interface WindowForecast {
@@ -9,9 +12,10 @@ export interface WindowForecast {
   median: number;
   /**
    * `calibrated`: typical cost pace (or past windows' tail costs) × ratio; `trend`: this window's own pace;
+   * `scheduled`: the active hours past weeks had until the reset × recent paces per active hour × ratio;
    * `typical`: the final % of past windows, before the trend is usable.
    */
-  method: 'calibrated' | 'trend' | 'typical';
+  method: 'calibrated' | 'scheduled' | 'trend' | 'typical';
 }
 
 export interface ForecastInput {
@@ -34,6 +38,11 @@ export interface ForecastInput {
   resampleSum?: boolean;
   resetsAt: number;
   sampleMs: number;
+  /**
+   * When the user is active and their recent $ per active hour (one per day): with `k`, replaces the
+   * pace samples, so the time to the reset counts as the active hours it usually holds.
+   */
+  schedule?: { paces: readonly number[]; profile: Schedule };
   /**
    * Where the usage counted in `used` began, when it restarted inside the window
    * (an upgrade, a free reset); the window start by default. The window's own pace and trend
@@ -112,9 +121,48 @@ function typicalForecast(typical: NonNullable<ForecastInput['typical']>, used: n
   return forecast;
 }
 
+/** Expected active hours below which the week's own pace is not trusted: it is measured as if this many had passed. */
+const MIN_OWN_HOURS = 1;
+
+const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
+
+/**
+ * Each past week's active hours in the slice left, times each recent day's pace: the quartiles
+ * of those projections are the band. The week's own pace, per active hour the profile expected
+ * so far, moves the centre as `blendOwnPace` does, fully once the expected active hours of the
+ * window's first `ownPaceAfterMs`, and at least one, have passed. The median spreads over the hours left as
+ * the profile's mean week does, which gives the cap time.
+ */
+function scheduledForecast({ asOf, k, ownPaceAfterMs, resetsAt, schedule, startsAt, used }: { asOf: number; k: number; ownPaceAfterMs?: number; resetsAt: number; schedule: NonNullable<ForecastInput['schedule']>; startsAt: number; used: number }): WindowForecast {
+  const { paces, profile } = schedule;
+  const left = asOf < resetsAt ? sliceHours(profile, asOf, resetsAt) : profile.weeks.map(() => 0);
+  const adds = left.flatMap(hours => paces.map(pace => hours * pace * k));
+  let [low, middle, high] = [0.25, 0.5, 0.75].map(q => quantile(adds, q)!) as [number, number, number];
+  const meanLeft = mean(left);
+  const meanElapsed = asOf > startsAt ? mean(sliceHours(profile, startsAt, asOf)) : 0;
+  if (ownPaceAfterMs !== undefined && meanLeft > 0 && meanElapsed > 0) {
+    // A week busier than its profile so far keeps its own pace: % per active hour the profile expected, not per hour of the clock.
+    // Both count in expected active hours, at least one: a start the profile expects to be idle cannot turn a few % into hundreds.
+    const ownAdd = used / Math.max(MIN_OWN_HOURS, meanElapsed) * meanLeft;
+    const handover = ownPaceAfterMs > 0 ? mean(sliceHours(profile, startsAt, startsAt + ownPaceAfterMs)) : 0;
+    const weight = Math.min(1, meanElapsed / Math.max(MIN_OWN_HOURS, handover));
+    const center = weight * ownAdd + (1 - weight) * middle;
+    [low, middle, high] = [low, middle, high].map(add => Math.max(0, center + add - middle)) as [number, number, number];
+  }
+
+  const forecast: WindowForecast = { high: used + high, low: used + low, median: used + middle, method: 'scheduled' };
+  if (used >= 100)
+    forecast.capAt = asOf;
+  else if (forecast.median >= 100 && meanLeft > 0)
+    forecast.capAt = timeAfterActiveHours(profile, asOf, resetsAt, (100 - used) / middle * meanLeft) ?? resetsAt;
+  return forecast;
+}
+
 /** Projects a limit window (weekly or 5-hour) to its reset. */
-export function forecastWindow({ asOf, k, ownPaceAfterMs, paceSamples = [], resampleSum, resetsAt, sampleMs, startsAt: restartedAt, tailCosts = [], typical, used, windowMs }: ForecastInput): WindowForecast | undefined {
+export function forecastWindow({ asOf, k, ownPaceAfterMs, paceSamples = [], resampleSum, resetsAt, sampleMs, schedule, startsAt: restartedAt, tailCosts = [], typical, used, windowMs }: ForecastInput): WindowForecast | undefined {
   const startsAt = restartedAt ?? resetsAt - windowMs;
+  if (k !== undefined && schedule && schedule.paces.length > 0)
+    return scheduledForecast({ asOf, k, ownPaceAfterMs, resetsAt, schedule, startsAt, used });
   const periodsLeft = Math.max(0, (resetsAt - asOf) / sampleMs);
   let method: WindowForecast['method'];
   let rates: [number, number, number];

@@ -4,7 +4,7 @@ import type { BacktestSample } from './backtest.ts';
 import type { SummaryInput } from './summary.ts';
 import type { Snapshot, UsageRecord } from './types.ts';
 
-import { fiveHourFinals, formatReport, runBacktest, scoreSamples, weeklyTargets } from './backtest.ts';
+import { fiveHourFinals, formatReport, runBacktest, sameInstants, scoreSamples, weeklyTargets } from './backtest.ts';
 import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { TIGHT_FROM } from './forecast.ts';
 
@@ -285,6 +285,14 @@ describe('runBacktest', () => {
     const before = JSON.stringify({ records, snapshots });
     run();
     expect(JSON.stringify({ records, snapshots })).toBe(before);
+  });
+});
+
+describe('sameInstants', () => {
+  it('keeps the baseline samples made at the instants and for the windows the method was used', () => {
+    const shown = [sample({ at: 1, method: 'scheduled', resetsAt: 10 }), sample({ at: 2, resetsAt: 10 }), sample({ at: 3, kind: 'fiveHour', method: 'scheduled', resetsAt: 10 })];
+    const baseline = [sample({ at: 1, resetsAt: 10 }), sample({ at: 2, resetsAt: 10 }), sample({ at: 3, resetsAt: 10 }), sample({ at: 1, resetsAt: 20 })];
+    expect(sameInstants(shown, baseline, 'scheduled')).toEqual([baseline[0]]);
   });
 });
 

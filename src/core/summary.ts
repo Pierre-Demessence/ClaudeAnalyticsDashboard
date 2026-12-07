@@ -1,7 +1,7 @@
 import type { FamilyActiveLeft } from './activePace.ts';
 import type { FamilyPace } from './activeTime.ts';
 import type { Calibration } from './calibration.ts';
-import type { WindowForecast } from './forecast.ts';
+import type { ForecastInput, WindowForecast } from './forecast.ts';
 import type { Limits } from './limits.ts';
 import type { ModelRatio } from './modelRatio.ts';
 import type { MultiplierCheck } from './multipliers.ts';
@@ -32,6 +32,7 @@ import { priceFor } from './pricing.ts';
 import { addDays } from './range.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { endedPartPercent, fiveHourRestartAt, partStartOf, windowParts } from './restarts.ts';
+import { buildSchedule, dailyActivePaces } from './schedule.ts';
 import { DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShifts } from './sessions.ts';
 import { typicalWeek, weeklyShares } from './share.ts';
 import { buildWeekHistory, DEFAULT_WEEK_LIMIT_THRESHOLD } from './weekHistory.ts';
@@ -43,6 +44,8 @@ const TYPICAL_DAYS = 28;
 const STALE_READING_MS = 30 * 60_000;
 /** Fewer days than this under the current plan give no weekly pace of their own: the forecast keeps the full typical days. */
 const MIN_PLAN_DAYS = 3;
+/** Fewer days with a measured $ per active hour than this give no schedule-based weekly forecast: the flat pace stays. */
+const MIN_PACE_DAYS = 3;
 /** Fewer finished 5-hour sessions than this under the current plan give no tails of their own: the forecast keeps the last 28 days. */
 const MIN_PLAN_SESSIONS = 3;
 /** From this far into a week, its forecast rests on the week's own pace alone; before, past days steady it. */
@@ -57,6 +60,8 @@ export interface SummaryInput {
   endpointEnabled: boolean;
   /** Rate-limit hits, overloads and compactions seen in the transcripts. */
   events?: readonly ApiEvent[];
+  /** Projects the week at a flat pace even with a schedule profile: the backtest's baseline. */
+  flatForecast?: boolean;
   /** 5-hour % from which a window counts as having hit the limit; 95 by default. */
   limitThreshold?: number;
   now: number;
@@ -281,6 +286,17 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
   const planFrom = latestChange ? [typicalFrom, dayKey(latestChange.at, timeZone)].sort().at(-1)! : typicalFrom;
   const planDays = typicalSeries.filter(d => d.day >= planFrom).map(d => d.cost);
   const dailyCosts = planDays.length >= MIN_PLAN_DAYS ? planDays : typicalSeries.map(d => d.cost);
+  // When the user is active and the paces of the same days as the daily costs. Built on demand: range views share this preparation.
+  const weekSchedule = (): ForecastInput['schedule'] => {
+    const profile = buildSchedule(index.times, now, timeZone, first);
+    if (!profile)
+      return undefined;
+    const pacesFrom = planDays.length >= MIN_PLAN_DAYS ? planFrom : typicalFrom;
+    const paces = [...dailyActivePaces(index.times, index.costs, seriesFrom, seriesTo, timeZone)]
+      .filter(([day]) => day >= pacesFrom && day <= yesterday)
+      .map(([, pace]) => pace);
+    return paces.length >= MIN_PACE_DAYS ? { paces, profile } : undefined;
+  };
   const limitThreshold = input.limitThreshold ?? DEFAULT_LIMIT_THRESHOLD;
   const weekLimitThreshold = input.weekLimitThreshold ?? DEFAULT_WEEK_LIMIT_THRESHOLD;
   const hits = dedupeHits(input.events ?? []).filter(event => event.kind === 'limit');
@@ -382,6 +398,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
         resampleSum: true,
         resetsAt,
         sampleMs: DAY_MS,
+        schedule: weekK === undefined || input.flatForecast ? undefined : weekSchedule(),
         startsAt: running.start,
         typical: typicalBase && { high: typicalBase.high, low: typicalBase.low, median: typicalBase.median },
         windowMs: WEEK_MS,

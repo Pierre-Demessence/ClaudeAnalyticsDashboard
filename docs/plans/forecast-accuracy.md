@@ -116,7 +116,7 @@ different thing. Selection bias (harder work goes to Opus) is stated in the UI.
 **Schedule profile.** 7 × 24 buckets of mean active ms per week over 8 weeks,
 bucketed by local weekday and hour (DST-safe, as `dayKey`). A gap is credited to
 the bucket of the later message. Expected active hours to reset sum the buckets
-from now to reset. The 5-hour window uses the same profile.
+from now to reset. The 5-hour window keeps its session tails: the backtest showed the profile missing most of its limit hits.
 
 **Range.** For the weekly window, each past week gives the active hours of the
 same remaining slice; paired with each of the last 28 daily paces this gives a
@@ -174,19 +174,24 @@ the flat pace for irregular hours; that is why stage 3 is gated on the backtest.
 
 ### Stage 3: expected active hours (gated on the backtest)
 
-- [ ] `core/schedule.ts`: profile, expected hours, forward walk, with tests (DST, partial hour, short history)
-- [ ] `forecast.ts`: `'scheduled'` method and the enumerated range; flat path kept
-- [ ] Backtest: scheduled vs flat; decide ship or delete
-- [ ] `summary.ts` and Overview wiring (cap time, limit-hit text)
+- [x] `core/schedule.ts`: profile, expected hours, forward walk, with tests (DST, partial hour, short history)
+- [x] `forecast.ts`: `'scheduled'` method and the enumerated range; flat path kept
+- [x] Backtest: scheduled vs flat; decide ship or delete
+- [x] `summary.ts` and Overview wiring (cap time, limit-hit text)
+
+Stage 3 ships: at the same instants the weekly median error is 6.9 points
+against 9.8 for the flat pace (`docs/decisions.md`). The week's 3-day blend
+toward its own pace is kept, measured per active hour the profile expected. The
+Overview needs no change: its verdict and cap time read the forecast's median
+and `capAt`. The 5-hour forecast keeps the session tails, since the profile
+missed most of its limit hits in the backtest.
 
 ### Docs
 
-- [ ] `AGENTS.md`: layout (new modules, backtest command)
-- [ ] `docs/decisions.md`: pace measured per model, not scaled; schedule profile outcome
-- [ ] `docs/backlog.md`: delete "Weekday-aware daily usage" if stage 3 ships
+- [x] `AGENTS.md`: layout (new modules, backtest command)
+- [x] `docs/decisions.md`: pace measured per model, not scaled; schedule profile outcome
+- [x] `docs/backlog.md`: delete "Weekday-aware daily usage" if stage 3 ships
 - [ ] Delete this plan in the final commit, naming its path in the message
 
-Status: stages 1, 2 and 2b are on `main`; 2b's browser check is open. The data
-dir holds enough completed weeks to build the profile and score it (the backtest
-scores 8 weekly windows: median error 8.4 points, 52% inside the band). Next:
-stage 3.
+Status: stages 1, 2, 2b and 3 are on `main`. Open: 2b's browser check, then
+the final commit deleting this plan.

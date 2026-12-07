@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { SummaryInput } from './summary.ts';
 import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { DAY_MS, HOUR_MS } from './calibration.ts';
@@ -397,7 +398,8 @@ describe('buildSummary', () => {
     const pooled = [...records.slice(5), ...recent];
     const windowStart = Date.parse(RESET) - 7 * DAY_MS;
     const snapshots = [1, 2, 3].map(d => snap(windowStart + d * DAY_MS, d * 6, RESET));
-    const summaryWith = (planHistory: PlanPeriod[]) => buildSummary({ endpointEnabled: true, now: NOW, planHistory, records: pooled, snapshots, timeZone: 'UTC' });
+    // The flat pace: these days have the active time of a schedule profile, which would replace it.
+    const summaryWith = (planHistory: PlanPeriod[]) => buildSummary({ endpointEnabled: true, flatForecast: true, now: NOW, planHistory, records: pooled, snapshots, timeZone: 'UTC' });
     // A change to Max at `from` (from Ultra: a downgrade keeps the week whole); none without it.
     const summaryFrom = (from?: string) => summaryWith(from ? [{ from: '2026-01-01T00:00:00.000Z', plan: 'max20', source: 'manual' }, { from, plan: 'max5', source: 'manual' }] : []);
 
@@ -428,13 +430,25 @@ describe('buildSummary', () => {
     // This week runs at $100 a day against $20 before; it burns 0.1 %/$.
     const heavy = [1, 2, 3, 4, 5].flatMap(d => [1, 2, 3, 4].map(m => rec(NOW - d * DAY_MS + m * 60_000)));
     const snapshots = [1, 2, 3].map(d => snap(windowStart + d * DAY_MS, d * 10, RESET));
-    const current = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [...records, ...heavy], snapshots, timeZone: 'UTC' }).current!;
+    const current = buildSummary({ endpointEnabled: true, flatForecast: true, now: NOW, planHistory: [], records: [...records, ...heavy], snapshots, timeZone: 'UTC' }).current!;
     expect(current.weekCalibration?.k).toBeCloseTo(0.1);
     // 30 % at the last reading, $200 since: 50 % over 5⅔ days, kept for the 1⅓ days left.
     expect(current.estimatedNow).toBeCloseTo(50);
     expect(current.forecast?.median).toBeCloseTo(50 + 50 / (17 / 3) * 4 / 3);
     expect(current.forecast!.low).toBeLessThanOrEqual(current.forecast!.median);
     expect(current.forecast!.median).toBeLessThanOrEqual(current.forecast!.high);
+  });
+
+  it('projects the week over the active hours of past weeks once 3 weeks of history exist', () => {
+    const windowStart = Date.parse(RESET) - 7 * DAY_MS;
+    // Each day of the last 3 weeks has 15 minutes of active use, enough for a pace of its own: a schedule profile.
+    const active = Array.from({ length: 20 }, (_, i) => Array.from({ length: 16 }, (_, m) => rec(NOW - (i + 1) * DAY_MS + (m + 1) * 60_000))).flat();
+    const snapshots = [1, 2, 3].map(d => snap(windowStart + d * DAY_MS, d * 10, RESET));
+    const run = (extra: Partial<SummaryInput>, history = records) => buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [...history, ...active], snapshots, timeZone: 'UTC', ...extra }).current!;
+    expect(run({}).forecast?.method).toBe('scheduled');
+    expect(run({ flatForecast: true }).forecast?.method).toBe('calibrated');
+    // Without the oldest day, under 3 weeks of history: the flat pace.
+    expect(run({}, records.slice(0, -1)).forecast?.method).toBe('calibrated');
   });
 
   it('gives the pace so far up to an old reading, without a calibration', () => {
@@ -452,7 +466,7 @@ describe('buildSummary', () => {
     // As above, $100 a day at 0.1 %/$, and a reading 10 minutes ago: 50 % for $500.
     const heavy = [1, 2, 3, 4, 5].flatMap(d => [1, 2, 3, 4].map(m => rec(NOW - d * DAY_MS + m * 60_000)));
     const snapshots = [...[1, 2, 3].map(d => snap(windowStart + d * DAY_MS, d * 10, RESET)), snap(NOW - 10 * 60_000, 50, RESET)];
-    const run = (extra: UsageRecord[]) => buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [...records, ...heavy, ...extra], snapshots, timeZone: 'UTC' }).current!;
+    const run = (extra: UsageRecord[]) => buildSummary({ endpointEnabled: true, flatForecast: true, now: NOW, planHistory: [], records: [...records, ...heavy, ...extra], snapshots, timeZone: 'UTC' }).current!;
     const quiet = run([]);
     // $20 since the reading: 2 % the card does not show yet, but the projections start from.
     const busy = run([rec(NOW - 5 * 60_000)]);

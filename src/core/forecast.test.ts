@@ -265,3 +265,83 @@ describe('forecastWindow', () => {
     });
   });
 });
+
+describe('forecastWindow with a schedule profile', () => {
+  // `resetsAt` is a Wednesday at 20:00 UTC; the profile has active time at 18:00 and 19:00 on Wednesdays.
+  const WED_18 = 2 * 24 + 18;
+  const profileWith = (hoursPerWeek: number[], extra: Record<number, number> = {}) => ({
+    timeZone: 'UTC',
+    weeks: hoursPerWeek.map((hours) => {
+      const buckets = new Float64Array(168);
+      buckets[WED_18] = hours / 2 * HOUR_MS;
+      buckets[WED_18 + 1] = hours / 2 * HOUR_MS;
+      for (const [bucket, ms] of Object.entries(extra))
+        buckets[Number(bucket)] = ms;
+      return buckets;
+    }),
+  });
+  const asOf = resetsAt - 2 * HOUR_MS;
+  const schedule = { paces: [10, 20], profile: profileWith([1, 2, 3]) };
+
+  it('projects each past week\'s active hours left at each recent pace', () => {
+    const forecast = forecastWindow({ ...week, asOf, k: 0.5, paceSamples: [100], resampleSum: true, schedule, used: 50 })!;
+    // Hours × $/hour × 0.5 %/$: 5, 10, 10, 15, 20 and 30 points.
+    expect(forecast.method).toBe('scheduled');
+    expect(forecast.low).toBeCloseTo(60);
+    expect(forecast.median).toBeCloseTo(62.5);
+    expect(forecast.high).toBeCloseTo(68.75);
+    expect(forecast.capAt).toBeUndefined();
+  });
+
+  it('gives the cap time by spreading the median over the hours the mean week is active', () => {
+    const forecast = forecastWindow({ ...week, asOf, k: 0.5, schedule, used: 90 })!;
+    // 10 of the 12.5 points left: 1.6 of the mean week's 2 active hours, one an hour from 18:00.
+    expect(forecast.capAt).toBe(asOf + 1.6 * HOUR_MS);
+  });
+
+  it('moves the centre to the week\'s own pace per active hour expected so far', () => {
+    // An hour on Mondays at 10:00 is the active time the profile expects before now.
+    const busy = { paces: [10, 20], profile: profileWith([1, 2, 3], { 10: HOUR_MS }) };
+    const forecast = forecastWindow({ ...week, asOf, k: 0.5, ownPaceAfterMs: DAY_MS, schedule: busy, used: 50 })!;
+    // 50 points in the expected hour, so 100 in the 2 hours left; the band keeps its spread.
+    expect(forecast.median).toBeCloseTo(150);
+    expect(forecast.low).toBeCloseTo(147.5);
+    expect(forecast.high).toBeCloseTo(156.25);
+  });
+
+  it('bounds the own pace when the profile expects little active time so far', () => {
+    // The window opens on Wednesday at 20:00; 36 seconds are expected at 21:00, then 10 hours on Thursday from 08:00.
+    const thursday = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [3 * 24 + 8 + i, HOUR_MS]));
+    const quiet = { paces: [10, 20], profile: profileWith([1, 2, 3], { [WED_18 + 3]: 36_000, ...thursday }) };
+    const input = { ...week, asOf: resetsAt - WEEK_MS + 2 * HOUR_MS, k: 0.5, schedule: quiet, used: 2 };
+    const unblended = forecastWindow(input)!;
+    const blended = forecastWindow({ ...input, ownPaceAfterMs: DAY_MS })!;
+    // 2 points in 0.01 expected hours would be 2400 over the 12 left; measured over at least an hour and weighted 0.01 / 10, it barely moves.
+    expect(Math.abs(blended.median - unblended.median)).toBeLessThan(1);
+  });
+
+  it('bounds the own pace when the profile expects no active time in the handover', () => {
+    // Nothing is expected in the window's first day; 36 seconds at 21:00 on Thursday, the day after.
+    const idleStart = { paces: [10, 20], profile: profileWith([1, 2, 3], { [3 * 24 + 21]: 36_000 }) };
+    const input = { ...week, asOf: resetsAt - WEEK_MS + 26 * HOUR_MS, k: 0.5, schedule: idleStart, used: 5 };
+    const unblended = forecastWindow(input)!;
+    const blended = forecastWindow({ ...input, ownPaceAfterMs: DAY_MS })!;
+    // Without a floor, 5 points in 0.01 expected hours would count in full: 1000 over the 2 hours left.
+    expect(Math.abs(blended.median - unblended.median)).toBeLessThan(1);
+  });
+
+  it('hands over to the own pace after one expected active hour with no handover time', () => {
+    const busy = { paces: [10, 20], profile: profileWith([1, 2, 3], { 10: HOUR_MS }) };
+    // As with a day of handover that the profile expects to be idle: 50 points in the expected hour, 100 in the 2 left.
+    expect(forecastWindow({ ...week, asOf, k: 0.5, ownPaceAfterMs: 0, schedule: busy, used: 50 })?.median).toBeCloseTo(150);
+  });
+
+  it('caps at once when the window is already used up', () => {
+    expect(forecastWindow({ ...week, asOf, k: 0.5, schedule, used: 100 })?.capAt).toBe(asOf);
+  });
+
+  it('keeps the flat pace without paces and the trend without a calibration', () => {
+    expect(forecastWindow({ ...week, asOf, k: 0.5, paceSamples: [40], schedule: { ...schedule, paces: [] }, used: 50 })?.method).toBe('calibrated');
+    expect(forecastWindow({ ...week, asOf, schedule, used: 50 })?.method).toBe('trend');
+  });
+});

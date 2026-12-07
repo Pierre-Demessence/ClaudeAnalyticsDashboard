@@ -69,6 +69,8 @@ export interface BacktestScore {
 export interface BacktestReport {
   /** Windows that had a forecast but no usable final value. */
   leftOut: { fiveHour: number; weekly: number };
+  /** Every scored forecast, for comparing two forecasters at the same instants. */
+  samples: BacktestSample[];
   scores: BacktestScore[];
 }
 
@@ -302,6 +304,7 @@ export function runBacktest(input: BacktestInput): BacktestReport {
   const leftOut = (kind: WindowKind) => [...unresolved[kind]].filter(reset => !resolved.has(`${kind}|${reset}`)).length;
   return {
     leftOut: { fiveHour: leftOut('fiveHour'), weekly: leftOut('weekly') },
+    samples,
     scores: scoreSamples(samples, { fiveHour: input.limitThreshold, weekly: input.weekLimitThreshold }),
   };
 }
@@ -312,8 +315,14 @@ function formatWarning(label: string, w: WarningScore) {
   return `${label}: precision ${percent(w.precision)}, recall ${percent(w.recall)} (tp ${w.truePositives}, fp ${w.falsePositives}, fn ${w.falseNegatives})`;
 }
 
+/** The samples of `baseline` made at the same instants and for the same windows as the samples of `method` in `samples`. */
+export function sameInstants(samples: readonly BacktestSample[], baseline: readonly BacktestSample[], method: WindowForecast['method']): BacktestSample[] {
+  const keys = new Set(samples.filter(s => s.method === method).map(s => `${s.kind}|${s.at}|${s.resetsAt}`));
+  return baseline.filter(s => keys.has(`${s.kind}|${s.at}|${s.resetsAt}`));
+}
+
 /** The report as text, one line per score. */
-export function formatReport({ leftOut, scores }: BacktestReport): string {
+export function formatReport({ leftOut, scores }: Pick<BacktestReport, 'leftOut' | 'scores'>): string {
   if (scores.length === 0)
     return `No forecast could be scored (left out: ${leftOut.weekly} weekly, ${leftOut.fiveHour} 5-hour windows without a final value).`;
   const order = [...scores].sort((a, b) => a.kind.localeCompare(b.kind) || a.method.localeCompare(b.method) || a.lead.localeCompare(b.lead));

@@ -10,6 +10,7 @@ Noteworthy changes for users. The format follows
 
 - The Overview's limit cards show the used % large in their first tile, with the verdict (On track, Tight, Cap likely) under it.
 - On Ultra, the Overview drops the 5-hour session card: the Weekly limit card says there is no 5-hour limit, and This week sits beside it.
+- Once 3 weeks of history exist, the weekly projection and cap time follow the weekdays and hours you usually work: Cap likely shows less often on weeks that end under the limit, and sometimes later on weeks that reach it.
 
 ## [0.6.0]
 
