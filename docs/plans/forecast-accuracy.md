@@ -77,8 +77,8 @@ backtest, pace per model, model ratios (2b), schedule profile.
 - IF fewer than 3 weeks of history exist, THEN THE SYSTEM SHALL fall back to the
   flat pace.
 - IF the backtest does not show a lower median absolute error than the flat
-  method on the weekly forecast, scored against the % a day before the reset
-  (B26), THEN stage 3 SHALL NOT ship; its code is deleted
+  method on the weekly forecast, scored against the % a day before the reset,
+  THEN stage 3 SHALL NOT ship; its code is deleted
   and the finding goes to `docs/decisions.md`.
 
 ## Design
@@ -134,11 +134,15 @@ cost are already in every record. No change to persisted data.
 behavior). No messages in the period: no profile, flat fallback. Pace 0 or `k`
 missing: no value, never an infinite time left.
 
-**Backtest ground truth.** Weekly: the last reading of a completed week, when
-taken within 12 h of its reset (`FINAL_READING_MS`); other weeks are left out
-rather than estimated. 5-hour: the highest reading of a completed window, final
-when the last reading is within 30 min of the reset or no message came after
-it. A limit hit uses the configured thresholds (98 weekly, 95 5-hour).
+**Backtest ground truth.** Weekly: the % a day before the reset of a completed
+week (`weeklyTargets`), not the final %: most weeks end at the cap, which a
+forecast capped at 100% matches trivially, and the last day's push to the cap is
+a choice made after reading the forecast. It is the last reading before that
+instant, when taken within 12 h of it (`FINAL_READING_MS`) or when it already
+shows 100%; other weeks are left out rather than estimated. Only forecasts made
+before that instant, and before the week reaches 100%, are scored. 5-hour: the highest reading of a completed
+window, final when the last reading is within 30 min of the reset or no message
+came after it. A limit hit uses the configured thresholds (98 weekly, 95 5-hour).
 
 **Risks.** Replaying `buildSummary` ~200 times over a year of records may be slow;
 if so, build the cost index once and pass it in. The schedule profile may not beat
@@ -184,5 +188,5 @@ the flat pace for irregular hours; that is why stage 3 is gated on the backtest.
 
 Status: stages 1, 2 and 2b are on `main`; 2b's browser check is open. The data
 dir holds enough completed weeks to build the profile and score it (the backtest
-scores 6 weekly windows). Next: B26, which moves the backtest's weekly target to
-the % a day before the reset, then stage 3.
+scores 8 weekly windows: median error 8.4 points, 52% inside the band). Next:
+stage 3.

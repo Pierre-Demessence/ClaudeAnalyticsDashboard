@@ -2,7 +2,7 @@ import type { WindowForecast } from './forecast.ts';
 import type { DashboardSummary, SummaryInput } from './summary.ts';
 import type { PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
-import { FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
+import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { TIGHT_FROM } from './forecast.ts';
 import { windowParts } from './restarts.ts';
 import { FINAL_READING_MS } from './share.ts';
@@ -15,6 +15,8 @@ const DEFAULT_STEP_MS = 6 * HOUR_MS;
 const DEFAULT_WEEKS = 8;
 /** A 5-hour window whose last reading is this close to its reset needs no check for later messages. */
 const FIVE_HOUR_FINAL_MS = 30 * 60_000;
+/** A weekly forecast is scored against the % this long before the reset. */
+const WEEKLY_TARGET_LEAD_MS = DAY_MS;
 /** Past this share of the window left, a call counts as early. */
 const EARLY_SHARE = 0.5;
 
@@ -23,7 +25,7 @@ export type WindowKind = 'fiveHour' | 'weekly';
 /** One forecast made at one replayed instant, with what the window really ended at. */
 export interface BacktestSample {
   at: number;
-  /** Final %, as read at the end of the window. */
+  /** What the window really reached: the 5-hour final %, or the weekly % a day before the reset (`weeklyTargets`). */
   final: number;
   high: number;
   kind: WindowKind;
@@ -91,21 +93,30 @@ export interface BacktestInput {
   weeks?: number;
 }
 
-/** Final weekly % by reset time: the last reading of each completed window, when taken near its reset. */
-export function weeklyFinals(snapshots: readonly Snapshot[], now: number): Map<number, number> {
+/**
+ * Weekly % a day before each completed window's reset, by reset time. Not the
+ * final %: most weeks end at the cap, which a forecast capped at 100 % matches
+ * trivially, and the last day's push to the cap is a choice made after reading
+ * the forecast. Taken from the last reading before that instant when it is
+ * within `FINAL_READING_MS` of it, or at any age once it shows 100 %: only a
+ * restart of the window brings the % down, and its readings come later.
+ */
+export function weeklyTargets(snapshots: readonly Snapshot[], now: number): Map<number, number> {
   const last = new Map<number, Snapshot>();
   for (const snapshot of snapshots) {
     const reset = Date.parse(snapshot.weeklyResetsAt);
+    if (reset > now || Date.parse(snapshot.ts) > reset - WEEKLY_TARGET_LEAD_MS)
+      continue;
     const known = last.get(reset);
-    if (reset <= now && (!known || Date.parse(snapshot.ts) > Date.parse(known.ts)))
+    if (!known || Date.parse(snapshot.ts) > Date.parse(known.ts))
       last.set(reset, snapshot);
   }
-  const finals = new Map<number, number>();
+  const targets = new Map<number, number>();
   for (const [reset, snapshot] of last) {
-    if (reset - Date.parse(snapshot.ts) <= FINAL_READING_MS)
-      finals.set(reset, snapshot.weekly);
+    if (snapshot.weekly >= 100 || reset - WEEKLY_TARGET_LEAD_MS - Date.parse(snapshot.ts) <= FINAL_READING_MS)
+      targets.set(reset, snapshot.weekly);
   }
-  return finals;
+  return targets;
 }
 
 /** Index of the first value greater than `ms` in an ascending list. */
@@ -232,17 +243,20 @@ export function runBacktest(input: BacktestInput): BacktestReport {
   // Grouped as the dashboard groups them, so the truth and the replays share their windows.
   const snapshots = snapResets([...input.snapshots].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)));
   const snapshotTimes = snapshots.map(s => Date.parse(s.ts));
-  const weeklyTruth = weeklyFinals(snapshots, now);
+  const weeklyTruth = weeklyTargets(snapshots, now);
   const fiveHourTruth = fiveHourFinals(snapshots, records, now);
   const restartStarts = [...windowParts(snapshots, planHistory)].map(([resetsAt, parts]) => ({ resetsAt, starts: parts.slice(1).map(part => part.start) }));
-  // A forecast made before a later restart of its window predicted a part that ended early.
-  const restartedAfter = (resetsAt: number, at: number) => restartStarts.some(w => Math.abs(w.resetsAt - resetsAt) <= RESET_TOLERANCE_MS && w.starts.some(start => start > at));
+  // A forecast made before a restart of its window predicted a part that ended before the target instant.
+  const restartedAfter = (resetsAt: number, at: number) => restartStarts.some(w => Math.abs(w.resetsAt - resetsAt) <= RESET_TOLERANCE_MS && w.starts.some(start => start > at && start <= resetsAt - WEEKLY_TARGET_LEAD_MS));
 
   const samples: BacktestSample[] = [];
   const unresolved = { fiveHour: new Set<number>(), weekly: new Set<number>() };
   const record = (kind: WindowKind, at: number, resetsAt: number, windowMs: number, forecast: WindowForecast | undefined) => {
     // A window still running has no final value yet: not scored, not left out.
     if (!forecast || resetsAt <= at || resetsAt > now)
+      return;
+    // A weekly call made after its target instant already sees the value it would be scored against.
+    if (kind === 'weekly' && at >= resetsAt - WEEKLY_TARGET_LEAD_MS)
       return;
     const final = finalFor(kind === 'weekly' ? weeklyTruth : fiveHourTruth, resetsAt);
     if (final === undefined) {
@@ -276,7 +290,8 @@ export function runBacktest(input: BacktestInput): BacktestReport {
       weekLimitThreshold: input.weekLimitThreshold,
     });
     const { current, fiveHourSession } = summary;
-    if (current && !restartedAfter(Date.parse(current.resetsAt), at))
+    // A week already at the cap scores its forecast trivially: there is nothing left to predict.
+    if (current && current.weekly < 100 && !restartedAfter(Date.parse(current.resetsAt), at))
       record('weekly', at, Date.parse(current.resetsAt), WEEK_MS, current.forecast);
     if (fiveHourSession?.resetsAt)
       record('fiveHour', at, Date.parse(fiveHourSession.resetsAt), FIVE_HOURS_MS, fiveHourSession.forecast);

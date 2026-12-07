@@ -4,7 +4,7 @@ import type { BacktestSample } from './backtest.ts';
 import type { SummaryInput } from './summary.ts';
 import type { Snapshot, UsageRecord } from './types.ts';
 
-import { fiveHourFinals, formatReport, runBacktest, scoreSamples, weeklyFinals } from './backtest.ts';
+import { fiveHourFinals, formatReport, runBacktest, scoreSamples, weeklyTargets } from './backtest.ts';
 import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { TIGHT_FROM } from './forecast.ts';
 
@@ -22,22 +22,38 @@ function sample(over: Partial<BacktestSample>): BacktestSample {
   return { at: 0, final: 50, high: 60, kind: 'weekly', low: 40, median: 50, method: 'calibrated', remainingShare: 0.8, resetsAt: 0, ...over };
 }
 
-describe('weeklyFinals', () => {
-  it('keeps the last reading of each completed window when it is near reset', () => {
-    const reset = T0 + WEEK_MS;
-    const finals = weeklyFinals([
+describe('weeklyTargets', () => {
+  const reset = T0 + WEEK_MS;
+
+  it('takes the last reading a day before the reset, not the final one', () => {
+    const targets = weeklyTargets([
       snap(T0 + DAY_MS, 20, reset),
-      snap(reset - HOUR_MS, 70, reset),
-      // A window whose last reading is days before reset is an estimate, not a final.
-      snap(T0 + WEEK_MS + DAY_MS, 30, reset + WEEK_MS),
-    ], reset + 2 * WEEK_MS);
-    expect(finals.get(reset)).toBe(70);
-    expect(finals.has(reset + WEEK_MS)).toBe(false);
+      snap(reset - DAY_MS - HOUR_MS, 60, reset),
+      snap(reset - HOUR_MS, 100, reset),
+    ], reset + WEEK_MS);
+    expect(targets.get(reset)).toBe(60);
+  });
+
+  it('drops a window whose last reading is far before that instant', () => {
+    expect(weeklyTargets([snap(reset - 3 * DAY_MS, 30, reset)], reset + 1).has(reset)).toBe(false);
+  });
+
+  it('keeps a reading at that instant and drops one just over 12 h before it', () => {
+    const cut = reset - DAY_MS;
+    expect(weeklyTargets([snap(cut, 45, reset)], reset + 1).get(reset)).toBe(45);
+    expect(weeklyTargets([snap(cut - 12 * HOUR_MS - 1, 45, reset)], reset + 1).has(reset)).toBe(false);
+  });
+
+  it('takes the restarted part when a restart follows a 100 % reading', () => {
+    expect(weeklyTargets([snap(reset - 4 * DAY_MS, 100, reset), snap(reset - 3 * DAY_MS, 2, reset), snap(reset - DAY_MS - HOUR_MS, 30, reset)], reset + 1).get(reset)).toBe(30);
+  });
+
+  it('keeps a week that reached 100 % days before its reset, with no reading near it', () => {
+    expect(weeklyTargets([snap(reset - 3 * DAY_MS, 100, reset)], reset + 1).get(reset)).toBe(100);
   });
 
   it('ignores windows that have not reset yet', () => {
-    const reset = T0 + WEEK_MS;
-    expect(weeklyFinals([snap(reset - HOUR_MS, 70, reset)], reset - 1).size).toBe(0);
+    expect(weeklyTargets([snap(reset - 2 * DAY_MS, 70, reset)], reset - 1).size).toBe(0);
   });
 });
 
@@ -129,10 +145,10 @@ describe('scoreSamples', () => {
 
 describe('runBacktest', () => {
   const NOW = T0 + 4 * WEEK_MS;
-  // Weekly windows reset every Thursday-ish: T0 + n weeks. Final 40 % for the one closing at T0 + 3 weeks.
+  // Weekly windows reset every Thursday-ish: T0 + n weeks. 40 % a day before the reset of the one closing at T0 + 3 weeks.
   const reset3 = T0 + 3 * WEEK_MS;
   const snapshots = [
-    snap(reset3 - HOUR_MS, 40, reset3),
+    snap(reset3 - DAY_MS - HOUR_MS, 40, reset3),
     snap(NOW - HOUR_MS, 10, T0 + 5 * WEEK_MS),
   ];
   const records = [rec(T0 + DAY_MS), rec(T0 + 20 * DAY_MS), rec(NOW - 2 * HOUR_MS)];
@@ -222,12 +238,36 @@ describe('runBacktest', () => {
 
   it('does not score a weekly forecast made before a later restart of its window', () => {
     const weeklySamples = (report: ReturnType<typeof run>['report']) => report.scores.find(s => s.kind === 'weekly' && s.lead === 'all')!.samples;
-    // Every 12 h in the 7 days before the reset, minus the one at the reset itself.
-    expect(weeklySamples(run().report)).toBe(14);
+    // Every 12 h from 7 days to a day before the reset, that instant excluded.
+    expect(weeklySamples(run().report)).toBe(12);
     // The % drops from 60 to 5 two days before the reset: only the forecasts made from then on predict the part that ended.
     const restarted = [snap(reset3 - 3 * DAY_MS, 60, reset3), snap(reset3 - 2 * DAY_MS, 5, reset3), ...snapshots];
     const { report } = run({ snapshots: restarted });
-    expect(weeklySamples(report)).toBe(4);
+    expect(weeklySamples(report)).toBe(2);
+    expect(report.leftOut.weekly).toBe(0);
+  });
+
+  it('scores forecasts made after a restart that came after the target instant', () => {
+    const weeklySamples = (report: ReturnType<typeof run>['report']) => report.scores.find(s => s.kind === 'weekly' && s.lead === 'all')!.samples;
+    // The % drops from 40 to 3 twelve hours before the reset: the target, a day before it, is the part before the drop.
+    const { report } = run({ snapshots: [...snapshots, snap(reset3 - 12 * HOUR_MS, 3, reset3)] });
+    expect(weeklySamples(report)).toBe(12);
+  });
+
+  it('does not score a forecast made once the week is at 100 %, but scores the week', () => {
+    // The week reaches 100 % three days before its reset and has no reading near it.
+    const capped = [snap(reset3 - 3 * DAY_MS, 100, reset3), snapshots[1]!];
+    const { report } = run({ snapshots: capped, summarize: (input: SummaryInput) => ({
+      current: {
+        forecast: { high: 100, low: 90, median: 100, method: 'calibrated' },
+        resetsAt: new Date(reset3).toISOString(),
+        weekly: input.now >= reset3 - 3 * DAY_MS ? 100 : 50,
+      },
+    }) as never });
+    const weekly = report.scores.find(s => s.kind === 'weekly' && s.lead === 'all')!;
+    // Every 12 h from 7 days to 3 days before the reset, that instant excluded.
+    expect(weekly.samples).toBe(8);
+    expect(weekly.coverage).toBe(1);
     expect(report.leftOut.weekly).toBe(0);
   });
 
