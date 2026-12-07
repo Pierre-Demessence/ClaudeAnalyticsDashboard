@@ -40,7 +40,18 @@ export function UsageTooltip({ active, format, payload }: Pick<TooltipContentPro
   );
 }
 
-/** Daily or weekly usage per model family, with the Claude Code upgrades marked by a dashed line on their day (the version is in the day's tooltip). */
+/** How far an upgrade's tick reaches under the x-axis: short of the day labels. */
+const UPGRADE_TICK = 6;
+
+/** An upgrade's mark: a short tick under the x-axis at its day, drawn from the reference line's ends that Recharts passes. */
+export function UpgradeTick({ x1, y1, y2 }: { x1?: number; x2?: number; y1?: number; y2?: number }) {
+  if (x1 === undefined || y1 === undefined || y2 === undefined)
+    return <g />;
+  const axis = Math.max(y1, y2);
+  return <line className="upgrade-tick" x1={x1} x2={x1} y1={axis} y2={axis + UPGRADE_TICK} />;
+}
+
+/** Daily or weekly usage per model family, with the Claude Code upgrades marked by a tick under their day (the version is in the day's tooltip). */
 export function UsageChart({ view }: { view: HistoryView }) {
   const { activity, usage } = view.history;
   const [chosen, setChosen] = useState<Period>('day');
@@ -96,12 +107,7 @@ export function UsageChart({ view }: { view: HistoryView }) {
                       />
                     ))}
                     {data.filter(bucket => bucket.upgrade).map(bucket => (
-                      <ReferenceLine
-                        key={bucket.bucket}
-                        stroke="var(--text-secondary)"
-                        strokeDasharray="4 3"
-                        x={bucket.label}
-                      />
+                      <ReferenceLine key={bucket.bucket} shape={UpgradeTick} x={bucket.label} />
                     ))}
                   </BarChart>
                 </ResponsiveContainer>

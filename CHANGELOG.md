@@ -29,7 +29,7 @@ Noteworthy changes for users. The format follows
 - The Weeks tab's week list marks a week in progress, a usage reset or a plan change with an icon only; its tooltip names it.
 - The Weeks tab's week list drops the Messages and Source columns and the bar beside each peak, leaves an unused value of $0.00 empty, greys the week in progress's value instead of adding "left", and fits a 1280 px window without scrolling sideways.
 - The Activity tab's 5-hour figures and session list follow the seven days shown on its timeline, ten sessions a page.
-- The Activity chart marks a Claude Code upgrade with a dashed line, and the version shows when you point at that day. The When you work heatmap fills its card's height.
+- The Activity chart marks a Claude Code upgrade with a small tick under its day, and the version shows when you point at that day. The When you work heatmap fills its card's height.
 - The Overview shows each limit as a status tile and a reset tile, with your use left on each model beside them, and a new This week card with the week's cost, sessions and top projects. The model ratios are on the Calibration tab.
 - The Overview's "If you only use" list no longer outlines the model of your latest message.
 - The Tokens tab is grouped as Output and context, Cost and Cache, with its cards in pairs. The output table groups its rows under Text and Tool calls, the cache chart is a line per day around the 90% mark with its figures in four tiles, and one card splits the cost between the main agent, by effort level with a shade per level, and its subagents.
@@ -45,6 +45,7 @@ Noteworthy changes for users. The format follows
 
 ### Fixed
 
+- The Overview's pacing chart names each weekday under its own day, and its labels no longer overlap the now line or each other.
 - The taskbar widget no longer turns to offline while the Docker dashboard is running.
 - Refresh is about twice as fast with the Docker dashboard.
 - Refresh is faster with many conversations. A conversation picked up again after more than 3 days shows its new messages within the hour.

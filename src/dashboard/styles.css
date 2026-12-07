@@ -545,6 +545,10 @@ small {
   font-size: 11px;
 }
 
+.pacing-day-tick {
+  stroke: var(--text-secondary);
+}
+
 .pacing-limit {
   stroke: var(--text-primary);
   stroke-width: 2;

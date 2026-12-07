@@ -330,6 +330,8 @@ describe('plans tab', () => {
     const chart = card('Each past week on');
     fireEvent.click(within(chart).getByRole('button', { name: 'Max' }));
     expect(chart.querySelectorAll('.fit-bar-floor')).toHaveLength(1);
+    // The solid base under the stripes is the use read, named in the legend.
+    expect(within(chart.querySelector('.legend') as HTMLElement).getByText('measured')).toBeTruthy();
     expect(within(chart).getByText('≈160%')).toBeTruthy();
     expect(within(chart).getByRole('button', { name: 'About the estimates' })).toBeTruthy();
     // A bar's tooltip opens with the week as a bold title, then its figures.
@@ -356,7 +358,7 @@ describe('plans tab', () => {
   it('lists in the chart legend only the bars it draws', () => {
     renderTab(held());
     const chart = card('Each past week on');
-    expect(chart.querySelector('.legend')!.textContent).toContain('fits the plan');
+    expect(chart.querySelector('.legend')!.textContent).toContain('measured');
     expect(chart.querySelector('.legend')!.textContent).not.toContain('over the limit');
     fireEvent.click(within(chart).getByRole('button', { name: 'Pro' }));
     expect(chart.querySelector('.legend')!.textContent).toContain('over the limit (cut at 150%)');

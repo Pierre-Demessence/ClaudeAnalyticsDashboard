@@ -11,7 +11,7 @@ import { Activity } from '@/dashboard/Activity';
 import { formatUsd } from '@/dashboard/format';
 import { viewOver } from '@/dashboard/rangeTesting';
 import { TipProvider } from '@/dashboard/Tip';
-import { UsageTooltip } from '@/dashboard/UsageChart';
+import { UpgradeTick, UsageTooltip } from '@/dashboard/UsageChart';
 
 const NOW = Date.now();
 
@@ -91,6 +91,20 @@ describe('usage tooltip', () => {
     render(<UsageTooltip active format={formatUsd} payload={payload} />);
     expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Opus$3.00', 'Sonnet$2.00', 'Haiku$1.00', 'Total$6.00']);
     expect(screen.getByText('Claude Code 2.1.287')).toBeTruthy();
+  });
+});
+
+describe('upgrade tick', () => {
+  afterEach(cleanup);
+
+  it('draws a short tick under the x-axis at the day, not a line across the plot', () => {
+    // Recharts hands the shape the reference line's ends, from the plot's top to its bottom (the axis).
+    const { container } = render(<svg><UpgradeTick x1={120} x2={120} y1={8} y2={250} /></svg>);
+    const tick = container.querySelector('line')!;
+    expect([tick.getAttribute('x1'), tick.getAttribute('x2')]).toEqual(['120', '120']);
+    expect(Number(tick.getAttribute('y1'))).toBe(250);
+    expect(Number(tick.getAttribute('y2'))).toBeGreaterThan(250);
+    expect(Number(tick.getAttribute('y2'))).toBeLessThanOrEqual(257);
   });
 });
 

@@ -82,10 +82,11 @@ export function FitChart({ input, onPlanChange, pair, plan, share, timeZone }: P
         </div>
       </div>
       <ul className="legend wk-legend fit-legend">
-        {bars.some(b => !b.over && !b.estimated) && (
+        {/* Solid: a whole bar that fits, or the use read under an estimate's stripes. */}
+        {bars.some(b => (!b.over && !b.estimated) || b.floorHeight !== undefined) && (
           <li>
             <span className="legend-swatch" />
-            fits the plan
+            measured
           </li>
         )}
         {bars.some(b => b.over) && (

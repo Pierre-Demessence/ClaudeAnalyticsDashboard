@@ -1,7 +1,6 @@
 import type { WindowForecast } from '@/core/forecast';
 import type { WeekPacing } from '@/core/pacing';
 
-import { DAY_MS } from '@/core/calibration';
 import { PLAN_LABELS } from '@/core/plans';
 import { floorPercentPerDay, formatDateTime, formatLimitPercent, formatPercent, formatPercentPerDay, formatWeekday, formatWeekdayTime } from '@/dashboard/format';
 import { scaleMax } from '@/dashboard/scale';
@@ -16,6 +15,28 @@ const RIGHT_MARGIN = 70;
 /** The view box's width before the chart has been measured (and where nothing can be: tests). */
 const FALLBACK_WIDTH = 1000;
 const MIN_WIDTH = 280;
+/** Width of a 12px label's character, in view-box units: enough to keep a label clear of its neighbors. */
+const CHAR_WIDTH = 6.5;
+/** Height of a text line, in view-box units. */
+const LINE = 14;
+/** A calendar day narrower than this, in view-box units, at either end of the window, goes unnamed. */
+const MIN_DAY_WIDTH = 26;
+
+/** The calendar days the window touches, cut to the window: each runs from a local midnight (or `from`) to the next (or `to`). */
+function daySpans(from: number, to: number): { end: number; start: number }[] {
+  const midnight = new Date(from);
+  midnight.setHours(24, 0, 0, 0);
+  const spans = [];
+  let start = from;
+  while (midnight.getTime() < to) {
+    spans.push({ end: midnight.getTime(), start });
+    start = midnight.getTime();
+    // By date, not by 24 h, so a daylight-saving change keeps the next tick on midnight.
+    midnight.setDate(midnight.getDate() + 1);
+  }
+  spans.push({ end: to, start });
+  return spans;
+}
 
 interface Props {
   forecast?: WindowForecast;
@@ -41,7 +62,7 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
   const x = (at: number) => LEFT + (Math.min(Math.max(at, from), to) - from) / (to - from) * (right - LEFT);
   const y = (percent: number) => BOTTOM - Math.min(percent, top) / top * (BOTTOM - TOP);
   const grid = [0, 25, 50, 75, 100, ...(top > 100 ? [top] : [])];
-  const days = Array.from({ length: Math.round((to - from) / DAY_MS) }, (_, i) => from + i * DAY_MS);
+  const days = daySpans(from, to);
   const nowX = x(now);
   const nowY = y(usedNow);
   // Early in the week there is no room left of now for the "actual" label.
@@ -56,16 +77,24 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
   const aboveLimitLine = limitAboveDot > 2 && limitAboveDot < 26;
   const labelY = belowDot ? Math.max(nowY, y(100)) + 20 : aboveLimitLine ? y(100) - 6 : nowY - 8;
   const actual = points.map(p => `${x(p.at)},${y(p.percent)}`).join(' ');
-  // "even pace" sits under its line three quarters of the way, clear of the limit line above.
   const evenFrom = restart?.at ?? from;
-  const evenAt = 0.75;
-  const evenLabelAt = evenFrom + evenAt * (to - evenFrom);
-  // The restart label sits right of its line under the limit line, or left of it near the right edge.
+  // The limit, the even pace and the projection all end at the right edge: their labels stack in the right margin,
+  // "limit" over the corner the first two share, "even pace" under it, and the forecast % a line clear of both.
+  const limitY = y(100) - 4;
+  const evenY = y(100) + 12;
+  const forecastY = forecast && (forecast.median > 100
+    ? Math.min(y(forecast.median) + 4, limitY - LINE)
+    : Math.max(y(forecast.median) + 4, evenY + LINE));
+  // The restart label flags the top of its line, above the plot where no line reaches, on the side away from now
+  // (always later) when the two are too close for it; right of its line when even the axis margin leaves no room left of it.
   const restartX = restart && x(restart.at);
-  const restartLeft = restartX !== undefined && restartX > right - 170;
   const restartLabel = restart && (restart.plan === restart.previousPlan
     ? `usage reset ${formatWeekdayTime(restart.at)}`
     : `${PLAN_LABELS[restart.plan]} from ${formatWeekdayTime(restart.at)}`);
+  const restartWidth = (restartLabel?.length ?? 0) * CHAR_WIDTH;
+  const restartLeft = restartX !== undefined
+    && nowX - restartX < restartWidth + 12
+    && restartX - 4 >= restartWidth;
   const usedSince = restart ? `since the ${restart.plan === restart.previousPlan ? 'reset' : 'plan change'}` : 'so far';
   const earlierLegend = restart?.plan === restart?.previousPlan ? 'before the reset' : 'before the plan change';
 
@@ -99,11 +128,14 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
               <text className="pacing-axis" textAnchor="end" x={LEFT - 6} y={y(p) + 4}>{formatPercent(p)}</text>
             </g>
           ))}
-          {days.map(day => (
-            <text className="pacing-axis" key={day} textAnchor="middle" x={x(day + DAY_MS / 2)} y={BOTTOM + 22}>{formatWeekday(day)}</text>
+          {days.slice(1).map(day => (
+            <line className="pacing-day-tick" key={day.start} x1={x(day.start)} x2={x(day.start)} y1={BOTTOM} y2={BOTTOM + 6} />
+          ))}
+          {days.filter((day, i) => (i > 0 && i < days.length - 1) || x(day.end) - x(day.start) >= MIN_DAY_WIDTH).map(day => (
+            <text className="pacing-axis" key={day.start} textAnchor="middle" x={(x(day.start) + x(day.end)) / 2} y={BOTTOM + 22}>{formatWeekday(day.start)}</text>
           ))}
           <line className="pacing-limit" x1={LEFT} x2={right} y1={y(100)} y2={y(100)} />
-          <text className="pacing-label-strong" textAnchor="end" x={right} y={y(100) - 6}>limit</text>
+          <text className="pacing-label-strong" x={right + 6} y={limitY}>limit</text>
           {forecast && (
             <polygon className="pacing-band" points={`${nowX},${nowY} ${x(to)},${y(forecast.high)} ${x(to)},${y(forecast.low)}`} />
           )}
@@ -114,18 +146,18 @@ export function PacingChart({ forecast, now, pacing, usedNow }: Props) {
           {restartX !== undefined && (
             <>
               <line className="pacing-restart" x1={restartX} x2={restartX} y1={TOP + 4} y2={BOTTOM} />
-              <text className="pacing-label" textAnchor={restartLeft ? 'end' : 'start'} x={restartLeft ? restartX - 6 : restartX + 6} y={y(100) + 16}>{restartLabel}</text>
+              <text className="pacing-label" textAnchor={restartLeft ? 'end' : 'start'} x={restartLeft ? restartX - 4 : restartX + 4} y={TOP - 8}>{restartLabel}</text>
             </>
           )}
           <line className="pacing-even" x1={x(evenFrom)} x2={x(to)} y1={y(0)} y2={y(100)} />
-          <text className="pacing-label" x={x(evenLabelAt)} y={y(100 * evenAt) + 18}>even pace</text>
+          <text className="pacing-label" x={right + 6} y={evenY}>even pace</text>
           <polyline className="pacing-actual" points={actual} />
           {forecast && <line className="pacing-projection" x1={nowX} x2={x(to)} y1={nowY} y2={y(forecast.median)} />}
           <line className="pacing-now" x1={nowX} x2={nowX} y1={TOP + 4} y2={BOTTOM} />
           <text className="pacing-label-strong" x={nowX + 4} y={BOTTOM - 4}>now</text>
           <circle className="pacing-dot" cx={nowX} cy={nowY} r="5" />
           <text className="pacing-value" textAnchor={labelBefore ? 'end' : 'start'} x={labelBefore ? nowX - 8 : nowX + 8} y={labelY}>{`actual ${formatLimitPercent(usedNow)}`}</text>
-          {forecast && <text className="pacing-value" x={right + 6} y={y(forecast.median) + 4}>{formatPercent(forecast.median)}</text>}
+          {forecast && <text className="pacing-value" x={right + 6} y={forecastY}>{formatPercent(forecast.median)}</text>}
         </svg>
       </div>
       <ul className="legend">
