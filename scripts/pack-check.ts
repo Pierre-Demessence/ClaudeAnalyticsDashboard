@@ -105,6 +105,9 @@ try {
   const settings = readFileSync(join(env.CLAUDE_CONFIG_DIR, 'settings.json'), 'utf8');
   if (!settings.includes(`localhost:${port}/api/hook`))
     fail('setup did not add the hook to settings.json.');
+  const recorded = JSON.parse(readFileSync(join(env.CCA_DATA_DIR, 'server.json'), 'utf8')) as { port?: unknown };
+  if (recorded.port !== port)
+    fail('The server did not record its port in the data dir for the taskbar widget.');
   passed = true;
   console.log('The installed dashboard serves the page and the summary.');
 }
