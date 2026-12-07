@@ -21,6 +21,10 @@ Noteworthy changes for users. The format follows
 - Claude Fable 5.2 messages cost their own API price, not Fable 5's: their dollar figures read 20% or more lower.
 - All time no longer leaves your first week out of the Weeks and Plans tabs: the range starts when that week began.
 - Tooltips in the Settings dialog now show in front of it instead of behind.
+- Active use left per model and Model ratios count each subagent with its conversation's model, so Opus no longer looks heavier than it is.
+- The taskbar widget finds a dashboard started on another port (`CCA_PORT` or `--port`), once both the widget and the dashboard are updated.
+- "If you only use" Fable on the weekly card stops at Fable's own cap when that runs out first, and says so.
+- "Where context grows" on the Tokens tab no longer reads too low: its token counts are about 1.7 times higher for current models, and a third higher for older ones such as Haiku 4.5.
 - Refresh no longer fails with "A collector run is already in progress": it waits for that run to finish, then refreshes. After the Docker dashboard restarts in the middle of a run, Refresh waits about 20 seconds instead of failing for 2 minutes.
 
 ## [0.6.1]

@@ -219,7 +219,7 @@ describe('tokens tab', () => {
   it('shows the context each tool added, with its screenshots', () => {
     render(
       <Tokens view={viewOf([
-        rec(HOUR_MS, { context: { Read: { chars: 8_000_000, images: 0, results: 4 } } }),
+        rec(HOUR_MS, { context: { Read: { chars: 4_800_000, images: 0, results: 4 } } }),
         rec(2 * HOUR_MS, { context: { mcp__plugin_playwright_playwright__browser_take_screenshot: { chars: 0, images: 625, results: 625 } } }),
       ])}
       />,
@@ -234,7 +234,7 @@ describe('tokens tab', () => {
   });
 
   it('leaves out the screenshots column when no tool sent a screenshot', () => {
-    render(<Tokens view={viewOf([rec(HOUR_MS, { context: { Read: { chars: 8_000_000, images: 0, results: 4 } } })])} />, { wrapper: TipProvider });
+    render(<Tokens view={viewOf([rec(HOUR_MS, { context: { Read: { chars: 4_800_000, images: 0, results: 4 } } })])} />, { wrapper: TipProvider });
     const context = card('Where context grows');
     expect(within(context).queryByRole('columnheader', { name: 'Screenshots' })).toBeNull();
     expect(within(context).getAllByRole('row').slice(1).map(row => row.textContent)).toEqual([`Read${formatTokens(2_000_000)}100%`]);

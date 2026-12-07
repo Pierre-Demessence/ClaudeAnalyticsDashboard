@@ -10,7 +10,7 @@ const MINUTE_MS = 60_000;
 const START = Date.parse('2026-10-01T10:00:00Z');
 
 /** 1M output tokens: $15 on Sonnet 4.6, $20 on Opus 5.5, $5 on Haiku 4.5. */
-function record(minute: number, model = 'claude-sonnet-4-6'): UsageRecord {
+function record(minute: number, model = 'claude-sonnet-4-6', sessionId?: string): UsageRecord {
   return {
     cacheRead: 0,
     cacheWrite1h: 0,
@@ -20,8 +20,13 @@ function record(minute: number, model = 'claude-sonnet-4-6'): UsageRecord {
     model,
     output: 1_000_000,
     project: 'p',
+    sessionId,
     ts: new Date(START + minute * MINUTE_MS).toISOString(),
   };
+}
+
+function subagent(minute: number, model: string, sessionId: string): UsageRecord {
+  return { ...record(minute, model, sessionId), sidechain: true };
 }
 
 const OPUS = 'claude-opus-5-5';
@@ -67,6 +72,50 @@ describe('activeByFamily', () => {
 
   it('costs an unpriced model at zero', () => {
     expect(activeByFamily([record(0, 'mystery-1'), record(5, 'mystery-1')], START, END).get('other')).toMatchObject({ activeMs: 5 * MINUTE_MS, cost: 0 });
+  });
+
+  it('credits a subagent\'s gaps, cost and tokens to its main thread\'s family', () => {
+    const byFamily = activeByFamily([record(0, OPUS, 's1'), subagent(5, HAIKU, 's1'), subagent(10, HAIKU, 's1'), record(15, OPUS, 's1')], START, END);
+    expect(byFamily.get('opus')).toMatchObject({ activeMs: 15 * MINUTE_MS, cost: 50, model: OPUS, tokens: 4_000_000 });
+    expect(byFamily.has('haiku')).toBe(false);
+  });
+
+  it('keeps a long subagent run active while its main thread waits', () => {
+    // The main thread is silent for 40 minutes; the subagent's messages keep the gaps short.
+    const byFamily = activeByFamily([record(0, OPUS, 's1'), ...[10, 20, 30].map(m => subagent(m, HAIKU, 's1')), record(40, OPUS, 's1')], START, END);
+    expect(byFamily.get('opus')!.activeMs).toBe(40 * MINUTE_MS);
+  });
+
+  it('follows the main thread of the subagent\'s own session', () => {
+    const byFamily = activeByFamily([record(0, OPUS, 's1'), record(1, undefined, 's2'), subagent(5, HAIKU, 's1')], START, END);
+    expect(byFamily.get('opus')).toMatchObject({ activeMs: 4 * MINUTE_MS, cost: 25 });
+    expect(byFamily.get('sonnet')).toMatchObject({ activeMs: MINUTE_MS, cost: 15 });
+  });
+
+  it('gives a subagent before its session\'s first main message in range to that message\'s family', () => {
+    const byFamily = activeByFamily([subagent(0, HAIKU, 's1'), subagent(5, HAIKU, 's1'), record(10, OPUS, 's1')], START, END);
+    expect(byFamily.get('opus')).toMatchObject({ activeMs: 10 * MINUTE_MS, cost: 30, model: OPUS });
+  });
+
+  it('keeps a subagent\'s own family when its session has no main message in range', () => {
+    expect(activeByFamily([subagent(0, HAIKU, 's1'), subagent(5, HAIKU, 's1')], START, END).get('haiku')).toMatchObject({ activeMs: 5 * MINUTE_MS, cost: 10 });
+  });
+
+  it('keeps a subagent without a session in its own family', () => {
+    const byFamily = activeByFamily([record(0, OPUS, 's1'), { ...record(5, HAIKU), sidechain: true }], START, END);
+    expect(byFamily.get('haiku')).toMatchObject({ activeMs: 5 * MINUTE_MS, cost: 5 });
+  });
+
+  it('follows the main thread when it switches model mid-session', () => {
+    const byFamily = activeByFamily([record(0, OPUS, 's1'), subagent(5, HAIKU, 's1'), record(10, undefined, 's1'), subagent(15, HAIKU, 's1')], START, END);
+    expect(byFamily.get('opus')).toMatchObject({ activeMs: 5 * MINUTE_MS, cost: 25 });
+    expect(byFamily.get('sonnet')).toMatchObject({ activeMs: 10 * MINUTE_MS, cost: 20 });
+  });
+
+  it('attributes subagents by time when records come out of order', () => {
+    const byFamily = activeByFamily([subagent(15, HAIKU, 's1'), record(10, undefined, 's1'), subagent(5, HAIKU, 's1'), record(0, OPUS, 's1')], START, END);
+    expect(byFamily.get('opus')).toMatchObject({ activeMs: 5 * MINUTE_MS, cost: 25 });
+    expect(byFamily.get('sonnet')).toMatchObject({ activeMs: 10 * MINUTE_MS, cost: 20 });
   });
 });
 

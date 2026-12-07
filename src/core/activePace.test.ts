@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
+import type { FamilyActiveLeft } from './activePace.ts';
 import type { FamilyPace } from './activeTime.ts';
+import type { Family } from './family.ts';
 import type { UsageRecord } from './types.ts';
 
-import { activeHourlyPace, activeLeftByFamily, activeTimeLeft } from './activePace.ts';
+import { activeHourlyPace, activeLeftByFamily, activeTimeLeft, capsNow } from './activePace.ts';
 import { HOUR_MS } from './calibration.ts';
 import { messageCost } from './pricing.ts';
 
@@ -96,6 +98,46 @@ describe('activeLeftByFamily', () => {
     expect(activeLeftByFamily({ k: 2, paces, used: 100 })).toEqual([]);
     expect(activeLeftByFamily({ k: undefined, paces, used: 50 })).toEqual([]);
   });
+
+  describe('with a weekly cap on one model', () => {
+    const withFable: FamilyPace[] = [...paces, { activeMs: HOUR_MS, family: 'fable', pace: 10 }];
+    const fable = (left: FamilyActiveLeft[]) => left.find(f => f.family === 'fable');
+
+    it('ends at the cap when it runs out before the limit, and says so', () => {
+      // Week: 50 % left at 2 %/$ is $25, 2.5 hours. Cap: 20 % of a half-week cap left is 10 % of the week, $5, 30 minutes.
+      const left = activeLeftByFamily({ caps: [{ allowance: 50, model: 'Fable', percent: 80 }], k: 2, paces: withFable, used: 50 });
+      expect(fable(left)).toEqual({ cap: true, family: 'fable', ms: 0.5 * HOUR_MS });
+    });
+
+    it('keeps the limit when it runs out first', () => {
+      // Week: 10 % left, 30 minutes. Cap: 40 % of the week left, 2 hours.
+      const left = activeLeftByFamily({ caps: [{ allowance: 50, model: 'Fable', percent: 20 }], k: 2, paces: withFable, used: 90 });
+      expect(fable(left)).toEqual({ family: 'fable', ms: 0.5 * HOUR_MS });
+    });
+
+    it('applies the cap to its own model only, matching its display name', () => {
+      const left = activeLeftByFamily({ caps: [{ allowance: 50, model: 'FABLE', percent: 80 }], k: 2, paces: withFable, used: 50 });
+      expect(fable(left)).toHaveProperty('cap', true);
+      expect(left.find(f => f.family === 'opus')).toEqual({ family: 'opus', ms: 2.5 * HOUR_MS });
+    });
+
+    it('lasts when the cap holds until the reset', () => {
+      const left = activeLeftByFamily({ caps: [{ allowance: 50, model: 'Fable', percent: 80 }], k: 2, paces: withFable, until: 0.25 * HOUR_MS, used: 50 });
+      expect(fable(left)).toEqual({ family: 'fable', lasts: true, ms: 0.25 * HOUR_MS });
+    });
+
+    it('leaves no time on a full cap, even without its size', () => {
+      expect(fable(activeLeftByFamily({ caps: [{ model: 'Fable', percent: 100 }], k: 2, paces: withFable, used: 50 }))).toEqual({ cap: true, family: 'fable', ms: 0 });
+    });
+
+    it('ignores a cap of unknown size that is not full', () => {
+      expect(fable(activeLeftByFamily({ caps: [{ model: 'Fable', percent: 80 }], k: 2, paces: withFable, used: 50 }))).toEqual({ family: 'fable', ms: 2.5 * HOUR_MS });
+    });
+
+    it('is empty without a calibration, cap or not', () => {
+      expect(activeLeftByFamily({ caps: [{ allowance: 50, model: 'Fable', percent: 100 }], k: undefined, paces: withFable, used: 50 })).toEqual([]);
+    });
+  });
 });
 
 describe('activeTimeLeft', () => {
@@ -115,5 +157,23 @@ describe('activeTimeLeft', () => {
     expect(activeTimeLeft({ k: 2, pace: undefined, used: 50 })).toBeUndefined();
     expect(activeTimeLeft({ k: 0, pace: 5, used: 50 })).toBeUndefined();
     expect(activeTimeLeft({ k: 2, pace: 0, used: 50 })).toBeUndefined();
+  });
+});
+
+describe('capsNow', () => {
+  const since = new Map<Family, { cost: number }>([['fable', { cost: 5 }], ['opus', { cost: 50 }]]);
+
+  it('adds the use of its model since the reading to each cap', () => {
+    // $5 at 2 %/$ is 10 % of the week, a fifth of a half-week cap.
+    expect(capsNow([{ allowance: 50, model: 'Fable', percent: 60 }], since, 2)).toEqual([{ allowance: 50, model: 'Fable', percent: 80 }]);
+  });
+
+  it('stops at a full cap', () => {
+    expect(capsNow([{ allowance: 50, model: 'Fable', percent: 95 }], since, 2)[0]!.percent).toBe(100);
+  });
+
+  it('leaves a cap of unknown size or without use since as read', () => {
+    const caps = [{ model: 'Fable', percent: 60 }, { allowance: 50, model: 'Haiku', percent: 10 }];
+    expect(capsNow(caps, since, 2)).toEqual(caps);
   });
 });

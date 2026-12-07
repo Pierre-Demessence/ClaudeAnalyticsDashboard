@@ -277,6 +277,11 @@ export class Store {
     await writeAtomic(this.path('status.json'), `${JSON.stringify(status, null, 2)}\n`);
   }
 
+  /** The port of the npm server, which the taskbar widget reads (`widget/src/fetch.rs`): it cannot see `--port` or `CCA_PORT`. */
+  async saveServerPort(port: number): Promise<void> {
+    await writeAtomic(this.path('server.json'), `${JSON.stringify({ port })}\n`);
+  }
+
   async loadScanState(): Promise<StoredScanState> {
     // Without a file, nothing was imported yet: there is nothing to re-read.
     const stored = await readJson<StoredScanState | ScanState>(this.path('scan-state.json'), { files: {}, format: SCAN_FORMAT });

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import type { CliOptions, Identity } from './control.ts';
 
 import { BIN_NAME, installHook, npmHook } from '../collector/hook.ts';
-import { claudeDir } from '../collector/store.ts';
+import { claudeDir, dataDir, Store } from '../collector/store.ts';
 import { openBrowser, parseCli, PortTakenError, prepareStart, probe, spawnBackground, stopServer, waitUntilUp } from './control.ts';
 import { startServer } from './serve.ts';
 
@@ -32,6 +32,13 @@ Options:
   --port <n>     Port to serve on (default: CCA_PORT, else 4747)
   --host <addr>  Address to listen on (default 127.0.0.1; for Docker)`;
 
+/** Tells the taskbar widget where this server listens. Best effort: the dashboard works without it. */
+async function recordPort(port: number): Promise<void> {
+  const store = new Store(dataDir());
+  await store.ensureDir();
+  await store.saveServerPort(port);
+}
+
 async function start(options: CliOptions): Promise<void> {
   const url = `http://localhost:${options.port}/`;
   if (!existsSync(join(distDir, 'index.html')))
@@ -50,6 +57,9 @@ async function start(options: CliOptions): Promise<void> {
     await startServer({ ...identity, distDir, host: options.host, port: options.port }).catch((error: unknown) => {
       throw (error as NodeJS.ErrnoException).code === 'EADDRINUSE' ? new PortTakenError(options.port) : error;
     });
+    // In Docker (`--host`) the host reaches the container on another port than this one.
+    if (!options.host)
+      await recordPort(options.port).catch(() => {});
     console.log(`The dashboard runs at ${url} (Ctrl+C to stop)`);
   }
   if (options.open)

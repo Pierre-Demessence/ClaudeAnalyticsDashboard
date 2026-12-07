@@ -17,6 +17,7 @@ collector reads.
 | `status.json` | The last collector run, and `subscriptionStartedAt`: the one field taken from `~/.claude.json` (`oauthAccount.subscriptionCreatedAt`). |
 | `settings.json` | The dashboard's settings, such as `endpointEnabled`. |
 | `scan-state.json` | What the scan has read of each transcript, and the scan format. |
+| `server.json` | The port of the npm server started last, for the taskbar widget (`docs/technical/widget.md`). A container never writes it. |
 | `deleted-readings.jsonl` | The manual readings deleted from the dashboard. Keep it. |
 | `backup-format-<n>/` | The message files from before a scan-format re-read. Keep it. |
 

@@ -28,6 +28,18 @@ describe('familyHours', () => {
     expect(screen.getByText('Haiku').closest('li')!.textContent).not.toContain('40 h');
   });
 
+  it('says when a family stops at its own cap before the limit', () => {
+    const { container } = render(<FamilyHours items={[{ cap: true, family: 'fable', ms: 20 * 60_000 }, items[0]]} />, { wrapper: TipProvider });
+    expect(screen.getByText('Fable').closest('li')!.textContent).toContain('20 min');
+    expect(container.textContent).toContain('Fable hits its own cap before the weekly limit.');
+    expect(container.textContent).not.toContain('Opus hits');
+  });
+
+  it('says nothing of caps when no family stops at one', () => {
+    const { container } = render(<FamilyHours items={items} />, { wrapper: TipProvider });
+    expect(container.textContent).not.toContain('cap');
+  });
+
   it('flags an estimated family and explains it on demand', () => {
     render(<FamilyHours items={items} />, { wrapper: TipProvider });
     expect(screen.getByText('Sonnet').closest('li')!.textContent).toContain('≈');

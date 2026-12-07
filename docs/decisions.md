@@ -365,11 +365,20 @@ over, since the week's own pace is a single value.
 
 ## Pace per active hour measured per model family, not scaled by price
 
-Each family's $ per active hour is measured on its own messages (the gap before
-a message goes to its family). Scaling the pooled pace by each model's price was
+Each family's $ per active hour is measured on the messages of its
+conversations (the gap before a message goes to its family; a subagent's, to its
+main thread's). Scaling the pooled pace by each model's price was
 rejected: a model can run slower per message, so the ratio of prices is not the
 ratio of paces. The price ratio is only the fallback for a family with under 2
 active hours in the last 28 days, marked as low-confidence.
+
+A subagent's message counts for the family of its session's main thread: a
+subagent is part of the work given to that model, and crediting its own family
+let Explore bursts on Haiku take active time from the Opus main thread (over
+half of the active time came from subagent messages). The timeline still holds
+every message, subagents included. Building it from main-thread messages only
+was rejected: a main thread waiting more than 15 minutes on its subagents would
+read as a pause, dropping about a fifth of the active time.
 
 ## Weekly forecast: the active hours past weeks had until the reset
 
@@ -768,8 +777,8 @@ scan joins it to the `tool_use` of the assistant line, and keeps the calls still
 waiting for their result per transcript in the scan state (the hook scans right
 after a response, so the result usually arrives in the next run). The record
 stores characters, screenshots and result counts per tool, not tokens: the
-estimate (4 characters per token, 1,600 per screenshot) lives in
-`core/contextAdded.ts` and can change without a re-read. Screenshot size is a
+estimate (characters per token by the message's tokenizer, 1,600 per screenshot)
+lives in `core/contextAdded.ts` and can change without a re-read. Screenshot size is a
 single figure because the image dimensions would mean decoding base64. A
 `tool_reference` block (a deferred tool's name) counts as nothing.
 
@@ -820,10 +829,19 @@ The widget's one request is a hand-written HTTP/1.0 `GET` to loopback with the
 dashboard's real `Host`: Windows does not resolve `*.localhost` subdomains (only
 browsers do), and Traefik routes on the `Host` header. It tries Traefik
 (`127.0.0.1:80`, `analytics.claudecode.localhost`) then the npm server
-(`127.0.0.1:4747`, `localhost:4747`), the one that answered last first. HTTP/1.0
+(`127.0.0.1:<port>`, `localhost:<port>`), the one that answered last first. HTTP/1.0
 means the answer is never chunked. Rejected: an HTTP client crate (`reqwest` is most of
 the build for one request); a hosts-file entry, which lives outside the repo.
-The widget polls a dedicated route rather than reading the data dir itself, so the
+The npm server's port is the one it recorded in the data dir's `server.json`, then
+4747: the record holds a port number only, so the address is still built in
+`fetch.rs`, and it outlives its server, so the default port is always tried too.
+Rejected: a port setting in the widget (a second place to change the port, and a
+first settings screen for the widget); reading `CCA_PORT` in the
+widget (Windows starts it without the variables of the user's terminal, and `--port`
+has no variable; `CCA_DATA_DIR` has the same limit, but the data dir is rarely
+moved and a variable set for the Windows user is seen); asking `/api/health` on a
+range of ports (requests to programs that are not the dashboard).
+The widget polls a dedicated route rather than reading the usage data itself, so the
 token and the data stay with the dashboard. The route answers from the stored data
 without running the collector: the server's own timer collects every minute, and a
 run can outlast the widget's 10-second timeout (on Docker for Windows, listing the
