@@ -35,6 +35,8 @@ export interface ConversationCost extends CostSplit {
   messages: number;
   path: string;
   sessionId: string;
+  /** The skills and slash commands it ran in the period, costliest first. */
+  skills: string[];
   /** ISO time of its first message in the period. */
   start: string;
   subagentCost: number;
@@ -235,7 +237,7 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
   const effort = new Map<string, number>();
   const surfaces = new Map<string | undefined, number>();
   const subagentTypes = new Map<string | undefined, SubagentTypeCost>();
-  const conversations = new Map<string, ConversationCost & { branches: Map<string, number>; endMs: number; startMs: number }>();
+  const conversations = new Map<string, ConversationCost & { branches: Map<string, number>; endMs: number; skillCosts: Map<string, number>; startMs: number }>();
   let output = 0;
   let thinking = 0;
   const split = { reply: 0, thinking: 0, untracked: 0 };
@@ -307,7 +309,7 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
     if (record.sessionId) {
       let conversation = conversations.get(record.sessionId);
       if (!conversation) {
-        conversation = { ...project, branches: new Map(), byModel: {}, cost: 0, end: record.ts, endMs: ms, messages: 0, sessionId: record.sessionId, start: record.ts, startMs: ms, subagentCost: 0, title: titles[record.sessionId]?.title };
+        conversation = { ...project, branches: new Map(), byModel: {}, cost: 0, end: record.ts, endMs: ms, messages: 0, sessionId: record.sessionId, skillCosts: new Map(), skills: [], start: record.ts, startMs: ms, subagentCost: 0, title: titles[record.sessionId]?.title };
         conversations.set(record.sessionId, conversation);
       }
       addTo(conversation, record.model, cost);
@@ -322,6 +324,8 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
         conversation.end = record.ts;
         conversation.endMs = ms;
       }
+      if (skillName)
+        conversation.skillCosts.set(skillName, (conversation.skillCosts.get(skillName) ?? 0) + cost);
       if (record.gitBranch)
         conversation.branches.set(record.gitBranch, (conversation.branches.get(record.gitBranch) ?? 0) + 1);
     }
@@ -358,13 +362,14 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
       tokens: contextTools.reduce((sum, tool) => sum + tool.tokens, 0),
       tools: contextTools.slice(0, TOP_TOOLS),
     },
-    conversations: [...conversations.values()].sort(byCost).slice(0, TOP_CONVERSATIONS).map(({ branches, endMs: _end, startMs: _start, ...conversation }) => {
+    conversations: [...conversations.values()].sort(byCost).slice(0, TOP_CONVERSATIONS).map(({ branches, endMs: _end, skillCosts, startMs: _start, ...conversation }) => {
       let branch: string | undefined;
       for (const [name, count] of branches) {
         if (!branch || count > branches.get(branch)!)
           branch = name;
       }
-      return { ...conversation, branch };
+      const skills = [...skillCosts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
+      return { ...conversation, branch, skills };
     }),
     otherSkills: {
       cost: otherSkills.reduce((sum, skill) => sum + skill.cost, 0),

@@ -161,6 +161,17 @@ describe('costs tab', () => {
       expect(heads('Most expensive conversations')).not.toContain('Subagents');
     });
 
+    it('names the skills each conversation ran under its title, after where it ran', () => {
+      renderCosts([
+        rec(HOUR_MS, { gitBranch: 'main', output: 2_000_000, skill: '/commit' }),
+        rec(2 * HOUR_MS, { gitBranch: 'main', skill: '/review' }),
+        rec(3 * HOUR_MS, { cwd: 'S:\\Dev\\other', sessionId: 's2', skill: '/run-plan' }),
+      ]);
+      const rows = bodyRows('Most expensive conversations');
+      expect(rows[0]!.querySelector('th')!.textContent).toBe('Build the tab' + 'app · main · /commit, /review');
+      expect(rows[1]!.querySelector('th')!.textContent).toBe('other' + '/run-plan');
+    });
+
     it('pages the list ten at a time', () => {
       const many = Array.from({ length: 12 }, (_, i) => rec(HOUR_MS + i * 60_000, { output: 1_000_000 - i * 10_000, sessionId: `c${i}` }));
       renderCosts(many);

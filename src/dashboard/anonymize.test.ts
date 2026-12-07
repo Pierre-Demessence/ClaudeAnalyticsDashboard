@@ -20,7 +20,7 @@ const input = {
   timeZone: 'UTC',
   titles: { s1: { title: 'Fix the secret parser' }, s2: { title: 'Rename the payroll module' } },
   records: [
-    rec('2026-10-01T10:00:00Z'),
+    rec('2026-10-01T10:00:00Z', { skill: '/commit' }),
     rec('2026-10-01T11:00:00Z', { cwd: 'S:\\Dev\\other-repo', gitBranch: 'main', project: 'S--Dev-other-repo', sessionId: 's2' }),
   ],
 };
@@ -75,6 +75,7 @@ describe('anonymizeRanged', () => {
     const masked = anonymizeRanged(real);
     expect(masked.range).toEqual(real.range);
     expect(masked.breakdown.total).toEqual(real.breakdown.total);
+    expect(masked.breakdown.conversations.flatMap(c => c.skills)).toEqual(['/commit']);
     expect(new Set(masked.breakdown.projects.map(p => p.name)).size).toBe(2);
     expect(masked.breakdown.conversations.map(c => c.title)).toEqual(expect.arrayContaining(['Conversation 1', 'Conversation 2']));
   });

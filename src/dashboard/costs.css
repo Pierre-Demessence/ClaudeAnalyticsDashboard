@@ -111,6 +111,7 @@
 }
 
 .cost-place {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 12px;

@@ -6,6 +6,10 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- "Most expensive conversations" names the skills and slash commands each conversation ran, under its title.
+
 ### Changed
 
 - The top status bar is shorter: it no longer shows the cap time or the daily advice, a projection over the limit turns red beside Cap likely, and the 5-hour reset reads "in 3 h 45 min" with the clock time on hover.

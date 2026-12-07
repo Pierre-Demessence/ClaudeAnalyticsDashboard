@@ -137,6 +137,7 @@ describe('buildBreakdown', () => {
         messages: 3,
         path: 's:\\Dev\\app',
         sessionId: 'b',
+        skills: [],
         start: '2026-10-01T11:00:00Z',
         subagentCost: 20,
         title: 'Fix the parser',
@@ -150,11 +151,24 @@ describe('buildBreakdown', () => {
         messages: 1,
         path: 's:\\Dev\\app',
         sessionId: 'a',
+        skills: [],
         start: '2026-10-01T10:00:00Z',
         subagentCost: 0,
         title: undefined,
       },
     ]);
+  });
+
+  it('lists the skills each conversation ran, costliest first, subagents under their conversation skill', () => {
+    const { conversations } = buildBreakdown([
+      rec('2026-10-01T10:00:00Z', { sessionId: 'a', skill: '/commit' }),
+      rec('2026-10-01T10:05:00Z', { output: 3_000_000, sessionId: 'a', skill: '/review' }),
+      rec('2026-10-01T10:06:00Z', { output: 3_000_000, sessionId: 'a', sidechain: true }),
+      rec('2026-10-01T10:10:00Z', { sessionId: 'a' }),
+      rec('2026-10-01T11:00:00Z', { sessionId: 'b' }),
+      rec('2026-10-01T12:00:00Z', { sessionId: 'c', skill: '…' }),
+    ], {});
+    expect(Object.fromEntries(conversations.map(c => [c.sessionId, c.skills]))).toEqual({ a: ['/review', '/commit'], b: [], c: [] });
   });
 
   it('keeps the 20 most expensive conversations and counts them all', () => {

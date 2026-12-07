@@ -151,11 +151,13 @@ export function ConversationCard({ breakdown, view }: { breakdown: Breakdown; vi
           <tbody>
             {conversations.slice(start, end).map((c, index) => {
               const place = c.branch ? `${c.name} · ${c.branch}` : c.name;
+              // Under the title, after where it ran; a conversation without a title shows the place as its name.
+              const detail = [c.title && place, c.skills.join(', ')].filter(Boolean).join(' · ');
               return (
                 <tr key={c.sessionId}>
                   <th scope="row">
                     <span className="cost-name" {...tip(c.path)}>{c.title ?? place}</span>
-                    {c.title && <small className="cost-place">{place}</small>}
+                    {detail && <small className="cost-place" {...tip(detail, { whenClipped: true })}>{detail}</small>}
                   </th>
                   <td className="cost-meta cost-more">{formatDateTime(c.start)}</td>
                   <td className="cost-meta cost-more">{formatDuration(Date.parse(c.end) - Date.parse(c.start))}</td>
