@@ -457,15 +457,21 @@ week at the limit blue and out of the count. A reading at 100% is
 final however early, not an estimate. The day cells
 are fixed 24 h blocks from the reset, not calendar days: the reset is mid-day,
 and fixed blocks ignore DST. The Overview's "Past weeks" card was removed: the
-tab shows the same windows with more. A week whose usage restarted shows the
-parts' % added up on the current plan, flagged with a tooltip listing each part
-(the median peak and the typical week include it).
+tab shows the same windows with more. A week whose usage restarted keeps its one
+slot but draws one bar per part, each on its own plan, with the restart's icon under its
+date, and the list shows each part's peak ("100% → 57%"); the parts' total on the current
+plan is in the bar's tooltip, and the median peak and the typical week count it. Rejected:
+one bar of the total, which read 77% in red for a week that hit Pro and then ran on Max,
+and 126% for a week with a free reset while the Overview read the part since it; and
+splitting the week into two rows, which cuts its day cells and makes short "weeks" of the
+parts (see the next decision).
 
 ## A weekly window splits where its usage restarts, and its parts add up
 
 Anthropic restarts the weekly usage before the reset time: on an upgrade (the Pro to
 Max switch read 100% then 0%, with the same reset time, and restarted the 5-hour
-window too) and, as the backlog notes, perhaps as a free reset. Read as one block, the
+window too) and on a free reset (100% then 1% on 2026-12-06, same reset time, so no new
+window overlaps the old one). Read as one block, the
 window's final % covers the new part only while its cost includes the old part's, so
 such a week misleads every statistic read as one block. `windowParts` (`restarts.ts`)
 splits a window into parts, recomputed from the readings and the plan history on every

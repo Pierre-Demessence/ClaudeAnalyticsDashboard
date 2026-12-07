@@ -98,7 +98,6 @@ moves to its kind's section once the data it waits for exists.
 - B38 Price the 4.5-generation models (Opus 4.5, Sonnet 4.5) and long-context premiums if they show up in transcripts; they are flagged as unknown today.
 - B39 Treat a `seven_day.resets_at` of null (if the endpoint ever returns it) as "no usage yet" rather than `bad-shape`.
 - B40 Check whether a downgrade restarts the weekly usage as the Pro to Max upgrade did on 2026-10-26 (100% to 0%, same reset time); only that upgrade has been seen.
-- B41 Check how a free weekly reset shows in the readings: a drop with the same reset time, or a new reset time. A new one would start a 7-day window overlapping the old one, which nothing handles: the old window's estimated extension (`weeklyShares`, `src/core/share.ts`) would count the new window's cost.
 
 ## Technical debt
 

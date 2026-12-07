@@ -76,6 +76,23 @@
   background: var(--series-1);
 }
 
+/* A week whose usage restarted: its parts side by side in the width of one bar, each on its own plan. */
+.wk-parts {
+  position: absolute;
+  inset: 0 14%;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.wk-parts .wk-bar {
+  position: relative;
+  right: auto;
+  left: auto;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .wk-bar.estimated {
   background: var(--hatch-estimate);
 }
@@ -99,6 +116,13 @@
   white-space: nowrap;
 }
 
+/* Over the last part of a restarted week: from its bar's left edge, so a part narrower than the figure keeps the earlier bars uncovered. */
+.wk-value.part {
+  margin-left: 1px;
+  padding: 0;
+  transform: none;
+}
+
 .wk-value.hit {
   color: var(--critical-text);
 }
@@ -112,6 +136,14 @@
   font-size: 11.5px;
   transform: translateX(-50%);
   white-space: nowrap;
+}
+
+/* A restarted week's date carries the icon of its restart, as its pill in the list; outside the text, so the date stays centered under its bar. */
+.wk-date .icon-inline {
+  position: absolute;
+  top: 8px;
+  left: 100%;
+  margin: 0 0 0 3px;
 }
 
 .wk-date.now {
@@ -274,6 +306,16 @@
 
 .week-peak-text.hit {
   color: var(--critical-text);
+}
+
+/* A restarted week's parts in a row: each figure as wide as it is. */
+.week-peak.parts {
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.week-peak.parts .week-peak-text {
+  width: auto;
 }
 
 .week-table td.week-uncapped {

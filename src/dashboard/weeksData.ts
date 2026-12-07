@@ -1,6 +1,6 @@
 import type { FitWeek, PlanFitInput } from '@/core/planFit';
 import type { Plan } from '@/core/types';
-import type { WeekHistory, WeekRow } from '@/core/weekHistory';
+import type { WeekHistory, WeekPart, WeekRow } from '@/core/weekHistory';
 
 import { dayKey } from '@/core/aggregate';
 import { DAY_MS } from '@/core/calibration';
@@ -75,6 +75,9 @@ export function percentText(week: WeekRow): string {
   return `${week.percentEstimated ? '~' : ''}${formatPercent(percent)}`;
 }
 
+/** A restarted week's part: "100%", "~40%" when estimated; on the part's own plan. */
+export const partText = (part: WeekPart) => `${part.percentEstimated ? '~' : ''}${formatPercent(part.planPercent)}`;
+
 /** "$4.62", "~$4.62" when estimated; empty without a value or when it rounds to $0.00. */
 export function unusedText(week: WeekRow): string {
   if (week.unusedValue === undefined || week.unusedValue < 0.005)
@@ -131,7 +134,7 @@ export function uncappedTip(week: WeekRow, fit: FitWeek, plan: Plan, timeZone: s
 
 /**
  * A restarted week's parts, one line each: its plan, its span and its %. The pill says whether it was a reset or a
- * plan change, and the chart's info explains how the peak adds the parts up. Only for a week with `parts` or a plan change.
+ * plan change; the chart's column adds the parts' total. Only for a week with `parts` or a plan change.
  */
 export function restartTip(week: WeekRow, timeZone: string): string {
   const parts = week.parts;
@@ -140,7 +143,7 @@ export function restartTip(week: WeekRow, timeZone: string): string {
   const when = (iso: string) => `${formatSessionDay(dayKey(Date.parse(iso), timeZone))} ${formatTime(iso, timeZone)}`;
   return parts.map((part, i) => {
     const span = i < parts.length - 1 ? `until ${when(part.end)}` : `from ${when(part.start)}`;
-    return `${PLAN_LABELS[part.plan]} ${span}: ${part.percentEstimated ? '~' : ''}${formatPercent(part.planPercent)}`;
+    return `${PLAN_LABELS[part.plan]} ${span}: ${partText(part)}`;
   }).join('\n');
 }
 
@@ -176,6 +179,22 @@ export const VALUE_WIDTH = 36;
 export const DATE_WIDTH = 52;
 /** The % scale beside a week chart's plot. */
 export const SCALE_TICKS = [0, 50, 100, 150];
+
+/** Side margin of a bar in its column, as a share of the column: the 14% insets of `.wk-bar` and `.wk-parts`. */
+const BAR_INSET = 0.14;
+/** Width in px of a value label without the room around it: a label over a restarted week's last part starts at that part's left edge. */
+const PART_VALUE_WIDTH = 28;
+
+/**
+ * Whether the label over a restarted week's last part fits before the next column's bar, for columns `perBar` px
+ * wide split in `parts`; the last column always has room, at the plot's edge.
+ */
+export function partLabelFits(perBar: number | undefined, parts: number, isLast: boolean): boolean {
+  if (perBar === undefined || isLast)
+    return true;
+  const lastPartLeft = BAR_INSET + (1 - 2 * BAR_INSET) * (parts - 1) / parts;
+  return perBar * (1 - lastPartLeft + BAR_INSET) >= PART_VALUE_WIDTH;
+}
 
 /** Every how-many-th label fits when each bar is `perBar` px wide and a label needs `width` px; 1 when all fit. */
 export const labelStep = (perBar: number | undefined, width: number) => (perBar === undefined || perBar <= 0 ? 1 : Math.max(1, Math.ceil(width / perBar)));

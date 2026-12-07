@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { ArrowRightLeft, Clock, RotateCcw, TriangleAlert } from 'lucide-react';
+import { Fragment } from 'react';
 
 import type { PlanFitInput } from '@/core/planFit';
 import type { WeekRow } from '@/core/weekHistory';
@@ -20,7 +21,7 @@ import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
 import { useWidth } from '@/dashboard/useWidth';
-import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, PEAK_TICKS, percentText, projectsText, resetText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, uncappedTip, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabelFits, partText, PEAK_TICKS, percentText, projectsText, resetText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, uncappedTip, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
 import '@/dashboard/costs.css';
 import '@/dashboard/weeks.css';
 
@@ -61,8 +62,8 @@ function sessionsTip(week: WeekRow, threshold: number, timeZone: string): string
 }
 
 /**
- * For a restarted week that hit the limit, the plan whose limit a part reached: its peak is the parts added up on the
- * current plan, so it can read below the threshold. Absent for any other week.
+ * For a restarted week that hit the limit, the plan whose limit a part reached: the list shows each part's peak but
+ * not its plan. Absent for any other week.
  */
 function hitPlanTip(week: WeekRow): string | undefined {
   const { parts } = week;
@@ -93,10 +94,21 @@ function restartPillTip(week: WeekRow, timeZone: string): ReactNode {
   );
 }
 
-/** The tooltip of a bar: the week's dates as its title, then what the bar does not say. The week list holds the rest. */
+/** The parts of a week whose usage restarted, each drawn and listed on its own plan; absent for any other week. */
+const partsOf = (week: WeekRow) => (week.parts && week.parts.length > 1 ? week.parts : undefined);
+
+const barClass = ({ hit, percentEstimated }: { hit?: true; percentEstimated?: true }) => `wk-bar${hit ? ' hit' : percentEstimated ? ' estimated' : ''}`;
+
+/**
+ * The tooltip of a bar: the week's dates as its title, then what the bar does not say. A restarted week lists its
+ * parts, which name the plans, and their total on the current plan, which the median counts. The week list holds the rest.
+ */
 function barTip(week: WeekRow, planFit: PlanFitInput, summary: Summary): ReactNode {
   const fit = uncappedOf(planFit, week);
-  const lines = [fit && `${uncappedText(fit.demand)} without the limit`, peakNote(week)].filter(Boolean);
+  const uncapped = fit && `${uncappedText(fit.demand)} without the limit`;
+  const lines = (partsOf(week)
+    ? [restartTip(week, summary.timeZone), `${percentText(week)} of a ${PLAN_LABELS[planFit.plan]} week in all`, uncapped]
+    : [uncapped, peakNote(week)]).filter(Boolean);
   return (
     <>
       <strong>{formatWeekRange(week, summary.timeZone)}</strong>
@@ -169,7 +181,7 @@ function PeakChart({ summary, view }: { summary: Summary; view: LoadedView }) {
         <h2>Peak per week</h2>
         <span className="card-subtitle">% of the weekly limit</span>
         <InfoTip label="About peak per week">
-          {'Each week on the plan it ran on.\nA week that restarted adds its parts up on your current plan.'}
+          {'Each week on the plan it ran on.\nA week whose usage restarted shows one bar per part.'}
         </InfoTip>
       </div>
       <div className="wk-chart">
@@ -188,16 +200,30 @@ function PeakChart({ summary, view }: { summary: Summary; view: LoadedView }) {
           <div className="wk-bars" ref={ref}>
             {bars.map((week, index) => {
               const peak = week.planPercent ?? week.percent;
+              const parts = partsOf(week);
+              const last = parts?.at(-1);
               return (
                 <div className="wk-col" key={week.start} {...tip(barTip(week, planFit, summary))}>
-                  {peak !== undefined && (
-                    <span className={`wk-bar${week.hit ? ' hit' : week.percentEstimated ? ' estimated' : ''}`} style={{ height: heightOf(peak) }} />
+                  {parts && last && (
+                    <div className="wk-parts">
+                      {parts.map(part => <span className={barClass(part)} key={part.start} style={{ height: heightOf(part.planPercent) }} />)}
+                      {every(valueStep, index) && partLabelFits(perBar, parts.length, index === bars.length - 1) && (
+                        // Over the last part, the one the week ends on; the column's tooltip gives the others.
+                        <span className={`wk-value part${last.hit ? ' hit' : ''}`} style={{ bottom: `calc(${heightOf(last.planPercent)} + 4px)`, left: `${(parts.length - 1) / parts.length * 100}%` }}>{partText(last)}</span>
+                      )}
+                    </div>
                   )}
-                  {peak !== undefined && every(valueStep, index) && (
+                  {!parts && peak !== undefined && (
+                    <span className={barClass(week)} style={{ height: heightOf(peak) }} />
+                  )}
+                  {!parts && peak !== undefined && every(valueStep, index) && (
                     <span className={`wk-value${week.hit ? ' hit' : ''}`} style={{ bottom: `calc(${heightOf(peak)} + 4px)` }}>{percentText(week)}</span>
                   )}
                   {every(dateStep, index) && (
-                    <span className={week.inProgress ? 'wk-date now' : 'wk-date'}>{barDate(week.start, summary.timeZone)}</span>
+                    <span className={week.inProgress ? 'wk-date now' : 'wk-date'}>
+                      {barDate(week.start, summary.timeZone)}
+                      {parts && (isReset(week) ? <ResetIcon size={12} /> : <PlanChangeIcon size={12} />)}
+                    </span>
                   )}
                 </div>
               );
@@ -210,7 +236,7 @@ function PeakChart({ summary, view }: { summary: Summary; view: LoadedView }) {
           <span className="legend-swatch" />
           peak of the week
         </li>
-        {bars.some(week => week.percentEstimated && !week.hit) && (
+        {bars.some(week => (partsOf(week) ?? [week]).some(bar => bar.percentEstimated && !bar.hit)) && (
           <li>
             <span className="legend-swatch estimated" />
             estimated
@@ -308,6 +334,7 @@ function List({ summary, view }: { summary: Summary; view: LoadedView }) {
               const counts = sessionsCounts(week);
               const headers = dayHeaders(week.start, timeZone);
               const hitTip = hitPlanTip(week);
+              const parts = partsOf(week);
               return (
                 <tr key={week.start}>
                   <th scope="row">
@@ -341,9 +368,22 @@ function List({ summary, view }: { summary: Summary; view: LoadedView }) {
                     </div>
                   </td>
                   <td className="cost-meta week-peak-cell" {...(hitTip ? tip(hitTip) : {})}>
-                    <div className="week-peak">
-                      <strong className={week.hit ? 'week-peak-text hit' : 'week-peak-text'}>{percentText(week)}</strong>
-                    </div>
+                    {parts
+                      ? (
+                          <div className="week-peak parts">
+                            {parts.map((part, i) => (
+                              <Fragment key={part.start}>
+                                {i > 0 && ' → '}
+                                <strong className={part.hit ? 'week-peak-text hit' : 'week-peak-text'}>{partText(part)}</strong>
+                              </Fragment>
+                            ))}
+                          </div>
+                        )
+                      : (
+                          <div className="week-peak">
+                            <strong className={week.hit ? 'week-peak-text hit' : 'week-peak-text'}>{percentText(week)}</strong>
+                          </div>
+                        )}
                   </td>
                   {showUncapped && <td className="cost-meta week-uncapped cost-more" {...(uncapped ? tip(uncappedTip(week, uncapped, planFit.plan, timeZone)) : {})}>{uncappedTexts[start + index]}</td>}
                   {showUnused && <td className={week.inProgress ? 'cost-meta week-unused cost-more left' : 'cost-meta week-unused cost-more'}>{unusedText(week)}</td>}

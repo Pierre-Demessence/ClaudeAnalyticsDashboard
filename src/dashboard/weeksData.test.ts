@@ -4,7 +4,7 @@ import type { FitWeek, PlanFitInput } from '@/core/planFit';
 import type { WeekPart, WeekRow } from '@/core/weekHistory';
 
 import { chartBars } from '@/dashboard/plansData';
-import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, percentText, projectsText, resetText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, uncappedTip, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, partLabelFits, percentText, projectsText, resetText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, uncappedTip, weeksSpan } from '@/dashboard/weeksData';
 
 function week(extra: Partial<WeekRow> = {}): WeekRow {
   return { blockedSessions: 0, cappedSessions: 0, cost: 0, days: [], end: '2026-10-08T05:00:00.000Z', messages: 0, projectCount: 0, projects: [], sessions: 0, source: 'reading', start: '2026-10-01T05:00:00.000Z', ...extra };
@@ -155,6 +155,14 @@ describe('chart and list figures', () => {
     expect(labelStep(60, 50)).toBe(1);
     expect(labelStep(25, 50)).toBe(2);
     expect(labelStep(10, 50)).toBe(5);
+  });
+
+  it('shows the label of a restarted week\'s last part only where it clears the next bar, always on the last column', () => {
+    // Two parts: the last starts mid-column, so 64% of a column lies before the next bar.
+    expect(partLabelFits(60, 2, false)).toBe(true);
+    expect(partLabelFits(30, 2, false)).toBe(false);
+    expect(partLabelFits(30, 2, true)).toBe(true);
+    expect(partLabelFits(undefined, 2, false)).toBe(true);
   });
 
   it('flags the sessions that hit the limit and the ones it blocked, weekly hits included', () => {
