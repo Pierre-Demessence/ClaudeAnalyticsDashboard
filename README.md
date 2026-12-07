@@ -29,10 +29,6 @@ limits, and shows where the usage goes. Nothing leaves your machine.
   This week against an even pace, and the room left per day.
 - **Value for the price**\
   What your usage would cost at API prices, against what your plan cost for the same days.
-- **Breakdowns**\
-  By model, project, conversation, skill, subagent, tool and effort level.
-- **History**\
-  Past 5-hour sessions and weeks, the ones that hit the limit or got rate-limited.
 - **Plan fit**\
   Whether Pro, Max or Ultra would have fit your last weeks.
 - **Taskbar widget**\
