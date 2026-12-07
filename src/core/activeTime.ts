@@ -36,7 +36,11 @@ export interface FamilyPace {
  * Active time and cost per model family for records with `from <= ts < to`.
  * Active time is the sum of the gaps between consecutive messages up to
  * `IDLE_GAP_MS`, on one timeline across sessions since they share the limits;
- * each gap is credited to the message that ended it.
+ * each gap is credited to the message that ended it. A subagent's message counts
+ * for the family of its session's main thread (its latest main message, else the
+ * first one in range, else its own): the subagent's time and cost are part of the
+ * work done on that model, and its messages keep the timeline active while the
+ * main thread waits for it.
  */
 export function activeByFamily(records: readonly UsageRecord[], from: number, to: number): Map<Family, FamilyActivity> {
   const points = records
@@ -46,17 +50,26 @@ export function activeByFamily(records: readonly UsageRecord[], from: number, to
   if (points.some((point, i) => i > 0 && point.ms < points[i - 1]!.ms))
     points.sort((a, b) => a.ms - b.ms);
 
+  const mainFamily = new Map<string, Family>();
+  for (const { record } of points) {
+    if (!record.sidechain && record.sessionId && !mainFamily.has(record.sessionId))
+      mainFamily.set(record.sessionId, familyOf(record.model));
+  }
+
   const byFamily = new Map<Family, FamilyActivity>();
   for (const [i, { ms, record }] of points.entries()) {
-    const family = familyOf(record.model);
-    const activity = byFamily.get(family) ?? { activeMs: 0, cost: 0, model: record.model, tokens: 0 };
+    const own = familyOf(record.model);
+    if (!record.sidechain && record.sessionId)
+      mainFamily.set(record.sessionId, own);
+    const family = record.sidechain && record.sessionId ? mainFamily.get(record.sessionId) ?? own : own;
+    const activity = byFamily.get(family) ?? { activeMs: 0, cost: 0, model: family === own ? record.model : '', tokens: 0 };
     const gap = i > 0 ? ms - points[i - 1]!.ms : Infinity;
     if (gap <= IDLE_GAP_MS)
       activity.activeMs += gap;
     activity.cost += messageCost(record).cost;
     activity.tokens += record.input + record.output + record.cacheRead + record.cacheWrite1h + record.cacheWrite5m;
     // An unpriced id (a model newer than the price table) must not replace a priced one: the price stands for the family.
-    if (priceFor(record.model) || !priceFor(activity.model))
+    if (family === own && (priceFor(record.model) || !priceFor(activity.model)))
       activity.model = record.model;
     byFamily.set(family, activity);
   }

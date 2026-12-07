@@ -21,6 +21,7 @@ Noteworthy changes for users. The format follows
 - Claude Fable 5.2 messages cost their own API price, not Fable 5's: their dollar figures read 20% or more lower.
 - All time no longer leaves your first week out of the Weeks and Plans tabs: the range starts when that week began.
 - Tooltips in the Settings dialog now show in front of it instead of behind.
+- Active use left per model and Model ratios count each subagent with its conversation's model, so Opus no longer looks heavier than it is.
 
 ## [0.6.1]
 

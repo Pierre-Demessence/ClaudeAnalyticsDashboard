@@ -351,11 +351,20 @@ over, since the week's own pace is a single value.
 
 ## Pace per active hour measured per model family, not scaled by price
 
-Each family's $ per active hour is measured on its own messages (the gap before
-a message goes to its family). Scaling the pooled pace by each model's price was
+Each family's $ per active hour is measured on the messages of its
+conversations (the gap before a message goes to its family; a subagent's, to its
+main thread's). Scaling the pooled pace by each model's price was
 rejected: a model can run slower per message, so the ratio of prices is not the
 ratio of paces. The price ratio is only the fallback for a family with under 2
 active hours in the last 28 days, marked as low-confidence.
+
+A subagent's message counts for the family of its session's main thread: a
+subagent is part of the work given to that model, and crediting its own family
+let Explore bursts on Haiku take active time from the Opus main thread (over
+half of the active time came from subagent messages). The timeline still holds
+every message, subagents included. Building it from main-thread messages only
+was rejected: a main thread waiting more than 15 minutes on its subagents would
+read as a pause, dropping about a fifth of the active time.
 
 ## Weekly forecast: the active hours past weeks had until the reset
 
