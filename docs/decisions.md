@@ -754,8 +754,8 @@ scan joins it to the `tool_use` of the assistant line, and keeps the calls still
 waiting for their result per transcript in the scan state (the hook scans right
 after a response, so the result usually arrives in the next run). The record
 stores characters, screenshots and result counts per tool, not tokens: the
-estimate (4 characters per token, 1,600 per screenshot) lives in
-`core/contextAdded.ts` and can change without a re-read. Screenshot size is a
+estimate (characters per token by the message's tokenizer, 1,600 per screenshot)
+lives in `core/contextAdded.ts` and can change without a re-read. Screenshot size is a
 single figure because the image dimensions would mean decoding base64. A
 `tool_reference` block (a deferred tool's name) counts as nothing.
 

@@ -255,7 +255,7 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
   let thinking = 0;
   const split = { reply: 0, thinking: 0, untracked: 0 };
   const toolTokens = new Map<string, number>();
-  const toolContext = new Map<string, { chars: number; images: number }>();
+  const toolContext = new Map<string, { images: number; tokens: number }>();
   const noSkill = { cost: 0, output: 0 };
   const skills = new Map<string, SkillUsage>();
 
@@ -280,9 +280,9 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
     }
     for (const [name, size] of Object.entries(record.context ?? {})) {
       const label = toolLabel(name);
-      const sum = toolContext.get(label) ?? { chars: 0, images: 0 };
-      sum.chars += size.chars;
+      const sum = toolContext.get(label) ?? { images: 0, tokens: 0 };
       sum.images += size.images;
+      sum.tokens += contextTokens(size, record.model);
       toolContext.set(label, sum);
     }
     const skillName = skillFor(record);
@@ -365,7 +365,7 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
   const tools = [...toolTokens].map(([name, tokens]) => ({ name, tokens })).sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name));
   const otherTools = tools.slice(TOP_TOOLS);
   const contextTools = [...toolContext]
-    .map(([name, size]) => ({ name, images: size.images, tokens: contextTokens(size) }))
+    .map(([name, size]) => ({ name, images: size.images, tokens: Math.round(size.tokens) }))
     .sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name));
   const otherContext = contextTools.slice(TOP_TOOLS);
   const rankedSkills = [...skills.values()].sort((a, b) => byCost(a, b) || a.name.localeCompare(b.name));
