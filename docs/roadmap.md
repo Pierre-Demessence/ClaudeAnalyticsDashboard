@@ -6,7 +6,6 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-- **B11**: the calibration's uncertainty in the weekly forecast band.
 - **B24**: backtest the week's own % per dollar against the pooled one.
 - **B74**: fit the limit per token kind.
 - **B25**: check the uncapped-demand estimate on the Max weeks.

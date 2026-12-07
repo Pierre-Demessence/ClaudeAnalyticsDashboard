@@ -345,7 +345,14 @@ the median error fell from 9.8 to 6.9 points, the share of targets inside the ba
 rose from 44 % to 71 %, and "Cap likely" precision from 38 % to 67 % (recall 100 %
 to 88 %). The flat pace stays as the
 fallback and as the backtest's baseline (`flatForecast`). Rejected: one percentile
-day applied to every day left, which ignores that weekends and evenings differ.
+day applied to every day left, which ignores that weekends and evenings differ. Also
+rejected: carrying the uncertainty of `k` into the band. Fitted on distinct readings
+(the endpoint repeats a point while the PC idles), its standard error is about 0.3 %
+of `k` (at most 2 %), and the spread of past weeks' own `k` about 2 % (at most 11 %),
+against a band about 27 points wide. Neither moved more than one of 126 calls in or
+out of the band, which already holds 71 % of the targets, more than the half a
+quartile band should. Its misses come from the centre: a week that starts slow and
+then speeds up.
 
 The 5-hour forecast keeps the tails of past sessions: with the profile it caught
 2 of 6 windows that hit the limit instead of 5, since a session's own hours are
