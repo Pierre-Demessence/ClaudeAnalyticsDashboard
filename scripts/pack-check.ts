@@ -100,7 +100,7 @@ try {
     fail('GET / did not return the dashboard page.');
   await getText(`${base}${script}`);
   const summary = JSON.parse(await getText(`${base}/api/summary`)) as object | null;
-  if (summary === null || typeof summary !== 'object' || !('breakdown' in summary) || !('activity' in summary))
+  if (summary === null || typeof summary !== 'object' || !('plan' in summary) || !('weekHistory' in summary))
     fail('GET /api/summary did not return a summary.');
   const settings = readFileSync(join(env.CLAUDE_CONFIG_DIR, 'settings.json'), 'utf8');
   if (!settings.includes(`localhost:${port}/api/hook`))
