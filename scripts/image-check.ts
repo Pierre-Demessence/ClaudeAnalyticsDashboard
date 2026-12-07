@@ -187,6 +187,9 @@ try {
   const summary = await get(port, '/api/summary', loopback);
   if (summary.status !== 200 || !existsSync(join(dataDir, 'status.json')))
     fail(`GET /api/summary answered ${summary.status} and the container did not write its status file to /data.`);
+  // The taskbar widget would look for the dashboard on the container's inner port.
+  if (existsSync(join(dataDir, 'server.json')))
+    fail('The container recorded its port in /data, which only a server on the host may do.');
   console.log('The container serves the page and the health check, writes /data and refuses a foreign Host.');
 }
 finally {

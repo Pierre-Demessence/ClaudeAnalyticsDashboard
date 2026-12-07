@@ -21,6 +21,7 @@ Noteworthy changes for users. The format follows
 - Claude Fable 5.2 messages cost their own API price, not Fable 5's: their dollar figures read 20% or more lower.
 - All time no longer leaves your first week out of the Weeks and Plans tabs: the range starts when that week began.
 - Tooltips in the Settings dialog now show in front of it instead of behind.
+- The taskbar widget finds a dashboard started on another port (`CCA_PORT` or `--port`), once both the widget and the dashboard are updated.
 
 ## [0.6.1]
 

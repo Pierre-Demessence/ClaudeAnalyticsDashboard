@@ -194,7 +194,7 @@ considering work done.
 - Keep the `@/*` alias in sync across `tsconfig.json`, `vite.config.ts` and
   `vitest.config.ts`.
 - The app name comes from `brand.json`; never hard-code it in `index.html`.
-- The taskbar widget never reads the OAuth token and calls nothing but
-  `GET /api/widget`, which reads the stored data only, never the endpoint. The
-  dashboards' addresses live in `widget/src/fetch.rs` alone. Snapshot images change
-  only after a review by eye (`docs/technical/widget.md`).
+- The taskbar widget never reads the OAuth token, calls nothing but `GET /api/widget`
+  (stored data only, never the endpoint) and reads nothing of the data dir but the port
+  in `server.json`. The dashboards' addresses live in `widget/src/fetch.rs` alone.
+  Snapshot images change only after a review by eye (`docs/technical/widget.md`).
