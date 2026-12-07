@@ -102,15 +102,60 @@ else works without readings.
 
 ## Tour
 
-Seven tabs, in a side menu:
+Seven tabs, in a side menu. **Overview**, pictured at the top, shows both limits
+with their projection at reset, the room left a day, and this week's cost and top
+projects.
 
-- **Overview:** both limits with their projection at reset, the room left a day, and this week's cost and top projects.
-- **Activity:** API-equivalent cost per day by model with Claude Code upgrades marked, when you work, and your 5-hour sessions on a timeline with the rate limits hit.
-- **Costs:** what your usage would cost at API prices against what your plan cost for the same days, by project, skill and conversation.
-- **Tokens:** where the tokens go: output by tool and effort level, context and cache efficiency, subagents.
-- **Weeks:** each weekly window day by day, with its peak, the limit hits and the usage without the limit.
-- **Plans:** which plan would have fit your recent weeks, and what it would cost.
-- **Calibration:** your limit readings, how well the forecasts fit them, how your models' hours compare under the limit, and your plan history.
+<table>
+  <tr>
+    <td width="50%">
+      <b>Activity</b>: API-equivalent cost per day by model with Claude Code upgrades marked, when you work, and your 5-hour sessions on a timeline with the rate limits hit.
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/activity-dark.png">
+        <img alt="Activity tab: daily cost by model, the hours you work, and the last 7 days of 5-hour sessions" src="docs/screenshots/activity-light.png">
+      </picture>
+    </td>
+    <td width="50%">
+      <b>Costs</b>: what your usage would cost at API prices against what your plan cost for the same days, by project, skill and conversation.
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/costs-dark.png">
+        <img alt="Costs tab: this week's API value against the subscription cost, by project and by skill" src="docs/screenshots/costs-light.png">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <b>Tokens</b>: where the tokens go: output by tool and effort level, context and cache efficiency, subagents.
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tokens-dark.png">
+        <img alt="Tokens tab: output and context by tool, cost per message, and the split between the main agent and subagents" src="docs/screenshots/tokens-light.png">
+      </picture>
+    </td>
+    <td width="50%">
+      <b>Weeks</b>: each weekly window day by day, with its peak, the limit hits and the usage without the limit.
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/weeks-dark.png">
+        <img alt="Weeks tab: the peak of each week against the limit, and the week list with the cost of each day" src="docs/screenshots/weeks-light.png">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <b>Plans</b>: which plan would have fit your recent weeks, and what it would cost.
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/plans-dark.png">
+        <img alt="Plans tab: the best plan for the last 10 weeks, and Pro, Max and Ultra compared on them" src="docs/screenshots/plans-light.png">
+      </picture>
+    </td>
+    <td width="50%">
+      <b>Calibration</b>: your limit readings, how well the forecasts fit them, how your models' hours compare under the limit, and your plan history.
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/calibration-dark.png">
+        <img alt="Calibration tab: the weekly limit per $100 of usage over time, the fit of the forecasts, and the model ratios" src="docs/screenshots/calibration-light.png">
+      </picture>
+    </td>
+  </tr>
+</table>
 
 Activity, Costs, Tokens and Weeks show the dates picked in the title row. Your plan,
 Settings, Hide names and the theme are in the menu at the foot of the side menu.

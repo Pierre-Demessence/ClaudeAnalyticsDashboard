@@ -51,8 +51,9 @@ Run lint, test and build before considering work done.
 - `docs/` — `backlog.md`, `decisions.md`, `roadmap.md`, `plans/` (see "Docs");
   `technical/`, how parts are built: `usage-endpoint.md` (every field of the endpoint's
   answer), `stored-data.md`, `docker.md`, `widget.md`, `release.md`. `screenshots/`
-  holds the README's images: each tab in light and dark, Hide names on, 1280 px wide at
-  2× scale, cut below the last whole card.
+  holds the README's images: each of the seven tabs (`overview`, `activity`, `costs`,
+  `tokens`, `weeks`, `plans`, `calibration`) as `<tab>-light.png` and `<tab>-dark.png`,
+  Hide names on, 1280 px wide at 2× scale, cut below the last whole card.
 - `Dockerfile` — the one image. `docker-compose.yml` — the always-on dashboard behind
   Traefik; `docker/compose.yaml` — the users' file (`docs/technical/docker.md`).
 - `scripts/` — `pack-check.ts`, `image-check.ts`, `release-check.ts`; `.github/workflows/`.
