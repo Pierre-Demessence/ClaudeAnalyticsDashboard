@@ -83,13 +83,9 @@ describe('cap time', () => {
     expect(window).toMatchObject({ cappedAt: '2026-10-02T10:00:00.000Z', capPercent: 96 });
   });
 
-  it('is set by a hit on an estimated window, apart from its peak counting as a hit', () => {
+  it('is set by a hit on an estimated window', () => {
     const input = { ...base, hits: [hit('2026-10-02T10:00:00Z')], records: [rec('2026-10-02T08:00:00Z')], snapshots: [] };
-    const window = fiveHourWindows(input)[0];
-    expect(window).toMatchObject({ cappedAt: '2026-10-02T10:00:00.000Z', capPercent: 100, source: 'estimated' });
-    // Without a calibration it has no peak, so no hit.
-    expect(window!.capped).toBeUndefined();
-    expect(fiveHourWindows({ ...input, k: 10 })[0]).toMatchObject({ capped: true, cappedAt: '2026-10-02T10:00:00.000Z', capPercent: 100, peak: 100 });
+    expect(fiveHourWindows(input)[0]).toMatchObject({ cappedAt: '2026-10-02T10:00:00.000Z', capPercent: 100, source: 'estimated' });
   });
 
   it('is absent for a window that never reached the limit', () => {
@@ -317,11 +313,23 @@ describe('observed limit hits', () => {
   const hit = (ts: string, extra: Partial<ApiEvent> = {}): ApiEvent => ({ key: ts, kind: 'limit', limitType: 'five_hour', ts, ...extra });
   const readingWindow = [snap('2026-10-02T09:00:00Z', '2026-10-02T12:50:00.000Z', 80)];
 
-  it('puts a hit in the window its reset time ends, apart from the inferred cap', () => {
+  it('puts a hit in the window its reset time ends', () => {
     const { windows } = sessions([rec('2026-10-02T09:00:00Z')], readingWindow, { hits: [hit('2026-10-02T12:20:00Z', { resetsAt: '2026-10-02T12:50:00.000Z' })] });
     expect(windows[0]).toMatchObject({ limitHits: ['2026-10-02T12:20:00Z'] });
-    expect(windows[0]!.capped).toBeUndefined();
     expect(sessionStats(windows).blocked).toBe(1);
+  });
+
+  it('counts a blocked window as reaching the limit: its peak reads 100%, measured', () => {
+    const blocked = (snapshots: Snapshot[], extra: Partial<SessionsInput> = {}) =>
+      sessions([rec('2026-10-02T09:00:00Z')], snapshots, { hits: [hit('2026-10-02T12:20:00Z', { resetsAt: '2026-10-02T12:50:00.000Z' })], ...extra }).windows;
+    // A reading under the threshold, a window estimated without a calibration, and one estimated low.
+    for (const windows of [blocked(readingWindow), blocked([]), blocked([], { k: 1 })]) {
+      expect(windows[0]).toMatchObject({ capped: true, peak: 100 });
+      expect(windows[0]!.peakEstimated).toBeUndefined();
+      expect(sessionStats(windows).capped).toBe(1);
+    }
+    // The median peak, of reading windows, counts it at 100% too.
+    expect(sessionStats(blocked(readingWindow)).medianPeak).toBe(100);
   });
 
   it('puts a hit in the window holding its time when no window ends at its reset time', () => {

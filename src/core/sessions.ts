@@ -21,7 +21,7 @@ const SESSION_DAYS = 7;
 const RESET_MATCH_MS = 60_000;
 
 export interface FiveHourWindow {
-  /** The window's peak, read or estimated (`peakEstimated`), reached the limit threshold. */
+  /** The window's peak, read or estimated (`peakEstimated`), reached the limit threshold, or a rate limit blocked it. */
   capped?: true;
   /** ISO; the earlier of the first reading at the limit threshold and the first rate-limit hit: from there the limit hid the demand. */
   cappedAt?: string;
@@ -34,7 +34,7 @@ export interface FiveHourWindow {
   /** ISO times of the rate-limit hits seen in the transcripts during the window; absent without any. */
   limitHits?: string[];
   messages: number;
-  /** Highest 5-hour % read in the window, or `k × cost` when `peakEstimated`. */
+  /** Highest 5-hour % read in the window, or `k × cost` when `peakEstimated`; 100 when a rate limit blocked it. */
   peak?: number;
   peakEstimated?: true;
   /** By cost, highest first. */
@@ -189,7 +189,9 @@ export function fiveHourSpans({ hits = [], index, k, limitThreshold, now, planHi
   };
   return past
     .map((w): FiveHourSpan => {
-      const peak = w.source === 'reading' ? w.peak : estimate(w);
+      // A rate limit stopping the window is the limit reached, whatever the readings or the estimate said.
+      const blocked = hitsOf.has(w);
+      const peak = blocked ? 100 : w.source === 'reading' ? w.peak : estimate(w);
       return {
         capped: peak !== undefined && peak >= limitThreshold ? true : undefined,
         cappedAt: w.capAt === undefined ? undefined : new Date(w.capAt).toISOString(),
@@ -200,7 +202,7 @@ export function fiveHourSpans({ hits = [], index, k, limitThreshold, now, planHi
         limitHits: hitsOf.get(w),
         messages: w.messages,
         peak,
-        peakEstimated: w.source === 'estimated' && peak !== undefined ? true : undefined,
+        peakEstimated: w.source === 'estimated' && !blocked && peak !== undefined ? true : undefined,
         source: w.source,
         start: new Date(w.start).toISOString(),
       };

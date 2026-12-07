@@ -199,8 +199,8 @@ export function partLabelFits(perBar: number | undefined, parts: number, isLast:
 /** Every how-many-th label fits when each bar is `perBar` px wide and a label needs `width` px; 1 when all fit. */
 export const labelStep = (perBar: number | undefined, width: number) => (perBar === undefined || perBar <= 0 ? 1 : Math.max(1, Math.ceil(width / perBar)));
 
-/** How many 5-hour sessions of a week hit the limit and how many were blocked. Weekly-limit hits count as blocked, like the chart's tooltip. */
-export const sessionsCounts = (week: WeekRow) => ({ blocked: week.blockedSessions + (week.limitHits?.length ?? 0), hit: week.cappedSessions });
+/** How many 5-hour sessions of a week hit the limit and how many a rate limit blocked; the week's own weekly-limit hits are not sessions. */
+export const sessionsCounts = (week: WeekRow) => ({ blocked: week.blockedSessions, hit: week.cappedSessions });
 
 /** "2 hit the limit, 1 blocked"; empty when neither happened. */
 export function sessionsFlag(week: WeekRow): string {

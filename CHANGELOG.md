@@ -46,6 +46,8 @@ Noteworthy changes for users. The format follows
 - The Weeks tab's week list shows the peak of a week that hit the limit in red instead of with a warning icon.
 - The Activity tab's 5-hour sessions stand out more from the card, so the one you point at is easier to see.
 - The Weeks tab draws a week whose usage restarted (a plan change or a free reset) as one bar per part, each on its plan, with the restart's icon under its date; the list shows each part's peak, such as "100% → 57%". The parts' total moves to the bar's tooltip.
+- A 5-hour session blocked by a rate limit counts as hitting its limit, at 100%, in the Activity tab's figures, timeline and session list, the Weeks tab's session counts and the Plans tab's estimates. The Activity tab marks it with the blocked icon only.
+- The Weeks tab's Sessions column counts the blocked sessions only, not the weekly-limit hits.
 
 ### Fixed
 

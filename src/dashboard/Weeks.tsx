@@ -15,7 +15,7 @@ import { isUniform } from '@/dashboard/costsData';
 import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
 import { Pager } from '@/dashboard/Pager';
 import { RangeFrame } from '@/dashboard/RangePicker';
-import { formatSessionDay, formatTime } from '@/dashboard/sessionsData';
+import { formatSessionDay } from '@/dashboard/sessionsData';
 import { Tile } from '@/dashboard/Tile';
 import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
@@ -43,21 +43,12 @@ const hasUnused = (weeks: readonly WeekRow[]) => weeks.some(week => week.unusedV
 /** Rows per page of the week list. */
 const LIST_ROWS = 12;
 
-/** What the rate limits seen in the transcripts did to a week: blocked 5-hour sessions, weekly-limit hits and when. */
-function blockedTip({ blockedSessions, limitHits }: WeekRow, timeZone: string): string {
-  const when = (hit: string) => `${formatSessionDay(dayKey(Date.parse(hit), timeZone))} ${formatTime(hit, timeZone)}`;
-  return [
-    blockedSessions > 0 && `${blockedSessions} blocked by a rate limit`,
-    limitHits && `Weekly limit hit ${limitHits.map(when).join(', ')}`,
-  ].filter(Boolean).join('\n');
-}
-
-/** What the sessions pill counts, in words: the sessions at the threshold, then what the rate limits blocked. */
-function sessionsTip(week: WeekRow, threshold: number, timeZone: string): string {
-  const { hit } = sessionsCounts(week);
+/** What the sessions pill counts, in words: the sessions at the threshold, then the ones a rate limit blocked. */
+function sessionsTip(week: WeekRow, threshold: number): string {
+  const { blocked, hit } = sessionsCounts(week);
   return [
     hit > 0 && `${hit} ${hit === 1 ? 'session' : 'sessions'} at ${threshold}% or more`,
-    blockedTip(week, timeZone),
+    blocked > 0 && `${blocked} blocked by a rate limit`,
   ].filter(Boolean).join('\n');
 }
 
@@ -391,7 +382,7 @@ function List({ summary, view }: { summary: Summary; view: LoadedView }) {
                   <td className="cost-meta week-sessions cost-more">
                     <span className="week-count" data-unit={week.sessions === 1 ? 'session' : 'sessions'}>{week.sessions}</span>
                     {flag && (
-                      <span aria-label={flag} className="week-pill crit" role="img" {...tip(sessionsTip(week, limitThreshold, timeZone))}>
+                      <span aria-label={flag} className="week-pill crit" role="img" {...tip(sessionsTip(week, limitThreshold))}>
                         {counts.hit > 0 && (
                           <span className="week-pill-part">
                             <HitIcon size={13} />

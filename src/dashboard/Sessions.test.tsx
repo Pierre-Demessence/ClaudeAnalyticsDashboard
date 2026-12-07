@@ -157,18 +157,26 @@ describe('sessions tab', () => {
     const hit: ApiEvent = { key: 'hit-1', kind: 'limit', limitType: 'five_hour', resetsAt: new Date(NOW + 2 * HOUR_MS).toISOString(), ts: new Date(NOW - HOUR_MS).toISOString() };
     const blockedTab = () => renderTab(tab([rec(2 * HOUR_MS)], [reading(HOUR_MS, 40, 2 * HOUR_MS)], undefined, [hit]));
 
-    it('counts the blocked windows apart from the ones that reached the threshold', () => {
+    it('counts a blocked window as one that hit the limit, at 100%', () => {
       blockedTab();
       expect(screen.getByText('1 blocked by a rate limit')).toBeTruthy();
-      expect(tileValue('Hit the limit')).toBe('0');
+      expect(tileValue('Hit the limit')).toBe('1');
+      expect(card('5-hour sessions').querySelector('.session-block.capped .session-label')!.textContent).toContain('100%');
+      const [row] = within(card('Session list')).getAllByRole('row').slice(1);
+      expect(row!.querySelector('.session-peak-text')!.textContent).toBe('100%');
+      expect(row!.querySelector('.session-peak-bar.capped')).toBeTruthy();
     });
 
-    it('marks the block and the list row with an icon and the time, and names the hit in the tooltip', () => {
+    it('marks the block and the list row with the blocked icon only and the time, and names the hit in the tooltip', () => {
       blockedTab();
       const timeline = card('5-hour sessions');
       expect(timeline.querySelectorAll('.session-label .icon-blocked')).toHaveLength(1);
+      expect(timeline.querySelectorAll('.session-label svg')).toHaveLength(1);
       expect(tipOf(timeline.querySelector('.session-block')!)).toContain('Rate limit hit at 11:00');
       const [row] = within(card('Session list')).getAllByRole('row').slice(1);
+      // One icon slot, holding the blocked icon alone.
+      expect(row!.querySelectorAll('.session-peak-icon')).toHaveLength(1);
+      expect(row!.querySelectorAll('.session-peak-cell svg')).toHaveLength(1);
       const mark = row!.querySelector('.session-peak-cell .session-peak-blocked')!;
       expect(mark.querySelector('.icon-blocked')).toBeTruthy();
       expect(tipOf(mark)).toBe('Rate limit hit at 11:00');

@@ -405,6 +405,12 @@ like a reading, as for the weeks: it is capped at the limit, and its "~" keeps t
 estimate visible. Rejected: readings only, which drew an estimated "~100%" window as
 not hit.
 
+A window a rate limit blocked (a session-scope hit in the transcripts) reads 100%
+and hit the limit, whatever its readings or estimate said, without "~": the hit
+shows the limit was reached, and the last reading only came before it. Its icon is
+the blocked one alone. Rejected: the hit shown apart from the peak, which listed a
+blocked window at its last reading, 80% say, as not hit.
+
 A week has its own threshold (setting, 98% by default, 50–100): 5% of a week is
 hours of budget, so a run is not stopped at once at 95%, but a week read at 98%
 is as good as spent. Only the Weeks tab's "hit" uses it (`weekHistory.ts`). The

@@ -165,9 +165,9 @@ describe('chart and list figures', () => {
     expect(partLabelFits(undefined, 2, false)).toBe(true);
   });
 
-  it('flags the sessions that hit the limit and the ones it blocked, weekly hits included', () => {
+  it('flags the sessions that hit the limit and the ones it blocked, weekly hits left out', () => {
     expect(sessionsFlag(week())).toBe('');
     expect(sessionsFlag(week({ blockedSessions: 1, cappedSessions: 2 }))).toBe('2 hit the limit, 1 blocked');
-    expect(sessionsFlag(week({ limitHits: ['2026-10-02T00:00:00.000Z'] }))).toBe('1 blocked');
+    expect(sessionsFlag(week({ limitHits: ['2026-10-02T00:00:00.000Z'] }))).toBe('');
   });
 });

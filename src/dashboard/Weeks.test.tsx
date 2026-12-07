@@ -484,17 +484,15 @@ describe('weeks tab', () => {
       expect(value('Hit the limit')).toBe('1');
     });
 
-    it('flags each week in the list with what blocked it, and says when in the tooltip', () => {
+    it('flags each week in the list with its blocked sessions, which hit the limit too, weekly hits left out', () => {
       renderTab(tab(records, snapshots, events));
       const pill = (i: number) => listRows()[i]!.querySelector('.week-sessions .week-pill');
-      // An icon and a count; the words are the accessible name and the tooltip's.
-      expect(pill(0)!.textContent).toBe('1');
-      expect(pill(0)!.getAttribute('aria-label')).toBe('1 blocked');
+      // An icon and a count each; the words are the accessible name and the tooltip's.
+      expect([...pill(0)!.querySelectorAll('.week-pill-part')].map(part => part.textContent)).toEqual(['1', '1']);
+      expect(pill(0)!.getAttribute('aria-label')).toBe('1 hit the limit, 1 blocked');
       expect(pill(0)!.querySelector('.icon-blocked')).toBeTruthy();
-      expect(tipOf(pill(0)!)).toBe('1 blocked by a rate limit');
-      expect(pill(1)!.textContent).toBe('1');
-      expect(pill(1)!.getAttribute('aria-label')).toBe('1 blocked');
-      expect(tipOf(pill(1)!)).toBe('Weekly limit hit Sun 27 Sept 12:00');
+      expect(tipOf(pill(0)!)).toBe('1 session at 95% or more\n1 blocked by a rate limit');
+      expect(pill(1)).toBeNull();
       expect(pill(2)).toBeNull();
     });
 

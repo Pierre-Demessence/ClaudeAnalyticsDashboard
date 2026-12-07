@@ -167,8 +167,7 @@ function Timeline({ shown, summary }: { shown: Shown; summary: Summary }) {
                     {fillWidth !== undefined && <span className={`session-fill${window.capped ? ' capped' : ''}`} style={{ width: `${fillWidth}%` }} />}
                     {hasLabel && (
                       <span className="session-label">
-                        {window.capped && <CappedIcon size={12} />}
-                        {window.limitHits && <BlockedIcon size={12} />}
+                        {window.limitHits ? <BlockedIcon size={12} /> : window.capped && <CappedIcon size={12} />}
                         {peakText(window)}
                         {window.inProgress && <span className="wk-now">now</span>}
                       </span>
@@ -312,14 +311,15 @@ function List({ shown, summary, view }: { shown: Shown; summary: Summary; view: 
                                 <span className="session-peak-track">
                                   {window.peak !== undefined && <span className={`session-peak-bar${window.capped ? ' capped' : window.peakEstimated ? ' estimated' : ''}`} style={{ width: `${Math.min(window.peak, 100)}%` }} />}
                                 </span>
-                                {/* Fixed slots right of the bar, so the icons line up whatever the % width. */}
-                                <span className="session-peak-icon">{window.capped && <CappedIcon />}</span>
+                                {/* A fixed slot right of the bar, so the icon lines up whatever the % width. A blocked window is capped too: its icon says more. */}
                                 <span className="session-peak-icon">
-                                  {window.limitHits && (
-                                    <span className="session-peak-blocked" {...tip(window.limitHits.map(hit => `Rate limit hit at ${formatTime(hit, timeZone)}`).join('\n'))}>
-                                      <BlockedIcon />
-                                    </span>
-                                  )}
+                                  {window.limitHits
+                                    ? (
+                                        <span className="session-peak-blocked" {...tip(window.limitHits.map(hit => `Rate limit hit at ${formatTime(hit, timeZone)}`).join('\n'))}>
+                                          <BlockedIcon />
+                                        </span>
+                                      )
+                                    : window.capped && <CappedIcon />}
                                 </span>
                               </div>
                             </td>
