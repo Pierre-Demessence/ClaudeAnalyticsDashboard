@@ -72,8 +72,8 @@ everyone. The rules that matter most in review:
   `~/.claude.json` beyond `subscriptionCreatedAt`. The OAuth token stays in
   memory and goes only to `api.anthropic.com`. If your change reads a new file
   or field, update the "Privacy" table in the README in the same pull request.
-- **No new network calls** beyond the usage endpoint and the daily npm update check
-  (`docs/technical/updates.md`), and no retry loop on either: the usage endpoint shares a
+- **No new network calls** beyond the usage endpoint, the daily npm update check and the
+  npm install that Update now starts (`docs/technical/updates.md`), and no retry loop on any: the usage endpoint shares a
   rate limit with Claude Code's own `/usage`.
 - **Charts.** Check both light and dark themes, and use `useTip()` instead of
   the `title` attribute.

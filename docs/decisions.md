@@ -944,3 +944,17 @@ it would announce a version that `npm install -g` cannot yet fetch.
 Rejected: opt-in, like the usage endpoint (the notice would reach no one); the GitHub
 Releases API (announces before npm can install it, and an unauthenticated rate limit);
 one source per install kind (the Docker image would announce a version npm users lack).
+
+## Update now runs npm from the server, on a global npm install only
+
+The dialog's Update now makes the server run `npm install -g <name>@<version>`, then start the
+installed release, which stops the old server (`docs/technical/updates.md`). The version is the
+one the daily check found: the request carries nothing, so a page cannot choose what is
+installed. Every other install keeps its commands, since each has something the server cannot
+do: the Docker image is read-only with no Docker socket, a clone's update is `git pull` and a
+build, and an npx or project-local install has no global package to replace. The dialog cannot be
+closed while npm runs: it is the one place that shows the failure or reloads the page.
+
+Rejected: `@latest` in the command (npm could install a release newer than the one the dialog
+names); an update the server starts on its own (an install the user did not ask for); a
+Docker update through the socket (it would give the container the host's Docker).

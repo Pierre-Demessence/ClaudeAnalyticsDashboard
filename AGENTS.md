@@ -184,8 +184,9 @@ considering work done.
 - `scanTranscripts` never changes a record it is given but replaces it by a copy: the
   server's record cache holds those records, and the what-if's savings cache in
   `recordIndex.ts` is keyed by them.
-- The update check (`server/update.ts`) is one anonymous GET to `registry.npmjs.org`,
-  at start and daily, only for a global npm install or the Docker image: no other call.
+- The update check (`server/update.ts`): one anonymous GET to `registry.npmjs.org` at start and
+  daily (global npm install, Docker image only). Update now (`POST /api/update`) runs `npm
+  install -g` of the version the check found, never one from the request; global npm, one at a time.
 - `GET /api/range` reads the stored data only: it never runs the collector or calls the
   endpoint, so any number of tabs can ask for ranges without touching the rate limit.
 - `core`, `collector` and `server` have no runtime import outside Node (`api.ts`

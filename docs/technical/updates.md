@@ -1,7 +1,8 @@
 # Updates
 
 The server knows its own version and, on two kinds of install, asks npm once a day
-whether a newer release is out. It only reports; it never changes anything on disk.
+whether a newer release is out. On a global npm install, the dialog's Update now also
+installs it. Nothing else changes anything on disk.
 
 ## Which install it is
 
@@ -54,11 +55,37 @@ summary reload. It shows the notice when the summary's `updateCheck` is on and t
   same `UpdateDialog`, as does the "Update to {latest}" item of the user menu and the phone sheet.
 - Closing the bar or card hides it for that version: the browser keeps the version in
   `localStorage` (`cca-update-hidden`). A newer version shows it again; the menu item stays.
-- The dialog lists the two commands of the install (`npm` or `docker`): the same steps as the README.
+- The dialog lists the two commands of a Docker install: the same steps as the README. On a
+  global npm install it offers Cancel and Update now instead (below).
 - Saving the check on starts the server's check without waiting for it, so the bar appears at the
   next summary reload.
 - Every install shows "Version x.y.z" at the foot of the menu and sheet. Settings shows the
   "Check for new versions" switch only on an install that checks (`checksForUpdates`).
+
+## Update now
+
+`POST /api/update` runs on a global npm install only. It answers 409 when the install is another,
+the setting is off, the check found nothing newer or an update already runs (one at a time, and
+after a success: the restart ends this server). It takes no input: the version is the one the
+check found.
+
+1. `Updater` (`update.ts`) runs `npm install -g claude-analytics-dashboard@<version> --no-audit
+   --no-fund`: one command string through a shell on Windows (`npm` is `npm.cmd`), `execFile`
+   elsewhere. Input closed, no window, output capped at 1 MB. After 5 minutes the process and what it
+   started are ended (`taskkill /T` on Windows).
+2. It reads `package.json` in the package folder: only when that says `<version>` does it go on
+   (npm can exit 0 without having put the release in place).
+3. It starts `cli.js start --no-open --port <port>` of the same folder in the background. The new
+   process finds this release on the port and stops it (`prepareStart`), then serves.
+4. The request answers 202 with the installed version once the new process is started, or 502 with a one-line reason: "npm
+   needs admin rights" (EACCES, EPERM), "npm took more than 5 minutes", else npm's first
+   `npm error` line that says what failed. A `min-release-age` setting in the user's npm config can
+   refuse a fresh release: the reason then reads "No matching version found…".
+
+The dialog calls the route and then polls `/api/health` every second for 2 minutes. When the
+version is the one the route installed, the page reloads. On a failure it shows the reason in a red callout with
+the two commands. When npm succeeded but the new version never answers, it says the version is
+installed and shows the start command alone. The dialog cannot be closed while it works.
 
 ## Release order
 

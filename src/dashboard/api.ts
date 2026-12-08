@@ -52,6 +52,18 @@ export const saveSettings = (settings: SettingsUpdate) => request('/settings', s
 /** The running version and, when npm has a newer one, which; rejects on a server without the route. */
 export const loadVersion = () => request<VersionAnswer>('/version');
 
+/**
+ * Installs the newer release on a global npm install and restarts the server on it. Resolves once
+ * the restart started, after npm's install: a minute or two, with the version it installed.
+ * Rejects with why it could not.
+ */
+export const startUpdate = () => request<{ version: string }>('/update', {});
+
+/** The release the server on this page's address is running: after an update, the new one answers it. */
+export const loadHealth = () => request<{ version: string }>('/health');
+
+export const reloadPage = () => location.reload();
+
 export const addReading = (reading: ManualReading) => request('/readings', reading);
 
 /** Removes the manual reading taken at `ts`; the server refuses endpoint readings. */

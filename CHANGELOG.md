@@ -6,6 +6,10 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- On a global npm install, Update now in the update dialog installs the newer version and restarts the dashboard on it.
+
 ## [0.6.3]
 
 ### Added

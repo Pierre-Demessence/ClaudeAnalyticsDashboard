@@ -28,6 +28,8 @@ Only the latest release and `main` get fixes.
 - The local API (`/api/*`) being reachable or writable from another origin or
   host (cross-site requests, DNS rebinding, the Docker setup exposing a port).
 - The hook installer damaging `~/.claude/settings.json`.
+- `POST /api/update` running anything but `npm install -g` of the release the update
+  check found, or running from another origin or host.
 
 ## Out of scope
 

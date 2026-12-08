@@ -57,8 +57,9 @@ claude-analytics-dashboard setup
 use Claude Code, and opens it at <http://localhost:4747>. The hook uses none of
 your usage and adds nothing to your conversations.
 
-- **Update:** the dashboard shows a bar when a newer version is out, with these steps.
-  Or run `npm install -g claude-analytics-dashboard@latest`, then
+- **Update:** the dashboard shows a bar when a newer version is out; its Update now
+  button installs it and restarts the dashboard. Or run
+  `npm install -g claude-analytics-dashboard@latest`, then
   `claude-analytics-dashboard start --background --no-open`.
 - **Uninstall:** delete the Stop hook that posts to `localhost:4747/api/hook` from
   `~/.claude/settings.json` (or it restarts the dashboard), then run

@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { detectInstall, UpdateChecker } from './update.ts';
+import { detectInstall, installedVersion, installGlobally, NpmError, npmFailureReason, UpdateChecker, Updater } from './update.ts';
 
 const NAME = 'claude-analytics-dashboard';
 const DAY = 86_400_000;
@@ -231,5 +231,131 @@ describe('updateChecker', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     checker.stop();
+  });
+});
+
+describe('npmFailureReason', () => {
+  const reason = (output: string, extra: Partial<{ code: number | string; timedOut: boolean }> = {}) =>
+    npmFailureReason(new NpmError({ output, timedOut: false, ...extra }));
+
+  it('names a missing right in plain words, by code or by npm\'s output', () => {
+    expect(reason('', { code: 'EACCES' })).toBe('npm needs admin rights');
+    expect(reason('npm error code EPERM\nnpm error syscall rename')).toBe('npm needs admin rights');
+  });
+
+  it('names a missing npm', () => {
+    expect(reason('', { code: 'ENOENT' })).toBe('npm could not start');
+  });
+
+  it('names the timeout', () => {
+    expect(reason('', { timedOut: true })).toBe('npm took more than 5 minutes');
+  });
+
+  it('takes npm\'s first line that says what failed, skipping the ones that only name a field', () => {
+    const output = 'npm error code ETARGET\nnpm error notarget No matching version found for claude-analytics-dashboard@0.7.0.\nnpm error notarget In most cases you or one of your dependencies are requesting';
+    expect(reason(output)).toBe('No matching version found for claude-analytics-dashboard@0.7.0.');
+    expect(reason('npm ERR! network request failed\r\nnpm ERR! A complete log')).toBe('network request failed');
+  });
+
+  it('has a plain fallback when npm said nothing usable', () => {
+    expect(reason('')).toBe('npm could not install it');
+    expect(reason('npm error code E404')).toBe('npm could not install it');
+  });
+
+  it('keeps a long line short', () => {
+    expect(reason(`npm error ${'x'.repeat(500)}`)).toHaveLength(200);
+  });
+});
+
+describe('installGlobally', () => {
+  it('refuses a name or a version that is not plain, before running anything', async () => {
+    await expect(installGlobally(NAME, '0.7.0; calc')).rejects.toThrow('Not a package name');
+    await expect(installGlobally(NAME, '0.7.0-beta.1')).rejects.toThrow('Not a package name');
+    await expect(installGlobally('a b', '0.7.0')).rejects.toThrow('Not a package name');
+    await expect(installGlobally('a&calc', '0.7.0')).rejects.toThrow('Not a package name');
+  });
+});
+
+describe('updater', () => {
+  const setup = (overrides: Partial<ConstructorParameters<typeof Updater>[0]> = {}) => {
+    const calls: string[] = [];
+    const restart = vi.fn(() => calls.push('restart'));
+    const runNpm = vi.fn(async (name: string, version: string) => {
+      calls.push(`npm ${name}@${version}`);
+    });
+    const updater = new Updater({ name: NAME, restart, runNpm, installedVersion: async () => '0.7.0', ...overrides });
+    return { calls, restart, runNpm, updater };
+  };
+
+  it('installs the release, then restarts on it', async () => {
+    const { calls, updater } = setup();
+    await updater.update('0.7.0');
+    expect(calls).toEqual([`npm ${NAME}@0.7.0`, 'restart']);
+  });
+
+  it('reports why npm failed and does not restart', async () => {
+    const { restart, updater } = setup({ runNpm: async () => Promise.reject(new NpmError({ code: 'EACCES', output: '', timedOut: false })) });
+    await expect(updater.update('0.7.0')).rejects.toMatchObject({ kind: 'failed', message: 'npm needs admin rights' });
+    expect(restart).not.toHaveBeenCalled();
+  });
+
+  it('reports a run that could not start npm', async () => {
+    const { updater } = setup({ runNpm: async () => Promise.reject(new Error('spawn npm ENOENT')) });
+    await expect(updater.update('0.7.0')).rejects.toMatchObject({ kind: 'failed', message: 'npm could not start' });
+  });
+
+  it('does not restart when the folder still holds another release, or cannot be read', async () => {
+    const stale = setup({ installedVersion: async () => '0.6.3' });
+    await expect(stale.updater.update('0.7.0')).rejects.toMatchObject({ kind: 'failed', message: 'npm finished, but 0.7.0 is not installed' });
+    expect(stale.restart).not.toHaveBeenCalled();
+    const unreadable = setup({ installedVersion: async () => Promise.reject(new Error('ENOENT')) });
+    await expect(unreadable.updater.update('0.7.0')).rejects.toMatchObject({ kind: 'failed' });
+  });
+
+  it('runs one update at a time, and again after a failure', async () => {
+    let release = () => {};
+    const slow = setup({ runNpm: async () => new Promise<void>((resolve) => {
+      release = resolve;
+    }) });
+    const first = slow.updater.update('0.7.0');
+    await expect(slow.updater.update('0.7.0')).rejects.toMatchObject({ kind: 'busy' });
+    release();
+    await first;
+
+    const failing = setup({ runNpm: vi.fn().mockRejectedValueOnce(new NpmError({ output: '', timedOut: false })).mockResolvedValue(undefined) });
+    await expect(failing.updater.update('0.7.0')).rejects.toMatchObject({ kind: 'failed' });
+    await failing.updater.update('0.7.0');
+    expect(failing.restart).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays busy once it succeeded, saying the update is installed: the restart ends this server', async () => {
+    const { updater } = setup();
+    await updater.update('0.7.0');
+    await expect(updater.update('0.7.0')).rejects.toMatchObject({ kind: 'busy', message: expect.stringContaining('installed') });
+  });
+
+  it('can run again when the restart itself throws', async () => {
+    const restart = vi.fn().mockImplementationOnce(() => {
+      throw new Error('spawn failed');
+    });
+    const { updater } = setup({ restart });
+    await expect(updater.update('0.7.0')).rejects.toThrow('spawn failed');
+    await updater.update('0.7.0');
+    expect(restart).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('installedVersion', () => {
+  it('reads the version now in the package folder', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'cca-installed-'));
+    try {
+      writeFileSync(join(work, 'package.json'), JSON.stringify({ version: '0.7.0' }));
+      expect(await installedVersion(work)).toBe('0.7.0');
+      writeFileSync(join(work, 'package.json'), JSON.stringify({ version: '0.8.0-beta.1' }));
+      expect(await installedVersion(work)).toBeUndefined();
+    }
+    finally {
+      rmSync(work, { force: true, recursive: true });
+    }
   });
 });

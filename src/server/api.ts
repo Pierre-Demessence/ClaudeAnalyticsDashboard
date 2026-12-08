@@ -16,6 +16,7 @@ import { MAX_RANGE_MS } from '../core/range.ts';
 import { buildRanged } from '../core/ranged.ts';
 import { buildSummary } from '../core/summary.ts';
 import { widgetView } from '../core/widget.ts';
+import { UpdateError } from './update.ts';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_RESET_AHEAD_MS = 7 * 86_400_000 + 60_000;
@@ -290,6 +291,23 @@ async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, l
     // A newer version is reported only while the check is on: turning it off hides the notice at once.
     const { updateCheck } = await store.loadSettings();
     return send(res, 200, { install: versionInfo.install, latest: updateCheck ? versionInfo.checker?.newer() : undefined, version: versionInfo.version });
+  }
+  if (req.method === 'POST' && url.pathname === '/update') {
+    await readBody(req);
+    // The version comes from the check, never from the request: nothing the page sends reaches npm.
+    const latest = (await store.loadSettings()).updateCheck ? versionInfo?.checker?.newer() : undefined;
+    if (versionInfo?.install !== 'npm' || !versionInfo.updater || !latest)
+      throw new HttpError(409, 'There is no update to install here');
+    try {
+      await versionInfo.updater.update(latest);
+    }
+    catch (error) {
+      if (error instanceof UpdateError)
+        throw new HttpError(error.kind === 'busy' ? 409 : 502, error.message);
+      throw error;
+    }
+    // The page waits for this version to answer: the check may have found a newer one since it opened.
+    return send(res, 202, { version: latest });
   }
   if (req.method === 'GET' && url.pathname === '/widget') {
     // Stored data only: a collector run can outlast the widget's timeout (the Docker bind

@@ -6,13 +6,14 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { UpdateChecker } from './update.ts';
+import type { UpdateChecker, Updater } from './update.ts';
 
 import { acquireLock } from '../collector/lock.ts';
 import { Store } from '../collector/store.ts';
 import { createApiMiddleware } from './api.ts';
+import { UpdateError } from './update.ts';
 
 describe('api routes', () => {
   let root: string;
@@ -302,6 +303,88 @@ describe('api routes', () => {
       checker.check.mockClear();
       await setCheck(true);
       expect(checker.check).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('pOST /update', () => {
+    const checker = { check: vi.fn(async () => {}), newer: vi.fn((): string | undefined => '0.7.0') };
+    const updater = { update: vi.fn(async (_latest: string) => {}) };
+    let updateBase: string;
+    let closeUpdate: () => void;
+    let install: 'docker' | 'npm' = 'npm';
+
+    beforeAll(async () => {
+      const server = createServer((req, res) => createApiMiddleware({ versionInfo: { checker: checker as unknown as UpdateChecker, install, updater: updater as unknown as Updater, version: '0.6.3' } })(req, res));
+      await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+      updateBase = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      closeUpdate = () => server.close();
+    });
+
+    beforeEach(() => {
+      install = 'npm';
+      checker.newer.mockReturnValue('0.7.0');
+      updater.update.mockReset().mockResolvedValue(undefined);
+    });
+
+    afterAll(() => closeUpdate());
+
+    const post = (body: unknown = {}, headers: Record<string, string> = { 'Content-Type': 'application/json' }) =>
+      fetch(`${updateBase}/update`, { body: JSON.stringify(body), headers, method: 'POST' });
+    const setCheck = (updateCheck: boolean) => fetch(`${updateBase}/settings`, { body: JSON.stringify({ updateCheck }), headers: { 'Content-Type': 'application/json' }, method: 'POST' });
+
+    it('installs the version the check found and answers 202', async () => {
+      const response = await post();
+      expect(response.status).toBe(202);
+      expect(await response.json()).toEqual({ version: '0.7.0' });
+      expect(updater.update).toHaveBeenCalledExactlyOnceWith('0.7.0');
+    });
+
+    it('takes no input from the request: a version it names is ignored', async () => {
+      await post({ latest: '9.9.9', version: '9.9.9' });
+      expect(updater.update).toHaveBeenCalledExactlyOnceWith('0.7.0');
+    });
+
+    it('keeps the API\'s POST rules', async () => {
+      expect((await post({}, { 'Content-Type': 'text/plain' })).status).toBe(415);
+      expect((await post({}, { 'Content-Type': 'application/json', 'Origin': 'http://evil.example' })).status).toBe(403);
+      expect(updater.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 when the check found nothing newer', async () => {
+      checker.newer.mockReturnValue(undefined);
+      expect((await post()).status).toBe(409);
+      expect(updater.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 on any install but a global npm one', async () => {
+      install = 'docker';
+      expect((await post()).status).toBe(409);
+      expect(updater.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 while the check is off', async () => {
+      await setCheck(false);
+      try {
+        expect((await post()).status).toBe(409);
+      }
+      finally {
+        await setCheck(true);
+      }
+      expect(updater.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 while another update runs', async () => {
+      updater.update.mockRejectedValue(new UpdateError('busy', 'An update is already running'));
+      const response = await post();
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: 'An update is already running' });
+    });
+
+    it('answers 502 with the reason when the install fails', async () => {
+      updater.update.mockRejectedValue(new UpdateError('failed', 'npm needs admin rights'));
+      const response = await post();
+      expect(response.status).toBe(502);
+      expect(await response.json()).toEqual({ error: 'npm needs admin rights' });
     });
   });
 

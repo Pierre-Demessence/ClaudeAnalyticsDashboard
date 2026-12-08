@@ -424,7 +424,7 @@ describe('app', () => {
 
     afterEach(() => localStorage.clear());
 
-    it('shows a bar above the page when npm has a newer version, and its Update opens the dialog with the steps', async () => {
+    it('shows a bar above the page when npm has a newer version, and its Update opens the dialog with Update now', async () => {
       serveVersion(NPM);
       render(<App />);
       const bar = await screen.findByRole('region', { name: 'Update available' });
@@ -434,7 +434,7 @@ describe('app', () => {
       fireEvent.click(within(bar).getByRole('button', { name: 'Update' }));
       const dialog = within(await screen.findByRole('dialog', { name: 'Update to 0.7.0' }));
       expect(dialog.getByText(/You have 0\.6\.2\./)).toBeTruthy();
-      expect(dialog.getByRole('code').textContent).toContain('npm install -g claude-analytics-dashboard@latest');
+      expect(dialog.getByRole('button', { name: 'Update now' })).toBeTruthy();
     });
 
     it('gives a Docker install the Docker steps', async () => {

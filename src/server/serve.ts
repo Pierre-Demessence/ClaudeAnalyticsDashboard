@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve } from 'node:path';
 
 import type { Install } from '../core/types.ts';
-import type { UpdateChecker } from './update.ts';
+import type { UpdateChecker, Updater } from './update.ts';
 
 import { assertSameOriginJson, collectWhileOpen, createApiMiddleware, onError, send } from './api.ts';
 
@@ -23,6 +23,8 @@ export interface ServeOptions {
   port: number;
   /** Asks npm for a newer release once started; absent where nothing may ask. */
   updateChecker?: UpdateChecker;
+  /** Installs the release the checker found, from `POST /api/update`; absent except on a global npm install. */
+  updater?: Updater;
   /** Reported by `/api/health`, so a newer install can replace an older running server. */
   version: string;
 }
@@ -89,7 +91,7 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse, root: stri
 export function createDashboardServer(options: Omit<ServeOptions, 'host' | 'port'>): Server {
   const api = createApiMiddleware({
     lockWaitMs: options.lockWaitMs,
-    versionInfo: { checker: options.updateChecker, install: options.install ?? 'other', version: options.version },
+    versionInfo: { checker: options.updateChecker, install: options.install ?? 'other', updater: options.updater, version: options.version },
   });
   const distDir = resolve(options.distDir);
 

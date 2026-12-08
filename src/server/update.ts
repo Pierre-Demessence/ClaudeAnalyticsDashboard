@@ -1,6 +1,9 @@
+import type { ChildProcess, ExecFileException } from 'node:child_process';
+
 import { execFile } from 'node:child_process';
 import { realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import process from 'node:process';
 
 import type { Install } from '../core/types.ts';
@@ -12,6 +15,8 @@ export interface VersionInfo {
   /** Absent where nothing may ask npm: the answer then never holds a newer version. */
   checker?: UpdateChecker;
   install: Install;
+  /** Installs a newer release on a global npm install; absent elsewhere, where the route answers 409. */
+  updater?: Updater;
   version: string;
 }
 
@@ -169,5 +174,140 @@ export class UpdateChecker {
       this.#latest = await this.#fetchLatest() ?? this.#latest;
     }
     catch {}
+  }
+}
+
+const NPM_INSTALL_TIMEOUT_MS = 5 * 60_000;
+const MAX_NPM_OUTPUT_BYTES = 1024 * 1024;
+const MAX_REASON_CHARS = 200;
+/** npm's own words for what failed: its lines that only name a field are skipped. */
+const NPM_ERROR_LINE = /^npm (?:error|ERR!)\s+(?!(?:code|dest|errno|path|syscall)\s)(?:notarget\s+)?(\S.*)$/;
+
+/** What a failed `npm install -g` leaves: enough to tell the user why. */
+export class NpmError extends Error {
+  readonly code: number | string | undefined;
+  readonly output: string;
+  readonly timedOut: boolean;
+
+  constructor({ code, output, timedOut }: { code?: number | string; output: string; timedOut: boolean }) {
+    super('npm install failed');
+    this.code = code;
+    this.output = output;
+    this.timedOut = timedOut;
+  }
+}
+
+/** One line for the dialog: the lack of rights and the timeout in plain words, else npm's first error line. */
+export function npmFailureReason({ code, output, timedOut }: NpmError): string {
+  if (timedOut)
+    return 'npm took more than 5 minutes';
+  if (code === 'ENOENT')
+    return 'npm could not start';
+  if (code === 'EACCES' || code === 'EPERM' || /\b(?:EACCES|EPERM)\b/.test(output))
+    return 'npm needs admin rights';
+  for (const line of output.split(/\r?\n/)) {
+    const reason = NPM_ERROR_LINE.exec(line.trim())?.[1];
+    if (reason)
+      return reason.slice(0, MAX_REASON_CHARS);
+  }
+  return 'npm could not install it';
+}
+
+/** Ends `child` and what it started: on Windows `cmd.exe` runs npm as a child that a plain kill leaves behind. */
+function endProcessTree(child: ChildProcess): void {
+  if (process.platform === 'win32' && child.pid !== undefined)
+    execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {});
+  else
+    child.kill();
+}
+
+/**
+ * `npm install -g <name>@<version>`: both are checked, since on Windows the command is one string
+ * that a shell reads (`npm` is `npm.cmd`). No input from a request reaches it.
+ */
+export function installGlobally(name: string, version: string): Promise<void> {
+  if (!/^[\w.-]+$/.test(name) || !isReleaseVersion(version))
+    return Promise.reject(new Error('Not a package name and release version'));
+  const args = ['install', '-g', `${name}@${version}`, '--no-audit', '--no-fund'];
+  return new Promise((resolveRun, rejectRun) => {
+    let timedOut = false;
+    let timer: NodeJS.Timeout | undefined;
+    const done = (error: ExecFileException | null, stdout: string, stderr: string) => {
+      clearTimeout(timer);
+      if (error)
+        rejectRun(new NpmError({ code: error.code ?? undefined, output: `${stderr}\n${stdout}`, timedOut }));
+      else
+        resolveRun();
+    };
+    const options = { encoding: 'utf8', maxBuffer: MAX_NPM_OUTPUT_BYTES, windowsHide: true } as const;
+    const child = process.platform === 'win32'
+      ? execFile(`npm ${args.join(' ')}`, { ...options, shell: true }, done)
+      : execFile('npm', args, options, done);
+    // `execFile`'s own timeout would end the shell on Windows and leave npm running in the global folder.
+    timer = setTimeout(() => {
+      timedOut = true;
+      endProcessTree(child);
+    }, NPM_INSTALL_TIMEOUT_MS);
+    // Nobody can answer a prompt: a closed input makes npm fail instead of wait.
+    child.stdin?.end();
+  });
+}
+
+/** The version of the package whose files sit in `packageRoot`, read now (the running code holds the old one). */
+export async function installedVersion(packageRoot: string): Promise<string | undefined> {
+  const { version } = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8')) as { version?: unknown };
+  return isReleaseVersion(version) ? version : undefined;
+}
+
+/** `busy`: another update runs, or one already succeeded and the server is about to restart. `failed`: `message` is why. */
+export class UpdateError extends Error {
+  readonly kind: 'busy' | 'failed';
+
+  constructor(kind: 'busy' | 'failed', message: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
+
+export interface UpdaterOptions {
+  /** Reads the version now in the package's folder. */
+  installedVersion: () => Promise<string | undefined>;
+  /** The package's name. */
+  name: string;
+  /** Starts the installed release, which stops this server. */
+  runNpm?: typeof installGlobally;
+  restart: () => void;
+}
+
+/** Installs a release over this global npm install, then starts it; one run at a time. */
+export class Updater {
+  #installed = false;
+  readonly #options: UpdaterOptions;
+  #running = false;
+
+  constructor(options: UpdaterOptions) {
+    this.#options = options;
+  }
+
+  /** Throws `UpdateError`. After a success it stays busy: the restart ends this server. */
+  async update(latest: string): Promise<void> {
+    if (this.#running)
+      throw new UpdateError('busy', this.#installed ? 'The update is installed: restart the dashboard to use it' : 'An update is already running');
+    this.#running = true;
+    try {
+      await (this.#options.runNpm ?? installGlobally)(this.#options.name, latest).catch((error: unknown) => {
+        throw new UpdateError('failed', error instanceof NpmError ? npmFailureReason(error) : 'npm could not start');
+      });
+      // npm can exit 0 without having put this release in place (a cached older one, a refused version).
+      if (await this.#options.installedVersion().catch(() => undefined) !== latest)
+        throw new UpdateError('failed', `npm finished, but ${latest} is not installed`);
+      this.#installed = true;
+      this.#options.restart();
+    }
+    catch (error) {
+      this.#installed = false;
+      this.#running = false;
+      throw error;
+    }
   }
 }

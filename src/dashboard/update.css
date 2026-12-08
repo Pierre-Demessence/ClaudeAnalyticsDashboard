@@ -72,6 +72,22 @@
   height: 40px;
 }
 
+/* The dialog while npm installs: a spinner in the accent of the links, then what happens next. */
+.update-dialog .update-working {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.update-working svg {
+  flex: none;
+  color: var(--link);
+}
+
+.update-dialog .update-note {
+  color: var(--text-secondary);
+}
+
 /* The two commands in one box, with a copy button that stays put while long lines scroll. */
 .update-steps {
   position: relative;

@@ -11,7 +11,7 @@ import { claudeDir, dataDir, Store } from '../collector/store.ts';
 import { checksForUpdates } from '../core/versions.ts';
 import { openBrowser, parseCli, PortTakenError, prepareStart, probe, spawnBackground, stopServer, waitUntilUp } from './control.ts';
 import { startServer } from './serve.ts';
-import { detectInstall, npmGlobalRoot, UpdateChecker } from './update.ts';
+import { detectInstall, installedVersion, npmGlobalRoot, UpdateChecker, Updater } from './update.ts';
 
 // The same two levels up from `src/server/` in the repository and `lib/server/` in the package.
 const root = resolve(import.meta.dirname, '../..');
@@ -60,7 +60,15 @@ async function start(options: CliOptions): Promise<void> {
     const updateChecker = checksForUpdates(install)
       ? new UpdateChecker({ name: identity.app, current: identity.version, isEnabled: async () => (await new Store(dataDir()).loadSettings()).updateCheck })
       : undefined;
-    await startServer({ ...identity, distDir, host: options.host, install, port: options.port, updateChecker }).catch((error: unknown) => {
+    // The package's files are replaced in place, so the installed release starts from this same script.
+    const updater = install === 'npm'
+      ? new Updater({
+          name: identity.app,
+          installedVersion: () => installedVersion(root),
+          restart: () => spawnBackground(fileURLToPath(import.meta.url), ['start', '--no-open', '--port', String(options.port)]),
+        })
+      : undefined;
+    await startServer({ ...identity, distDir, host: options.host, install, port: options.port, updateChecker, updater }).catch((error: unknown) => {
       throw (error as NodeJS.ErrnoException).code === 'EADDRINUSE' ? new PortTakenError(options.port) : error;
     });
     // In Docker (`--host`) the host reaches the container on another port than this one.

@@ -90,10 +90,10 @@ page's note. The other two boards are superseded or rejected.
   on Windows one command string with `shell: true` (`npm.cmd`), elsewhere `execFile`;
   stdin ignored, `windowsHide`, 5 min timeout, output capped. Then it reads the package
   root's `package.json`: only when it says `{latest}` does `spawnBackground` run that
-  root's `cli.js start --no-open --port {port}`, the port from the listening server's
-  address; `prepareStart` then stops this server. It answers 202, or 502 with the reason
+  root's `cli.js start --no-open --port {port}`, the port the CLI started on;
+  `prepareStart` then stops this server. It answers 202, or 502 with the reason
   (`EACCES`/`EPERM` → "npm needs admin rights", else npm's first `npm error` or `npm ERR!`
-  line). The dialog polls `/api/health` for 2 minutes, then reloads or shows AC10's view.
+  line that says what failed, not a `code`, `path` or `syscall` line). The dialog polls `/api/health` for 2 minutes, then reloads or shows AC10's view.
   A user's npm `min-release-age` can refuse a fresh version: an AC9 failure.
 - **Release order:** the image goes live at once, npm on approval; `release.md` says to
   approve the staged npm version once the image job is green, so a Docker user who sees
@@ -135,11 +135,11 @@ released version tells your friends about the next one (at the end).
 
 ### B78.3 Update now (global npm installs)
 
-- [ ] `POST /api/update` and the restart (`update.ts`, `serve.ts`), injected runner; tests
+- [x] `POST /api/update` and the restart (`update.ts`, `serve.ts`), injected runner; tests
   for AC8–AC11.
-- [ ] Dialog: Update now, updating, failed and installed-not-restarted views; poll and
+- [x] Dialog: Update now, updating, failed and installed-not-restarted views; poll and
   reload; tests; screenshots beside the board's state pictures.
-- [ ] Docs: `updates.md`; the AGENTS.md invariant (what the route may install);
+- [x] Docs: `updates.md`; the AGENTS.md invariant (what the route may install);
   SECURITY.md scope names the route; CHANGELOG.
 
 Visible after: a global npm install updates from the dialog.
@@ -147,4 +147,6 @@ Needs you: install a packed working copy whose version is below npm's latest glo
 press Update now and see the real release load (at the end). The path from this release
 to the next can only be tried once both are out.
 
-Status: B78.1 and B78.2 done; waiting for the user's review and the release. B78.3 not started.
+Status: B78.1 to B78.3 done and checked, including a real update on a throwaway npm prefix
+(npm refused 0.6.3 at first because of the user's `min-release-age`; with it off the install, restart
+and reload worked). Left: the user's own try on the real install, then the release and "finish".
