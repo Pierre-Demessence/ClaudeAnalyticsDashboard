@@ -6,6 +6,8 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+## [0.6.3]
+
 ### Added
 
 - A global npm install and the Docker image check npm once a day for a newer version; "Check for new versions" in Settings turns it off.
@@ -213,7 +215,8 @@ First public version: limit forecasts, budget pacing, subscription vs API
 prices, usage breakdowns, session and week history, plan fit, a Windows taskbar
 widget and a Docker setup.
 
-[Unreleased]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.5.2...v0.6.0
