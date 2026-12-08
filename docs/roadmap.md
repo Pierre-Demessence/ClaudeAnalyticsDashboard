@@ -6,5 +6,4 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-- B78 Update notice (`docs/plans/update-notice.md`)
 
