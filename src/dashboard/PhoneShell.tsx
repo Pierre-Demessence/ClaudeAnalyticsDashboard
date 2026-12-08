@@ -21,6 +21,7 @@ import { hasRange, tabHref, TABS } from '@/dashboard/tabs';
 import { UpdateCard } from '@/dashboard/UpdateNotice';
 import { useNow } from '@/dashboard/useNow';
 import { CollectorStatus } from '@/dashboard/UserMenu';
+import { releaseUrl } from '@/dashboard/useUpdate';
 import '@/dashboard/phone.css';
 
 type SheetId = 'menu' | 'more' | 'range';
@@ -243,7 +244,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
         >
           Settings
         </SheetItem>
-        {update?.version && <p className="sheet-version">{`Version ${update.version}`}</p>}
+        {update?.version && <a className="sheet-version" href={releaseUrl(update.version)} rel="noreferrer" target="_blank">{`Version ${update.version}`}</a>}
       </Sheet>
 
       <Sheet label="Range" onClose={close} open={sheet === 'range'} stayOpenIn={barRef} title="Range">

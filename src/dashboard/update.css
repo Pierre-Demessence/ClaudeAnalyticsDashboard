@@ -123,13 +123,28 @@
 }
 
 .menu-version {
+  display: block;
   margin: 4px 0 0;
   padding: 6px 10px 4px;
   color: var(--text-secondary);
   font-size: 13px;
+  outline: 0;
+}
+
+.menu-version[data-highlighted],
+.sheet-version:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.menu-version:focus-visible,
+.sheet-version:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .sheet-version {
+  display: block;
   margin: 0;
   padding: 10px 14px 4px;
   color: var(--text-secondary);

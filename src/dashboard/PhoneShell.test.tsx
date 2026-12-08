@@ -102,7 +102,7 @@ describe('phone shell', () => {
     it('ends the My dashboard sheet with the version, also when nothing is newer', async () => {
       renderShell({ update: view({ latest: undefined, noticeShown: false }) });
       const dialog = await openMenu();
-      expect(dialog.getByText('Version 0.6.2')).toBeTruthy();
+      expect(dialog.getByRole('link', { name: 'Version 0.6.2' }).getAttribute('href')).toContain('/releases/tag/v0.6.2');
       expect(dialog.queryByRole('button', { name: /^Update to/ })).toBeNull();
     });
   });

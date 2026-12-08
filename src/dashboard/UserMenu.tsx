@@ -9,6 +9,7 @@ import { PLAN_LABELS } from '@/core/plans';
 import { formatRelative } from '@/dashboard/format';
 import { InfoTip } from '@/dashboard/Tip';
 import { useNow } from '@/dashboard/useNow';
+import { releaseUrl } from '@/dashboard/useUpdate';
 
 interface Props {
   anonymous: boolean;
@@ -90,7 +91,7 @@ export function UserMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAno
                 <Menu.RadioItem className="menu-seg-item" closeOnClick={false} value="dark">Dark</Menu.RadioItem>
               </Menu.RadioGroup>
             </div>
-            {update?.version && <p className="menu-version">{`Version ${update.version}`}</p>}
+            {update?.version && <Menu.LinkItem className="menu-version" href={releaseUrl(update.version)} rel="noreferrer" target="_blank">{`Version ${update.version}`}</Menu.LinkItem>}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

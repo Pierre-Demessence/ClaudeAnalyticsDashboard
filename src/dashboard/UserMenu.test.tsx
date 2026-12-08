@@ -53,6 +53,7 @@ describe('user menu', () => {
     renderMenu({ update: { noticeShown: false, onCloseNotice: vi.fn(), onOpenDialog: vi.fn(), version: '0.6.2' } });
     const menu = await open();
     expect(menu.lastElementChild!.textContent).toBe('Version 0.6.2');
+    expect(within(menu).getByRole('menuitem', { name: 'Version 0.6.2' }).getAttribute('href')).toContain('/releases/tag/v0.6.2');
     expect(within(menu).queryByRole('menuitem', { name: /^Update to/ })).toBeNull();
   });
 
