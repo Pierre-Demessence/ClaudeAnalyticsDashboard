@@ -931,3 +931,16 @@ workflow ran lint, tests and builds on its files before the push. Rejected: a ta
 commit (five files to keep in step); a release pull request (a second step for one
 maintainer); a deploy key or personal token allowed past the required checks (a stored secret
 that can push to `main`).
+
+## The update check is on by default and reads npm only
+
+The server asks the npm registry once a day for the latest version (`docs/technical/updates.md`),
+and the "Check for new versions" setting is on unless the user turns it off. Unlike the usage
+endpoint, the request holds no token or identifier and goes to a public registry, and an update
+notice nobody turned on would never reach the friends it is for. npm is the one source for
+both installs: the GitHub Release is published before the staged npm version is approved, so
+it would announce a version that `npm install -g` cannot yet fetch.
+
+Rejected: opt-in, like the usage endpoint (the notice would reach no one); the GitHub
+Releases API (announces before npm can install it, and an unauthenticated rate limit);
+one source per install kind (the Docker image would announce a version npm users lack).

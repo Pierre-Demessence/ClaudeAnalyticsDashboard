@@ -12,7 +12,7 @@ vi.mock('../collector/collect.ts', () => ({ collect: vi.fn(async () => ({ skippe
 type Hook = (server: unknown) => void;
 
 function start(hook: 'configurePreviewServer' | 'configureServer', httpServer: EventEmitter | null) {
-  const plugin: Plugin = apiPlugin();
+  const plugin: Plugin = apiPlugin('0.0.0');
   (plugin[hook] as Hook)({ httpServer, middlewares: { use: vi.fn() } } as unknown as PreviewServer & ViteDevServer);
 }
 

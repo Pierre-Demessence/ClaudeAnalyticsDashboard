@@ -6,7 +6,9 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import type { UpdateChecker } from './update.ts';
 
 import { Store } from '../collector/store.ts';
 import { isLoopbackHost, startServer } from './serve.ts';
@@ -63,7 +65,7 @@ describe('dashboard server', () => {
     // Endpoint off: these tests never touch the network or credentials.
     const store = new Store(process.env.CCA_DATA_DIR);
     await store.ensureDir();
-    await store.saveSettings({ endpointEnabled: false, limitThreshold: 95, planHistory: [], throttleMinutes: 15, weekLimitThreshold: 98 });
+    await store.saveSettings({ endpointEnabled: false, limitThreshold: 95, planHistory: [], throttleMinutes: 15, updateCheck: true, weekLimitThreshold: 98 });
 
     await mkdir(join(root, 'dist', 'assets'), { recursive: true });
     await writeFile(join(root, 'dist', 'index.html'), '<!doctype html><title>home</title>');
@@ -166,6 +168,12 @@ describe('dashboard server', () => {
     expect(JSON.parse(reply.body)).toEqual({ app: 'Test app', version: '1.2.3' });
   });
 
+  it('reports its version and install, other when none is given', async () => {
+    const reply = await raw('/api/version');
+    expect(reply.status).toBe(200);
+    expect(JSON.parse(reply.body)).toEqual({ install: 'other', version: '1.2.3' });
+  });
+
   it('serves the API with the /api prefix stripped', async () => {
     const summary = await raw('/api/summary?collect=0&tz=Europe/Paris');
     expect(summary.status).toBe(200);
@@ -199,6 +207,26 @@ describe('dashboard server shutdown', () => {
       await expect(fetch(`${base}/api/health`)).rejects.toThrow();
     }
     finally {
+      await rm(dist, { force: true, recursive: true });
+    }
+  });
+
+  it('starts the update checker once listening and stops it when the server closes', async () => {
+    const dist = await mkdtemp(join(tmpdir(), 'cca-serve-dist-'));
+    const checker = { check: vi.fn(async () => {}), newer: vi.fn(() => '2.0.0'), start: vi.fn(), stop: vi.fn() };
+    // The first describe's afterAll restored the real environment: read no settings of the user's.
+    vi.stubEnv('CCA_DATA_DIR', join(dist, 'data'));
+    try {
+      const server = await startServer({ app: 'Test app', distDir: dist, install: 'docker', port: 0, updateChecker: checker as unknown as UpdateChecker, version: '1.0.0' });
+      expect(checker.start).toHaveBeenCalledTimes(1);
+      const { port: docker } = server.address() as AddressInfo;
+      const reply = await fetch(`http://127.0.0.1:${docker}/api/version`);
+      expect(await reply.json()).toEqual({ install: 'docker', latest: '2.0.0', version: '1.0.0' });
+      await new Promise<void>(resolve => server.close(() => resolve()));
+      expect(checker.stop).toHaveBeenCalledTimes(1);
+    }
+    finally {
+      vi.unstubAllEnvs();
       await rm(dist, { force: true, recursive: true });
     }
   });

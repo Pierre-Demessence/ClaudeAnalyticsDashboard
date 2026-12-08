@@ -16,7 +16,8 @@ RUN npm run build && npm run build:lib
 FROM node:24-alpine
 WORKDIR /app
 ENV CLAUDE_CONFIG_DIR=/claude \
-  CCA_DATA_DIR=/data
+  CCA_DATA_DIR=/data \
+  CCA_INSTALL=docker
 COPY --from=build /app/package.json ./
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/lib ./lib

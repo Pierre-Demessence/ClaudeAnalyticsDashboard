@@ -75,6 +75,8 @@ export interface SummaryInput {
   timeZone: string;
   /** Conversation titles by session id. */
   titles?: Readonly<Record<string, SessionInfo>>;
+  /** Whether the server checks npm for a newer release; on by default. */
+  updateCheck?: boolean;
   /** Weekly % from which a week counts as having hit the limit; 98 by default. */
   weekLimitThreshold?: number;
 }
@@ -161,6 +163,8 @@ export interface DashboardSummary {
   timeZone: string;
   /** Models without a known price; their cost counts as zero. */
   unknownModels: string[];
+  /** Whether the server checks npm for a newer release. */
+  updateCheck: boolean;
   /** The last 12 weekly windows: final %, cost per day, sessions and projects. */
   weekHistory: WeekHistory;
   /** Weekly % from which a week counts as having hit the limit. */
@@ -530,6 +534,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     throttleMinutes: input.throttleMinutes ?? 15,
     timeZone,
     unknownModels,
+    updateCheck: input.updateCheck ?? true,
     weekHistory,
     weekLimitThreshold,
   };

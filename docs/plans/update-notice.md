@@ -62,7 +62,7 @@ page's note. The other two boards are superseded or rejected.
   `npm root -g` at start, and only when the root path holds a `node_modules` segment);
   else `other`. README documents the global install only, so other npm layouts get no
   steps rather than wrong ones.
-- **Versions** (`src/core/version.ts`, new): `x.y.z` only; compare by number.
+- **Versions** (`src/core/versions.ts`, beside `compareVersions`): `x.y.z` only; compare by number.
 - **Check:** `UpdateChecker` fetches
   `https://registry.npmjs.org/claude-analytics-dashboard/latest` (10 s timeout, 64 KB
   cap, as `control.ts` reads a health reply) and keeps `{ latest, checkedAt }` in memory
@@ -103,13 +103,13 @@ page's note. The other two boards are superseded or rejected.
 
 ### B78.1 Version, update check and setting (server)
 
-- [ ] `core/version.ts`, `server/update.ts` (install, checker, the run-a-checker
+- [x] `core/versions.ts`, `server/update.ts` (install, checker, the run-a-checker
   decision) with tests (`// @vitest-environment node`, injected fetch, clock, `npm root`).
-- [ ] `GET /api/version`, `updateCheck` end to end (server side), the checker wired from
+- [x] `GET /api/version`, `updateCheck` end to end (server side), the checker wired from
   `cli.ts`; route and settings tests.
-- [ ] `Dockerfile` and `docker-compose.yml` markers; `image-check.ts` asserts `install:
+- [x] `Dockerfile` and `docker-compose.yml` markers; `image-check.ts` asserts `install:
   docker` (and its "no network call" comment); `pack-check.ts` asserts `install: npm`.
-- [ ] Docs: new `docs/technical/updates.md` (the check, detection, route); README
+- [x] Docs: new `docs/technical/updates.md` (the check, detection, route); README
   "Privacy"; CONTRIBUTING "No new network calls" rule; `stored-data.md` (`updateCheck`);
   `docker.md` (markers); `release.md` (approval order); one AGENTS.md invariant and
   `update.ts` in the server layout line, staying at 200 lines at most;

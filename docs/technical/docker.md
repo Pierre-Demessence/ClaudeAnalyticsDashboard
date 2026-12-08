@@ -29,6 +29,8 @@ external `claudecodeanalytics` network.
   on it could still reach the API with `Host: localhost`.
 - The repository's Claude Code hook POSTs to this container's `/api/hook`, so the
   hook runs the image's code, never the working copy.
+- `docker-compose.yml` sets `CCA_INSTALL=clone`: this container is built from a working
+  copy, so it never asks npm for a newer release.
 
 ## Users' file (`docker/compose.yaml`)
 
@@ -39,7 +41,10 @@ for `docker:up`.
 - It publishes only `127.0.0.1:4747` → 4173, on the project's own network.
 - Hardening: `read_only`, `cap_drop: ALL`, `no-new-privileges`, and `~/.claude`
   mounted read-only.
+- The image sets `CCA_INSTALL=docker`, so the server asks npm once a day for a newer
+  release (`docs/technical/updates.md`); the answer stays in memory.
 
 `npm run image:check` builds the image and runs it from this file with an override
-(temp Claude and data dirs, a free loopback port), and asserts the hardening. It
+(temp Claude and data dirs, a free loopback port), and asserts the hardening and
+`install: docker` on `/api/version`. It
 needs Docker running; CI and the release's `verify` job run it.

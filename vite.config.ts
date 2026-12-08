@@ -6,6 +6,7 @@ import { defineConfig } from 'vite';
 import { apiPlugin } from './src/server/api.ts';
 
 const brand = JSON.parse(readFileSync(resolve(import.meta.dirname, 'brand.json'), 'utf8')) as { name: string };
+const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf8')) as { version: string };
 
 export default defineConfig({
   build: {
@@ -14,7 +15,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
-    apiPlugin(),
+    apiPlugin(pkg.version),
     {
       name: 'inject-brand',
       transformIndexHtml: (html: string) => html.replaceAll('%APP_NAME%', () => brand.name),

@@ -11,7 +11,7 @@ import { recordCacheOf } from '../collector/recordCache.ts';
 import { Store } from '../collector/store.ts';
 import { collectFromCache, parseManualReading, parseSettingsUpdate, scheduleFullScans } from './api.ts';
 
-const SETTINGS: Settings = { endpointEnabled: true, limitThreshold: 95, planHistory: [], throttleMinutes: 15, weekLimitThreshold: 98 };
+const SETTINGS: Settings = { endpointEnabled: true, limitThreshold: 95, planHistory: [], throttleMinutes: 15, updateCheck: true, weekLimitThreshold: 98 };
 const NOW = Date.parse('2026-10-02T10:00:00Z');
 
 describe('parseSettingsUpdate', () => {
@@ -54,6 +54,14 @@ describe('parseSettingsUpdate', () => {
     expect(parseSettingsUpdate({ throttleMinutes: 1440 }, SETTINGS).throttleMinutes).toBe(1440);
     for (const bad of [14, 1441, 30.5, '30', null])
       expect(() => parseSettingsUpdate({ throttleMinutes: bad }, SETTINGS)).toThrow();
+  });
+
+  it('accepts the update check switch and rejects anything but a boolean', () => {
+    expect(parseSettingsUpdate({ updateCheck: false }, SETTINGS).updateCheck).toBe(false);
+    expect(parseSettingsUpdate({ updateCheck: true }, { ...SETTINGS, updateCheck: false }).updateCheck).toBe(true);
+    expect(parseSettingsUpdate({ limitThreshold: 90 }, { ...SETTINGS, updateCheck: false }).updateCheck).toBe(false);
+    for (const bad of ['yes', 0, null])
+      expect(() => parseSettingsUpdate({ updateCheck: bad }, SETTINGS)).toThrow();
   });
 
   it('ignores unknown fields', () => {

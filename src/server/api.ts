@@ -5,6 +5,7 @@ import { Buffer } from 'node:buffer';
 
 import type { SummaryInput } from '../core/summary.ts';
 import type { Plan, PlanPeriod, Settings, Snapshot } from '../core/types.ts';
+import type { VersionInfo } from './update.ts';
 
 import { collect } from '../collector/collect.ts';
 import { DEAD_LOCK_MS, waitForLock } from '../collector/lock.ts';
@@ -121,12 +122,17 @@ function validTimeZone(value: string | null): string {
 
 /** Validates a settings update; only known fields with valid values are kept. */
 export function parseSettingsUpdate(body: unknown, current: Settings): Settings {
-  const update = body as { endpointEnabled?: unknown; limitThreshold?: unknown; planHistory?: unknown; throttleMinutes?: unknown; weekLimitThreshold?: unknown } | null;
+  const update = body as { endpointEnabled?: unknown; limitThreshold?: unknown; planHistory?: unknown; throttleMinutes?: unknown; updateCheck?: unknown; weekLimitThreshold?: unknown } | null;
   const next = { ...current };
   if (update?.endpointEnabled !== undefined) {
     if (typeof update.endpointEnabled !== 'boolean')
       throw new HttpError(400, 'endpointEnabled must be a boolean');
     next.endpointEnabled = update.endpointEnabled;
+  }
+  if (update?.updateCheck !== undefined) {
+    if (typeof update.updateCheck !== 'boolean')
+      throw new HttpError(400, 'updateCheck must be a boolean');
+    next.updateCheck = update.updateCheck;
   }
   if (update?.limitThreshold !== undefined) {
     if (!Number.isInteger(update.limitThreshold) || (update.limitThreshold as number) < 50 || (update.limitThreshold as number) > 100)
@@ -221,6 +227,7 @@ async function loadInput(store: Store, timeZone: string, fresh = false) {
     throttleMinutes: settings.throttleMinutes,
     timeZone,
     titles,
+    updateCheck: settings.updateCheck,
     weekLimitThreshold: settings.weekLimitThreshold,
   };
   return { input, status };
@@ -257,9 +264,11 @@ interface ApiOptions {
   lockWaitMs: number;
   /** How long Refresh waits for a collector run. */
   refreshWaitMs: number;
+  /** What `GET /api/version` reports; without it that route answers 404. */
+  versionInfo: undefined | VersionInfo;
 }
 
-async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, lockWaitMs, refreshWaitMs }: ApiOptions): Promise<void> {
+async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, lockWaitMs, refreshWaitMs, versionInfo }: ApiOptions): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const store = new Store(dataDir());
   const timeZone = validTimeZone(url.searchParams.get('tz'));
@@ -276,6 +285,11 @@ async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, l
   if (req.method === 'GET' && url.pathname === '/range') {
     // Stored data only: the collector runs with `/summary`, which the dashboard reloads every few minutes.
     return send(res, 200, await ranged(store, timeZone, url.searchParams));
+  }
+  if (req.method === 'GET' && url.pathname === '/version' && versionInfo) {
+    // A newer version is reported only while the check is on: turning it off hides the notice at once.
+    const { updateCheck } = await store.loadSettings();
+    return send(res, 200, { install: versionInfo.install, latest: updateCheck ? versionInfo.checker?.newer() : undefined, version: versionInfo.version });
   }
   if (req.method === 'GET' && url.pathname === '/widget') {
     // Stored data only: a collector run can outlast the widget's timeout (the Docker bind
@@ -303,6 +317,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, l
   if (req.method === 'POST' && url.pathname === '/settings') {
     const body = await readBody(req);
     await underLock(store, lockWaitMs, async () => store.saveSettings(parseSettingsUpdate(body, await store.loadSettings())));
+    // Turning the check on asks npm now unless it asked in the last day; the answer comes with a later reload.
+    void versionInfo?.checker?.check();
     return send(res, 200, await summary(store, timeZone));
   }
   if (req.method === 'POST' && url.pathname === '/readings') {
@@ -326,8 +342,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, l
 }
 
 /** Connect-style handler for the `/api` routes (paths relative to the mount point). */
-export function createApiMiddleware({ deadLockMs = DEAD_LOCK_MS, lockWaitMs = LOCK_WAIT_MS, refreshWaitMs = REFRESH_WAIT_MS }: Partial<ApiOptions> = {}) {
-  const options = { deadLockMs, lockWaitMs, refreshWaitMs };
+export function createApiMiddleware({ deadLockMs = DEAD_LOCK_MS, lockWaitMs = LOCK_WAIT_MS, refreshWaitMs = REFRESH_WAIT_MS, versionInfo }: Partial<ApiOptions> = {}) {
+  const options = { deadLockMs, lockWaitMs, refreshWaitMs, versionInfo };
   return (req: IncomingMessage, res: ServerResponse) => {
     handle(req, res, options).catch((error: unknown) => onError(res, error));
   };
@@ -357,8 +373,8 @@ export function collectWhileOpen(httpServer: Server | null) {
 }
 
 /** Serves `/api/*` from the collector's data dir, in `vite dev` and `vite preview`. */
-export function apiPlugin(): Plugin {
-  const middleware = createApiMiddleware();
+export function apiPlugin(version: string): Plugin {
+  const middleware = createApiMiddleware({ versionInfo: { install: 'clone', version } });
   return {
     name: 'usage-api',
     configurePreviewServer(server) {

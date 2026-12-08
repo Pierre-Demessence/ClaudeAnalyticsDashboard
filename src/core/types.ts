@@ -123,8 +123,23 @@ export interface Settings {
   limitThreshold: number;
   planHistory: PlanPeriod[];
   throttleMinutes: number;
+  /** Asks npm once a day whether a newer release is out; on unless the user turns it off. */
+  updateCheck: boolean;
   /** Weekly % from which a past week counts as having hit the limit. */
   weekLimitThreshold: number;
+}
+
+/**
+ * How the server was installed, which decides what it offers on an update: `docker` is the
+ * published image, `npm` a global npm install, `clone` a working copy and `other` any other layout.
+ */
+export type Install = 'clone' | 'docker' | 'npm' | 'other';
+
+/** The answer of `GET /api/version`: `latest` is set only when the check is on and npm has a newer release. */
+export interface VersionAnswer {
+  install: Install;
+  latest?: string;
+  version: string;
 }
 
 /** What the last collector run did. */

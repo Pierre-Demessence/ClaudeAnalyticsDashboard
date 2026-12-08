@@ -15,7 +15,7 @@ collector reads.
 | `events.jsonl` | Rate-limit hits, overloads and compactions: their times and limit types. |
 | `snapshots.jsonl` | The plan-limit readings, from the usage endpoint or typed in by hand. |
 | `status.json` | The last collector run, and `subscriptionStartedAt`: the one field taken from `~/.claude.json` (`oauthAccount.subscriptionCreatedAt`). |
-| `settings.json` | The dashboard's settings, such as `endpointEnabled`. |
+| `settings.json` | The dashboard's settings, such as `endpointEnabled` and `updateCheck` (the daily npm version check; on when absent). |
 | `scan-state.json` | What the scan has read of each transcript, and the scan format. |
 | `server.json` | The port of the npm server started last, for the taskbar widget (`docs/technical/widget.md`). A container never writes it. |
 | `deleted-readings.jsonl` | The manual readings deleted from the dashboard. Keep it. |

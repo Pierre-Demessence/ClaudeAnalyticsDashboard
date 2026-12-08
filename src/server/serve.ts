@@ -4,6 +4,9 @@ import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve } from 'node:path';
 
+import type { Install } from '../core/types.ts';
+import type { UpdateChecker } from './update.ts';
+
 import { assertSameOriginJson, collectWhileOpen, createApiMiddleware, onError, send } from './api.ts';
 
 export interface ServeOptions {
@@ -13,9 +16,13 @@ export interface ServeOptions {
   distDir: string;
   /** Loopback by default: the dashboard shows the user's projects and prompts' metadata. */
   host?: string;
+  /** How this server was installed, reported by `/api/version`; `other` when unknown. */
+  install?: Install;
   lockWaitMs?: number;
   /** 0 picks a free port. */
   port: number;
+  /** Asks npm for a newer release once started; absent where nothing may ask. */
+  updateChecker?: UpdateChecker;
   /** Reported by `/api/health`, so a newer install can replace an older running server. */
   version: string;
 }
@@ -80,7 +87,10 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse, root: stri
 
 /** The dashboard's HTTP server, not yet listening: static files, `/api/*` and the two control routes. */
 export function createDashboardServer(options: Omit<ServeOptions, 'host' | 'port'>): Server {
-  const api = createApiMiddleware({ lockWaitMs: options.lockWaitMs });
+  const api = createApiMiddleware({
+    lockWaitMs: options.lockWaitMs,
+    versionInfo: { checker: options.updateChecker, install: options.install ?? 'other', version: options.version },
+  });
   const distDir = resolve(options.distDir);
 
   const server = createServer((req, res) => {
@@ -133,5 +143,7 @@ export async function startServer(options: ServeOptions): Promise<Server> {
     });
   });
   collectWhileOpen(server);
+  options.updateChecker?.start();
+  server.once('close', () => options.updateChecker?.stop());
   return server;
 }

@@ -182,8 +182,14 @@ try {
   const foreign = await get(port, '/', 'example.com');
   if (foreign.status !== 403)
     fail(`A request with Host: example.com answered ${foreign.status}, not 403.`);
-  // The summary request runs the collector once (the endpoint is off by default, so no network
-  // call): the status file proves the container can write the mounted data dir.
+  // The container knows it is the published image, which is what offers it an update.
+  const version = await get(port, '/api/version', loopback);
+  const install = version.status === 200 ? (JSON.parse(version.body) as { install?: string }).install : undefined;
+  if (install !== 'docker')
+    fail(`GET /api/version answered ${version.status} with install ${String(install)}, not docker.`);
+  // The summary request runs the collector once (the endpoint is off by default, so it sends
+  // nothing with the token; the one call out is the update check's GET to the npm registry):
+  // the status file proves the container can write the mounted data dir.
   const summary = await get(port, '/api/summary', loopback);
   if (summary.status !== 200 || !existsSync(join(dataDir, 'status.json')))
     fail(`GET /api/summary answered ${summary.status} and the container did not write its status file to /data.`);

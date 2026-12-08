@@ -6,6 +6,10 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A global npm install and the Docker image check npm once a day for a newer version; "Check for new versions" in Settings turns it off.
+
 ## [0.6.2]
 
 ### Added

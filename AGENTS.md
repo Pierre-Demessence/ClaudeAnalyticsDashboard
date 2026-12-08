@@ -4,11 +4,9 @@ Agent operating notes for **Claude Analytics Dashboard**: a local dashboard (Vit
 React + TypeScript strict) estimating Claude Code plan usage from local
 transcripts and the plan-limit endpoint.
 
-Before opening a pull request, read `CONTRIBUTING.md`: the docs a change must
-update and what the description holds.
-
-A few notes depend on a setup a contributor may not have (the Docker dashboard behind
-Traefik, the Claude Design canvas). Each says so; skip it when that setup isn't yours.
+Before opening a pull request, read `CONTRIBUTING.md`: the docs a change must update and
+what the description holds. A few notes depend on a setup a contributor may not have (the
+Docker dashboard behind Traefik, the Claude Design canvas); each says so, skip it if it isn't yours.
 
 ## Commands
 
@@ -43,16 +41,15 @@ considering work done.
   installer, `recordCache.ts` (parsed months kept between requests); entry `cli.ts`.
 - `src/server/` — `api.ts`, the Vite plugin serving `/api/*` in dev and preview and
   running the throttled collector every minute; `serve.ts`, the production server;
-  `control.ts`, the CLI's helpers; `cli.ts`, the package's entry.
+  `control.ts`, the CLI's helpers; `update.ts`, the npm update check; `cli.ts`, the entry.
 - `src/dashboard/` — React app (`main.tsx` entry).
 - `widget/` — the taskbar widget, one native Rust process; `core/widget.ts` builds the
   API's answer (`docs/technical/widget.md`).
-- `docs/` — `backlog.md`, `decisions.md`, `roadmap.md`, `plans/` (see "Docs");
-  `technical/`, how parts are built: `usage-endpoint.md` (every field of the endpoint's
-  answer), `stored-data.md`, `docker.md`, `widget.md`, `release.md`. `screenshots/`
-  holds the README's images: each of the seven tabs (`overview`, `activity`, `costs`,
-  `tokens`, `weeks`, `plans`, `calibration`) as `<tab>-light.png` and `<tab>-dark.png`,
-  Hide names on, 1280 px wide at 2× scale, cut below the last whole card.
+- `docs/` — `backlog.md`, `decisions.md`, `roadmap.md`, `plans/` (see "Docs"); `technical/`:
+  `usage-endpoint.md` (every field of the endpoint's answer), `stored-data.md`, `docker.md`,
+  `widget.md`, `release.md`, `updates.md`. `screenshots/`: the README's images, each tab (named
+  as in `TABS`) as `<tab>-light.png` and `<tab>-dark.png`, Hide names on, 1280 px wide at 2×
+  scale, cut below the last whole card.
 - `Dockerfile` — the one image. `docker-compose.yml` — the always-on dashboard behind
   Traefik; `docker/compose.yaml` — the users' file (`docs/technical/docker.md`).
 - `scripts/` — `pack-check.ts`, `image-check.ts`, `release-*.ts`; `.github/workflows/`.
@@ -80,9 +77,9 @@ considering work done.
 - Tabs are `#/<id>` hash links (`dashboard/tabs.ts`); a new tab is one entry in `TABS`
   plus its branch in `App.tsx`. The history tabs (`HISTORY_TABS`) share a range kept in
   the hash's query (`?range=<preset>[&back=<n>]` or `?from=YYYY-MM-DD&to=YYYY-MM-DD`;
-  none = the tab's own preset, `DEFAULT_PRESETS`); they read
-  `HistoryView` (`dashboard/history.ts`), wrap their content in `RangeFrame` (it renders
-  the content once the range's data is there), and page long lists with `Pager`/`usePage`.
+  none = the tab's own preset, `DEFAULT_PRESETS`); they read `HistoryView`
+  (`dashboard/history.ts`), wrap their content in `RangeFrame` (it renders once the range's
+  data is there), and page long lists with `Pager`/`usePage`.
 - Two shells, by width (`usePhone`, 768 px): the side menu, or `PhoneShell` with its
   bottom bar and `Sheet` bottom sheets. A table wider than a phone goes in `TableScroll`.
 - Theme: `data-theme` on `<html>`. Dark variables exist twice in `styles.css`
@@ -187,6 +184,8 @@ considering work done.
 - `scanTranscripts` never changes a record it is given but replaces it by a copy: the
   server's record cache holds those records, and the what-if's savings cache in
   `recordIndex.ts` is keyed by them.
+- The update check (`server/update.ts`) is one anonymous GET to `registry.npmjs.org`,
+  at start and daily, only for a global npm install or the Docker image: no other call.
 - `GET /api/range` reads the stored data only: it never runs the collector or calls the
   endpoint, so any number of tabs can ask for ranges without touching the rate limit.
 - `core`, `collector` and `server` have no runtime import outside Node (`api.ts`

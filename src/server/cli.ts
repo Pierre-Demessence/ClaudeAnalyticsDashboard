@@ -10,6 +10,7 @@ import { BIN_NAME, installHook, npmHook } from '../collector/hook.ts';
 import { claudeDir, dataDir, Store } from '../collector/store.ts';
 import { openBrowser, parseCli, PortTakenError, prepareStart, probe, spawnBackground, stopServer, waitUntilUp } from './control.ts';
 import { startServer } from './serve.ts';
+import { checksForUpdates, detectInstall, npmGlobalRoot, UpdateChecker } from './update.ts';
 
 // The same two levels up from `src/server/` in the repository and `lib/server/` in the package.
 const root = resolve(import.meta.dirname, '../..');
@@ -54,7 +55,11 @@ async function start(options: CliOptions): Promise<void> {
     console.log(`The dashboard runs in the background at ${url}`);
   }
   else {
-    await startServer({ ...identity, distDir, host: options.host, port: options.port }).catch((error: unknown) => {
+    const install = await detectInstall({ name: identity.app, env: process.env, npmRoot: npmGlobalRoot, packageRoot: root });
+    const updateChecker = checksForUpdates(install)
+      ? new UpdateChecker({ name: identity.app, current: identity.version, isEnabled: async () => (await new Store(dataDir()).loadSettings()).updateCheck })
+      : undefined;
+    await startServer({ ...identity, distDir, host: options.host, install, port: options.port, updateChecker }).catch((error: unknown) => {
       throw (error as NodeJS.ErrnoException).code === 'EADDRINUSE' ? new PortTakenError(options.port) : error;
     });
     // In Docker (`--host`) the host reaches the container on another port than this one.

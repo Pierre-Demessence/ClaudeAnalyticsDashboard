@@ -30,7 +30,9 @@ starts it, one version for the project) are in `AGENTS.md`.
 5. Only after that staging succeeds, the image
    `ghcr.io/pierre-demessence/claude-analytics-dashboard` is pushed, tagged `X.Y.Z`,
    `X.Y` and `latest`, for `linux/amd64` and `linux/arm64`. The image goes live at
-   once, without the 2FA wait.
+   once, without the 2FA wait. Approve the staged npm version once this job is green:
+   running dashboards learn of a release from npm, and a Docker user who sees the notice
+   pulls the image (`docs/technical/updates.md`).
 6. The GitHub Release is created on the tag with `cca-widget.exe` and the version's
    CHANGELOG section, plus a line naming its image.
 

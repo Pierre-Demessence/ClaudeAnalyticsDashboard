@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import type { UpdateChecker } from './update.ts';
+
 import { acquireLock } from '../collector/lock.ts';
 import { Store } from '../collector/store.ts';
 import { createApiMiddleware } from './api.ts';
@@ -26,7 +28,7 @@ describe('api routes', () => {
     // Endpoint off: these tests never touch the network or credentials.
     const store = new Store(process.env.CCA_DATA_DIR);
     await store.ensureDir();
-    await store.saveSettings({ endpointEnabled: false, limitThreshold: 95, planHistory: [], throttleMinutes: 15, weekLimitThreshold: 98 });
+    await store.saveSettings({ endpointEnabled: false, limitThreshold: 95, planHistory: [], throttleMinutes: 15, updateCheck: true, weekLimitThreshold: 98 });
 
     const server = createServer(createApiMiddleware({ deadLockMs: 400, lockWaitMs: 200, refreshWaitMs: 1_500 }));
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -104,6 +106,14 @@ describe('api routes', () => {
     expect(await (await post('/settings', { limitThreshold: 98 })).json()).toMatchObject({ limitThreshold: 98 });
     await writeFile(join(process.env.CCA_DATA_DIR!, 'settings.json'), JSON.stringify({ endpointEnabled: false, planHistory: [], throttleMinutes: 15 }));
     expect(await (await fetch(`${base}/summary`)).json()).toMatchObject({ limitThreshold: 95 });
+  });
+
+  it('reports the update check as on, also when settings.json predates it', async () => {
+    await writeFile(join(process.env.CCA_DATA_DIR!, 'settings.json'), JSON.stringify({ endpointEnabled: false, planHistory: [], throttleMinutes: 15 }));
+    expect(await (await fetch(`${base}/summary?collect=0`)).json()).toMatchObject({ updateCheck: true });
+    expect(await (await post('/settings', { updateCheck: false })).json()).toMatchObject({ updateCheck: false });
+    expect(await (await post('/settings', { updateCheck: true })).json()).toMatchObject({ updateCheck: true });
+    expect((await post('/settings', { updateCheck: 'no' })).status).toBe(400);
   });
 
   it('deletes a manual reading only, keeping the removed line', async () => {
@@ -249,6 +259,49 @@ describe('api routes', () => {
       await rm(statusFile, { force: true });
       expect((await range(0, day)).status).toBe(200);
       await expect(readFile(statusFile)).rejects.toThrow();
+    });
+  });
+
+  describe('gET /version', () => {
+    let versionBase: string;
+    let closeVersion: () => void;
+    const checker = { check: vi.fn(async () => {}), newer: vi.fn((): string | undefined => '0.7.0') };
+
+    beforeAll(async () => {
+      const server = createServer(createApiMiddleware({ versionInfo: { checker: checker as unknown as UpdateChecker, install: 'npm', version: '0.6.2' } }));
+      await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+      versionBase = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      closeVersion = () => server.close();
+    });
+
+    afterAll(() => closeVersion());
+
+    const setCheck = (updateCheck: boolean) => fetch(`${versionBase}/settings`, { body: JSON.stringify({ updateCheck }), headers: { 'Content-Type': 'application/json' }, method: 'POST' });
+
+    it('answers 404 where the server has no version', async () => {
+      expect((await fetch(`${base}/version`)).status).toBe(404);
+    });
+
+    it('reports the version, the install and a newer version while the check is on', async () => {
+      await setCheck(true);
+      expect(await (await fetch(`${versionBase}/version`)).json()).toEqual({ install: 'npm', latest: '0.7.0', version: '0.6.2' });
+    });
+
+    it('drops the newer version at once when the check is turned off, keeping the version', async () => {
+      await setCheck(false);
+      expect(await (await fetch(`${versionBase}/version`)).json()).toEqual({ install: 'npm', version: '0.6.2' });
+      await setCheck(true);
+    });
+
+    it('omits latest when nothing newer was found', async () => {
+      checker.newer.mockReturnValueOnce(undefined);
+      expect(await (await fetch(`${versionBase}/version`)).json()).toEqual({ install: 'npm', version: '0.6.2' });
+    });
+
+    it('tells the checker after a settings save, so turning the check on asks npm at once', async () => {
+      checker.check.mockClear();
+      await setCheck(true);
+      expect(checker.check).toHaveBeenCalledTimes(1);
     });
   });
 

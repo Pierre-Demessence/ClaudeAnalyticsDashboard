@@ -1,7 +1,7 @@
 /**
  * Packs the dashboard, installs the tarball in a throwaway prefix and runs the installed
- * binary like a friend would: `setup` (hook + background server), then fetches the page and
- * the summary, then `stop`. Uses a temp data dir and Claude config dir, never the user's.
+ * binary like a friend would: `setup` (hook + background server), then fetches the page, the summary
+ * and the install it reports, then `stop`. Uses a temp data dir and Claude config dir, never the user's.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -60,6 +60,8 @@ const prefix = join(work, 'prefix');
 const env = {
   CCA_DATA_DIR: join(work, 'data'),
   CLAUDE_CONFIG_DIR: join(work, 'claude'),
+  // The server finds a global install by `npm root -g`, which this prefix answers.
+  npm_config_prefix: prefix,
 };
 mkdirSync(env.CLAUDE_CONFIG_DIR);
 let port = 0;
@@ -102,6 +104,9 @@ try {
   const summary = JSON.parse(await getText(`${base}/api/summary`)) as object | null;
   if (summary === null || typeof summary !== 'object' || !('plan' in summary) || !('weekHistory' in summary))
     fail('GET /api/summary did not return a summary.');
+  const version = JSON.parse(await getText(`${base}/api/version`)) as { install?: unknown; version?: unknown };
+  if (version.install !== 'npm' || typeof version.version !== 'string')
+    fail(`GET /api/version did not report a global npm install: ${JSON.stringify(version)}`);
   const settings = readFileSync(join(env.CLAUDE_CONFIG_DIR, 'settings.json'), 'utf8');
   if (!settings.includes(`localhost:${port}/api/hook`))
     fail('setup did not add the hook to settings.json.');

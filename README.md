@@ -179,8 +179,8 @@ When the widget keeps showing offline,
 
 ## Privacy
 
-Everything runs locally. The only network call is the usage endpoint, and only
-once you turn it on.
+Everything runs locally. The network calls are the usage endpoint, only once you
+turn it on, and a daily check for a newer version.
 
 | Path | What is used | When |
 | --- | --- | --- |
@@ -194,6 +194,9 @@ once you turn it on.
 The token is held in memory, sent only to
 `https://api.anthropic.com/api/oauth/usage`, and never logged, stored or
 refreshed. The whole client is [`src/collector/endpoint.ts`](src/collector/endpoint.ts).
+The check, for a global npm install and the Docker image only, sends one anonymous GET to
+`https://registry.npmjs.org/claude-analytics-dashboard/latest` at start and then once a
+day, and keeps the answer in memory. Turn it off with "Check for new versions" in Settings.
 The Docker setup listens on `127.0.0.1` only and mounts `~/.claude` read-only.
 
 Hide names, in the menu at the foot of the side menu, masks project names, paths,
