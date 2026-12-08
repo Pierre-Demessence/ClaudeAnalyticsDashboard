@@ -1,13 +1,14 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { Calendar, Check, ChevronDown, Ellipsis, Eye, Moon, Settings, User } from 'lucide-react';
+import { Calendar, Check, ChevronDown, CircleArrowUp, Ellipsis, Eye, Moon, Settings, User } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import type { Summary } from '@/dashboard/api';
 import type { HistoryView } from '@/dashboard/history';
 import type { TabId } from '@/dashboard/tabs';
 import type { Theme } from '@/dashboard/theme';
+import type { UpdateView } from '@/dashboard/useUpdate';
 
 import { PLAN_LABELS } from '@/core/plans';
 import { formatRelative } from '@/dashboard/format';
@@ -17,6 +18,7 @@ import { RefreshButton } from '@/dashboard/Refresh';
 import { Sheet } from '@/dashboard/Sheet';
 import { TAB_ICONS } from '@/dashboard/tabIcons';
 import { hasRange, tabHref, TABS } from '@/dashboard/tabs';
+import { UpdateCard } from '@/dashboard/UpdateNotice';
 import { useNow } from '@/dashboard/useNow';
 import { CollectorStatus } from '@/dashboard/UserMenu';
 import '@/dashboard/phone.css';
@@ -36,6 +38,8 @@ interface Props {
   summary?: Summary;
   tab: TabId;
   theme: Theme;
+  /** The card of a newer version, and the sheet's update item and version line. */
+  update?: UpdateView;
   /** The open history tab's range; absent on a tab without one. */
   view?: HistoryView;
   onChooseTheme: (theme: Theme) => void;
@@ -50,6 +54,8 @@ interface ItemProps {
   icon?: LucideIcon;
   /** The row of the current choice. */
   on?: boolean;
+  /** Names the update: the row shows in the link color. */
+  link?: boolean;
   /** Makes the row a switch in this state. */
   switched?: boolean;
   /** What the row holds now, at its right end. */
@@ -58,12 +64,13 @@ interface ItemProps {
 }
 
 /** A row of a sheet: an icon, its label and, at the right, its current value. */
-function SheetItem({ children, disabled, icon: Icon, on, onClick, switched, value }: ItemProps) {
+function SheetItem({ children, disabled, icon: Icon, link, on, onClick, switched, value }: ItemProps) {
   return (
     <button
       aria-checked={switched}
       aria-current={on ? 'true' : undefined}
       className="sheet-item"
+      data-link={link ? '' : undefined}
       data-on={on ? '' : undefined}
       disabled={disabled}
       onClick={onClick}
@@ -107,7 +114,7 @@ function PhoneRange({ onOpen, view }: { onOpen: () => void; view: HistoryView })
 }
 
 /** The layout under 768 px: a large title with Refresh and My dashboard, a bottom bar, and sheets for More, My dashboard and the range. */
-export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, summary, tab, theme, view }: Props) {
+export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, summary, tab, theme, update, view }: Props) {
   const [sheet, setSheet] = useState<SheetId>();
   const barRef = useRef<HTMLElement>(null);
   const close = () => setSheet(undefined);
@@ -127,6 +134,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
         </button>
       </header>
       <main className="phone-main">
+        {update?.latest && update.noticeShown && <UpdateCard latest={update.latest} onClose={update.onCloseNotice} onUpdate={update.onOpenDialog} />}
         {view && hasRange(tab) && <PhoneRange onOpen={() => setSheet('range')} view={view} />}
         {children}
       </main>
@@ -192,6 +200,18 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
             </span>
           </div>
         )}
+        {update?.latest && (
+          <SheetItem
+            icon={CircleArrowUp}
+            link
+            onClick={() => {
+              close();
+              update.onOpenDialog();
+            }}
+          >
+            {`Update to ${update.latest}`}
+          </SheetItem>
+        )}
         <SheetItem
           icon={Eye}
           onClick={() => {
@@ -223,6 +243,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
         >
           Settings
         </SheetItem>
+        {update?.version && <p className="sheet-version">{`Version ${update.version}`}</p>}
       </Sheet>
 
       <Sheet label="Range" onClose={close} open={sheet === 'range'} stayOpenIn={barRef} title="Range">

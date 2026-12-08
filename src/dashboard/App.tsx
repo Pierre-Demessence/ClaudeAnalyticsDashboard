@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Summary } from '@/dashboard/api';
 import type { WhatIfState } from '@/dashboard/plansData';
 
+import { checksForUpdates } from '@/core/versions';
 import { Activity } from '@/dashboard/Activity';
 import { anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
 import { addReading, deleteReading, loadStoredSummary, loadSummary, refreshNow, saveSettings } from '@/dashboard/api';
@@ -23,7 +24,10 @@ import { TipProvider } from '@/dashboard/Tip';
 import { TitleRow } from '@/dashboard/TitleRow';
 import { ToastProvider } from '@/dashboard/Toasts';
 import { Tokens } from '@/dashboard/Tokens';
+import { UpdateDialog } from '@/dashboard/UpdateDialog';
+import { UpdateBar } from '@/dashboard/UpdateNotice';
 import { usePhone } from '@/dashboard/usePhone';
+import { useUpdate } from '@/dashboard/useUpdate';
 import { Weeks } from '@/dashboard/Weeks';
 import '@/dashboard/shell.css';
 
@@ -45,6 +49,7 @@ export function App() {
   const { anonymous, toggle: toggleAnonymous } = useAnonymize();
   const shown = useMemo(() => summary && (anonymous ? anonymizeSummary(summary) : summary), [anonymous, summary]);
   const view = useHistoryView(shown, anonymous, tab);
+  const { closeDialog: closeUpdate, dialogOpen: updateOpen, install, view: update } = useUpdate(summary);
 
   // Overlapping requests (auto-reload during a save) may finish out of order: only the latest one counts.
   const latestRequestRef = useRef(0);
@@ -145,6 +150,7 @@ export function App() {
                 summary={shown}
                 tab={tab}
                 theme={theme}
+                update={update}
                 view={hasRange(tab) ? view : undefined}
               >
                 {body}
@@ -161,8 +167,10 @@ export function App() {
                   summary={shown}
                   tab={tab}
                   theme={theme}
+                  update={update}
                 />
                 <div className="app-column">
+                  {update.latest && update.noticeShown && <UpdateBar latest={update.latest} onClose={update.onCloseNotice} onUpdate={update.onOpenDialog} />}
                   {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
                   <main>
                     <TitleRow busy={busy} onRefresh={refresh} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} />
@@ -171,9 +179,13 @@ export function App() {
                 </div>
               </div>
             )}
+        {update.latest && update.version && install && (
+          <UpdateDialog install={install} latest={update.latest} onClose={closeUpdate} open={updateOpen} version={update.version} />
+        )}
         {shown && (
           <SettingsDialog
             busy={busy}
+            checksForUpdates={install !== undefined && checksForUpdates(install)}
             error={error}
             onClose={() => setSettingsOpen(false)}
             onSaveSettings={settings => run(() => saveSettings(settings))}

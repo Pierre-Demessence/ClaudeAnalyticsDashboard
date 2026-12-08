@@ -6,6 +6,7 @@ import type { Status } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
 import type { HistoryView } from '@/dashboard/history';
 import type { TabId } from '@/dashboard/tabs';
+import type { UpdateView } from '@/dashboard/useUpdate';
 
 import { DAY_MS } from '@/core/calibration';
 import { resolveRange } from '@/core/range';
@@ -31,14 +32,15 @@ interface Options {
   summary?: Summary;
   tab?: TabId;
   theme?: 'dark' | 'light';
+  update?: UpdateView;
   view?: HistoryView;
 }
 
-function renderShell({ anonymous = false, summary: data = summary(), tab = 'overview', theme = 'light', view }: Options = {}) {
+function renderShell({ anonymous = false, summary: data = summary(), tab = 'overview', theme = 'light', update, view }: Options = {}) {
   const handlers = { onChooseTheme: vi.fn(), onOpenSettings: vi.fn(), onRefresh: vi.fn(), onToggleAnonymous: vi.fn() };
   render(
     <TipProvider>
-      <PhoneShell anonymous={anonymous} busy={false} summary={data} tab={tab} theme={theme} view={view} {...handlers}>
+      <PhoneShell anonymous={anonymous} busy={false} summary={data} tab={tab} theme={theme} update={update} view={view} {...handlers}>
         <p>Page content</p>
       </PhoneShell>
     </TipProvider>,
@@ -58,6 +60,51 @@ describe('phone shell', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Costs');
     expect(document.querySelector('.phone-meta')!.textContent).toBe('Max · no reading yet');
     expect(screen.getByText('Page content')).toBeTruthy();
+  });
+
+  describe('update', () => {
+    const view = (extra: Partial<UpdateView> = {}): UpdateView => ({ latest: '0.6.3', noticeShown: true, onCloseNotice: vi.fn(), onOpenDialog: vi.fn(), version: '0.6.2', ...extra });
+    const openMenu = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'My dashboard' }));
+      return within(await sheet());
+    };
+
+    it('shows a card above the page with Not now and Update', () => {
+      const update = view();
+      renderShell({ update });
+      const card = within(screen.getByRole('region', { name: 'Update available' }));
+      expect(card.getByText('Version 0.6.3 is out')).toBeTruthy();
+      fireEvent.click(card.getByRole('button', { name: 'Update' }));
+      expect(update.onOpenDialog).toHaveBeenCalledTimes(1);
+      fireEvent.click(card.getByRole('button', { name: 'Not now' }));
+      expect(update.onCloseNotice).toHaveBeenCalledTimes(1);
+      const main = document.querySelector('.phone-main')!;
+      expect(main.firstElementChild!.className).toBe('update-card');
+    });
+
+    it('shows no card once it is closed, or when nothing is newer', () => {
+      renderShell({ update: view({ noticeShown: false }) });
+      expect(screen.queryByRole('region', { name: 'Update available' })).toBeNull();
+      cleanup();
+      renderShell({ update: view({ latest: undefined, noticeShown: false }) });
+      expect(screen.queryByRole('region', { name: 'Update available' })).toBeNull();
+    });
+
+    it('keeps "Update to <version>" in the My dashboard sheet after the card is closed, and opens the dialog from it', async () => {
+      const update = view({ noticeShown: false });
+      renderShell({ update });
+      const dialog = await openMenu();
+      fireEvent.click(dialog.getByRole('button', { name: 'Update to 0.6.3' }));
+      expect(update.onOpenDialog).toHaveBeenCalledTimes(1);
+      await closed();
+    });
+
+    it('ends the My dashboard sheet with the version, also when nothing is newer', async () => {
+      renderShell({ update: view({ latest: undefined, noticeShown: false }) });
+      const dialog = await openMenu();
+      expect(dialog.getByText('Version 0.6.2')).toBeTruthy();
+      expect(dialog.queryByRole('button', { name: /^Update to/ })).toBeNull();
+    });
   });
 
   it('has the bottom bar: Overview, Activity, Costs, Weeks and More, the open tab marked', () => {

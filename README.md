@@ -57,7 +57,8 @@ claude-analytics-dashboard setup
 use Claude Code, and opens it at <http://localhost:4747>. The hook uses none of
 your usage and adds nothing to your conversations.
 
-- **Update:** `npm install -g claude-analytics-dashboard@latest`, then
+- **Update:** the dashboard shows a bar when a newer version is out, with these steps.
+  Or run `npm install -g claude-analytics-dashboard@latest`, then
   `claude-analytics-dashboard start --background --no-open`.
 - **Uninstall:** delete the Stop hook that posts to `localhost:4747/api/hook` from
   `~/.claude/settings.json` (or it restarts the dashboard), then run
@@ -83,7 +84,8 @@ docker compose up -d
 In PowerShell, type `curl.exe`. The dashboard answers at <http://localhost:4747>,
 imports your transcripts every minute (no hook needed) and restarts with Docker.
 
-- **Update:** `docker compose pull`, then `docker compose up -d`.
+- **Update:** the dashboard shows a bar when a newer version is out, with these steps.
+  Or run `docker compose pull`, then `docker compose up -d`.
 - **Uninstall:** `docker compose down`.
 - **Linux:** create `~/.claude-code-analytics` before the first `up`. If your user
   id isn't 1000, add `user: "<uid>:<gid>"` under `dashboard` in the compose file.

@@ -76,6 +76,9 @@ function serve(extra: (url: string) => Response | undefined = () => undefined) {
   return fetch;
 }
 
+/** The requests for the summary, apart from the version check that follows each of them. */
+const summaryCalls = (fetch: { mock: { calls: unknown[][] } }) => fetch.mock.calls.filter(([url]) => !String(url).startsWith('/api/version'));
+
 describe('app', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -260,35 +263,39 @@ describe('app', () => {
     vi.stubGlobal('fetch', fetch);
     render(<App />);
     await screen.findByRole('heading', { name: 'Weekly limit' });
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(summaryCalls(fetch)).toHaveLength(2));
     await act(async () => vi.advanceTimersByTime(30_000));
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(summaryCalls(fetch)).toHaveLength(3));
 
     result = 'ok';
     await act(async () => vi.advanceTimersByTime(30_000));
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(summaryCalls(fetch)).toHaveLength(4));
     await act(async () => vi.advanceTimersByTime(60_000));
-    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(summaryCalls(fetch)).toHaveLength(4);
     vi.useRealTimers();
   });
 
   it('paints the stored summary first, then replaces it with the imported one', async () => {
     let finishFull!: (response: Response) => void;
-    const fetch = vi.fn((url: string) => url.includes('collect=0')
-      ? Promise.resolve(Response.json({ ...summary(), plan: 'pro' }))
-      : new Promise<Response>((resolve) => { finishFull = resolve; }));
+    const fetch = vi.fn((url: string) => {
+      if (url.startsWith('/api/version'))
+        return Promise.resolve(Response.json({ error: 'Not found' }, { status: 404 }));
+      return url.includes('collect=0')
+        ? Promise.resolve(Response.json({ ...summary(), plan: 'pro' }))
+        : new Promise<Response>((resolve) => { finishFull = resolve; });
+    });
     vi.stubGlobal('fetch', fetch);
     render(<App />);
     await screen.findByRole('heading', { name: 'Weekly limit' });
     expect(screen.getByRole('button', { name: /My dashboard/ }).textContent).toContain('Pro plan');
     // While the full request runs, the page stays and shows the busy state.
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(summaryCalls(fetch)).toHaveLength(2));
     expect(screen.queryByText('Loading…')).toBeNull();
     const refresh = screen.getByRole('button', { name: 'Refresh' }) as HTMLButtonElement;
     expect(refresh.disabled).toBe(true);
     expect(refresh.getAttribute('aria-busy')).toBe('true');
-    expect(new URL(fetch.mock.calls[0]![0], 'http://x').searchParams.get('collect')).toBe('0');
-    expect(new URL(fetch.mock.calls[1]![0], 'http://x').searchParams.has('collect')).toBe(false);
+    expect(new URL(String(summaryCalls(fetch)[0]![0]), 'http://x').searchParams.get('collect')).toBe('0');
+    expect(new URL(String(summaryCalls(fetch)[1]![0]), 'http://x').searchParams.has('collect')).toBe(false);
     await act(async () => finishFull(Response.json({ ...summary(), plan: 'max5' })));
     expect(screen.getByRole('button', { name: /My dashboard/ }).textContent).toContain('Max plan');
     expect((screen.getByRole('button', { name: 'Refresh' }) as HTMLButtonElement).disabled).toBe(false);
@@ -301,7 +308,7 @@ describe('app', () => {
     vi.stubGlobal('fetch', fetch);
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Weekly limit' })).toBeTruthy();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(summaryCalls(fetch)).toHaveLength(2);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -309,7 +316,7 @@ describe('app', () => {
     const fetch = vi.fn(async () => Response.json({ error: 'both failed' }, { status: 500 }));
     vi.stubGlobal('fetch', fetch);
     render(<App />);
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(summaryCalls(fetch)).toHaveLength(2));
     expect((await screen.findByRole('alert')).textContent).toContain('both failed');
   });
 
@@ -393,6 +400,120 @@ describe('app', () => {
       resize(false);
       expect(document.querySelector('.phone-bar')).toBeNull();
       expect(document.querySelector('.side-menu')).toBeTruthy();
+    });
+  });
+
+  describe('update notice', () => {
+    const NPM = { install: 'npm', latest: '0.7.0', version: '0.6.2' };
+
+    /** Serves the version answer, and a summary with the version check on or off. */
+    function serveVersion(answer: object | undefined, updateCheck = true) {
+      return serve((url) => {
+        if (url.startsWith('/api/version'))
+          return answer ? Response.json(answer) : Response.json({ error: 'Not found' }, { status: 404 });
+        return url.startsWith('/api/range') ? undefined : Response.json({ ...summary(), updateCheck });
+      });
+    }
+
+    const openMenu = async () => {
+      const button = screen.getByRole('button', { name: /My dashboard/ });
+      button.focus();
+      fireEvent.click(button);
+      return within(await screen.findByRole('menu'));
+    };
+
+    afterEach(() => localStorage.clear());
+
+    it('shows a bar above the page when npm has a newer version, and its Update opens the dialog with the steps', async () => {
+      serveVersion(NPM);
+      render(<App />);
+      const bar = await screen.findByRole('region', { name: 'Update available' });
+      expect(bar.textContent).toContain('Version 0.7.0 is out');
+      expect(bar.parentElement!.className).toBe('app-column');
+      expect(bar.parentElement!.firstElementChild).toBe(bar);
+      fireEvent.click(within(bar).getByRole('button', { name: 'Update' }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'Update to 0.7.0' }));
+      expect(dialog.getByText(/You have 0\.6\.2\./)).toBeTruthy();
+      expect(dialog.getByRole('code').textContent).toContain('npm install -g claude-analytics-dashboard@latest');
+    });
+
+    it('gives a Docker install the Docker steps', async () => {
+      serveVersion({ ...NPM, install: 'docker' });
+      render(<App />);
+      fireEvent.click(within(await screen.findByRole('region', { name: 'Update available' })).getByRole('button', { name: 'Update' }));
+      expect((await screen.findByRole('code')).textContent).toBe('docker compose pull\ndocker compose up -d');
+    });
+
+    it('stays closed for that version in this browser, keeps the menu item, and comes back for the next version', async () => {
+      serveVersion(NPM);
+      const { unmount } = render(<App />);
+      fireEvent.click(within(await screen.findByRole('region', { name: 'Update available' })).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('region', { name: 'Update available' })).toBeNull();
+      expect(localStorage.getItem('cca-update-hidden')).toBe('0.7.0');
+      expect((await openMenu()).getByRole('menuitem', { name: 'Update to 0.7.0' })).toBeTruthy();
+      unmount();
+      cleanup();
+
+      serveVersion(NPM);
+      render(<App />);
+      await screen.findByRole('heading', { name: 'Weekly limit' });
+      await openMenu().then(menu => menu.findByText('Version 0.6.2'));
+      expect(screen.queryByRole('region', { name: 'Update available' })).toBeNull();
+      cleanup();
+
+      serveVersion({ ...NPM, latest: '0.7.1' });
+      render(<App />);
+      expect((await screen.findByRole('region', { name: 'Update available' })).textContent).toContain('Version 0.7.1 is out');
+    });
+
+    it('opens the same dialog from the menu item', async () => {
+      serveVersion(NPM);
+      render(<App />);
+      await screen.findByRole('region', { name: 'Update available' });
+      fireEvent.click((await openMenu()).getByRole('menuitem', { name: 'Update to 0.7.0' }));
+      expect(await screen.findByRole('dialog', { name: 'Update to 0.7.0' })).toBeTruthy();
+    });
+
+    it('shows the version at the foot of the menu on every install, and no update on a clone', async () => {
+      serveVersion({ install: 'clone', version: '0.6.2' });
+      render(<App />);
+      await screen.findByRole('heading', { name: 'Weekly limit' });
+      const menu = await openMenu();
+      expect(await menu.findByText('Version 0.6.2')).toBeTruthy();
+      expect(menu.queryByRole('menuitem', { name: /^Update to/ })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Update available' })).toBeNull();
+    });
+
+    it('hides the bar and the menu item, and keeps the version, while the check is off', async () => {
+      serveVersion(NPM, false);
+      render(<App />);
+      await screen.findByRole('heading', { name: 'Weekly limit' });
+      const menu = await openMenu();
+      expect(await menu.findByText('Version 0.6.2')).toBeTruthy();
+      expect(menu.queryByRole('menuitem', { name: /^Update to/ })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Update available' })).toBeNull();
+    });
+
+    it('shows no version and no notice when the server has no version route', async () => {
+      const fetch = serveVersion(undefined);
+      render(<App />);
+      await screen.findByRole('heading', { name: 'Weekly limit' });
+      await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).startsWith('/api/version'))).toBe(true));
+      const menu = await openMenu();
+      expect(menu.queryByText(/^Version /)).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Update available' })).toBeNull();
+    });
+
+    it('shows the card on a phone, and its Not now keeps the menu item in the sheet', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+      serveVersion(NPM);
+      render(<App />);
+      const card = await screen.findByRole('region', { name: 'Update available' });
+      expect(card.className).toBe('update-card');
+      fireEvent.click(within(card).getByRole('button', { name: 'Not now' }));
+      expect(screen.queryByRole('region', { name: 'Update available' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'My dashboard' }));
+      expect(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Update to 0.7.0' })).toBeTruthy();
     });
   });
 });

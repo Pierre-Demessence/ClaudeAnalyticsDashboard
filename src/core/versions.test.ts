@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { compareVersions, isNewerRelease, isReleaseVersion } from './versions.ts';
+import { checksForUpdates, compareVersions, isNewerRelease, isReleaseVersion } from './versions.ts';
 
 describe('compareVersions', () => {
   it('compares numerically', () => {
     expect(compareVersions('2.1.300', '2.1.287')).toBeGreaterThan(0);
     expect(compareVersions('2.10.0', '2.9.9')).toBeGreaterThan(0);
     expect(compareVersions('2.1', '2.1.0')).toBe(0);
+  });
+});
+
+describe('checksForUpdates', () => {
+  it('is true for a global npm install and the Docker image only', () => {
+    expect(checksForUpdates('npm')).toBe(true);
+    expect(checksForUpdates('docker')).toBe(true);
+    expect(checksForUpdates('clone')).toBe(false);
+    expect(checksForUpdates('other')).toBe(false);
   });
 });
 

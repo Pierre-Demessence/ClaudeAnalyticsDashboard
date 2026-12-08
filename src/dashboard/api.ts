@@ -1,7 +1,7 @@
 import type { Range } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
 import type { DashboardSummary } from '@/core/summary';
-import type { PlanPeriod, Status } from '@/core/types';
+import type { PlanPeriod, Status, VersionAnswer } from '@/core/types';
 
 export type Summary = DashboardSummary & { status: Status };
 
@@ -43,10 +43,14 @@ export interface SettingsUpdate {
   planHistory?: readonly PlanPeriod[];
   /** Whole minutes from 15 to 1440. */
   throttleMinutes?: number;
+  updateCheck?: boolean;
   weekLimitThreshold?: number;
 }
 
 export const saveSettings = (settings: SettingsUpdate) => request('/settings', settings);
+
+/** The running version and, when npm has a newer one, which; rejects on a server without the route. */
+export const loadVersion = () => request<VersionAnswer>('/version');
 
 export const addReading = (reading: ManualReading) => request('/readings', reading);
 

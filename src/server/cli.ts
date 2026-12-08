@@ -8,9 +8,10 @@ import type { CliOptions, Identity } from './control.ts';
 
 import { BIN_NAME, installHook, npmHook } from '../collector/hook.ts';
 import { claudeDir, dataDir, Store } from '../collector/store.ts';
+import { checksForUpdates } from '../core/versions.ts';
 import { openBrowser, parseCli, PortTakenError, prepareStart, probe, spawnBackground, stopServer, waitUntilUp } from './control.ts';
 import { startServer } from './serve.ts';
-import { checksForUpdates, detectInstall, npmGlobalRoot, UpdateChecker } from './update.ts';
+import { detectInstall, npmGlobalRoot, UpdateChecker } from './update.ts';
 
 // The same two levels up from `src/server/` in the repository and `lib/server/` in the package.
 const root = resolve(import.meta.dirname, '../..');

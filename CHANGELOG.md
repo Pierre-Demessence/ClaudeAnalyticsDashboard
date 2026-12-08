@@ -9,6 +9,7 @@ Noteworthy changes for users. The format follows
 ### Added
 
 - A global npm install and the Docker image check npm once a day for a newer version; "Check for new versions" in Settings turns it off.
+- The dashboard shows its version at the foot of the user menu. When a newer one is out, a bar (a card on the phone) says so, and its Update button opens the steps to install it.
 
 ## [0.6.2]
 

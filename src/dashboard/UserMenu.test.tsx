@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Status } from '@/core/types';
@@ -47,6 +47,27 @@ describe('user menu', () => {
     expect(menu.querySelector('.status-dot.bad')).toBeTruthy();
     fireEvent.focus(screen.getByRole('button', { name: 'About the failed run' }));
     expect(screen.getByRole('tooltip').textContent).toBe('EACCES: permission denied');
+  });
+
+  it('ends with the running version, on every install', async () => {
+    renderMenu({ update: { noticeShown: false, onCloseNotice: vi.fn(), onOpenDialog: vi.fn(), version: '0.6.2' } });
+    const menu = await open();
+    expect(menu.lastElementChild!.textContent).toBe('Version 0.6.2');
+    expect(within(menu).queryByRole('menuitem', { name: /^Update to/ })).toBeNull();
+  });
+
+  it('shows no version line before the server has answered', async () => {
+    renderMenu();
+    const menu = await open();
+    expect(menu.textContent).not.toContain('Version');
+  });
+
+  it('offers "Update to <version>" when one is out, which opens the update dialog', async () => {
+    const onOpenDialog = vi.fn();
+    renderMenu({ update: { latest: '0.6.3', noticeShown: false, onCloseNotice: vi.fn(), onOpenDialog, version: '0.6.2' } });
+    await open();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Update to 0.6.3' }));
+    expect(onOpenDialog).toHaveBeenCalledTimes(1);
   });
 
   it('keeps Settings disabled until the first summary arrives', async () => {

@@ -26,9 +26,10 @@ function summary(overrides: Partial<Summary> = {}): Summary {
   };
 }
 
-function renderDialog(data = summary(), busy = false, error?: string) {
+function renderDialog(data = summary(), busy = false, error?: string, checksForUpdates = true) {
   const props = {
     busy,
+    checksForUpdates,
     error,
     onClose: vi.fn(),
     onSaveSettings: vi.fn(async (_settings: unknown) => true),
@@ -53,8 +54,38 @@ describe('settings dialog', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('has the version check on by default, as its own switch after the usage endpoint\'s', async () => {
+    renderDialog();
+    const check = await screen.findByRole('switch', { name: 'Check for new versions' }) as HTMLInputElement;
+    expect(check.checked).toBe(true);
+    const switches = screen.getAllByRole('switch');
+    expect(switches.map(s => s.id)).toEqual(['endpoint-switch', 'update-check-switch']);
+  });
+
+  it('sends updateCheck when the version check is switched off, and only then', async () => {
+    const { onSaveSettings } = renderDialog();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Check for new versions' }));
+    save();
+    expect(onSaveSettings).toHaveBeenCalledWith({ updateCheck: false });
+  });
+
+  it('shows the switch off when the setting is off, and switches it on', async () => {
+    const { onSaveSettings } = renderDialog(summary({ updateCheck: false }));
+    const check = await screen.findByRole('switch', { name: 'Check for new versions' }) as HTMLInputElement;
+    expect(check.checked).toBe(false);
+    fireEvent.click(check);
+    save();
+    expect(onSaveSettings).toHaveBeenCalledWith({ updateCheck: true });
+  });
+
+  it('has no version check switch on an install that never checks', async () => {
+    renderDialog(summary(), false, undefined, false);
+    await screen.findByRole('dialog');
+    expect(screen.queryByRole('switch', { name: 'Check for new versions' })).toBeNull();
+  });
+
   it('renders nothing while closed', () => {
-    render(<TipProvider><ToastProvider><SettingsDialog busy={false} onClose={vi.fn()} onSaveSettings={vi.fn()} open={false} summary={summary()} /></ToastProvider></TipProvider>);
+    render(<TipProvider><ToastProvider><SettingsDialog busy={false} checksForUpdates onClose={vi.fn()} onSaveSettings={vi.fn()} open={false} summary={summary()} /></ToastProvider></TipProvider>);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

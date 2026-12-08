@@ -1,8 +1,9 @@
 import { Menu } from '@base-ui/react/menu';
-import { ChevronsUpDown, Eye, Moon, Settings, User } from 'lucide-react';
+import { ChevronsUpDown, CircleArrowUp, Eye, Moon, Settings, User } from 'lucide-react';
 
 import type { Summary } from '@/dashboard/api';
 import type { Theme } from '@/dashboard/theme';
+import type { UpdateView } from '@/dashboard/useUpdate';
 
 import { PLAN_LABELS } from '@/core/plans';
 import { formatRelative } from '@/dashboard/format';
@@ -13,6 +14,8 @@ interface Props {
   anonymous: boolean;
   summary?: Summary;
   theme: Theme;
+  /** The version line, and the update item when a newer version is out. */
+  update?: UpdateView;
   onChooseTheme: (theme: Theme) => void;
   onOpenSettings: () => void;
   onToggleAnonymous: () => void;
@@ -48,8 +51,8 @@ function MenuHead({ summary }: { summary: Summary }) {
   );
 }
 
-/** "My dashboard" at the foot of the side menu: the plan, the collector's state, Settings, Hide names and the theme. */
-export function UserMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAnonymous, summary, theme }: Props) {
+/** "My dashboard" at the foot of the side menu: the plan, the collector's state, an update, Settings, Hide names, the theme and the version. */
+export function UserMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAnonymous, summary, theme, update }: Props) {
   return (
     <Menu.Root>
       <Menu.Trigger className="user-button">
@@ -64,6 +67,12 @@ export function UserMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAno
         <Menu.Positioner align="start" className="menu-positioner" side="top" sideOffset={8}>
           <Menu.Popup className="menu-popup">
             {summary && <MenuHead summary={summary} />}
+            {update?.latest && (
+              <Menu.Item className="menu-item update-item" onClick={update.onOpenDialog}>
+                <CircleArrowUp aria-hidden="true" size={16} />
+                {`Update to ${update.latest}`}
+              </Menu.Item>
+            )}
             <Menu.Item className="menu-item" disabled={!summary} onClick={onOpenSettings}>
               <Settings aria-hidden="true" size={16} />
               Settings
@@ -81,6 +90,7 @@ export function UserMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAno
                 <Menu.RadioItem className="menu-seg-item" closeOnClick={false} value="dark">Dark</Menu.RadioItem>
               </Menu.RadioGroup>
             </div>
+            {update?.version && <p className="menu-version">{`Version ${update.version}`}</p>}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

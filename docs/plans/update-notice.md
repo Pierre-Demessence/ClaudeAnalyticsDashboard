@@ -17,7 +17,7 @@ page's note. The other two boards are superseded or rejected.
 - AC2 WHEN the update check is on, the install is global npm or Docker and npm's latest
   version is newer than the running one, a bar above the page (desktop, not sticky) or a
   card under the title (phone) shows "Version {latest} is out", a "What's new" link to the
-  GitHub release `v{latest}`, an Update button and a close button. Check: component tests;
+  GitHub release `v{latest}`, an Update button and a close button (the card's reads "Not now"). Check: component tests;
   screenshots beside the board pictures, desktop 1280 and phone 390, light and dark.
 - AC3 WHEN the bar or card is closed, it stays hidden for that version in this browser and
   comes back for the next one; "Update to {latest}" stays in the user menu and the sheet.
@@ -39,7 +39,8 @@ page's note. The other two boards are superseded or rejected.
 - AC7 Settings has a "Check for new versions" switch, on by default (a `settings.json`
   without the field counts as on). Saving it off hides the bar and the menu item at once
   and stops the checks; saving it on checks at once when no check ran in the last 24
-  hours. The version line stays either way. Check: unit and component tests.
+  hours. The version line stays either way. The switch shows only on an install that checks
+  (global npm, Docker). Check: unit and component tests.
 - AC8 (B78.3) On a global npm install the dialog shows one line on what happens, then
   Cancel and Update now. Update now installs `{latest}`, restarts the server on it, and the
   page reloads on the new version; meanwhile a spinner and "This page reloads when it's
@@ -120,12 +121,12 @@ Needs you: nothing.
 
 ### B78.2 Version, bar and dialog (dashboard)
 
-- [ ] Version line in `UserMenu` and the phone sheet; `UpdateBar`, phone card,
+- [x] Version line in `UserMenu` and the phone sheet; `UpdateBar`, phone card,
   `UpdateDialog` (npm and Docker steps), menu and sheet item; the Settings switch.
-- [ ] Component tests for AC1–AC4 and AC7 (`afterEach(cleanup)`).
-- [ ] Screenshots beside the board pictures (`claude-design` skill), with a fake
+- [x] Component tests for AC1–AC4 and AC7 (`afterEach(cleanup)`).
+- [x] Screenshots beside the board pictures (`claude-design` skill), with a fake
   `/api/version` answer.
-- [ ] Docs: README "Update" lines (npm and Docker) mention the notice; CHANGELOG.
+- [x] Docs: README "Update" lines (npm and Docker) mention the notice; CHANGELOG.
 
 Visible after: the version in the menu, the bar and the dialog when a newer version is on
 npm, the switch in Settings.
@@ -146,4 +147,4 @@ Needs you: install a packed working copy whose version is below npm's latest glo
 press Update now and see the real release load (at the end). The path from this release
 to the next can only be tried once both are out.
 
-Status: waiting for approval.
+Status: B78.1 and B78.2 done; waiting for the user's review and the release. B78.3 not started.

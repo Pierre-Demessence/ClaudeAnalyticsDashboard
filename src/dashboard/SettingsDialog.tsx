@@ -15,6 +15,8 @@ import { useToast } from '@/dashboard/useToast';
 
 interface Props {
   busy: boolean;
+  /** Whether this install checks for a newer version, which makes the switch worth showing. */
+  checksForUpdates: boolean;
   /** The server's message about the last failed request, shown when a save fails. */
   error?: string;
   summary: Summary;
@@ -32,6 +34,7 @@ interface Draft {
   /** `DETECTED` or a plan. */
   plan?: string;
   throttleMinutes?: string;
+  updateCheck?: boolean;
   weekLimitThreshold?: string;
 }
 
@@ -51,7 +54,7 @@ function invalid(field: NumberField, value: string): string | undefined {
 }
 
 /** Every setting is a draft until Save sends the changed ones together; Cancel and closing the dialog drop them. */
-function SettingsForm({ busy, error, onClose, onSaveSettings, summary }: Props) {
+function SettingsForm({ busy, checksForUpdates, error, onClose, onSaveSettings, summary }: Props) {
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>({});
   // Errors show once Save was tried, then follow the edits.
@@ -66,6 +69,7 @@ function SettingsForm({ busy, error, onClose, onSaveSettings, summary }: Props) 
     limitThreshold: String(summary.limitThreshold),
     plan: planSource === 'detected' && detected ? DETECTED : plan,
     throttleMinutes: String(summary.throttleMinutes),
+    updateCheck: summary.updateCheck,
     weekLimitThreshold: String(summary.weekLimitThreshold),
   };
   const current = { ...saved, ...draft };
@@ -121,6 +125,8 @@ function SettingsForm({ busy, error, onClose, onSaveSettings, summary }: Props) 
       update.endpointEnabled = current.endpointEnabled;
     if (changed('throttleMinutes'))
       update.throttleMinutes = Number(current.throttleMinutes);
+    if (changed('updateCheck'))
+      update.updateCheck = current.updateCheck;
     if (changed('limitThreshold'))
       update.limitThreshold = Number(current.limitThreshold);
     if (changed('weekLimitThreshold'))
@@ -212,6 +218,24 @@ function SettingsForm({ busy, error, onClose, onSaveSettings, summary }: Props) 
             </>
           )}
         </div>
+        {checksForUpdates && (
+          <div className="settings-group">
+            <div className="setting-row">
+              <span className="setting-label">
+                <label htmlFor="update-check-switch">Check for new versions</label>
+                <InfoTip label="About the version check">Asks npm once a day for the latest version. Nothing about you is sent.</InfoTip>
+              </span>
+              <input
+                checked={current.updateCheck}
+                className="switch"
+                id="update-check-switch"
+                onChange={e => edit({ updateCheck: e.target.checked })}
+                role="switch"
+                type="checkbox"
+              />
+            </div>
+          </div>
+        )}
         <details className="settings-group settings-advanced" onToggle={e => setAdvancedOpen(e.currentTarget.open)} open={advancedOpen}>
           <summary>
             <ChevronRight aria-hidden="true" className="settings-chevron" size={16} />

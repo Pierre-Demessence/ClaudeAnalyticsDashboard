@@ -23,11 +23,6 @@ const DAY_MS = 86_400_000;
 /** How often the checker looks at its clock; a check runs only when the last one is a day old. */
 const TICK_MS = 3_600_000;
 
-/** Only these installs ask npm: README documents steps for them alone, so others get no notice. */
-export function checksForUpdates(install: Install): boolean {
-  return install === 'npm' || install === 'docker';
-}
-
 /** `npm root -g`: where this machine's global packages live, or undefined when npm does not answer. */
 export function npmGlobalRoot(): Promise<string | undefined> {
   return new Promise((resolveRoot) => {

@@ -4,19 +4,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { checksForUpdates, detectInstall, UpdateChecker } from './update.ts';
+import { detectInstall, UpdateChecker } from './update.ts';
 
 const NAME = 'claude-analytics-dashboard';
 const DAY = 86_400_000;
-
-describe('checksForUpdates', () => {
-  it('runs a checker for a global npm install and the Docker image only', () => {
-    expect(checksForUpdates('npm')).toBe(true);
-    expect(checksForUpdates('docker')).toBe(true);
-    expect(checksForUpdates('clone')).toBe(false);
-    expect(checksForUpdates('other')).toBe(false);
-  });
-});
 
 describe('detectInstall', () => {
   const detect = (packageRoot: string, env: { CCA_INSTALL?: string }, npmRoot: () => Promise<string | undefined>) =>
