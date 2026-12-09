@@ -85,6 +85,18 @@ export function unusedTotalText(stats: WeekHistory['stats']): string {
 }
 
 /**
+ * The tile's foot: the total's share of the plan price over the same weeks, "6% of $116", "~" when estimated; "<1%" for a share
+ * above 0 that rounds to 0%, which a week the limit stopped makes exactly 0.
+ */
+export function unusedShareText(stats: WeekHistory['stats']): string | undefined {
+  const total = stats.unusedValue;
+  if (!total)
+    return undefined;
+  const share = total.amount / total.price * 100;
+  return `${total.estimated ? '~' : ''}${share > 0 && share < 0.5 ? '<1%' : formatPercent(share)} of ${formatDollars(total.price)}`;
+}
+
+/**
  * The estimate without the limit for a finished week the limit stopped (`hitAt`), when it exceeds the reading at the
  * displayed precision: a week that only came close shows none, as nothing held it back. On the week's own plan like its
  * peak. The Plans tab shows the reading on the plan a week ran on, so only its other plans show this estimate.

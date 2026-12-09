@@ -576,7 +576,7 @@ describe('unused value', () => {
     const { stats, weeks: rows } = weeks({ hits: [limit(weekStart(2) + 3 * DAY_MS)], shares: [share(1, 100), share(2, 97, { estimated: true })], snapshots: [snap(1, 100), snap(2)] });
     expect(rows.map(w => w.unusedValue)).toEqual([0, 0]);
     // No value above 0 is estimated: no "~".
-    expect(stats.unusedValue).toEqual({ amount: 0, weeks: 2 });
+    expect(stats.unusedValue).toEqual({ amount: 0, price: expect.closeTo(2 * MAX5_WEEK), weeks: 2 });
   });
 
   it('values the % left of a week that only reached the hit threshold', () => {
@@ -636,6 +636,15 @@ describe('unused value', () => {
   it('totals the finished weeks that have a value, and counts them', () => {
     const { stats } = weeks({ records: [rec(weekStart(3) + DAY_MS)], shares: [share(1, 40), share(2, 60)], snapshots: [snap(1), snap(2), snap(3)] });
     expect(stats.unusedValue!.amount).toBeCloseTo(MAX5_WEEK * 0.6 + MAX5_WEEK * 0.4);
+    expect(stats.unusedValue!.weeks).toBe(2);
+  });
+
+  it('prices the time the total counts, each part at its own plan, from the subscription start, left out the window in progress', () => {
+    const current = { resetsAt: iso(START + WEEK_MS), weekly: 30 };
+    const stopped = [limit(weekStart(1) + DAY_MS)];
+    const { stats } = weeks({ current, hits: stopped, planHistory, shares: [share(1, 100), upgrade], snapshots: [snap(1, 100), snap(2)], subscriptionStart: weekStart(2) + DAY_MS });
+    // Week 1 stopped by the limit still costs its price; week 2 from the subscription start: 2 days of Pro, 4 of Max 5x.
+    expect(stats.unusedValue!.price).toBeCloseTo(MAX5_WEEK + PRO_WEEK * (2 / 7) + MAX5_WEEK * (4 / 7));
     expect(stats.unusedValue!.weeks).toBe(2);
   });
 

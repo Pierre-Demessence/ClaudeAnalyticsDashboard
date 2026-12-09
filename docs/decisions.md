@@ -625,6 +625,11 @@ cycle (credits for unused time and the billing day change what a month cost, not
 week of the plan is worth), and valuing every week at the threshold as 0, which hides
 real room left whenever the threshold is set lower.
 
+The tile shows the total as a share of the plan's price over the same counted time. A
+week the limit stopped keeps its full price there: the plan was paid and fully used.
+Rejected: leaving stopped weeks out of the price, which would rate a heavy user's few
+light weeks as their whole share.
+
 ## Plans tab: fit by time blocked, any model as any other at today's price
 
 Each plan gets the hours a month its limits would have kept the user waiting

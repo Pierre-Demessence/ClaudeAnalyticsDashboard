@@ -10,6 +10,10 @@ Noteworthy changes for users. The format follows
 
 - Every conversation gets a title: the name set with `claude --name` or `/rename` comes first, then Claude Code's own title, then the first line of the conversation's first prompt (80 characters at most). The next collector run reads every transcript once more to find them.
 
+### Changed
+
+- The Unused value tile on the Weeks tab shows its share of the plan's price, such as "6% of $116".
+
 ## [0.6.4]
 
 ### Added

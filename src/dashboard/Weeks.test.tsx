@@ -349,8 +349,9 @@ describe('weeks tab', () => {
     it('totals the finished weeks in a tile, leaving out the week in progress', () => {
       renderTab(tab(records, snapshots));
       expect(value('Unused value')).toBe('$0');
-      expect(tile('Unused value').querySelector('.tile-foot')!.textContent).toBe('over 1 week');
-      expect(tipOf(within(tile('Unused value') as HTMLElement).getByRole('button', { name: 'About unused value' }))).toBe('What the weekly limit left unused at each reset was worth.');
+      // The one finished week, a Pro week the limit stopped: none of its $4.62 left.
+      expect(tile('Unused value').querySelector('.tile-foot')!.textContent).toBe('0% of $5');
+      expect(tipOf(within(tile('Unused value') as HTMLElement).getByRole('button', { name: 'About unused value' }))).toBe('What the weekly limit left unused at each reset was worth, and its share of the plan\'s price over those weeks.');
     });
 
     it('shows a dash in the tile when only the week in progress has a value', () => {
@@ -382,6 +383,7 @@ describe('weeks tab', () => {
       // ~90% of a Pro week left: $0.46.
       expect(listRows()[1]!.querySelector('.week-unused')!.textContent).toBe('~$0.46');
       expect(value('Unused value')).toBe('~$0');
+      expect(tile('Unused value').querySelector('.tile-foot')!.textContent).toBe('~10% of $5');
     });
 
     it('leaves a hit week empty, even when its peak is estimated', () => {
@@ -583,7 +585,7 @@ describe('weeks tab over a range', () => {
     expect(listRows()).toHaveLength(12);
     // 17 finished Pro weeks, half of $4.62 each.
     expect(value('Unused value')).toBe('$39');
-    expect(tile('Unused value').querySelector('.tile-foot')!.textContent).toBe('over 17 weeks');
+    expect(tile('Unused value').querySelector('.tile-foot')!.textContent).toBe('50% of $78');
   });
 
   it('says so when the range holds no window', () => {

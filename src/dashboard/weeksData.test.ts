@@ -4,7 +4,7 @@ import type { FitWeek, PlanFitInput } from '@/core/planFit';
 import type { WeekPart, WeekRow } from '@/core/weekHistory';
 
 import { chartBars } from '@/dashboard/plansData';
-import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, listUncappedText, partLabels, partLayout, partTip, partUncapped, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, listUncappedText, partLabels, partLayout, partTip, partUncapped, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsFlag, uncappedMedian, uncappedOf, uncappedText, unusedShareText, weeksSpan } from '@/dashboard/weeksData';
 
 function week(extra: Partial<WeekRow> = {}): WeekRow {
   return { blockedSessions: 0, cappedSessions: 0, cost: 0, days: [], end: '2026-10-08T05:00:00.000Z', messages: 0, projectCount: 0, projects: [], sessions: 0, source: 'reading', start: '2026-10-01T05:00:00.000Z', ...extra };
@@ -256,5 +256,23 @@ describe('chart and list figures', () => {
     expect(sessionsFlag(week())).toBe('');
     expect(sessionsFlag(week({ blockedSessions: 1, cappedSessions: 2 }))).toBe('2 hit the limit, 1 of them blocked');
     expect(sessionsFlag(week({ limitHits: ['2026-10-02T00:00:00.000Z'] }))).toBe('');
+  });
+});
+
+describe('unused share', () => {
+  const stats = (unusedValue: { amount: number; estimated?: true; price: number }) => ({ blocked: 0, hit: 0, unusedValue: { ...unusedValue, weeks: 2 } });
+
+  it('gives the total\'s share of the plan price, "~" when estimated', () => {
+    expect(unusedShareText(stats({ amount: 7, price: 116 }))).toBe('6% of $116');
+    expect(unusedShareText(stats({ amount: 7, estimated: true, price: 116 }))).toBe('~6% of $116');
+  });
+
+  it('says "<1%" for a share above 0 that rounds to 0%, and "0%" only for none', () => {
+    expect(unusedShareText(stats({ amount: 0.2, price: 116 }))).toBe('<1% of $116');
+    expect(unusedShareText(stats({ amount: 0, price: 116 }))).toBe('0% of $116');
+  });
+
+  it('is absent without a total', () => {
+    expect(unusedShareText({ blocked: 0, hit: 0 })).toBeUndefined();
   });
 });

@@ -109,9 +109,9 @@ export interface WeekHistory {
   /**
    * Medians and the unused value leave out the window in progress; the cost median also leaves out windows without Claude Code messages.
    * `unusedValue` adds up the finished weeks that have one (`weeks` of them), `estimated` when a counted % is not a final reading and is
-   * above 0; absent when no week has one.
+   * above 0; absent when no week has one. Its `price` is the plans' list price over the same counted time, so the amount reads as a share.
    */
-  stats: { blocked: number; hit: number; medianCost?: number; medianPercent?: number; unusedValue?: { amount: number; estimated?: true; weeks: number } };
+  stats: { blocked: number; hit: number; medianCost?: number; medianPercent?: number; unusedValue?: { amount: number; estimated?: true; price: number; weeks: number } };
   /** The windows starting in the range, or the last 12 without one; newest first. */
   weeks: WeekRow[];
 }
@@ -178,9 +178,9 @@ const sumOnPlan = (parts: readonly PartPercent[], plan: Plan) => parts.reduce((s
  * reached the hit threshold keeps its value. Only the weekly all-models limit counts: the 5-hour windows and the Fable cap sit inside it, so room left there is not money left.
  * Time before the subscription start is not counted. For the window in progress, only the running (last) part is valued: what its
  * room left is worth, not a loss. No value without a % (or with one estimated from transcripts that start after the week's start),
- * nor when the week ended before the subscription start.
+ * nor when the week ended before the subscription start. `price` is what the counted time costs at those prices, used or not.
  */
-function unusedValueOf(week: WeekRow, subscriptionStart: number | undefined): { amount: number; estimated: boolean } | undefined {
+function unusedValueOf(week: WeekRow, subscriptionStart: number | undefined): { amount: number; estimated: boolean; price: number } | undefined {
   if (week.transcriptsFrom !== undefined)
     return undefined;
   const start = Date.parse(week.start);
@@ -193,17 +193,20 @@ function unusedValueOf(week: WeekRow, subscriptionStart: number | undefined): { 
   let amount = 0;
   let estimated = false;
   let counted = false;
+  let price = 0;
   for (const segment of week.inProgress ? segments.slice(-1) : segments) {
     const from = Math.max(segment.start, start, subscriptionStart ?? -Infinity);
     if (!(from < segment.end))
       continue;
     counted = true;
-    const value = segment.stopped ? 0 : PLAN_PRICES[segment.plan] * 12 / 52 * ((segment.end - from) / WEEK_MS) * Math.max(0, 100 - segment.percent) / 100;
+    const segmentPrice = PLAN_PRICES[segment.plan] * 12 / 52 * ((segment.end - from) / WEEK_MS);
+    price += segmentPrice;
+    const value = segment.stopped ? 0 : segmentPrice * Math.max(0, 100 - segment.percent) / 100;
     amount += value;
     if (segment.estimated && value > 0)
       estimated = true;
   }
-  return counted ? { amount, estimated } : undefined;
+  return counted ? { amount, estimated, price } : undefined;
 }
 
 /** The weekly windows starting in a range, or the last 12: final %, cost per day, sessions and projects. */
@@ -246,6 +249,8 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
     }
   }
 
+  // The price behind each row's unused value, kept off `WeekRow` since only the total shows it.
+  const prices = new Map<WeekRow, number>();
   const rows = shown.map((start): WeekRow => {
     const end = start + WEEK_MS;
     const week = building.get(start)!;
@@ -370,6 +375,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
     };
     const value = unusedValueOf(row, subscriptionStart);
     if (value) {
+      prices.set(row, value.price);
       row.unusedValue = value.amount;
       if (value.estimated)
         row.unusedEstimated = true;
@@ -386,7 +392,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       hit: rows.filter(w => w.hit).length,
       medianCost: median(done.filter(w => w.messages > 0).map(w => w.cost)),
       medianPercent: median(done.filter(w => w.percent !== undefined).map(w => w.percent!)),
-      ...doneValues.length > 0 && { unusedValue: { amount: doneValues.reduce((sum, w) => sum + w.unusedValue!, 0), ...doneValues.some(w => w.unusedEstimated) && { estimated: true as const }, weeks: doneValues.length } },
+      ...doneValues.length > 0 && { unusedValue: { amount: doneValues.reduce((sum, w) => sum + w.unusedValue!, 0), ...doneValues.some(w => w.unusedEstimated) && { estimated: true as const }, price: doneValues.reduce((sum, w) => sum + prices.get(w)!, 0), weeks: doneValues.length } },
     },
   };
 }

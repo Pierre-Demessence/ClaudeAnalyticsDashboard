@@ -21,7 +21,7 @@ import { InfoTip } from '@/dashboard/Tip';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
 import { useWidth } from '@/dashboard/useWidth';
-import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, listUncappedText, partLabels, partLayout, partText, partTip, partUncapped, PEAK_TICKS, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
+import { barDate, CHART_TOP, DATE_WIDTH, dayHeaders, formatWeekRange, heatBounds, heatLegend, heatLevel, labelStep, listUncappedText, partLabels, partLayout, partText, partTip, partUncapped, PEAK_TICKS, percentText, projectsText, resetText, restartLines, restartText, restartTip, sessionsCounts, sessionsFlag, UNCAPPED_HINT, uncappedMedian, uncappedOf, uncappedText, unusedShareText, unusedText, unusedTotalText, VALUE_WIDTH, weeksSpan } from '@/dashboard/weeksData';
 import '@/dashboard/costs.css';
 import '@/dashboard/weeks.css';
 
@@ -116,7 +116,6 @@ function partBarTip(week: WeekRow, index: number, planFit: PlanFitInput, timeZon
 function Tiles({ summary, view }: { summary: Summary; view: LoadedView }) {
   const { planFit, weekHistory: { stats, weeks } } = view.history;
   const uncapped = uncappedMedian(planFit, stats.medianPercent);
-  const unused = stats.unusedValue;
   return (
     <section aria-label="Weeks summary" className="card">
       <div className="tile-grid tile-row weeks-tiles">
@@ -145,8 +144,8 @@ function Tiles({ summary, view }: { summary: Summary; view: LoadedView }) {
         />
         {hasUnused(weeks) && (
           <Tile
-            foot={unused && `over ${unused.weeks} ${unused.weeks === 1 ? 'week' : 'weeks'}`}
-            hint="What the weekly limit left unused at each reset was worth."
+            foot={unusedShareText(stats)}
+            hint="What the weekly limit left unused at each reset was worth, and its share of the plan's price over those weeks."
             label="Unused value"
             value={unusedTotalText(stats)}
           />
