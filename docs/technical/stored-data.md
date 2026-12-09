@@ -2,7 +2,7 @@
 
 The collector keeps the user's history in the data dir, `~/.claude-code-analytics/`
 (or `CCA_DATA_DIR`). It stores numbers and metadata about each conversation, never
-what was said. The rules (never wipe it, never store content, tests use a temp
+what was said beyond a title. The rules (never wipe it, never store content, tests use a temp
 `CCA_DATA_DIR`) are in `AGENTS.md`; the README's "Privacy" table lists what the
 collector reads.
 
@@ -11,7 +11,7 @@ collector reads.
 | File | Holds |
 | --- | --- |
 | `messages-YYYY-MM.jsonl` | One file per month. Per message: token counts and session metadata (`sessionId`, `cwd`, `gitBranch`, …); tool names with call counts and the character count of their inputs; the size of each tool's results (characters and screenshots); the skill or slash command name; the subagent's id and type (the type from its `.meta.json`). |
-| `sessions.json` | Conversation titles, per session. |
+| `sessions.json` | Conversation titles, per session, with their source: `custom` (`claude --name` or `/rename`), `ai` (Claude Code's own; also any title stored without a source) or `prompt` (the first line of the first prompt, cut to 80 characters). |
 | `events.jsonl` | Rate-limit hits, overloads and compactions: their times and limit types. |
 | `snapshots.jsonl` | The plan-limit readings, from the usage endpoint or typed in by hand. |
 | `status.json` | The last collector run, and `subscriptionStartedAt`: the one field taken from `~/.claude.json` (`oauthAccount.subscriptionCreatedAt`). |
@@ -23,7 +23,8 @@ collector reads.
 
 ## What is never stored
 
-- Message content, tool inputs and tool results themselves.
+- Message content, tool inputs and tool results themselves; a prompt-sourced title in
+  `sessions.json` is the one exception.
 - A subagent's description, and the text of rate-limit and overload events.
 - The account's email or ids from `~/.claude.json`.
 - The OAuth token.

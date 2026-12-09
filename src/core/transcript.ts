@@ -1,4 +1,4 @@
-import type { UsageRecord } from './types.ts';
+import type { TitleSource, UsageRecord } from './types.ts';
 
 interface RawUsage {
   cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number } | null;
@@ -23,6 +23,7 @@ interface RawBlock {
 interface RawEntry {
   agentId?: string;
   aiTitle?: string;
+  customTitle?: string;
   cwd?: string;
   effort?: string;
   entrypoint?: string;
@@ -187,10 +188,19 @@ export function parseTranscriptLine(line: string, project: string, skill?: strin
   return record;
 }
 
-/** Reads an `ai-title` line: Claude Code's title for a conversation. Null for any other line. */
-export function parseTitleLine(line: string): { sessionId: string; title: string } | null {
+export interface TitleLine {
+  sessionId: string;
+  source: TitleSource;
+  title: string;
+}
+
+/**
+ * Reads a title line: a `custom-title` (written by `claude --name` and `/rename`)
+ * or an `ai-title` (Claude Code's own title for a conversation). Null for any other line.
+ */
+export function parseTitleLine(line: string): TitleLine | null {
   // Most lines are not titles: skip parsing them a second time.
-  if (!line.includes('"ai-title"'))
+  if (!line.includes('"ai-title"') && !line.includes('"custom-title"'))
     return null;
   let entry: RawEntry;
   try {
@@ -199,9 +209,10 @@ export function parseTitleLine(line: string): { sessionId: string; title: string
   catch {
     return null;
   }
-  if (entry.type !== 'ai-title' || typeof entry.aiTitle !== 'string' || !entry.aiTitle || typeof entry.sessionId !== 'string' || !entry.sessionId)
+  const [title, source] = entry.type === 'custom-title' ? [entry.customTitle, 'custom' as const] : entry.type === 'ai-title' ? [entry.aiTitle, 'ai' as const] : [];
+  if (!source || typeof title !== 'string' || !title || typeof entry.sessionId !== 'string' || !entry.sessionId)
     return null;
-  return { sessionId: entry.sessionId, title: entry.aiTitle };
+  return { sessionId: entry.sessionId, source, title };
 }
 
 export type SkillSignal = { kind: 'prompt' } | { kind: 'start'; name: string };
@@ -209,6 +220,28 @@ export type SkillSignal = { kind: 'prompt' } | { kind: 'start'; name: string };
 /** Claude Code writes a slash command as a text that starts with its markup; a prompt that only quotes the markup is no command. */
 const COMMAND_START = /^\s*<command-(?:message|name)>/;
 const COMMAND_PATTERN = /<command-name>([^<]+)<\/command-name>/;
+
+/**
+ * The texts of a line the user wrote on the main thread, or Claude Code wrote
+ * in their place (slash commands, task notifications). Null for any other line,
+ * including tool results, meta messages, compaction summaries, command output
+ * and subagent lines.
+ */
+function userTexts(entry: RawEntry): string[] | null {
+  if (entry.type !== 'user' || entry.isSidechain === true || entry.isMeta === true || entry.isCompactSummary === true)
+    return null;
+  const content = entry.message?.content;
+  const blocks = blocksOf(entry);
+  if (blocks.some(block => block.type === 'tool_result'))
+    return null;
+  const texts = typeof content === 'string' ? [content] : blocks.map(block => block.text ?? '');
+  return texts.join('\n').startsWith('<local-command') ? null : texts;
+}
+
+/** The command a user line starts, if its text starts with the command markup. */
+function commandOf(texts: readonly string[]): string | undefined {
+  return texts.map(text => COMMAND_START.test(text) ? COMMAND_PATTERN.exec(text)?.[1]?.trim() : undefined).find(Boolean);
+}
 
 /**
  * Reads what a line says about the skill a conversation is running: the model
@@ -238,17 +271,46 @@ export function parseSkillSignal(line: string): SkillSignal | null {
     }
     return null;
   }
-  if (entry.type !== 'user' || entry.isMeta === true || entry.isCompactSummary === true)
+  const texts = userTexts(entry);
+  if (!texts)
     return null;
-  const content = entry.message?.content;
-  const blocks = blocksOf(entry);
-  if (blocks.some(block => block.type === 'tool_result'))
-    return null;
-  const texts = typeof content === 'string' ? [content] : blocks.map(block => block.text ?? '');
-  if (texts.join('\n').startsWith('<local-command'))
-    return null;
-  const command = texts.map(text => COMMAND_START.test(text) ? COMMAND_PATTERN.exec(text)?.[1]?.trim() : undefined).find(Boolean);
+  const command = commandOf(texts);
   return command ? { name: command, kind: 'start' } : { kind: 'prompt' };
+}
+
+/** The longest prompt title, in characters, ellipsis included. */
+const PROMPT_TITLE_LENGTH = 80;
+/** Texts Claude Code writes on the user's behalf: a background task's notification, a `!` shell command and its output, an interruption. */
+const NOTICE_START = /^\s*(?:<(?:task-notification|bash-(?:input|stdout|stderr))>|\[Request interrupted by user)/;
+
+/**
+ * Reads a real prompt of the main thread as a fallback title: its text's first
+ * non-empty line, whitespace collapsed, cut to `PROMPT_TITLE_LENGTH` characters.
+ * Null for any other line, including slash commands, command output, task
+ * notifications, interruptions, tool results, meta messages, compaction summaries
+ * and subagent lines.
+ */
+export function parsePromptTitle(line: string): TitleLine | null {
+  // Most lines are not user lines: skip parsing them a second time.
+  if (!line.includes('"type":"user"'))
+    return null;
+  let entry: RawEntry;
+  try {
+    entry = JSON.parse(line) as RawEntry;
+  }
+  catch {
+    return null;
+  }
+  const texts = userTexts(entry);
+  if (!texts || typeof entry.sessionId !== 'string' || !entry.sessionId || commandOf(texts) || texts.some(text => NOTICE_START.test(text)))
+    return null;
+  const first = texts.join('\n').split('\n').map(text => text.replace(/\s+/g, ' ').trim()).find(Boolean);
+  if (!first)
+    return null;
+  // By code point, so an emoji is never cut in half.
+  const chars = Array.from(first);
+  const title = chars.length > PROMPT_TITLE_LENGTH ? `${chars.slice(0, PROMPT_TITLE_LENGTH - 1).join('')}…` : first;
+  return { sessionId: entry.sessionId, source: 'prompt', title };
 }
 
 function sameTools(a: Record<string, number> | undefined, b: Record<string, number> | undefined): boolean {

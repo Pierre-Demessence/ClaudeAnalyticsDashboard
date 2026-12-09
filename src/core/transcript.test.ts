@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { UsageRecord } from './types.ts';
 
-import { mergeRecord, parseSkillSignal, parseTitleLine, parseToolCalls, parseToolResults, parseTranscriptLine } from './transcript.ts';
+import { mergeRecord, parsePromptTitle, parseSkillSignal, parseTitleLine, parseToolCalls, parseToolResults, parseTranscriptLine } from './transcript.ts';
 
 function entry(overrides: { blocks?: unknown[]; model?: string; output?: number; requestId?: string; speed?: string; cacheCreation?: unknown } = {}) {
   return JSON.stringify({
@@ -163,7 +163,11 @@ describe('parseTranscriptLine', () => {
 
 describe('parseTitleLine', () => {
   it('reads a conversation title', () => {
-    expect(parseTitleLine(JSON.stringify({ aiTitle: 'Fix the parser', sessionId: 's1', type: 'ai-title' }))).toEqual({ sessionId: 's1', title: 'Fix the parser' });
+    expect(parseTitleLine(JSON.stringify({ aiTitle: 'Fix the parser', sessionId: 's1', type: 'ai-title' }))).toEqual({ sessionId: 's1', source: 'ai', title: 'Fix the parser' });
+  });
+
+  it('reads a custom title, written by `claude --name` and `/rename`', () => {
+    expect(parseTitleLine(JSON.stringify({ customTitle: 'Payroll export', sessionId: 's1', type: 'custom-title' }))).toEqual({ sessionId: 's1', source: 'custom', title: 'Payroll export' });
   });
 
   it('ignores other lines and incomplete titles', () => {
@@ -171,6 +175,54 @@ describe('parseTitleLine', () => {
     expect(parseTitleLine(JSON.stringify({ aiTitle: '', sessionId: 's1', type: 'ai-title' }))).toBeNull();
     expect(parseTitleLine(JSON.stringify({ aiTitle: 'No session', type: 'ai-title' }))).toBeNull();
     expect(parseTitleLine('{"type":"ai-title"')).toBeNull();
+    expect(parseTitleLine(JSON.stringify({ customTitle: '', sessionId: 's1', type: 'custom-title' }))).toBeNull();
+    // Each type reads its own field.
+    expect(parseTitleLine(JSON.stringify({ aiTitle: 'Wrong field', sessionId: 's1', type: 'custom-title' }))).toBeNull();
+    expect(parseTitleLine(JSON.stringify({ customTitle: 'Wrong field', sessionId: 's1', type: 'ai-title' }))).toBeNull();
+  });
+});
+
+describe('parsePromptTitle', () => {
+  const user = (content: unknown, extra: Record<string, unknown> = {}) => JSON.stringify({ message: { content, role: 'user' }, sessionId: 's1', type: 'user', ...extra });
+
+  it('reads the first non-empty line of a prompt, whitespace collapsed', () => {
+    expect(parsePromptTitle(user('\n  Fix   the\tparser  \nIt drops the last line.'))).toEqual({ sessionId: 's1', source: 'prompt', title: 'Fix the parser' });
+    expect(parsePromptTitle(user([{ source: { data: '…', type: 'base64' }, type: 'image' }, { text: 'What is wrong here?', type: 'text' }]))).toEqual({ sessionId: 's1', source: 'prompt', title: 'What is wrong here?' });
+  });
+
+  it('cuts a long line to 80 characters, ellipsis included', () => {
+    const title = parsePromptTitle(user(`${'a'.repeat(100)}\nsecond line`))!.title;
+    expect(Array.from(title)).toHaveLength(80);
+    expect(title).toBe(`${'a'.repeat(79)}…`);
+    expect(parsePromptTitle(user('b'.repeat(80)))!.title).toBe('b'.repeat(80));
+    // An emoji is one character, never half of one.
+    expect(parsePromptTitle(user(`${'c'.repeat(78)}🙂🙂🙂`))!.title).toBe(`${'c'.repeat(78)}🙂…`);
+  });
+
+  it('skips meta, compaction, subagent, tool-result and slash-command lines', () => {
+    expect(parsePromptTitle(user('Base directory for this skill', { isMeta: true }))).toBeNull();
+    expect(parsePromptTitle(user('This session is being continued…', { isCompactSummary: true }))).toBeNull();
+    expect(parsePromptTitle(user('Explore the repo', { isSidechain: true }))).toBeNull();
+    expect(parsePromptTitle(user([{ content: 'ok', tool_use_id: 't', type: 'tool_result' }]))).toBeNull();
+    expect(parsePromptTitle(user('<command-name>/commit</command-name>\n<command-message>commit</command-message>\n<command-args></command-args>'))).toBeNull();
+    expect(parsePromptTitle(user('<command-message>review</command-message>\n<command-name>/review</command-name>'))).toBeNull();
+    expect(parsePromptTitle(user('<local-command-stdout>done</local-command-stdout>'))).toBeNull();
+  });
+
+  it('skips what Claude Code writes for the user: task notifications, shell commands and interruptions', () => {
+    expect(parsePromptTitle(user('<task-notification>\n<task-id>b1</task-id>\n</task-notification>'))).toBeNull();
+    expect(parsePromptTitle(user('<bash-input>ls</bash-input>'))).toBeNull();
+    expect(parsePromptTitle(user('<bash-stdout>a.txt</bash-stdout><bash-stderr></bash-stderr>'))).toBeNull();
+    expect(parsePromptTitle(user([{ text: '[Request interrupted by user]', type: 'text' }]))).toBeNull();
+    expect(parsePromptTitle(user([{ text: '[Request interrupted by user for tool use]', type: 'text' }]))).toBeNull();
+  });
+
+  it('ignores empty prompts, lines without a session and other lines', () => {
+    expect(parsePromptTitle(user(' \n\t'))).toBeNull();
+    expect(parsePromptTitle(user([{ source: { data: '…', type: 'base64' }, type: 'image' }]))).toBeNull();
+    expect(parsePromptTitle(JSON.stringify({ message: { content: 'No session', role: 'user' }, type: 'user' }))).toBeNull();
+    expect(parsePromptTitle(entryWithMetadata())).toBeNull();
+    expect(parsePromptTitle('{not json "type":"user"')).toBeNull();
   });
 });
 

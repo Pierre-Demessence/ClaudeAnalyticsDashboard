@@ -68,7 +68,8 @@ runs at a time: quit the installed one before `widget:dev` or a new `widget:inst
 tests, theming, tooltips, charts. It is written for AI agents but applies to
 everyone. The rules that matter most in review:
 
-- **Privacy.** Never store message content, tool inputs or anything from
+- **Privacy.** Never store message content (beyond the first-prompt title that
+  `docs/decisions.md` explains), tool inputs or anything from
   `~/.claude.json` beyond `subscriptionCreatedAt`. The OAuth token stays in
   memory and goes only to `api.anthropic.com`. If your change reads a new file
   or field, update the "Privacy" table in the README in the same pull request.

@@ -2,11 +2,12 @@ import { Buffer } from 'node:buffer';
 import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, sep } from 'node:path';
 
-import type { ApiEvent, SessionInfo, UsageRecord } from '../core/types.ts';
+import type { TitleLine } from '../core/transcript.ts';
+import type { ApiEvent, SessionInfo, TitleSource, UsageRecord } from '../core/types.ts';
 import type { OpenCall, ScanState } from './store.ts';
 
 import { parseEventLine } from '../core/events.ts';
-import { mergeRecord, parseSkillSignal, parseTitleLine, parseToolCalls, parseToolResults, parseTranscriptLine } from '../core/transcript.ts';
+import { mergeRecord, parsePromptTitle, parseSkillSignal, parseTitleLine, parseToolCalls, parseToolResults, parseTranscriptLine } from '../core/transcript.ts';
 import { compareVersions } from '../core/versions.ts';
 
 export interface ScanResult {
@@ -128,6 +129,25 @@ function ownRecord(records: Map<string, UsageRecord>, key: string, owned: Set<st
   records.set(key, copy);
   owned.add(key);
   return copy;
+}
+
+/** Precedence of the title sources: a title never gives way to one of a lower rank. */
+const TITLE_RANK: Record<TitleSource, number> = { ai: 1, custom: 2, prompt: 0 };
+
+/**
+ * Stores a title unless the session has one from a higher-ranked source. Within a
+ * source the latest title wins, except the prompt: only a conversation's first one counts.
+ * Returns whether `sessions` changed.
+ */
+function applyTitle(sessions: Record<string, SessionInfo>, line: TitleLine): boolean {
+  const stored = sessions[line.sessionId];
+  if (stored) {
+    const source = stored.source ?? 'ai';
+    if (line.source === 'prompt' || TITLE_RANK[line.source] < TITLE_RANK[source] || (line.source === source && line.title === stored.title))
+      return false;
+  }
+  sessions[line.sessionId] = { source: line.source, title: line.title };
+  return true;
 }
 
 /** Undefined for a file deleted since it was listed. */
@@ -255,7 +275,7 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
       }
       else {
         const event = parseEventLine(line);
-        const title = event ? null : parseTitleLine(line);
+        const title = event ? null : parseTitleLine(line) ?? parsePromptTitle(line);
         if (event) {
           if (!events.has(event.key)) {
             events.set(event.key, event);
@@ -263,10 +283,8 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
           }
         }
         else if (title) {
-          if (sessions[title.sessionId]?.title !== title.title) {
-            sessions[title.sessionId] = { title: title.title };
+          if (applyTitle(sessions, title))
             result.sessionsChanged = true;
-          }
         }
         else if (!isJson(line)) {
           malformed++;

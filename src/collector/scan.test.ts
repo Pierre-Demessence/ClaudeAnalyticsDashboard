@@ -331,6 +331,8 @@ describe('scanTranscripts session titles', () => {
   let file: string;
 
   const title = (aiTitle: string) => `${JSON.stringify({ aiTitle, sessionId: 's1', type: 'ai-title' })}\n`;
+  const custom = (customTitle: string) => `${JSON.stringify({ customTitle, sessionId: 's1', type: 'custom-title' })}\n`;
+  const prompt = (content: string) => `${JSON.stringify({ message: { content, role: 'user' }, sessionId: 's1', type: 'user' })}\n`;
 
   beforeEach(async () => {
     claudeDir = await mkdtemp(join(tmpdir(), 'cca-titles-'));
@@ -346,12 +348,68 @@ describe('scanTranscripts session titles', () => {
     const state: ScanState = {};
     await writeFile(file, title('First') + line('a') + title('Second'));
     expect((await scanTranscripts(claudeDir, new Map(), state, sessions)).sessionsChanged).toBe(true);
-    expect(sessions).toEqual({ s1: { title: 'Second' } });
+    expect(sessions).toEqual({ s1: { source: 'ai', title: 'Second' } });
     expect(malformedLineCount(state)).toBe(0);
 
     await appendFile(file, line('b') + title('Third'));
     await scanTranscripts(claudeDir, new Map(), state, sessions);
-    expect(sessions).toEqual({ s1: { title: 'Third' } });
+    expect(sessions).toEqual({ s1: { source: 'ai', title: 'Third' } });
+  });
+
+  it('titles a conversation without any title line by its first prompt', async () => {
+    const sessions: Record<string, SessionInfo> = {};
+    const state: ScanState = {};
+    await writeFile(file, prompt('<command-name>/clear</command-name>') + prompt('Fix the parser\nIt drops lines.') + line('a') + prompt('Now the tests'));
+    expect((await scanTranscripts(claudeDir, new Map(), state, sessions)).sessionsChanged).toBe(true);
+    expect(sessions).toEqual({ s1: { source: 'prompt', title: 'Fix the parser' } });
+
+    // Only the first prompt counts, in a later scan too.
+    await appendFile(file, prompt('And the docs'));
+    expect((await scanTranscripts(claudeDir, new Map(), state, sessions)).sessionsChanged).toBe(false);
+    expect(sessions).toEqual({ s1: { source: 'prompt', title: 'Fix the parser' } });
+  });
+
+  it('keeps a custom title over a later AI title, across scans', async () => {
+    const sessions: Record<string, SessionInfo> = {};
+    const state: ScanState = {};
+    await writeFile(file, prompt('Fix the parser') + title('Parser fix') + custom('Payroll export') + line('a'));
+    await scanTranscripts(claudeDir, new Map(), state, sessions);
+    expect(sessions).toEqual({ s1: { source: 'custom', title: 'Payroll export' } });
+
+    await appendFile(file, title('Later AI title') + line('b'));
+    expect((await scanTranscripts(claudeDir, new Map(), state, sessions)).sessionsChanged).toBe(false);
+    expect(sessions).toEqual({ s1: { source: 'custom', title: 'Payroll export' } });
+
+    // The latest custom title wins.
+    await appendFile(file, custom('Renamed'));
+    await scanTranscripts(claudeDir, new Map(), state, sessions);
+    expect(sessions).toEqual({ s1: { source: 'custom', title: 'Renamed' } });
+  });
+
+  it('puts an AI title over the prompt, before or after it', async () => {
+    const sessions: Record<string, SessionInfo> = {};
+    const state: ScanState = {};
+    await writeFile(file, prompt('Fix the parser') + line('a'));
+    await scanTranscripts(claudeDir, new Map(), state, sessions);
+    expect(sessions).toEqual({ s1: { source: 'prompt', title: 'Fix the parser' } });
+
+    await appendFile(file, title('Parser fix') + line('b'));
+    expect((await scanTranscripts(claudeDir, new Map(), state, sessions)).sessionsChanged).toBe(true);
+    expect(sessions).toEqual({ s1: { source: 'ai', title: 'Parser fix' } });
+
+    await writeFile(file, title('Parser fix') + prompt('Fix the parser'));
+    const fresh: Record<string, SessionInfo> = {};
+    await scanTranscripts(claudeDir, new Map(), {}, fresh);
+    expect(fresh).toEqual({ s1: { source: 'ai', title: 'Parser fix' } });
+  });
+
+  it('reads a title stored without its source as an AI title', async () => {
+    const sessions: Record<string, SessionInfo> = { s1: { title: 'Stored AI title' } };
+    await writeFile(file, prompt('Fix the parser'));
+    expect((await scanTranscripts(claudeDir, new Map(), {}, sessions)).sessionsChanged).toBe(false);
+    await writeFile(file, custom('Payroll export'));
+    await scanTranscripts(claudeDir, new Map(), {}, sessions);
+    expect(sessions).toEqual({ s1: { source: 'custom', title: 'Payroll export' } });
   });
 
   it('reports no change without a new title', async () => {

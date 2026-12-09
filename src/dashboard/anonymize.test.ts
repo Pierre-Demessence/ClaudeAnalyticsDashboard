@@ -18,7 +18,8 @@ const input = {
   planHistory: [],
   snapshots: [],
   timeZone: 'UTC',
-  titles: { s1: { title: 'Fix the secret parser' }, s2: { title: 'Rename the payroll module' } },
+  // A custom title and a first prompt as a title: both masked like an AI title.
+  titles: { s1: { source: 'custom' as const, title: 'Fix the secret parser' }, s2: { source: 'prompt' as const, title: 'Rename the payroll module' } },
   records: [
     rec('2026-10-01T10:00:00Z', { skill: '/commit' }),
     rec('2026-10-01T11:00:00Z', { cwd: 'S:\\Dev\\other-repo', gitBranch: 'main', project: 'S--Dev-other-repo', sessionId: 's2' }),

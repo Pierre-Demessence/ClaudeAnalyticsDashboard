@@ -6,6 +6,10 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Every conversation gets a title: the name set with `claude --name` or `/rename` comes first, then Claude Code's own title, then the first line of the conversation's first prompt (80 characters at most). The next collector run reads every transcript once more to find them.
+
 ## [0.6.4]
 
 ### Added
