@@ -190,6 +190,16 @@ describe('parsePromptTitle', () => {
     expect(parsePromptTitle(user([{ source: { data: '…', type: 'base64' }, type: 'image' }, { text: 'What is wrong here?', type: 'text' }]))).toEqual({ sessionId: 's1', source: 'prompt', title: 'What is wrong here?' });
   });
 
+  it('skips the IDE\'s notes before a prompt', () => {
+    const opened = { text: '<ide_opened_file>The user opened app.ts in the IDE.</ide_opened_file>', type: 'text' };
+    const selection = { text: '<ide_selection>The user selected line 117 of scan.test.ts:\nconst a = 1;</ide_selection>', type: 'text' };
+    expect(parsePromptTitle(user([opened, { text: 'Fix the parser', type: 'text' }]))!.title).toBe('Fix the parser');
+    expect(parsePromptTitle(user([selection, opened, { text: '\nExplain this', type: 'text' }]))!.title).toBe('Explain this');
+    expect(parsePromptTitle(user(`${opened.text}${selection.text}\nFix the parser`))!.title).toBe('Fix the parser');
+    // A message holding only notes has no title: the next prompt gives it.
+    expect(parsePromptTitle(user([opened]))).toBeNull();
+  });
+
   it('cuts a long line to 80 characters, ellipsis included', () => {
     const title = parsePromptTitle(user(`${'a'.repeat(100)}\nsecond line`))!.title;
     expect(Array.from(title)).toHaveLength(80);

@@ -282,10 +282,12 @@ export function parseSkillSignal(line: string): SkillSignal | null {
 const PROMPT_TITLE_LENGTH = 80;
 /** Texts Claude Code writes on the user's behalf: a background task's notification, a `!` shell command and its output, an interruption. */
 const NOTICE_START = /^\s*(?:<(?:task-notification|bash-(?:input|stdout|stderr))>|\[Request interrupted by user)/;
+/** The notes an IDE extension puts before the prompt: the file open in the editor, or the selection. */
+const IDE_NOTES = /^(?:\s*<(ide_[a-z_]+)>[\s\S]*?<\/\1>)+/;
 
 /**
  * Reads a real prompt of the main thread as a fallback title: its text's first
- * non-empty line, whitespace collapsed, cut to `PROMPT_TITLE_LENGTH` characters.
+ * non-empty line, IDE notes skipped, whitespace collapsed, cut to `PROMPT_TITLE_LENGTH` characters.
  * Null for any other line, including slash commands, command output, task
  * notifications, interruptions, tool results, meta messages, compaction summaries
  * and subagent lines.
@@ -304,7 +306,7 @@ export function parsePromptTitle(line: string): TitleLine | null {
   const texts = userTexts(entry);
   if (!texts || typeof entry.sessionId !== 'string' || !entry.sessionId || commandOf(texts) || texts.some(text => NOTICE_START.test(text)))
     return null;
-  const first = texts.join('\n').split('\n').map(text => text.replace(/\s+/g, ' ').trim()).find(Boolean);
+  const first = texts.map(text => text.replace(IDE_NOTES, '')).join('\n').split('\n').map(text => text.replace(/\s+/g, ' ').trim()).find(Boolean);
   if (!first)
     return null;
   // By code point, so an emoji is never cut in half.
