@@ -70,9 +70,14 @@ export interface UsageRecord {
   version?: string;
 }
 
+/** Where a conversation's title comes from: `claude --name` or `/rename`, Claude Code's summary, or the first prompt. */
+export type TitleSource = 'ai' | 'custom' | 'prompt';
+
 /** What is kept per conversation, in `sessions.json`, keyed by session id. */
 export interface SessionInfo {
-  /** Claude Code's AI-generated title; the latest one wins. */
+  /** Absent on a title stored before the sources were kept: those were all `ai`. */
+  source?: TitleSource;
+  /** A custom title beats an AI one, which beats the first prompt; the latest custom or AI title wins. */
   title: string;
 }
 

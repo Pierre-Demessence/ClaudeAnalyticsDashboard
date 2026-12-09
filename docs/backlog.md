@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B80
+Next ID: B81
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -16,6 +16,7 @@ Something that exists and shows a wrong number or fails.
 
 - B23 `[widget]` The taskbar widget docks only into a bottom taskbar on the primary monitor (`dock`, `widget/src/dock.rs`: `x` comes from the tray's left edge, the height from the whole taskbar). A side or top taskbar would clip it; fall back to a floating window near the tray, and dock into each monitor's secondary taskbar.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`readSubscriptionStart`, `src/collector/account.ts`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
+- B80 The test "removes its temp folder when a backup fails" (`src/collector/store.test.ts`) fails on a Linux btrfs disk (seen with Node 24): `copyFile` of a directory succeeds there, writing an empty file, so `backupRecords` never throws. Make the copy fail some other way, such as a message file without read permission (skipped as root), or a mocked `copyFile`.
 
 ## Features
 

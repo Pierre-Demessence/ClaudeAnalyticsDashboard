@@ -36,7 +36,7 @@ limits, and shows where the usage goes. Nothing leaves your machine.
 - **Costs no usage**\
   It never calls Claude, so it uses no tokens and doesn't count toward your limits.
 - **Private by design**\
-  Never stores message content; Hide names for screenshots.
+  Never stores message content beyond a short title from a conversation's first prompt; Hide names for screenshots.
 - **Accessible**\
   Light and dark themes; every chart value shows on hover, focus or tap.
 
@@ -187,7 +187,7 @@ turn it on, and a daily check for a newer version.
 
 | Path | What is used | When |
 | --- | --- | --- |
-| `~/.claude/projects/**/*.jsonl` | Token counts, model, session and subagent ids, working directory, branch, tool names and sizes, skill and slash command names, conversation titles, and the times of rate-limit hits, overloads and compactions. Never message content or tool inputs. | Every collector run |
+| `~/.claude/projects/**/*.jsonl` | Token counts, model, session and subagent ids, working directory, branch, tool names and sizes, skill and slash command names, conversation titles (the name set with `claude --name` or `/rename`, Claude Code's own title, or else the first 80 characters of the conversation's first prompt), and the times of rate-limit hits, overloads and compactions. Never message content beyond that title, nor tool inputs. | Every collector run |
 | `~/.claude/projects/**/*.meta.json` | A subagent's type, never its description. | Every collector run |
 | `~/.claude.json` (or `~/.claude/.claude.json`) | `subscriptionCreatedAt` only (the day your subscription started, unless the plan history sets it), never the email or account ids. | Every collector run |
 | `~/.claude/.credentials.json` | The OAuth access token, its expiry, the plan type and rate-limit tier. | Only with the usage endpoint on |

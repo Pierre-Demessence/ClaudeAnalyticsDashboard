@@ -253,7 +253,7 @@ describe('collect', () => {
   it('keeps the conversation titles in sessions.json', async () => {
     await writeFile(join(claudeDir, 'projects', 'proj-a', 's2.jsonl'), `${JSON.stringify({ aiTitle: 'Plan the parser', sessionId: 's2', type: 'ai-title' })}\n`);
     await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
-    expect(await new Store(dataDir).loadSessions()).toEqual({ s2: { title: 'Plan the parser' } });
+    expect(await new Store(dataDir).loadSessions()).toEqual({ s2: { source: 'ai', title: 'Plan the parser' } });
   });
 
   it('reads a scan state from before formats existed', async () => {
@@ -474,6 +474,34 @@ describe('collect', () => {
       await store.saveScanState({ files, format: OLD_FORMAT });
       await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
       expect([...(await store.loadEvents()).keys()]).toEqual(['hit-1']);
+    });
+
+    it('fills the titles of transcripts read before custom titles and prompts were', async () => {
+      const userLine = (sessionId: string, content: string) => JSON.stringify({ message: { content, role: 'user' }, sessionId, type: 'user' });
+      const files = {
+        // Only the first prompt names this one.
+        s3: [userLine('s3', 'Fix the parser'), assistantLine('m3', 10)],
+        // Renamed: the stored AI title gives way to the custom one.
+        s4: [userLine('s4', 'Plan the export'), JSON.stringify({ aiTitle: 'Export plan', sessionId: 's4', type: 'ai-title' }), JSON.stringify({ customTitle: 'Payroll export', sessionId: 's4', type: 'custom-title' })],
+      };
+      for (const [name, lines] of Object.entries(files))
+        await writeFile(join(claudeDir, 'projects', 'proj-a', `${name}.jsonl`), `${lines.join('\n')}\n`);
+      const store = await seedOldDataDir();
+      // Marked fully imported under format 9, the last one that read only `ai-title` lines.
+      const state = await store.loadScanState();
+      for (const name of Object.keys(files)) {
+        const info = await stat(join(claudeDir, 'projects', 'proj-a', `${name}.jsonl`));
+        state.files[join('proj-a', `${name}.jsonl`)] = { mtimeMs: info.mtimeMs, offset: info.size };
+      }
+      await store.saveScanState({ ...state, format: 9 });
+      await store.saveSessions({ gone: { title: 'Deleted transcript' }, s4: { title: 'Export plan' } });
+      await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
+
+      expect(await store.loadSessions()).toEqual({
+        gone: { title: 'Deleted transcript' },
+        s3: { source: 'prompt', title: 'Fix the parser' },
+        s4: { source: 'custom', title: 'Payroll export' },
+      });
     });
 
     it('backs up the message files once, before changing them', async () => {

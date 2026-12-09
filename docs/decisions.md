@@ -436,10 +436,19 @@ Each record carries `sessionId`, `sidechain`, `effort`, `thinking`,
 `entrypoint`, `gitBranch`, `cwd` and `version` (about +70 % size, some 15 MB a
 year). A per-session table would save half of that, but the branch and `cwd`
 can change within a session, and one file is simpler to keep consistent.
-Titles (`ai-title` lines, the latest wins) are AI summaries of a conversation,
-so they can name clients or topics and outlive the transcripts; accepted since
-the data dir is local, already holds paths and branch names, and the API is
-loopback-only. They live in `sessions.json`, one file to delete to drop them.
+Titles come from three sources: a `custom-title` line (`claude --name`,
+`/rename`) beats an `ai-title` line (Claude Code's summary), which beats the
+conversation's first real prompt. Within a source the latest line wins, except
+the prompt, where only the first counts. Claude Code writes an `ai-title` for
+some interactive conversations only and never for `claude -p`, so without the
+prompt most conversations would show only their directory. The prompt title is
+the one exception to "never message content": its first non-empty line, cut to
+80 characters, enough to recognize a conversation, too short to hold much of
+it. Rejected: no prompt at all (most conversations untitled) and the whole first
+message (content). Any title can name clients or topics and outlive the
+transcripts; accepted since the data dir is local, already holds paths and
+branch names, and the API is loopback-only. Titles live in `sessions.json` only,
+one file to delete to drop them, and Hide names masks them all.
 
 ## One-time re-read on a scan-format bump
 
