@@ -89,6 +89,19 @@ describe('costs tab', () => {
       render(<Costs summary={summary} view={{ ...view, history: { ...view.history, planCost } }} />);
       expect(tiles()[1]).toMatch(/^Subscription cost≈ \$\d+ days?$/);
     });
+
+    it('breaks the subscription cost down per plan behind its info icon', () => {
+      const { summary, view } = viewOver(inputOf(records), WEEK);
+      const planCost = { ...view.history.planCost!, byPlan: [{ cost: 19.12, days: 29, plan: 'pro' as const }, { cost: 145.05, days: 44, plan: 'max5' as const }], plan: undefined };
+      render(<Costs summary={summary} view={{ ...view, history: { ...view.history, planCost } }} />, { wrapper: TipProvider });
+      expect(tipOf(screen.getByRole('button', { name: 'About subscription cost' }))).toBe('Pro: 29 days × $0.66 = $19.12\nMax: 44 days × $3.30 = $145.05');
+    });
+
+    it('gives the one plan its own line, from the real plan cost', () => {
+      const { summary, view } = viewOver({ ...inputOf(records), now: Date.parse('2026-10-08T12:00:00Z'), records: [{ ...records[0]!, ts: '2026-10-08T10:00:00Z' }] }, WEEK);
+      render(<Costs summary={summary} view={view} />, { wrapper: TipProvider });
+      expect(tipOf(screen.getByRole('button', { name: 'About subscription cost' }))).toBe('Pro: 1 day × $0.66 = $0.66');
+    });
   });
 
   describe('by project', () => {

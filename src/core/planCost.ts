@@ -7,6 +7,8 @@ import { addDays } from './range.ts';
 
 /** What the plan cost for the days of a range, set against the range's usage. */
 export interface PlanCost {
+  /** `cost` and `days` per plan, in the order each was first used; empty without days. */
+  byPlan: { plan: Plan; cost: number; days: number }[];
   /** List price of the plan active on each day, a day at a time. */
   cost: number;
   /** Local days from the start of the plan's cost to the range's end or now. */
@@ -69,18 +71,26 @@ export function planCost({ apiCost, firstMessage, now, planHistory, range, subsc
   const from = firstMessage === undefined ? Infinity : Math.max(range.from, firstMessage, subscriptionStart ?? -Infinity);
   const to = Math.min(range.to, now);
   if (!(from < to))
-    return { cost: 0, days: 0 };
+    return { byPlan: [], cost: 0, days: 0 };
 
   const planOf = dayPlans(planHistory, timeZone);
   const last = dayKey(to - 1, timeZone);
-  const plans = new Set<Plan>();
+  const plans = new Map<Plan, { plan: Plan; cost: number; days: number }>();
   let cost = 0;
   let days = 0;
   for (let day = dayKey(from, timeZone); day <= last; day = addDays(day, 1)) {
     const plan = planOf(day);
-    plans.add(plan);
-    cost += PLAN_PRICES[plan] * 12 / 52 / 7;
+    const price = PLAN_PRICES[plan] * 12 / 52 / 7;
+    let entry = plans.get(plan);
+    if (!entry) {
+      entry = { cost: 0, days: 0, plan };
+      plans.set(plan, entry);
+    }
+    entry.cost += price;
+    entry.days++;
+    cost += price;
     days++;
   }
-  return { cost, days, ...plans.size === 1 && { plan: [...plans][0]! }, ...cost > 0 && { ratio: apiCost / cost } };
+  const byPlan = [...plans.values()];
+  return { byPlan, cost, days, ...byPlan.length === 1 && { plan: byPlan[0]!.plan }, ...cost > 0 && { ratio: apiCost / cost } };
 }

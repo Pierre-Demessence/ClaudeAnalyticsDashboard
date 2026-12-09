@@ -9,6 +9,7 @@ Noteworthy changes for users. The format follows
 ### Added
 
 - Every conversation gets a title: the name set with `claude --name` or `/rename` comes first, then Claude Code's own title, then the first line of the conversation's first prompt (80 characters at most). The next collector run reads every transcript once more to find them.
+- The Subscription cost tile on the Costs tab breaks its amount down per plan behind its info icon: days, price per day and total.
 
 ### Changed
 

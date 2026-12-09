@@ -113,7 +113,7 @@ describe('buildRanged over a past range', () => {
   it('is empty for a range before the first message', () => {
     const empty = rangedOver(startOfDay('2025-01-01', 'UTC'), startOfDay('2025-02-01', 'UTC'));
     expect(empty.breakdown.total).toEqual({ conversations: 0, cost: 0, messages: 0 });
-    expect(empty.planCost).toEqual({ cost: 0, days: 0 });
+    expect(empty.planCost).toEqual({ byPlan: [], cost: 0, days: 0 });
     expect(empty.usage.day).toEqual([]);
     expect(empty.sessions.windows).toEqual([]);
     expect(empty.weekHistory.weeks).toEqual([]);
@@ -142,7 +142,7 @@ describe('buildRanged plan cost', () => {
 
   it('prices the days of a range inside the subscription, and none for one before it', () => {
     expect(buildRanged(subscribed, { from: startOfDay('2026-10-05', 'UTC'), to: startOfDay('2026-10-12', 'UTC') }).planCost.days).toBe(7);
-    expect(buildRanged(subscribed, { from: startOfDay('2026-09-01', 'UTC'), to: startOfDay('2026-09-20', 'UTC') }).planCost).toEqual({ cost: 0, days: 0 });
+    expect(buildRanged(subscribed, { from: startOfDay('2026-09-01', 'UTC'), to: startOfDay('2026-09-20', 'UTC') }).planCost).toEqual({ byPlan: [], cost: 0, days: 0 });
   });
 
   it('starts at the first message without a subscription start', () => {

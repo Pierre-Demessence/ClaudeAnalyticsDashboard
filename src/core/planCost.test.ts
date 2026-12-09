@@ -40,6 +40,20 @@ describe('planCost', () => {
     expect(result.ratio).toBeCloseTo(100 / result.cost);
   });
 
+  it('breaks the days and cost down per plan, in the order first used, a plan used again adding to its line', () => {
+    const planHistory = [period(at('2026-01-01'), 'pro'), period(at('2026-10-03'), 'max5'), period(at('2026-10-05'), 'pro')];
+    const result = planCost({ ...base, firstMessage: at('2026-09-01'), planHistory, range: { from: at('2026-10-01'), to: at('2026-10-08') } });
+    expect(result.byPlan).toEqual([
+      { cost: expect.closeTo(5 * PRO_DAY), days: 5, plan: 'pro' },
+      { cost: expect.closeTo(2 * MAX_DAY), days: 2, plan: 'max5' },
+    ]);
+    // The lines add up to the total.
+    expect(result.byPlan.reduce((sum, line) => sum + line.days, 0)).toBe(result.days);
+    expect(result.byPlan.reduce((sum, line) => sum + line.cost, 0)).toBeCloseTo(result.cost);
+    expect(planCost({ ...base, firstMessage: at('2026-09-01'), planHistory: [period(at('2026-01-01'), 'max5')], range: { from: at('2026-10-01'), to: at('2026-10-03') } }).byPlan)
+      .toEqual([{ cost: expect.closeTo(2 * MAX_DAY), days: 2, plan: 'max5' }]);
+  });
+
   it('starts a plan change that begins during a day on the next one', () => {
     const planHistory = [period(at('2026-01-01'), 'pro'), period(at('2026-10-04') + 6 * 3_600_000, 'max5')];
     const result = planCost({ ...base, firstMessage: at('2026-09-01'), planHistory, range: { from: at('2026-10-03'), to: at('2026-10-06') } });
@@ -64,12 +78,12 @@ describe('planCost', () => {
 
   it('holds no days for a range before the subscription', () => {
     const result = planCost({ ...base, firstMessage: at('2026-08-01'), planHistory: [period(at('2026-01-01'), 'pro')], range: { from: at('2026-08-05'), to: at('2026-08-12') }, subscriptionStart: at('2026-09-01') });
-    expect(result).toEqual({ cost: 0, days: 0 });
+    expect(result).toEqual({ byPlan: [], cost: 0, days: 0 });
   });
 
   it('holds no days without a message', () => {
     const result = planCost({ ...base, planHistory: [], range: { from: at('2026-10-01'), to: at('2026-10-08') } });
-    expect(result).toEqual({ cost: 0, days: 0 });
+    expect(result).toEqual({ byPlan: [], cost: 0, days: 0 });
   });
 
   it('counts from the first message alone without a subscription start', () => {
