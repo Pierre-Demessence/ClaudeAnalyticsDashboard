@@ -6,6 +6,8 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+## [0.6.5]
+
 ### Added
 
 - Every conversation gets a title: the name set with `claude --name` or `/rename` comes first, then Claude Code's own title, then the first line of the conversation's first prompt (80 characters at most). The next collector run reads every transcript once more to find them.
@@ -231,7 +233,8 @@ First public version: limit forecasts, budget pacing, subscription vs API
 prices, usage breakdowns, session and week history, plan fit, a Windows taskbar
 widget and a Docker setup.
 
-[Unreleased]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.4...HEAD
+[Unreleased]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.5...HEAD
+[0.6.5]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.1...v0.6.2
