@@ -6,6 +6,14 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The By project table on the Costs tab shows each project's active time. Below a window about 1,730 px wide, it takes the full width above By skill or command.
+
+### Changed
+
+- Most expensive conversations shows active time instead of the time from the first message to the last: pauses over 15 minutes no longer count.
+
 ## [0.6.5]
 
 ### Added

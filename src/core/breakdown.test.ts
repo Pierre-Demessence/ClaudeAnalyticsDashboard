@@ -130,10 +130,10 @@ describe('buildBreakdown', () => {
     expect(breakdown.conversations).toEqual([
       {
         name: 'app',
+        activeMs: 0,
         branch: 'feat',
         byModel: { 'claude-opus-5-5': 60 },
         cost: 60,
-        end: '2026-10-01T12:00:00Z',
         messages: 3,
         path: 's:\\Dev\\app',
         sessionId: 'b',
@@ -144,10 +144,10 @@ describe('buildBreakdown', () => {
       },
       {
         name: 'app',
+        activeMs: 0,
         branch: 'main',
         byModel: { 'claude-opus-5-5': 20 },
         cost: 20,
-        end: '2026-10-01T10:00:00Z',
         messages: 1,
         path: 's:\\Dev\\app',
         sessionId: 'a',
@@ -157,6 +157,24 @@ describe('buildBreakdown', () => {
         title: undefined,
       },
     ]);
+  });
+
+  it('measures the active time of each project and conversation on its own timeline, leaving out pauses over 15 minutes', () => {
+    const { conversations, projects } = buildBreakdown([
+      rec('2026-10-01T09:00:00Z'),
+      rec('2026-10-01T10:00:00Z'),
+      rec('2026-10-01T10:05:00Z', { sessionId: 's2' }),
+      rec('2026-10-01T10:10:00Z', { sidechain: true }),
+      rec('2026-10-01T10:12:00Z', { sessionId: 's2' }),
+      rec('2026-10-01T10:30:00Z'),
+      // A gap of exactly 15 minutes still counts.
+      rec('2026-10-01T10:45:00Z'),
+      rec('2026-10-01T10:50:00Z', { cwd: 'S:\\Dev\\other', sessionId: 's3' }),
+    ], {}, Date.parse('2026-10-01T09:30:00Z'));
+    const minutes = (ms: number) => ms / 60_000;
+    expect(Object.fromEntries(conversations.map(c => [c.sessionId, minutes(c.activeMs)]))).toEqual({ s1: 25, s2: 7, s3: 0 });
+    // Messages of s1 and s2 interleave, so the project counts their shared minutes once.
+    expect(Object.fromEntries(projects.map(p => [p.name, minutes(p.activeMs)]))).toEqual({ app: 27, other: 0 });
   });
 
   it('lists the skills each conversation ran, costliest first, subagents under their conversation skill', () => {

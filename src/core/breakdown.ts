@@ -1,6 +1,7 @@
 import type { RecordIndex } from './recordIndex.ts';
 import type { SessionInfo, UsageRecord } from './types.ts';
 
+import { IDLE_GAP_MS } from './activeTime.ts';
 import { contextTokens } from './contextAdded.ts';
 import { splitOutput, toolLabel } from './outputSplit.ts';
 import { createRecordIndex } from './recordIndex.ts';
@@ -28,6 +29,8 @@ export interface BranchCost extends CostSplit {
 
 export interface ProjectCost extends CostSplit {
   name: string;
+  /** Active time in the period, ms: gaps up to `IDLE_GAP_MS` between the project's messages, its conversations on one timeline. */
+  activeMs: number;
   /** Its costliest branches. */
   branches: BranchCost[];
   /** Share of input tokens read from the prompt cache, 0–1. */
@@ -41,10 +44,10 @@ export interface ProjectCost extends CostSplit {
 
 export interface ConversationCost extends CostSplit {
   name: string;
+  /** Active time in the period, ms: gaps up to `IDLE_GAP_MS` between its messages, subagents included. */
+  activeMs: number;
   /** The branch most of its messages ran on. */
   branch?: string;
-  /** ISO time of its last message in the period. */
-  end: string;
   messages: number;
   path: string;
   sessionId: string;
@@ -246,11 +249,11 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
 
   const total = { conversations: 0, cost: 0, messages: 0 };
   const agents = { main: 0, subagents: 0 };
-  const projects = new Map<string, ProjectCost & { branchCosts: Map<string, BranchCost>; cacheRead: number; inputAll: number }>();
+  const projects = new Map<string, ProjectCost & { branchCosts: Map<string, BranchCost>; cacheRead: number; inputAll: number; lastMs: number }>();
   const effort = new Map<string, number>();
   const surfaces = new Map<string | undefined, number>();
   const subagentTypes = new Map<string | undefined, SubagentTypeCost>();
-  const conversations = new Map<string, ConversationCost & { branches: Map<string, number>; endMs: number; skillCosts: Map<string, number>; startMs: number }>();
+  const conversations = new Map<string, ConversationCost & { branches: Map<string, number>; lastMs: number; skillCosts: Map<string, number>; startMs: number }>();
   let output = 0;
   let thinking = 0;
   const split = { reply: 0, thinking: 0, untracked: 0 };
@@ -312,9 +315,13 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
 
     let projectRow = projects.get(project.path);
     if (!projectRow) {
-      projectRow = { ...project, branchCosts: new Map(), branches: [], byModel: {}, cacheRead: 0, cacheShare: 0, cost: 0, inputAll: 0, noBranch: { cost: 0 }, otherBranches: { cost: 0, count: 0 } };
+      projectRow = { ...project, activeMs: 0, branchCosts: new Map(), branches: [], byModel: {}, cacheRead: 0, cacheShare: 0, cost: 0, inputAll: 0, lastMs: ms, noBranch: { cost: 0 }, otherBranches: { cost: 0, count: 0 } };
       projects.set(project.path, projectRow);
     }
+    // The index yields records in time order, so each gap is to the row's previous message.
+    if (ms - projectRow.lastMs <= IDLE_GAP_MS)
+      projectRow.activeMs += ms - projectRow.lastMs;
+    projectRow.lastMs = ms;
     addTo(projectRow, record.model, cost);
     if (record.gitBranch) {
       let branchRow = projectRow.branchCosts.get(record.gitBranch);
@@ -333,9 +340,12 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
     if (record.sessionId) {
       let conversation = conversations.get(record.sessionId);
       if (!conversation) {
-        conversation = { ...project, branches: new Map(), byModel: {}, cost: 0, end: record.ts, endMs: ms, messages: 0, sessionId: record.sessionId, skillCosts: new Map(), skills: [], start: record.ts, startMs: ms, subagentCost: 0, title: titles[record.sessionId]?.title };
+        conversation = { ...project, activeMs: 0, branches: new Map(), byModel: {}, cost: 0, lastMs: ms, messages: 0, sessionId: record.sessionId, skillCosts: new Map(), skills: [], start: record.ts, startMs: ms, subagentCost: 0, title: titles[record.sessionId]?.title };
         conversations.set(record.sessionId, conversation);
       }
+      if (ms - conversation.lastMs <= IDLE_GAP_MS)
+        conversation.activeMs += ms - conversation.lastMs;
+      conversation.lastMs = ms;
       addTo(conversation, record.model, cost);
       conversation.messages++;
       if (record.sidechain)
@@ -343,10 +353,6 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
       if (ms < conversation.startMs) {
         conversation.start = record.ts;
         conversation.startMs = ms;
-      }
-      if (ms > conversation.endMs) {
-        conversation.end = record.ts;
-        conversation.endMs = ms;
       }
       if (skillName)
         conversation.skillCosts.set(skillName, (conversation.skillCosts.get(skillName) ?? 0) + cost);
@@ -386,7 +392,7 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
       tokens: contextTools.reduce((sum, tool) => sum + tool.tokens, 0),
       tools: contextTools.slice(0, TOP_TOOLS),
     },
-    conversations: [...conversations.values()].sort(byCost).slice(0, TOP_CONVERSATIONS).map(({ branches, endMs: _end, skillCosts, startMs: _start, ...conversation }) => {
+    conversations: [...conversations.values()].sort(byCost).slice(0, TOP_CONVERSATIONS).map(({ branches, lastMs: _last, skillCosts, startMs: _start, ...conversation }) => {
       let branch: string | undefined;
       for (const [name, count] of branches) {
         if (!branch || count > branches.get(branch)!)
@@ -407,7 +413,7 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
       total: output,
     },
     projects: [...projects.values()]
-      .map(({ branchCosts, cacheRead, inputAll, ...project }) => {
+      .map(({ branchCosts, cacheRead, inputAll, lastMs: _last, ...project }) => {
         const ranked = [...branchCosts.values()].sort((a, b) => byCost(a, b) || a.branch.localeCompare(b.branch));
         const rest = ranked.slice(TOP_BRANCHES);
         return {

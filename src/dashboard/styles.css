@@ -926,6 +926,16 @@ details .table {
   }
 }
 
+.card-grid-wide {
+  container: card-grid-wide / inline-size;
+}
+
+@container card-grid-wide (width < 1440px) {
+  .card-grid-wide > .card-cell {
+    grid-column: 1 / -1;
+  }
+}
+
 .secondary {
   color: var(--text-secondary);
 }

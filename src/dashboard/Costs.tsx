@@ -55,7 +55,8 @@ export function Costs({ summary, view }: { summary: Summary; view: HistoryView }
           : (
               <>
                 <CostTiles summary={summary} view={loaded} />
-                <CardGrid>
+                {/* Side by side, the projects' columns need about 660px of the card. */}
+                <CardGrid wide>
                   <Cell span={6}>
                     <ProjectCard breakdown={breakdown} key={`${loaded.range.from}-${loaded.range.to}`} />
                   </Cell>

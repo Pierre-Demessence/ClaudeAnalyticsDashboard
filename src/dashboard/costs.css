@@ -312,6 +312,10 @@
     --unit: ' from cache';
   }
 
+  .cost-active {
+    --unit: ' active';
+  }
+
   .cost-output {
     --unit: ' output tokens';
   }

@@ -105,12 +105,12 @@ describe('costs tab', () => {
   });
 
   describe('by project', () => {
-    it('lists the projects with their cost, share and cache', () => {
-      renderCosts(records);
-      expect(heads('By project')).toEqual(['Project', 'Cost by model', 'Cost', 'Share', 'Cache']);
+    it('lists the projects with their cost, share, cache and active time', () => {
+      renderCosts([...records, rec(HOUR_MS - 10 * 60_000, { sessionId: 's4' })]);
+      expect(heads('By project')).toEqual(['Project', 'Cost by model', 'Cost', 'Share', 'Cache', 'Active time']);
       const rows = bodyRows('By project');
       expect(rows.map(row => row.querySelector('th')!.textContent)).toEqual(['app', 'other']);
-      expect(rows[0]!.textContent).toBe('app$4089%0%');
+      expect(rows[0]!.textContent).toBe('app$6092%0%10 min');
       expect(card('By project').textContent).toContain('2 projects');
       expect(tipOf(rows[0]!.querySelector('.cost-name')!)).toBe('s:\\Dev\\app');
     });
@@ -122,7 +122,7 @@ describe('costs tab', () => {
 
     it('leaves out the cache column when every project reads the same', () => {
       renderCosts([records[0]!, records[1]!, rec(HOUR_MS, { cwd: 'S:\\Dev\\other', sessionId: 's2' })]);
-      expect(heads('By project')).toEqual(['Project', 'Cost by model', 'Cost', 'Share']);
+      expect(heads('By project')).toEqual(['Project', 'Cost by model', 'Cost', 'Share', 'Active time']);
     });
   });
 
@@ -213,6 +213,12 @@ describe('costs tab', () => {
       expect(rows[0]!.querySelector('th')!.textContent).toBe('Build the tab' + 'app · main');
       expect(rows[1]!.querySelector('th')!.textContent).toBe('other');
       expect(heads('Most expensive conversations')).toContain('Subagents');
+    });
+
+    it('gives each its active time, leaving out the pauses', () => {
+      renderCosts([rec(3 * HOUR_MS), rec(3 * HOUR_MS - 10 * 60_000), rec(HOUR_MS)]);
+      expect(heads('Most expensive conversations')).toContain('Active time');
+      expect(bodyRows('Most expensive conversations')[0]!.querySelector('.cost-active')!.textContent).toBe('10 min');
     });
 
     it('leaves out the subagents column when none ran', () => {

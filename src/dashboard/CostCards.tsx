@@ -25,8 +25,8 @@ function ModelLegend({ byModels }: { byModels: Record<string, number>[] }) {
 }
 
 /**
- * Cost per project, with the share of the period's cost and of the input read
- * from the cache. A project with more than one row of branches opens to them;
+ * Cost per project, with the share of the period's cost, of the input read
+ * from the cache, and its active time. A project with more than one row of branches opens to them;
  * a period with a single project starts open.
  */
 export function ProjectCard({ breakdown }: { breakdown: Breakdown }) {
@@ -57,6 +57,7 @@ export function ProjectCard({ breakdown }: { breakdown: Breakdown }) {
               <th scope="col">Cost</th>
               <th scope="col">Share</th>
               {showCache && <th scope="col">Cache</th>}
+              <th scope="col">Active time</th>
             </tr>
           </thead>
           <tbody>
@@ -79,8 +80,9 @@ export function ProjectCard({ breakdown }: { breakdown: Breakdown }) {
                     </th>
                     <td className="cost-bar"><ModelBar byModel={project.byModel} width={Math.max(2, percentOf(project.cost, largest))} /></td>
                     <td className="cost-cost">{formatDollars(project.cost)}</td>
-                    <td className={showCache ? 'cost-meta cost-of-cost cost-more' : 'cost-meta cost-of-cost'}>{formatPercent(percentOf(project.cost, total.cost))}</td>
-                    {showCache && <td className="cost-meta cost-from-cache">{formatPercent(project.cacheShare * 100)}</td>}
+                    <td className="cost-meta cost-of-cost cost-more">{formatPercent(percentOf(project.cost, total.cost))}</td>
+                    {showCache && <td className="cost-meta cost-from-cache cost-more">{formatPercent(project.cacheShare * 100)}</td>}
+                    <td className="cost-meta cost-active">{formatDuration(project.activeMs)}</td>
                   </tr>
                   {isOpen && branches[index]!.map(row => (
                     <tr className={row.muted ? 'cost-branch cost-muted' : 'cost-branch'} key={row.name}>
@@ -89,6 +91,7 @@ export function ProjectCard({ breakdown }: { breakdown: Breakdown }) {
                       <td className="cost-cost">{formatDollars(row.cost)}</td>
                       <td className="cost-meta cost-of-cost">{formatPercent(percentOf(row.cost, total.cost))}</td>
                       {showCache && <td />}
+                      <td />
                     </tr>
                   ))}
                 </Fragment>
@@ -176,7 +179,7 @@ export function ConversationCard({ breakdown, view }: { breakdown: Breakdown; vi
             <tr>
               <th scope="col">Conversation</th>
               <th scope="col">Started</th>
-              <th scope="col">Duration</th>
+              <th scope="col">Active time</th>
               <th scope="col">Messages</th>
               <th className="cost-bar" scope="col">Models</th>
               {showSubagents && (
@@ -199,7 +202,7 @@ export function ConversationCard({ breakdown, view }: { breakdown: Breakdown; vi
                     {detail && <small className="cost-place" {...tip(detail, { whenClipped: true })}>{detail}</small>}
                   </th>
                   <td className="cost-meta cost-more">{formatDateTime(c.start)}</td>
-                  <td className="cost-meta cost-more">{formatDuration(Date.parse(c.end) - Date.parse(c.start))}</td>
+                  <td className="cost-meta cost-active cost-more">{formatDuration(c.activeMs)}</td>
                   <td className={showSubagents ? 'cost-meta cost-messages cost-more' : 'cost-meta cost-messages'} data-unit={c.messages === 1 ? 'message' : 'messages'}>{c.messages}</td>
                   <td className="cost-bar"><ModelBar byModel={c.byModel} /></td>
                   {showSubagents && <td className="cost-meta cost-subagents">{shares[start + index]}</td>}
