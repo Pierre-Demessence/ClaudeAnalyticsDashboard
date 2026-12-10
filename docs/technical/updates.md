@@ -32,6 +32,9 @@ the last one is a day old, so a sleeping laptop catches up when it wakes).
   (no prerelease tag). It lives in memory: nothing is stored.
 - A failure (offline, a timeout of 10 seconds, an error status, a malformed answer)
   shows nothing and is not retried before the next check. The version found before stays.
+- The user can ask for a check at any time (below): it ignores the daily wait, but two
+  requests are never less than 10 seconds apart, so a repeated click reuses the last
+  answer. Unlike a daily check, its failure is reported.
 - Each due check reads `updateCheck` from `settings.json` first (on when the field is
   absent). Saving the setting on checks at once unless a check ran in the last day.
 
@@ -44,6 +47,10 @@ information (a bare `createApiMiddleware()`) answers 404.
 
 The summary carries `updateCheck`, so the dashboard hides the notice the moment a save turns
 the setting off, before the next `GET /api/version`.
+
+`POST /api/update-check` answers like `GET /api/version` after `UpdateChecker.checkNow()` asked
+npm: 502 when npm did not answer, 409 when the setting is off or the server has no checker. It
+takes no input.
 
 ## The dashboard
 
@@ -59,6 +66,10 @@ summary reload. It shows the notice when the summary's `updateCheck` is on and t
   global npm install it offers Cancel and Update now instead (below).
 - Saving the check on starts the server's check without waiting for it, so the bar appears at the
   next summary reload.
+- On an install that checks, with the setting on, a refresh icon sits right of the version line
+  of the menu and sheet. It calls the route and takes the answer in, so the "Update to" item
+  appears at once, and a toast says what it found ("Version x is out", "You have the latest
+  version") or that npm could not be reached.
 - Every install shows "Version x.y.z" at the foot of the menu and sheet. Settings shows the
   "Check for new versions" switch only on an install that checks (`checksForUpdates`).
 

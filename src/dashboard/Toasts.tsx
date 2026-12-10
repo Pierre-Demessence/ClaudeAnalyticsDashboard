@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { Toast } from '@base-ui/react/toast';
-import { CircleCheck, X } from 'lucide-react';
+import { CircleCheck, CircleX, X } from 'lucide-react';
 
 /** How long a confirmation stays. */
 const TOAST_MS = 4000;
@@ -11,7 +11,9 @@ function ToastList() {
   return toasts.map(toast => (
     <Toast.Root className="toast" key={toast.id} toast={toast}>
       <Toast.Content className="toast-content">
-        <CircleCheck aria-hidden="true" className="icon-inline icon-good" size={18} />
+        {toast.type === 'error'
+          ? <CircleX aria-hidden="true" className="icon-inline icon-critical" size={18} />
+          : <CircleCheck aria-hidden="true" className="icon-inline icon-good" size={18} />}
         <Toast.Title className="toast-title" />
         <Toast.Close aria-label="Dismiss" className="icon-button toast-close">
           <X aria-hidden="true" size={16} />

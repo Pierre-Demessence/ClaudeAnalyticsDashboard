@@ -306,6 +306,67 @@ describe('api routes', () => {
     });
   });
 
+  describe('pOST /update-check', () => {
+    const checker = { check: vi.fn(async () => {}), checkNow: vi.fn(async () => true), newer: vi.fn((): string | undefined => '0.7.0') };
+    let checkBase: string;
+    let closeCheck: () => void;
+
+    beforeAll(async () => {
+      const server = createServer(createApiMiddleware({ versionInfo: { checker: checker as unknown as UpdateChecker, install: 'npm', version: '0.6.2' } }));
+      await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+      checkBase = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      closeCheck = () => server.close();
+    });
+
+    const setCheck = (updateCheck: boolean) => fetch(`${checkBase}/settings`, { body: JSON.stringify({ updateCheck }), headers: { 'Content-Type': 'application/json' }, method: 'POST' });
+
+    beforeEach(async () => {
+      checker.checkNow.mockReset().mockResolvedValue(true);
+      checker.newer.mockReturnValue('0.7.0');
+      await setCheck(true);
+    });
+
+    afterAll(() => closeCheck());
+
+    const post = (headers: Record<string, string> = { 'Content-Type': 'application/json' }) =>
+      fetch(`${checkBase}/update-check`, { body: '{}', headers, method: 'POST' });
+
+    it('asks npm now and answers like GET /version', async () => {
+      const response = await post();
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ install: 'npm', latest: '0.7.0', version: '0.6.2' });
+      expect(checker.checkNow).toHaveBeenCalledOnce();
+    });
+
+    it('omits latest when nothing newer is out', async () => {
+      checker.newer.mockReturnValue(undefined);
+      expect(await (await post()).json()).toEqual({ install: 'npm', version: '0.6.2' });
+    });
+
+    it('answers 502 when npm did not answer', async () => {
+      checker.checkNow.mockResolvedValue(false);
+      const response = await post();
+      expect(response.status).toBe(502);
+      expect(await response.json()).toEqual({ error: 'npm did not answer' });
+    });
+
+    it('answers 409, without asking npm, while the check is off', async () => {
+      await setCheck(false);
+      expect((await post()).status).toBe(409);
+      expect(checker.checkNow).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 where the server has no checker', async () => {
+      expect((await fetch(`${base}/update-check`, { body: '{}', headers: { 'Content-Type': 'application/json' }, method: 'POST' })).status).toBe(409);
+    });
+
+    it('keeps the API\'s POST rules', async () => {
+      expect((await post({ 'Content-Type': 'text/plain' })).status).toBe(415);
+      expect((await post({ 'Content-Type': 'application/json', 'Origin': 'http://evil.example' })).status).toBe(403);
+      expect(checker.checkNow).not.toHaveBeenCalled();
+    });
+  });
+
   describe('pOST /update', () => {
     const checker = { check: vi.fn(async () => {}), newer: vi.fn((): string | undefined => '0.7.0') };
     const updater = { update: vi.fn(async (_latest: string) => {}) };

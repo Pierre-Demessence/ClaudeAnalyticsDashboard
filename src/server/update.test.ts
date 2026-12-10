@@ -178,6 +178,65 @@ describe('updateChecker', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  describe('checkNow', () => {
+    it('asks npm whatever the age of the last check', async () => {
+      const { checker, clock, fetchMock } = setup();
+      await checker.check();
+      clock.now += 10_000;
+      await expect(checker.checkNow()).resolves.toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks npm once when a daily check is due', async () => {
+      const { checker, fetchMock } = setup();
+      await expect(checker.checkNow()).resolves.toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(checker.newer()).toBe('0.7.0');
+    });
+
+    it('reuses the answer of a request made in the last 10 seconds', async () => {
+      const { checker, clock, fetchMock } = setup();
+      await checker.checkNow();
+      clock.now += 9_999;
+      await checker.checkNow();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      clock.now += 1;
+      await checker.checkNow();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('joins a request that is already running', async () => {
+      let release: (value: Response) => void = () => {};
+      const pending = new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+      const { checker, fetchMock } = setup({ response: () => pending });
+      const first = checker.checkNow();
+      const second = checker.checkNow();
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      release(reply({ version: '0.7.0' }));
+      await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('resolves to false when npm did not answer, and to true after a request that did', async () => {
+      let ok = false;
+      const { checker, clock } = setup({ response: () => ok ? reply({ version: '0.7.0' }) : reply({}, { status: 503 }) });
+      await expect(checker.checkNow()).resolves.toBe(false);
+      expect(checker.newer()).toBeUndefined();
+      ok = true;
+      clock.now += 10_000;
+      await expect(checker.checkNow()).resolves.toBe(true);
+      expect(checker.newer()).toBe('0.7.0');
+    });
+
+    it('does not ask npm while the setting is off', async () => {
+      const { checker, fetchMock } = setup({ enabled: false });
+      await checker.checkNow();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
   it('keeps the version found before when a later check fails', async () => {
     let ok = true;
     const { checker, clock } = setup({ response: () => ok ? reply({ version: '0.7.0' }) : reply({}, { status: 500 }) });

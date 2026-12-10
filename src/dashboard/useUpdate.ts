@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { VersionAnswer } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
 
-import { loadVersion } from '@/dashboard/api';
+import { checksForUpdates } from '@/core/versions';
+import { checkForUpdate, loadVersion } from '@/dashboard/api';
 
 /** The version whose bar or card the user closed; a newer version shows it again. */
 const HIDDEN_KEY = 'cca-update-hidden';
@@ -32,12 +33,16 @@ function storeHidden(version: string): void {
 
 /** What the user menu, the phone's sheet and the bar or card show of an update. */
 export interface UpdateView {
+  /** Whether the user can ask for a check now: the install checks and the setting is on. */
+  canCheck?: boolean;
   /** The newer version npm reports; absent when the check is off or nothing is newer. */
   latest?: string;
   /** Whether the bar (or the phone's card) shows: a newer version the user has not closed it for. */
   noticeShown: boolean;
   /** The running version, on every install; absent until the server answered. */
   version?: string;
+  /** Asks npm now and takes the answer in; rejects with why it could not. */
+  onCheck?: () => Promise<VersionAnswer>;
   /** Hides the bar and the card until the next version; the menu item stays. */
   onCloseNotice: () => void;
   onOpenDialog: () => void;
@@ -83,6 +88,12 @@ export function useUpdate(summary: Summary | undefined): UpdateState {
       setHidden(latest);
     }
   }, [latest]);
+  const checkNow = useCallback(async () => {
+    const next = await checkForUpdate();
+    setAnswer(next);
+    return next;
+  }, []);
+  const canCheck = summary?.updateCheck === true && answer !== undefined && checksForUpdates(answer.install);
   const closeDialog = useCallback(() => setDialogOpen(false), []);
   const openDialog = useCallback(() => setDialogOpen(true), []);
 
@@ -90,6 +101,6 @@ export function useUpdate(summary: Summary | undefined): UpdateState {
     closeDialog,
     dialogOpen,
     install: answer?.install,
-    view: { latest, noticeShown: latest !== undefined && hidden !== latest, onCloseNotice: closeNotice, onOpenDialog: openDialog, version: answer?.version },
+    view: { canCheck, latest, noticeShown: latest !== undefined && hidden !== latest, onCheck: checkNow, onCloseNotice: closeNotice, onOpenDialog: openDialog, version: answer?.version },
   };
 }

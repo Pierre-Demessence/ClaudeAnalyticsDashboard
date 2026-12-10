@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Status } from '@/core/types';
+import type { Status, VersionAnswer } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
 
 import { buildSummary } from '@/core/summary';
 import { TipProvider } from '@/dashboard/Tip';
+import { ToastProvider } from '@/dashboard/Toasts';
 import { UserMenu } from '@/dashboard/UserMenu';
 
 function summary(status: Status = {}): Summary {
@@ -14,7 +15,7 @@ function summary(status: Status = {}): Summary {
 
 function renderMenu(props: Partial<Parameters<typeof UserMenu>[0]> = {}) {
   const handlers = { onChooseTheme: vi.fn(), onOpenSettings: vi.fn(), onToggleAnonymous: vi.fn() };
-  render(<TipProvider><UserMenu anonymous={false} summary={summary()} theme="light" {...handlers} {...props} /></TipProvider>);
+  render(<TipProvider><ToastProvider><UserMenu anonymous={false} summary={summary()} theme="light" {...handlers} {...props} /></ToastProvider></TipProvider>);
   return handlers;
 }
 
@@ -55,6 +56,65 @@ describe('user menu', () => {
     expect(menu.lastElementChild!.textContent).toBe('Version 0.6.2');
     expect(within(menu).getByRole('menuitem', { name: 'Version 0.6.2' }).getAttribute('href')).toContain('/releases/tag/v0.6.2');
     expect(within(menu).queryByRole('menuitem', { name: /^Update to/ })).toBeNull();
+  });
+
+  describe('check for a new version', () => {
+    const checking = (onCheck: () => Promise<VersionAnswer>, canCheck = true) =>
+      ({ canCheck, noticeShown: false, onCheck, onCloseNotice: vi.fn(), onOpenDialog: vi.fn(), version: '0.6.2' });
+    const button = () => screen.getByRole('menuitem', { name: 'Check for a new version now' });
+
+    it('has no button where the install or the setting does not check', async () => {
+      renderMenu({ update: checking(vi.fn(), false) });
+      await open();
+      expect(screen.queryByRole('menuitem', { name: 'Check for a new version now' })).toBeNull();
+    });
+
+    it('sits right of the version, asks for a check, tells that nothing is newer and keeps the menu open', async () => {
+      const onCheck = vi.fn(async () => ({ install: 'npm', version: '0.6.2' }) as VersionAnswer);
+      renderMenu({ update: checking(onCheck) });
+      const menu = await open();
+      expect(menu.querySelector('.menu-version + .menu-check')).toBe(button());
+      fireEvent.click(button());
+      expect(await screen.findByText('You have the latest version')).toBeTruthy();
+      expect(onCheck).toHaveBeenCalledOnce();
+      expect(screen.getByRole('menu')).toBeTruthy();
+    });
+
+    it('is reached with the arrow keys like the other items, not with Tab', async () => {
+      renderMenu({ update: checking(vi.fn()) });
+      await open();
+      expect(button().getAttribute('tabindex')).toBe('-1');
+      expect(screen.getByRole('menuitemcheckbox', { name: 'Hide names' }).getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('names the version it found', async () => {
+      renderMenu({ update: checking(async () => ({ install: 'npm', latest: '0.7.0', version: '0.6.2' })) });
+      await open();
+      fireEvent.click(button());
+      expect(await screen.findByText('Version 0.7.0 is out')).toBeTruthy();
+    });
+
+    it('says when npm could not be reached', async () => {
+      renderMenu({ update: checking(() => Promise.reject(new Error('npm did not answer'))) });
+      await open();
+      fireEvent.click(button());
+      expect(await screen.findByText('Could not reach npm to check')).toBeTruthy();
+    });
+
+    it('does not start a second check while one runs', async () => {
+      let finish: (answer: VersionAnswer) => void = () => {};
+      const onCheck = vi.fn(() => new Promise<VersionAnswer>((resolve) => {
+        finish = resolve;
+      }));
+      renderMenu({ update: checking(onCheck) });
+      await open();
+      fireEvent.click(button());
+      fireEvent.click(button());
+      expect(onCheck).toHaveBeenCalledOnce();
+      expect(button().getAttribute('aria-busy')).toBe('true');
+      finish({ install: 'npm', version: '0.6.2' });
+      await waitFor(() => expect(button().getAttribute('aria-busy')).toBe('false'));
+    });
   });
 
   it('shows no version line before the server has answered', async () => {

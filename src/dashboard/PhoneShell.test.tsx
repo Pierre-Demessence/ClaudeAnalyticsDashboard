@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RangeChoice, RangeContext } from '@/core/range';
-import type { Status } from '@/core/types';
+import type { Status, VersionAnswer } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
 import type { HistoryView } from '@/dashboard/history';
 import type { TabId } from '@/dashboard/tabs';
@@ -13,6 +13,7 @@ import { resolveRange } from '@/core/range';
 import { buildSummary } from '@/core/summary';
 import { PhoneShell } from '@/dashboard/PhoneShell';
 import { TipProvider } from '@/dashboard/Tip';
+import { ToastProvider } from '@/dashboard/Toasts';
 
 const NOW = Date.parse('2026-10-19T12:00:00Z');
 const ctx: RangeContext = { firstMessage: NOW - 200 * DAY_MS, now: NOW, resets: [], timeZone: 'UTC' };
@@ -40,9 +41,11 @@ function renderShell({ anonymous = false, summary: data = summary(), tab = 'over
   const handlers = { onChooseTheme: vi.fn(), onOpenSettings: vi.fn(), onRefresh: vi.fn(), onToggleAnonymous: vi.fn() };
   render(
     <TipProvider>
-      <PhoneShell anonymous={anonymous} busy={false} summary={data} tab={tab} theme={theme} update={update} view={view} {...handlers}>
-        <p>Page content</p>
-      </PhoneShell>
+      <ToastProvider>
+        <PhoneShell anonymous={anonymous} busy={false} summary={data} tab={tab} theme={theme} update={update} view={view} {...handlers}>
+          <p>Page content</p>
+        </PhoneShell>
+      </ToastProvider>
     </TipProvider>,
   );
   return handlers;
@@ -97,6 +100,21 @@ describe('phone shell', () => {
       fireEvent.click(dialog.getByRole('button', { name: 'Update to 0.6.3' }));
       expect(update.onOpenDialog).toHaveBeenCalledTimes(1);
       await closed();
+    });
+
+    it('puts a check button beside the version, which asks npm and says what it found', async () => {
+      const onCheck = vi.fn(async () => ({ install: 'npm', version: '0.6.2' }) as VersionAnswer);
+      renderShell({ update: view({ canCheck: true, latest: undefined, noticeShown: false, onCheck }) });
+      const dialog = await openMenu();
+      fireEvent.click(dialog.getByRole('button', { name: 'Check for a new version now' }));
+      expect(await screen.findByText('You have the latest version')).toBeTruthy();
+      expect(onCheck).toHaveBeenCalledOnce();
+    });
+
+    it('has no check button where the install does not check', async () => {
+      renderShell({ update: view({ canCheck: false, noticeShown: false }) });
+      const dialog = await openMenu();
+      expect(dialog.queryByRole('button', { name: 'Check for a new version now' })).toBeNull();
     });
 
     it('ends the My dashboard sheet with the version, also when nothing is newer', async () => {

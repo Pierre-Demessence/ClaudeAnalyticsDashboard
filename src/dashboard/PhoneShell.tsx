@@ -11,6 +11,7 @@ import type { Theme } from '@/dashboard/theme';
 import type { UpdateView } from '@/dashboard/useUpdate';
 
 import { PLAN_LABELS } from '@/core/plans';
+import { CheckIcon } from '@/dashboard/CheckUpdate';
 import { formatRelative } from '@/dashboard/format';
 import { OPTIONS, pickOf, pickSelection } from '@/dashboard/rangePick';
 import { RangeDates, RangeStep } from '@/dashboard/RangePicker';
@@ -19,6 +20,7 @@ import { Sheet } from '@/dashboard/Sheet';
 import { TAB_ICONS } from '@/dashboard/tabIcons';
 import { hasRange, tabHref, TABS } from '@/dashboard/tabs';
 import { UpdateCard } from '@/dashboard/UpdateNotice';
+import { CHECK_LABEL, useCheckUpdate } from '@/dashboard/useCheckUpdate';
 import { useNow } from '@/dashboard/useNow';
 import { CollectorStatus } from '@/dashboard/UserMenu';
 import { releaseUrl } from '@/dashboard/useUpdate';
@@ -81,6 +83,16 @@ function SheetItem({ children, disabled, icon: Icon, link, on, onClick, switched
       {Icon ? <Icon aria-hidden="true" size={20} /> : <span aria-hidden="true" className="sheet-item-gap" />}
       {children}
       {value && <span className="sheet-item-value">{value}</span>}
+    </button>
+  );
+}
+
+/** The refresh icon beside the version in the My dashboard sheet: asks npm now. */
+function SheetCheck({ update }: { update: UpdateView }) {
+  const { check, checking } = useCheckUpdate(update);
+  return (
+    <button aria-busy={checking} aria-label={CHECK_LABEL} className="sheet-check" onClick={() => void check()} type="button">
+      <CheckIcon checking={checking} />
     </button>
   );
 }
@@ -244,7 +256,12 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
         >
           Settings
         </SheetItem>
-        {update?.version && <a className="sheet-version" href={releaseUrl(update.version)} rel="noreferrer" target="_blank">{`Version ${update.version}`}</a>}
+        {update?.version && (
+          <div className="sheet-version-row">
+            <a className="sheet-version" href={releaseUrl(update.version)} rel="noreferrer" target="_blank">{`Version ${update.version}`}</a>
+            {update.canCheck && <SheetCheck update={update} />}
+          </div>
+        )}
       </Sheet>
 
       <Sheet label="Range" onClose={close} open={sheet === 'range'} stayOpenIn={barRef} title="Range">

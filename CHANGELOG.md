@@ -8,6 +8,7 @@ Noteworthy changes for users. The format follows
 
 ### Added
 
+- A refresh icon beside the version in the My dashboard menu checks for a new version right away, instead of waiting for the daily check. The icon appears only where the dashboard checks for updates.
 - The By project table on the Costs tab shows each project's active time. Below a window about 1,730 px wide, it takes the full width above By skill or command.
 
 ### Changed

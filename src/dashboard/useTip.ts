@@ -31,7 +31,8 @@ export function useTip() {
         api?.show(anchor, content);
     };
     return {
-      tabIndex: focusable ? 0 : undefined,
+      // Left out, not undefined: a Base UI item that spreads these props keeps its own roving `tabIndex`.
+      ...(focusable ? { tabIndex: 0 } : {}),
       onBlur: (e: FocusEvent<Element>) => api?.hide(e.currentTarget),
       onFocus: (e: FocusEvent<Element>) => show(e.currentTarget),
       onPointerEnter: (e: PointerEvent<Element>) => {

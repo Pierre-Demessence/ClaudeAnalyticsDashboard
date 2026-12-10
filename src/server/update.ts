@@ -25,6 +25,8 @@ const CHECK_TIMEOUT_MS = 10_000;
 /** The registry's answer for one package is about 2 KB; a program streaming more is not it. */
 const MAX_REPLY_BYTES = 64 * 1024;
 const DAY_MS = 86_400_000;
+/** The least time between two requests, even when the user asks for one: a repeated click reuses the last answer. */
+const MANUAL_GAP_MS = 10_000;
 /** How often the checker looks at its clock; a check runs only when the last one is a day old. */
 const TICK_MS = 3_600_000;
 
@@ -109,6 +111,7 @@ export class UpdateChecker {
   readonly #current: string;
   readonly #fetch: typeof fetch;
   readonly #isEnabled: () => Promise<boolean>;
+  #failed = false;
   #lastAttemptAt: number | undefined;
   #latest: string | undefined;
   readonly #now: () => number;
@@ -126,10 +129,25 @@ export class UpdateChecker {
 
   /** Runs a check when the setting is on and none ran in the last day; never rejects. */
   check(): Promise<void> {
-    this.#running ??= this.#run().finally(() => {
+    this.#running ??= this.#run(DAY_MS).finally(() => {
       this.#running = undefined;
     });
     return this.#running;
+  }
+
+  /**
+   * Asks npm now, whatever the last check's age, for the user's request; a click right after
+   * another request reuses its answer. Resolves to whether the last request to npm was read
+   * (true before any), and never rejects. The caller checks the setting.
+   */
+  async checkNow(): Promise<boolean> {
+    // A run already going (or one due) finishes first, so a click never starts a second request beside it.
+    await this.check();
+    this.#running ??= this.#run(MANUAL_GAP_MS).finally(() => {
+      this.#running = undefined;
+    });
+    await this.#running;
+    return !this.#failed;
   }
 
   /** The latest release, only when it is newer than the running one. */
@@ -162,18 +180,22 @@ export class UpdateChecker {
     return isReleaseVersion(version) ? version : undefined;
   }
 
-  async #run(): Promise<void> {
+  async #run(minGapMs: number): Promise<void> {
     const now = this.#now();
-    if (this.#lastAttemptAt !== undefined && now - this.#lastAttemptAt < DAY_MS)
+    if (this.#lastAttemptAt !== undefined && now - this.#lastAttemptAt < minGapMs)
       return;
     if (!await this.#isEnabled().catch(() => false))
       return;
     // Recorded before the request, so a failure waits for the next day like a success.
     this.#lastAttemptAt = now;
     try {
-      this.#latest = await this.#fetchLatest() ?? this.#latest;
+      const latest = await this.#fetchLatest();
+      this.#failed = latest === undefined;
+      this.#latest = latest ?? this.#latest;
     }
-    catch {}
+    catch {
+      this.#failed = true;
+    }
   }
 }
 

@@ -122,9 +122,49 @@
   color: var(--link);
 }
 
+.menu-version-row,
+.sheet-version-row {
+  display: flex;
+  align-items: center;
+}
+
+.menu-version-row {
+  margin: 4px 0 0;
+}
+
+/* The refresh icon at the right end of the version line. */
+.menu-check,
+.sheet-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  outline: 0;
+}
+
+.menu-check[data-highlighted],
+.sheet-check:hover {
+  background: var(--hover);
+  color: var(--text-primary);
+}
+
+.menu-check:focus-visible,
+.sheet-check:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .menu-version {
   display: block;
-  margin: 4px 0 0;
+  flex: 1 1 auto;
+  margin: 0;
   padding: 6px 10px 4px;
   color: var(--text-secondary);
   font-size: 13px;
@@ -143,8 +183,16 @@
   outline-offset: -2px;
 }
 
+/* A finger needs more than the menu's pointer-sized target. */
+.sheet-check {
+  width: 40px;
+  height: 40px;
+  margin-right: 6px;
+}
+
 .sheet-version {
   display: block;
+  flex: 1 1 auto;
   margin: 0;
   padding: 10px 14px 4px;
   color: var(--text-secondary);

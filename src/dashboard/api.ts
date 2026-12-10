@@ -52,6 +52,9 @@ export const saveSettings = (settings: SettingsUpdate) => request('/settings', s
 /** The running version and, when npm has a newer one, which; rejects on a server without the route. */
 export const loadVersion = () => request<VersionAnswer>('/version');
 
+/** Asks npm for the latest release now, ignoring the daily check; rejects with why it could not. */
+export const checkForUpdate = () => request<VersionAnswer>('/update-check', {});
+
 /**
  * Installs the newer release on a global npm install and restarts the server on it. Resolves once
  * the restart started, after npm's install: a minute or two, with the version it installed.

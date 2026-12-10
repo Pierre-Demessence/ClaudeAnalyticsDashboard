@@ -6,9 +6,12 @@ import type { Theme } from '@/dashboard/theme';
 import type { UpdateView } from '@/dashboard/useUpdate';
 
 import { PLAN_LABELS } from '@/core/plans';
+import { CheckIcon } from '@/dashboard/CheckUpdate';
 import { formatRelative } from '@/dashboard/format';
 import { InfoTip } from '@/dashboard/Tip';
+import { CHECK_LABEL, useCheckUpdate } from '@/dashboard/useCheckUpdate';
 import { useNow } from '@/dashboard/useNow';
+import { useTip } from '@/dashboard/useTip';
 import { releaseUrl } from '@/dashboard/useUpdate';
 
 interface Props {
@@ -52,6 +55,24 @@ function MenuHead({ summary }: { summary: Summary }) {
   );
 }
 
+/** The refresh icon beside the version: asks npm now, and the menu stays open to show what it found. */
+function CheckButton({ update }: { update: UpdateView }) {
+  const tip = useTip();
+  const { check, checking } = useCheckUpdate(update);
+  return (
+    <Menu.Item
+      aria-busy={checking}
+      aria-label={CHECK_LABEL}
+      className="menu-check"
+      closeOnClick={false}
+      onClick={() => void check()}
+      {...tip(CHECK_LABEL, { focusable: false })}
+    >
+      <CheckIcon checking={checking} />
+    </Menu.Item>
+  );
+}
+
 /** "My dashboard" at the foot of the side menu: the plan, the collector's state, an update, Settings, Hide names, the theme and the version. */
 export function UserMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAnonymous, summary, theme, update }: Props) {
   return (
@@ -91,7 +112,12 @@ export function UserMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAno
                 <Menu.RadioItem className="menu-seg-item" closeOnClick={false} value="dark">Dark</Menu.RadioItem>
               </Menu.RadioGroup>
             </div>
-            {update?.version && <Menu.LinkItem className="menu-version" href={releaseUrl(update.version)} rel="noreferrer" target="_blank">{`Version ${update.version}`}</Menu.LinkItem>}
+            {update?.version && (
+              <div className="menu-version-row">
+                <Menu.LinkItem className="menu-version" href={releaseUrl(update.version)} rel="noreferrer" target="_blank">{`Version ${update.version}`}</Menu.LinkItem>
+                {update.canCheck && <CheckButton update={update} />}
+              </div>
+            )}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

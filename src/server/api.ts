@@ -292,6 +292,16 @@ async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, l
     const { updateCheck } = await store.loadSettings();
     return send(res, 200, { install: versionInfo.install, latest: updateCheck ? versionInfo.checker?.newer() : undefined, version: versionInfo.version });
   }
+  if (req.method === 'POST' && url.pathname === '/update-check') {
+    await readBody(req);
+    // The user's own request, but the setting still decides whether this server may ask npm.
+    const { updateCheck } = await store.loadSettings();
+    if (!updateCheck || !versionInfo?.checker)
+      throw new HttpError(409, 'The update check is off here');
+    if (!await versionInfo.checker.checkNow())
+      throw new HttpError(502, 'npm did not answer');
+    return send(res, 200, { install: versionInfo.install, latest: versionInfo.checker.newer(), version: versionInfo.version });
+  }
   if (req.method === 'POST' && url.pathname === '/update') {
     await readBody(req);
     // The version comes from the check, never from the request: nothing the page sends reaches npm.
