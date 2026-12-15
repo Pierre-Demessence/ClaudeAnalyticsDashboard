@@ -66,10 +66,21 @@ runs at a time: quit the installed one before `widget:dev` or a new `widget:inst
 **Friends' data.** The forecasts are tuned on the maintainer's usage. A friend who runs the
 dashboard can send theirs, without names, to test them on other habits and plans:
 
-1. Send them [`scripts/share-export.mts`](scripts/share-export.mts). It runs on its own, on any
-   OS with Node 22.18 or later (`node --version`; a warning about type stripping is harmless):
-   `node share-export.mts`. It reads their data dir and writes one `cca-share-<id>.json.gz` in
-   the current folder.
+1. Send them the line for their OS. It downloads
+   [`scripts/share-export.mts`](scripts/share-export.mts) to the current folder and runs it, with
+   Node 22.18 or later (`node --version`; a warning about type stripping is harmless). It reads
+   their data dir and writes one `cca-share-<id>.json.gz` beside the script. The address names a
+   commit, so everyone runs the reviewed script: when the script changes, put the new commit in
+   both lines.
+
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/Pierre-Demessence/ClaudeAnalyticsDashboard/e0819cb2c432ae371982c904647921e6c52db611/scripts/share-export.mts && node share-export.mts
+   ```
+
+   ```powershell
+   curl.exe -fsSLO https://raw.githubusercontent.com/Pierre-Demessence/ClaudeAnalyticsDashboard/e0819cb2c432ae371982c904647921e6c52db611/scripts/share-export.mts; node share-export.mts
+   ```
+
 2. It keeps each message's time, model, token counts, Claude Code version and client; their
    limit readings, plans and events (rate-limit hits, overloads, compactions); and their time
    zone. Projects and conversations become labels (`p1`, `s1`); paths, branches, titles, tool,
