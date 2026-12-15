@@ -12,7 +12,7 @@ import type { ApiEvent, Snapshot, UsageRecord } from '../src/core/types.ts';
 
 import { Store } from '../src/collector/store.ts';
 import { buildBundle, readDataDir } from './share-export.mts';
-import { parseBundle, writeBundle } from './share-import.ts';
+import { importBundle, listPeople, parseBundle, writeBundle } from './share-import.ts';
 
 /** Strings that name the sender's work: none may reach the bundle. */
 const PRIVATE = ['C--Users-alice-secret-project', 'C:\\Users\\alice\\secret-project', 'feature/secret-branch', 'session-uuid-1', 'session-uuid-2', 'agent-uuid', 'msg_secret|req_secret', 'event-uuid', 'mcp__claude_ai_Gmail__search', 'my-private-skill', 'my-custom-agent', 'Fix the login of Acme Corp', 'alice@example.com'];
@@ -147,6 +147,56 @@ describe('writeBundle', () => {
     const target = join(work, 'imported');
     await writeBundle(parseBundle(Buffer.from(JSON.stringify(crafted))), target);
     expect(await new Store(target).loadSettings()).toMatchObject({ endpointEnabled: false, throttleMinutes: 15 });
+  });
+});
+
+describe('importBundle', () => {
+  const at = new Date('2026-12-15T10:00:00.000Z');
+
+  it('adds a person, with the time zone their backtest runs in', async () => {
+    const collection = join(work, 'collection');
+    const dir = await importBundle(buildBundle(await readDataDir(dataDir), 'Europe/Paris'), collection, 'alice', at);
+    expect(dir).toBe(join(collection, 'alice'));
+    expect(JSON.parse(await readFile(join(dir, 'share.json'), 'utf8'))).toEqual({ importedAt: '2026-12-15T10:00:00.000Z', timeZone: 'Europe/Paris' });
+    expect(await listPeople(collection)).toEqual({ people: [{ name: 'alice', dir, timeZone: 'Europe/Paris' }], skipped: [] });
+  });
+
+  it('replaces the person\'s earlier import, and only it', async () => {
+    const collection = join(work, 'collection');
+    const bundle = buildBundle(await readDataDir(dataDir), 'Europe/Paris');
+    await importBundle(bundle, collection, 'alice', at);
+    await importBundle(bundle, collection, 'bob', at);
+    await importBundle({ ...bundle, records: bundle.records.slice(0, 1), timeZone: 'Asia/Tokyo' }, collection, 'alice', at);
+
+    expect(await readdir(collection)).toEqual(['alice', 'bob']);
+    expect((await new Store(join(collection, 'alice')).loadRecords()).size).toBe(1);
+    expect((await new Store(join(collection, 'bob')).loadRecords()).size).toBe(3);
+    expect((await listPeople(collection)).people.map(person => person.timeZone)).toEqual(['Asia/Tokyo', 'Europe/Paris']);
+  });
+
+  it('never replaces a folder that is not an import', async () => {
+    const collection = join(work, 'collection');
+    await mkdir(join(collection, 'alice'), { recursive: true });
+    await writeFile(join(collection, 'alice', 'notes.txt'), 'keep me');
+    const bundle = buildBundle(await readDataDir(dataDir), 'Europe/Paris');
+    await expect(importBundle(bundle, collection, 'alice', at)).rejects.toThrow('holds something other than an import');
+    expect(await readdir(join(collection, 'alice'))).toEqual(['notes.txt']);
+    expect(await listPeople(collection)).toEqual({ people: [], skipped: [] });
+  });
+
+  it('lists a person whose share.json is unreadable as skipped', async () => {
+    const collection = join(work, 'collection');
+    await importBundle(buildBundle(await readDataDir(dataDir), 'Europe/Paris'), collection, 'alice', at);
+    await mkdir(join(collection, 'bob'));
+    await writeFile(join(collection, 'bob', 'share.json'), '{"importedAt":');
+    const { people, skipped } = await listPeople(collection);
+    expect(people.map(person => person.name)).toEqual(['alice']);
+    expect(skipped).toEqual(['bob']);
+  });
+
+  it('refuses a name that is not a plain folder name', async () => {
+    const bundle = buildBundle(await readDataDir(dataDir), 'Europe/Paris');
+    await expect(importBundle(bundle, join(work, 'collection'), '../alice', at)).rejects.toThrow('cannot name a folder');
   });
 });
 

@@ -40,7 +40,8 @@ copy; it asks the Docker dashboard, which runs the version it was built from.
 | `npm run collect` | Run the collector once (`-- --force` skips the endpoint throttle). |
 | `npm run backtest` | Replay the forecasts on your data and score them against how each window ended, then the flat weekly pace at the same instants (`-- --weeks 8 --step-hours 6`). `-- --ratios` scores the weekly % per dollar instead: the pooled fit, the week's own and blends, on the rise to the last reading within the next 6 and 24 hours (step 1 hour). `-- --demand` checks the Plans tab's estimate of a capped week: each Max week cut where Pro's limit would have stopped it, its estimate against the real % a day before the reset, over the Plans tab's last 12 weeks; then the weeks on each plan side by side, the Plans tab's estimate beside the real % a day before the reset. |
 | `npm run bench` | Time building the summary, the widget view and a 4-week range on your data (`-- --extra-months 12` adds copied older history; `-- --now <iso> --out <file>` saves the results as JSON, in UTC or `--tz`, to compare two versions byte for byte). |
-| `npm run share:import` | Unpack a friend's anonymized export into a new folder (`-- <file> <folder>`); see "Friends' data" below. |
+| `npm run share:import` | Add a friend's anonymized export to `share-data/<name>/` (`-- <file> <name>`), replacing their earlier one; see "Friends' data" below. |
+| `npm run backtest:shared` | Run the backtest on everyone in `share-data/`, each in their own time zone, then pool the scores with each person counting the same (`-- --ratios`, `--demand`, `--weeks`, `--step-hours` as for `backtest`; the demand check is not pooled). |
 | `npm run hook:install` | Print the hook for the Docker dashboard (`-- --apply` adds it). |
 | `npm run docker:up` | Build and (re)start the always-on Docker dashboard. |
 | `npm run image:check` | Build the Docker image and run it from `docker/compose.yaml` on temp dirs. |
@@ -86,12 +87,17 @@ dashboard can send theirs, without names, to test them on other habits and plans
    zone. Projects and conversations become labels (`p1`, `s1`); paths, branches, titles, tool,
    skill and subagent names are left out. Tell them it shows when they work.
 3. A file with no limit readings teaches the forecasts nothing: the script warns about it.
-4. Unpack it into a new folder outside the repository, then run the backtest command it
-   prints, in the friend's time zone. Never run `npm run dev` or `collect` on that folder: the
-   collector would add your own history to theirs.
+4. Add it to the collection under a name of your choice, then score everyone. The collection,
+   `share-data/`, has one folder per person and is git-ignored: the data is the friends', shared
+   with you, never committed. A newer file for the same name replaces that person's folder.
+   Add your own data the same way, as one more person: `node scripts/share-export.mts` exports
+   it. Never run `npm run dev` or `collect` on a person's folder: the collector would add your
+   own history to theirs. A pooled row's errors and rates are the mean of each person's, and
+   its counts are sums, so its precision is not the one its counts give.
 
    ```sh
-   npm run share:import -- cca-share-<id>.json.gz ../shared/alice
+   npm run share:import -- cca-share-<id>.json.gz alice
+   npm run backtest:shared
    ```
 
 ## Making a change

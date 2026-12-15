@@ -14,6 +14,8 @@ function numberArg(name: string): number | undefined {
 const store = new Store(dataDir());
 const [records, snapshots, settings, events, status] = await Promise.all([store.loadRecords(), store.loadSnapshots(), store.loadSettings(), store.loadEvents(), store.loadStatus()]);
 const stepHours = numberArg('--step-hours');
+// For `npm run backtest:shared`, which pools several people's scores: the scores without their samples.
+const json = process.argv.includes('--json');
 
 const input = {
   limitThreshold: settings.limitThreshold,
@@ -28,20 +30,28 @@ const input = {
 };
 if (process.argv.includes('--demand')) {
   const subscriptionStart = status.subscriptionStartedAt ? Date.parse(status.subscriptionStartedAt) : undefined;
-  console.log(formatDemandReport(runDemandBacktest({ ...input, events: [...events.values()], subscriptionStart })));
+  const report = runDemandBacktest({ ...input, events: [...events.values()], subscriptionStart });
+  console.log(json ? JSON.stringify({ demand: report }) : formatDemandReport(report));
 }
 else if (process.argv.includes('--ratios')) {
-  console.log(formatRatioReport(scoreRatios(runRatioBacktest(input))));
+  const scores = scoreRatios(runRatioBacktest(input));
+  console.log(json ? JSON.stringify({ ratios: scores }) : formatRatioReport(scores));
 }
 else {
   const report = runBacktest(input);
-  console.log(formatReport(report));
 
   // The flat pace is the baseline the scheduled forecast must beat, scored on the instants the schedule was used.
   const flat = runBacktest({ ...input, summarize: summary => buildSummary({ ...summary, flatForecast: true }) });
   const paired = sameInstants(report.samples, flat.samples, 'scheduled');
-  if (paired.length > 0) {
-    console.log('\nFlat pace at the same instants as the scheduled forecasts:');
-    console.log(formatReport({ leftOut: flat.leftOut, scores: scoreSamples(paired, { fiveHour: input.limitThreshold, weekly: input.weekLimitThreshold }) }));
+  const flatScores = paired.length > 0 ? scoreSamples(paired, { fiveHour: input.limitThreshold, weekly: input.weekLimitThreshold }) : undefined;
+  if (json) {
+    console.log(JSON.stringify({ flat: flatScores && { leftOut: flat.leftOut, scores: flatScores }, forecast: { leftOut: report.leftOut, scores: report.scores } }));
+  }
+  else {
+    console.log(formatReport(report));
+    if (flatScores) {
+      console.log('\nFlat pace at the same instants as the scheduled forecasts:');
+      console.log(formatReport({ leftOut: flat.leftOut, scores: flatScores }));
+    }
   }
 }

@@ -31,6 +31,7 @@
     "backtest": "node src/collector/backtest/cli.ts",
     "bench": "node src/collector/bench/cli.ts",
     "share:import": "node scripts/share-import.ts",
+    "backtest:shared": "node scripts/share-backtest.ts",
     "collect": "node src/collector/cli.ts",
     "hook:install": "node src/collector/cli.ts install-hook",
     "lint": "eslint --cache .",

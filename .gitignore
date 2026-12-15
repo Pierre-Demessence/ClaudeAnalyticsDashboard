@@ -39,3 +39,6 @@ widget/target
 
 # Friends' anonymized exports: their data, never committed
 cca-share-*.json.gz
+
+# Friends' data and the maintainer's own, one folder per person (CONTRIBUTING.md, "Friends' data")
+/share-data/
