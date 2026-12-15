@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B81
+Next ID: B82
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -47,6 +47,7 @@ Improvements to something that exists.
 - B29 `[forensics]` Calibration cross-check from observed limit hits: the median cost of limit-hit windows is a capacity estimate, floored by the highest cost of a window that did not hit the limit; compare with the demand estimates of limit-hit weeks. Server overloads are stored (`events.jsonl`) but not shown anywhere.
 - B30 `[forensics]` Test the credit scheme cached in `~/.claude.json` (`tengu_amber_tally`: 5-hour credits 10000 / 50000 / 200000 for Pro / Max / Ultra, and credits per million tokens per model) against the readings: replay the usage under it with the backtest and compare its error with the API-price model. Unverified: units, which token types count, whether the flag is live. Opus 5.5 : Sonnet 5.5 : Haiku 4.5 is 1833 : 1250 : 833 there, against 4 : 2 : 1 by API output price.
 - B75 `[forecast]` The weekly forecast misses low on weeks that start slow and then speed up (`forecastWindow`, `src/core/forecast.ts`): over the backtest's 126 calls its error has a median of 0 points but a mean of −4. The week's own % per dollar runs about 1 point a day high and probably offsets part of it (untested) (decisions: "Weekly forecast: the week's own ratio and pace"); once the forecast follows a speed-up, re-run `npm run backtest -- --ratios` and the forecast backtest with the pooled ratio for the week, which predicts the next readings better.
+- B81 `[forecast]` On the first friend's data in `share-data/` (`npm run backtest:shared -- --ratios`), the week's own % per dollar overshoots once the week passes 50%: +9 points over the next 6 hours and +24 over 24 hours, against +0.1 and +0.8 for the pooled ratio; on the maintainer's data both stay within 1 point. The current week's estimate and forecast use the own ratio (decisions: "Weekly forecast: the week's own ratio and pace"): once more people are in the collection, check whether the pooled ratio, or a blend leaning on it, does better past 50% for most of them.
 
 ### Weeks
 
