@@ -40,6 +40,7 @@ copy; it asks the Docker dashboard, which runs the version it was built from.
 | `npm run collect` | Run the collector once (`-- --force` skips the endpoint throttle). |
 | `npm run backtest` | Replay the forecasts on your data and score them against how each window ended, then the flat weekly pace at the same instants (`-- --weeks 8 --step-hours 6`). `-- --ratios` scores the weekly % per dollar instead: the pooled fit, the week's own and blends, on the rise to the last reading within the next 6 and 24 hours (step 1 hour). `-- --demand` checks the Plans tab's estimate of a capped week: each Max week cut where Pro's limit would have stopped it, its estimate against the real % a day before the reset, over the Plans tab's last 12 weeks; then the weeks on each plan side by side, the Plans tab's estimate beside the real % a day before the reset. |
 | `npm run bench` | Time building the summary, the widget view and a 4-week range on your data (`-- --extra-months 12` adds copied older history; `-- --now <iso> --out <file>` saves the results as JSON, in UTC or `--tz`, to compare two versions byte for byte). |
+| `npm run share:import` | Unpack a friend's anonymized export into a new folder (`-- <file> <folder>`); see "Friends' data" below. |
 | `npm run hook:install` | Print the hook for the Docker dashboard (`-- --apply` adds it). |
 | `npm run docker:up` | Build and (re)start the always-on Docker dashboard. |
 | `npm run image:check` | Build the Docker image and run it from `docker/compose.yaml` on temp dirs. |
@@ -61,6 +62,26 @@ Claude Code's hook at it; without a hook, any running dashboard imports every mi
 plus the Visual Studio C++ build tools), copies it to
 `%LOCALAPPDATA%\Claude Analytics Dashboard Widget` and starts it. Only one widget
 runs at a time: quit the installed one before `widget:dev` or a new `widget:install`.
+
+**Friends' data.** The forecasts are tuned on the maintainer's usage. A friend who runs the
+dashboard can send theirs, without names, to test them on other habits and plans:
+
+1. Send them [`scripts/share-export.mts`](scripts/share-export.mts). It runs on its own, on any
+   OS with Node 22.18 or later (`node --version`; a warning about type stripping is harmless):
+   `node share-export.mts`. It reads their data dir and writes one `cca-share-<id>.json.gz` in
+   the current folder.
+2. It keeps each message's time, model, token counts, Claude Code version and client; their
+   limit readings, plans and events (rate-limit hits, overloads, compactions); and their time
+   zone. Projects and conversations become labels (`p1`, `s1`); paths, branches, titles, tool,
+   skill and subagent names are left out. Tell them it shows when they work.
+3. A file with no limit readings teaches the forecasts nothing: the script warns about it.
+4. Unpack it into a new folder outside the repository, then run the backtest command it
+   prints, in the friend's time zone. Never run `npm run dev` or `collect` on that folder: the
+   collector would add your own history to theirs.
+
+   ```sh
+   npm run share:import -- cca-share-<id>.json.gz ../shared/alice
+   ```
 
 ## Making a change
 

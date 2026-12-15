@@ -52,7 +52,7 @@ considering work done.
   scale, cut below the last whole card.
 - `Dockerfile` — the one image. `docker-compose.yml` — the always-on dashboard behind
   Traefik; `docker/compose.yaml` — the users' file (`docs/technical/docker.md`).
-- `scripts/` — `pack-check.ts`, `image-check.ts`, `release-*.ts`; `.github/workflows/`.
+- `scripts/` — `pack-check.ts`, `image-check.ts`, `release-*.ts`, `share-*`; `.github/workflows/`.
 
 ## Conventions
 

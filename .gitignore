@@ -36,3 +36,6 @@ coverage
 
 # Taskbar widget
 widget/target
+
+# Friends' anonymized exports: their data, never committed
+cca-share-*.json.gz
