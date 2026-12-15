@@ -336,7 +336,13 @@ week's numbers and its forecast start from one estimate. Rejected: the pooled ra
 for the week, for the forecast's sake; a blend leaning on the own ratio as the week's
 % grows, which scores best on the next readings (0.79 points over 24 hours when the
 pooled ratio counts as 50 points of the week) but misses the forecast by 7.3 to 7.4,
-near the pooled ratio.
+near the pooled ratio; and the pooled ratio, or a blend leaning on it, once the week passes
+50%: on two people's data (`npm run backtest:shared`) it changes no forecast's median on the
+friend's (the centre rests on the week's own pace by then, so only the band moves) and no
+score on the maintainer's; once the week
+whose % fell by a third (B81) is left out, the own ratio misses the next 24 hours past 50%
+about as much (0.40 points against 0.43 on the friend's data, 1.05 against 0.99 on the
+maintainer's).
 
 A restarted week counts from its restart: its own fit takes the running part's
 readings on the current plan, the pace
