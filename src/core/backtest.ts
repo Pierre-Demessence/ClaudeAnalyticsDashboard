@@ -236,6 +236,45 @@ export function scoreSamples(samples: readonly BacktestSample[], thresholds: Thr
 }
 
 /**
+ * The first and last instants of the data, messages and readings together. A shared export
+ * stops on the day it was made: its backtest ends there and can start at its very beginning.
+ */
+export function dataSpan(records: readonly UsageRecord[], snapshots: readonly Snapshot[]): { end: number; start: number } | undefined {
+  // A loop, not `Math.min(...times)`: a year of messages is more arguments than the call stack holds.
+  let start = Infinity;
+  let end = -Infinity;
+  for (const item of [records, snapshots].flat()) {
+    const time = Date.parse(item.ts);
+    if (time < start)
+      start = time;
+    if (time > end)
+      end = time;
+  }
+  return Number.isFinite(start) ? { end, start } : undefined;
+}
+
+/**
+ * The end and length of a backtest from its `--now` and `--weeks` arguments: `--now end` stops at
+ * the last message or reading, `--weeks all` starts at the first, so a shared export scores the
+ * same whenever it runs, over its whole history. Without them: today, and the default weeks.
+ */
+export function backtestRange(args: { now?: string; weeks?: string }, span: { end: number; start: number } | undefined, clock: number): Pick<BacktestInput, 'now' | 'weeks'> {
+  const now = args.now === undefined ? clock : args.now === 'end' ? span?.end ?? clock : Date.parse(args.now);
+  if (!Number.isFinite(now))
+    throw new Error(`--now takes an ISO time or "end", not "${args.now}".`);
+  if (args.weeks === undefined)
+    return { now };
+  if (args.weeks === 'all') {
+    // One ms before the first datum: `now - weeks * WEEK_MS` rounds, and could skip an instant on it.
+    return span ? { now, weeks: Math.max(0, (now - span.start + 1) / WEEK_MS) } : { now };
+  }
+  const weeks = Number(args.weeks);
+  if (!(weeks > 0))
+    throw new Error(`--weeks takes a number of weeks or "all", not "${args.weeks}".`);
+  return { now, weeks };
+}
+
+/**
  * Replays the forecast at past instants with only the data that existed then,
  * and scores it against how each window really ended. Read-only: nothing is
  * stored.

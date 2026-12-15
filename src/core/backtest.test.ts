@@ -4,7 +4,7 @@ import type { BacktestSample, DemandSample, PlanWeekSample, RatioSample } from '
 import type { SummaryInput } from './summary.ts';
 import type { PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
-import { blendRatio, fiveHourFinals, formatDemandReport, formatRatioReport, formatReport, runBacktest, runDemandBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples, weeklyTargets } from './backtest.ts';
+import { backtestRange, blendRatio, dataSpan, fiveHourFinals, formatDemandReport, formatRatioReport, formatReport, runBacktest, runDemandBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples, weeklyTargets } from './backtest.ts';
 import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { TIGHT_FROM } from './forecast.ts';
 import { createRecordIndex } from './recordIndex.ts';
@@ -544,5 +544,71 @@ describe('formatDemandReport', () => {
     expect(text).toContain('real a day before the reset -');
     expect(text).toContain('max5   1 weeks: median plan fit 99.0%; real a day before the reset - (0 weeks, 0 at the limit)');
     expect(text).not.toContain('The max5 weeks used');
+  });
+});
+
+describe('dataSpan', () => {
+  it('runs from the first message or reading to the last', () => {
+    const resets = T0 + WEEK_MS;
+    expect(dataSpan([rec(T0 + DAY_MS), rec(T0 + 3 * DAY_MS)], [snap(T0 + HOUR_MS, 1, resets), snap(T0 + 2 * DAY_MS, 5, resets)])).toEqual({ end: T0 + 3 * DAY_MS, start: T0 + HOUR_MS });
+  });
+
+  it('reads a year of messages', () => {
+    const records = Array.from({ length: 300_000 }, (_, index) => rec(T0 + index * 100_000));
+    expect(dataSpan(records, [])).toEqual({ end: T0 + 299_999 * 100_000, start: T0 });
+  });
+
+  it('has no span without data', () => {
+    expect(dataSpan([], [])).toBeUndefined();
+  });
+});
+
+describe('backtestRange', () => {
+  const span = { end: T0 + 10 * WEEK_MS, start: T0 };
+  const clock = T0 + 30 * WEEK_MS;
+
+  it('ends today over the default weeks without arguments', () => {
+    expect(backtestRange({}, span, clock)).toEqual({ now: clock });
+  });
+
+  it('runs from the first datum to the last with "all" and "end"', () => {
+    const { now, weeks } = backtestRange({ now: 'end', weeks: 'all' }, span, clock);
+    expect(now).toBe(span.end);
+    expect(now - weeks! * WEEK_MS).toBeLessThanOrEqual(span.start);
+    expect(now - weeks! * WEEK_MS).toBeGreaterThan(span.start - HOUR_MS);
+  });
+
+  it('takes an ISO end and a number of weeks', () => {
+    expect(backtestRange({ now: '2026-09-15T00:00:00Z', weeks: '2' }, span, clock)).toEqual({ now: Date.parse('2026-09-15T00:00:00Z'), weeks: 2 });
+  });
+
+  it('refuses an end or a length it cannot read', () => {
+    expect(() => backtestRange({ now: 'yesterday' }, span, clock)).toThrow('--now takes');
+    expect(() => backtestRange({ weeks: 'many' }, span, clock)).toThrow('--weeks takes');
+  });
+
+  it('scores a whole history from its first instant, and no window after its end', () => {
+    const start = T0;
+    const end = T0 + 3 * WEEK_MS;
+    const ats: number[] = [];
+    const report = runBacktest({
+      limitThreshold: 95,
+      planHistory: [],
+      records: [rec(start), rec(end)],
+      snapshots: [snap(T0 + 2 * WEEK_MS - DAY_MS - HOUR_MS, 40, T0 + 2 * WEEK_MS)],
+      stepMs: 12 * HOUR_MS,
+      timeZone: 'UTC',
+      weekLimitThreshold: 98,
+      ...backtestRange({ now: 'end', weeks: 'all' }, { end, start }, clock),
+      summarize: (input: SummaryInput) => {
+        ats.push(input.now);
+        const resetsAt = input.now < T0 + 2 * WEEK_MS ? T0 + 2 * WEEK_MS : T0 + 4 * WEEK_MS;
+        return { current: { forecast: { high: 60, low: 20, median: 40, method: 'calibrated' }, resetsAt: new Date(resetsAt).toISOString(), weekly: 5 } } as never;
+      },
+    });
+    expect(ats[0]).toBe(start);
+    expect(ats.at(-1)).toBeLessThan(end);
+    expect(report.samples.length).toBeGreaterThan(0);
+    expect(report.samples.every(s => s.resetsAt <= end)).toBe(true);
   });
 });

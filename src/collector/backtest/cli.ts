@@ -1,12 +1,21 @@
 import process from 'node:process';
 
-import { formatDemandReport, formatRatioReport, formatReport, runBacktest, runDemandBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples } from '../../core/backtest.ts';
+import { backtestRange, dataSpan, formatDemandReport, formatRatioReport, formatReport, runBacktest, runDemandBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples } from '../../core/backtest.ts';
 import { buildSummary } from '../../core/summary.ts';
 import { dataDir, Store } from '../store.ts';
 
-function numberArg(name: string): number | undefined {
+function stringArg(name: string): string | undefined {
   const index = process.argv.indexOf(name);
-  const value = index === -1 ? Number.NaN : Number(process.argv[index + 1]);
+  if (index === -1)
+    return undefined;
+  const value = process.argv[index + 1];
+  if (value === undefined || value.startsWith('--'))
+    throw new Error(`${name} needs a value.`);
+  return value;
+}
+
+function numberArg(name: string): number | undefined {
+  const value = Number(stringArg(name));
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
@@ -17,25 +26,28 @@ const stepHours = numberArg('--step-hours');
 // For `npm run backtest:shared`, which pools several people's scores: the scores without their samples.
 const json = process.argv.includes('--json');
 
+const span = dataSpan([...records.values()], snapshots);
+const { now, weeks } = backtestRange({ now: stringArg('--now'), weeks: stringArg('--weeks') }, span, Date.now());
+
 const input = {
   limitThreshold: settings.limitThreshold,
-  now: Date.now(),
+  now,
   planHistory: settings.planHistory,
   records: [...records.values()],
   snapshots,
   stepMs: stepHours && stepHours * 3_600_000,
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   weekLimitThreshold: settings.weekLimitThreshold,
-  weeks: numberArg('--weeks'),
+  weeks,
 };
 if (process.argv.includes('--demand')) {
   const subscriptionStart = status.subscriptionStartedAt ? Date.parse(status.subscriptionStartedAt) : undefined;
   const report = runDemandBacktest({ ...input, events: [...events.values()], subscriptionStart });
-  console.log(json ? JSON.stringify({ demand: report }) : formatDemandReport(report));
+  console.log(json ? JSON.stringify({ demand: report, span }) : formatDemandReport(report));
 }
 else if (process.argv.includes('--ratios')) {
   const scores = scoreRatios(runRatioBacktest(input));
-  console.log(json ? JSON.stringify({ ratios: scores }) : formatRatioReport(scores));
+  console.log(json ? JSON.stringify({ ratios: scores, span }) : formatRatioReport(scores));
 }
 else {
   const report = runBacktest(input);
@@ -45,7 +57,7 @@ else {
   const paired = sameInstants(report.samples, flat.samples, 'scheduled');
   const flatScores = paired.length > 0 ? scoreSamples(paired, { fiveHour: input.limitThreshold, weekly: input.weekLimitThreshold }) : undefined;
   if (json) {
-    console.log(JSON.stringify({ flat: flatScores && { leftOut: flat.leftOut, scores: flatScores }, forecast: { leftOut: report.leftOut, scores: report.scores } }));
+    console.log(JSON.stringify({ flat: flatScores && { leftOut: flat.leftOut, scores: flatScores }, forecast: { leftOut: report.leftOut, scores: report.scores }, span }));
   }
   else {
     console.log(formatReport(report));

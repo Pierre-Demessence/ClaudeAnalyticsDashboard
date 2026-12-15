@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { BacktestScore, DemandReport, RatioScore } from '../src/core/backtest.ts';
 
-import { formatShared } from './share-backtest.ts';
+import { formatShared, personArgs } from './share-backtest.ts';
 
 function score(medianAbsError: number): BacktestScore {
   const none = { falseNegatives: 0, falsePositives: 0, truePositives: 0 };
@@ -12,7 +12,23 @@ function score(medianAbsError: number): BacktestScore {
 
 const ratio = (medianAbsError: number): RatioScore => ({ name: 'pooled', band: 'all', bias: 0, horizonMs: 6 * 3_600_000, medianAbsError, samples: 4, windows: 1 });
 
+describe('personArgs', () => {
+  it('scores a person from their first message to their last by default', () => {
+    expect(personArgs(['--ratios'])).toEqual(['--ratios', '--now', 'end', '--weeks', 'all']);
+  });
+
+  it('keeps a range the run asks for', () => {
+    expect(personArgs(['--weeks', '8', '--now', '2026-12-01T00:00:00Z'])).toEqual(['--weeks', '8', '--now', '2026-12-01T00:00:00Z']);
+  });
+});
+
 describe('formatShared', () => {
+  it('prints the dates each person\'s data covers', () => {
+    const span = { end: Date.parse('2026-12-15T20:00:00Z'), start: Date.parse('2026-09-28T08:00:00Z') };
+    const text = formatShared([{ name: 'alice', output: { ratios: [ratio(1)], span }, timeZone: 'UTC' }]);
+    expect(text).toContain('== alice (UTC, 2026-09-28 to 2026-12-15) ==');
+  });
+
   it('prints each person, then the pooled forecast where each counts the same', () => {
     const text = formatShared([
       { name: 'alice', output: { forecast: { leftOut: { fiveHour: 1, weekly: 0 }, scores: [score(10)] } }, timeZone: 'Europe/Paris' },

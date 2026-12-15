@@ -1,9 +1,13 @@
 /**
- * `npm run backtest:shared [-- --ratios | --demand] [--weeks n] [--step-hours n]`: runs the
- * backtest on each person of the collection (`share-data/`), in their own time zone, then pools
- * the scores so that each person counts the same. Read-only on every folder.
+ * `npm run backtest:shared [-- --ratios | --demand] [--weeks n|all] [--now iso|end] [--step-hours n]`: runs the
+ * backtest on each person of the collection (`share-data/`), in their own time zone, over their
+ * whole history (from their first message or reading to their last, unless `--weeks` or `--now`
+ * says otherwise; `--demand` keeps its own last 12 weeks, counted back from their last), then pools the scores so that each person counts the same. Read-only on every folder.
  */
+import type { ChildProcess } from 'node:child_process';
+
 import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 
@@ -22,6 +26,8 @@ export interface BacktestOutput {
   flat?: Scored;
   forecast?: Scored;
   ratios?: RatioScore[];
+  /** The person's first and last message or reading, in ms. */
+  span?: { end: number; start: number };
 }
 
 export interface PersonResult {
@@ -40,6 +46,22 @@ function poolScored(list: readonly Scored[]): Scored {
   };
 }
 
+function day(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * The backtest's arguments for one person: by default from their first message to their last, so
+ * an old export keeps counting in full whenever the run happens.
+ */
+export function personArgs(args: readonly string[]): string[] {
+  return [
+    ...args,
+    ...args.includes('--now') ? [] : ['--now', 'end'],
+    ...args.includes('--weeks') ? [] : ['--weeks', 'all'],
+  ];
+}
+
 function heading(text: string): string {
   return `\n== ${text} ==\n`;
 }
@@ -48,7 +70,8 @@ function heading(text: string): string {
 export function formatShared(results: readonly PersonResult[]): string {
   const parts: string[] = [];
   for (const { name, output, timeZone } of results) {
-    parts.push(heading(`${name} (${timeZone})`));
+    const dates = output.span ? `, ${day(output.span.start)} to ${day(output.span.end)}` : '';
+    parts.push(heading(`${name} (${timeZone}${dates})`));
     if (output.demand)
       parts.push(formatDemandReport(output.demand));
     if (output.ratios)
@@ -77,16 +100,24 @@ export function formatShared(results: readonly PersonResult[]): string {
 
 const CLI = join(import.meta.dirname, '..', 'src', 'collector', 'backtest', 'cli.ts');
 
+/** The backtests still running: one failing stops the others, which would otherwise run on unseen. */
+const running = new Set<ChildProcess>();
+
 /** One person's backtest in a child process: the time zone is process-wide, so each needs its own. */
 function runPerson(person: Person, args: readonly string[]): Promise<PersonResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [CLI, '--json', ...args], { env: { ...process.env, CCA_DATA_DIR: person.dir, TZ: person.timeZone } });
+    const child = spawn(process.execPath, [CLI, '--json', ...personArgs(args)], { env: { ...process.env, CCA_DATA_DIR: person.dir, TZ: person.timeZone } });
+    running.add(child);
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => stdout += chunk);
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => stderr += chunk);
-    child.on('error', reject);
+    child.on('error', (error) => {
+      running.delete(child);
+      reject(error);
+    });
     child.on('close', (code) => {
+      running.delete(child);
       if (code !== 0)
         reject(new Error(`The backtest of ${person.name} failed (${code}):\n${stderr}`));
       else
@@ -101,11 +132,27 @@ async function main(): Promise<void> {
     console.error(`Skipped ${name}: its share.json is unreadable. Import that person's file again.`);
   if (people.length === 0)
     throw new Error(`No one in ${SHARED_DIR} yet: add a file with npm run share:import -- <file> <name>.`);
-  // One at a time: each backtest already keeps a core busy for a while.
-  const results: PersonResult[] = [];
-  for (const person of people) {
-    console.error(`Scoring ${person.name}...`);
-    results.push(await runPerson(person, process.argv.slice(2)));
+  // Side by side, one core each, leaving one for the rest of the machine.
+  const slots = Math.max(1, Math.min(people.length, availableParallelism() - 1));
+  console.error(`Scoring ${people.length} ${people.length === 1 ? 'person' : 'people'}, ${slots} at a time...`);
+  const results: PersonResult[] = Array.from({ length: people.length });
+  let next = 0;
+  try {
+    await Promise.all(Array.from({ length: slots }, async () => {
+      while (next < people.length) {
+        const index = next++;
+        const person = people[index]!;
+        const started = Date.now();
+        results[index] = await runPerson(person, process.argv.slice(2));
+        console.error(`  ${person.name} done in ${Math.round((Date.now() - started) / 1000)} s`);
+      }
+    }));
+  }
+  catch (error) {
+    next = people.length;
+    for (const child of running)
+      child.kill();
+    throw error;
   }
   console.log(formatShared(results));
 }
