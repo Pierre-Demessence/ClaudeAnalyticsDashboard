@@ -1,10 +1,16 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Store } from './store.ts';
+
+// Passes through, so a test can make one copy fail: no file reliably fails a real copy on every OS and filesystem.
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...actual, copyFile: vi.fn(actual.copyFile) };
+});
 
 describe('store', () => {
   let dir: string;
@@ -30,9 +36,9 @@ describe('store', () => {
   });
 
   it('removes its temp folder when a backup fails', async () => {
-    // A folder where a message file should be cannot be copied.
-    await mkdir(join(dir, 'messages-2026-10.jsonl'));
-    await expect(new Store(dir).backupRecords('backup-format-1')).rejects.toThrow();
+    await writeFile(join(dir, 'messages-2026-10.jsonl'), '{}\n');
+    vi.mocked(copyFile).mockRejectedValueOnce(Object.assign(new Error('copy failed'), { code: 'EIO' }));
+    await expect(new Store(dir).backupRecords('backup-format-1')).rejects.toThrow('copy failed');
     expect(await readdir(dir)).toEqual(['messages-2026-10.jsonl']);
   });
 
