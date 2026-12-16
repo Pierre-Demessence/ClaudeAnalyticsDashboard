@@ -1,6 +1,6 @@
 import process from 'node:process';
 
-import { backtestRange, dataSpan, formatDemandReport, formatRatioReport, formatReport, runBacktest, runDemandBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples } from '../../core/backtest.ts';
+import { backtestRange, dataSpan, formatDemandReport, formatHitReport, formatRatioReport, formatReport, runBacktest, runDemandBacktest, runHitBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples } from '../../core/backtest.ts';
 import { buildSummary } from '../../core/summary.ts';
 import { dataDir, Store } from '../store.ts';
 
@@ -45,6 +45,10 @@ if (process.argv.includes('--demand')) {
   const subscriptionStart = status.subscriptionStartedAt ? Date.parse(status.subscriptionStartedAt) : undefined;
   const report = runDemandBacktest({ ...input, events: [...events.values()], subscriptionStart });
   console.log(json ? JSON.stringify({ demand: report, span }) : formatDemandReport(report));
+}
+else if (process.argv.includes('--hits')) {
+  const report = runHitBacktest({ ...input, events: [...events.values()] });
+  console.log(json ? JSON.stringify({ hits: report, span }) : formatHitReport(report));
 }
 else if (process.argv.includes('--ratios')) {
   const scores = scoreRatios(runRatioBacktest(input));

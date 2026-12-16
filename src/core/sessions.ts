@@ -18,7 +18,7 @@ const MIN_UNTRACKED_PEAK = 5;
 /** Local days shown, today included. */
 const SESSION_DAYS = 7;
 /** A hit's reset time matches a window's end within this margin: readings round ends to the minute. */
-const RESET_MATCH_MS = 60_000;
+export const RESET_MATCH_MS = 60_000;
 
 export interface FiveHourWindow {
   /** The window's peak, read or estimated (`peakEstimated`), reached the limit threshold, or a rate limit blocked it. */

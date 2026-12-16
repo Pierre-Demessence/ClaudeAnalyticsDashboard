@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B82
+Next ID: B83
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -43,9 +43,10 @@ Improvements to something that exists.
 ### Forecast
 
 - B12 `[forecast]` Say which limit binds first (5-hour or weekly) and show a probability of hitting each.
-- B29 `[forensics]` Calibration cross-check from observed limit hits: the median cost of limit-hit windows is a capacity estimate, floored by the highest cost of a window that did not hit the limit; compare with the demand estimates of limit-hit weeks. Server overloads are stored (`events.jsonl`) but not shown anywhere.
+- B29 `[forensics]` Server overloads are stored (`events.jsonl`) but not shown anywhere.
 - B30 `[forecast]` Correct the API cost per model in the % per dollar fits with Claude Code's credit table (`tengu_amber_tally` in `~/.claude.json`, credits per million tokens per model): a factor on each message's API cost, the model's credits per output dollar over the table's common rate (166.67, that of Haiku 4.5, Sonnet 4.6 and every Fable), and 1 for a model not in the table, so API prices stay the fallback. The table is copied into the code by hand: the collector must not read that file (it holds the email and account ids), and its values change between releases (Opus 5.5 : Sonnet 5.5 went from 1833 : 1250 to 1867 : 1283), so the API-price model stays a backtest option to check each copy. On the maintainer's data (Sonnet 5.5 and Opus 5.5, half the cost each), counting Opus at 1.46× Sonnet per token instead of 2×, every token kind at its API share, cut the ratio backtest's 24-hour error from 0.91 to 0.59 pts and the 5-hour windows off the usual % per $ by over 15 % from 11 to 3 of 111; output or input + output alone did worse than API prices, and the forecast backtest barely moved. Open: the table's units do not match the 5-hour limit (a Max 5x window holds about 14,600 credits, not its 50,000), and only the Opus:Sonnet weight is tested.
 - B75 `[forecast]` The weekly forecast misses low on weeks that speed up towards their end (`forecastWindow`, `src/core/forecast.ts`): on the maintainer's data it runs about 9 points under on days 4 and 5 (`npm run backtest:shared -- --steps`), flat pace and active hours alike, and not on the friend's. Which % per dollar the week should use is open with it: the pooled one scores the friend's forecast better and the week's own the friend's next readings (decisions: "Weekly forecast: the week's own ratio and pace").
+- B82 `[forensics]` Run the limit-hit check on friends' data: `npm run backtest:shared` does not pass `--hits` (`scripts/share-backtest.ts`). Their windows that hit the 5-hour limit, by plan and model mix, would test the per-model weights (B33, B71) and the 5× between plans on more than the maintainer's 15 windows.
 
 ### Weeks
 
@@ -65,21 +66,21 @@ moves to its kind's section once the data it waits for exists.
 ### 3 weeks
 
 - B69 `[forecast]` Check with the ratio backtest (`npm run backtest -- --ratios`) whether the fit gains from the endpoint's one-decimal percentages, once 3 weeks of them are stored (from 2026-12-06): whole readings are rounded up, about half a point high on average, which biases the % per dollar upward, most at low % (a week's first readings). Older and manual readings keep their whole numbers.
-- B71 `[forecast]` Check whether the Fable cap explains weeks of one plan disagreeing on the % per dollar (`fitRatio`, `src/core/calibration.ts`): compare the weeks' fit with the share of their cost on Fable, once the readings hold caps for a few weeks (stored from 2026-12-06).
+- B71 `[forecast]` Check whether the Fable cap explains weeks of one plan disagreeing on the % per dollar (`fitRatio`, `src/core/calibration.ts`): compare the weeks' fit with the share of their cost on Fable, once the readings hold caps for a few weeks (stored from 2026-12-06). One Max 5-hour window, 89 % on Fable, hit the limit at $81 after 36 minutes, against $119–126 for the Sonnet-heavy ones (`npm run backtest -- --hits`): a Fable dollar about 1.5× as heavy, on one window.
 
 ### 6 weeks
 
 ### 12 weeks
 
 - B32 A model of how pace responds to the room left, to replace the fixed 90% pressure point. The user steers pace toward an even share of the room all week, by feel rather than by calculation: a heavy day is followed by slower days (and rest), a light one by faster days. Near the reset, room left is pushed to 100% on purpose (more projects in parallel, higher effort), mostly in the last day. So the pull runs both ways and all week, not only as a slow-down near the limit. Needs many weeks to tell this steering from a quiet week.
-- B33 `[forecast]` A per-family weekly calibration (% per dollar by model family) instead of assuming limits scale with API price, once enough weeks with different mixes exist to tell model mix from a change in the limits. Two weeks of one plan measured 0.028 and 0.099 % per $; the current week's own fit covers it meanwhile. Both figures price Sonnet 5.5 cache reads at twice the list price: re-measure them before reading the gap as the model mix. B30's credit table already gives a weight per model: measure the family fits against it.
+- B33 `[forecast]` A per-family weekly calibration (% per dollar by model family) instead of assuming limits scale with API price, once enough weeks with different mixes exist to tell model mix from a change in the limits. Two weeks of one plan measured 0.028 and 0.099 % per $; the current week's own fit covers it meanwhile. Both figures price Sonnet 5.5 cache reads at twice the list price: re-measure them before reading the gap as the model mix. B30's credit table already gives a weight per model: measure the family fits against it. The limit-hit check (`npm run backtest -- --hits`) shows the mix on the 5-hour limit: Pro windows at High effort hit at $31 all on Opus and at $23–25 at about 70 % Sonnet (a Sonnet dollar about 1.4× an Opus dollar, as B30's table says), Max ones at $119–126 at about 70 % Sonnet, and one plan's calibration reads 65 to 141 % at its hits. Like for like, Max holds about 5× Pro's dollars, on 3 Pro and 2 Max windows.
 - B34 `[forecast]` Pace by effort level and fast mode (`UsageRecord.effort`, `speed`), once the per-model pace shows how much the model alone explains.
 
 ### Needs a second plan
 
 ### No week count (waits for an event)
 
-- B31 `[forecast]` Check whether effort changes the limit per API dollar, once a week mixes Medium and High effort. Seen on 2026-10-19: the first High-effort week (from 2026-10-14) used 40.7% of the weekly limit per $100 against 35.2 and 33.5 on Medium. 5-hour windows agree (median 325 vs 285 % per $100, 5 vs 19 windows). All High windows come after the Medium ones, so a limit change on 2026-10-14 cannot be ruled out; the maintainer's data has no week mixing both (from 2026-10-14 every week is 95% High or more), and its Medium weeks are all on Pro, its High ones on Max. These figures price Sonnet 5.5 cache reads at twice the list price: re-measure.
+- B31 `[forecast]` Check whether effort changes the limit per API dollar, once a week mixes Medium and High effort. Seen on 2026-10-19: the first High-effort week (from 2026-10-14) used 40.7% of the weekly limit per $100 against 35.2 and 33.5 on Medium. 5-hour windows agree (median 325 vs 285 % per $100, 5 vs 19 windows). All High windows come after the Medium ones, so a limit change on 2026-10-14 cannot be ruled out; the maintainer's data has no week mixing both (from 2026-10-14 every week is 95% High or more), and its Medium weeks are all on Pro, its High ones on Max. The limit-hit check (`npm run backtest -- --hits`) is as confounded: mostly-Opus Pro windows hit at $32–41 on Medium (to 2026-10-13) and at $31 on High. These figures price Sonnet 5.5 cache reads at twice the list price: re-measure.
 - B35 Convert between plans with the measured multipliers (Plans tab, "How far to trust the conversions") instead of the advertised ones; the same for the fit borrowed right after a plan change (`borrowedFit`, `src/core/summary.ts`). Waits for weeks that tell plan from effort: the maintainer's data has the 3 weeks on each plan the card needs (`MIN_DRIFT_WEEKS`), but its Pro weeks ran on Medium effort and its Max weeks on High, so the measured multiplier mixes both effects (B31).
 - B38 Price the 4.5-generation models (Opus 4.5, Sonnet 4.5), with their long-prompt prices (`LONG_PROMPT_PRICES`, `src/core/pricing.ts`), if they show up in transcripts; they are flagged as unknown today.
 - B39 Treat a `seven_day.resets_at` of null (if the endpoint ever returns it) as "no usage yet" rather than `bad-shape`.

@@ -1,13 +1,16 @@
+import type { Family } from './family.ts';
 import type { WindowForecast } from './forecast.ts';
 import type { DashboardSummary, SummaryInput } from './summary.ts';
 import type { Plan, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
-import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
+import { DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibrationPoints, HOUR_MS, WEEK_MS } from './calibration.ts';
+import { familyOf } from './family.ts';
 import { TIGHT_FROM } from './forecast.ts';
 import { buildPlanFitInput } from './planFit.ts';
-import { convertWeekly, planAt } from './plans.ts';
+import { convertWeekly, FIVE_HOUR_MULTIPLIERS, planAt, planChangeWithin, PLANS } from './plans.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { partCreditOf, partStartOf, windowParts } from './restarts.ts';
+import { RESET_MATCH_MS } from './sessions.ts';
 import { FINAL_READING_MS } from './share.ts';
 import { median } from './stats.ts';
 import { buildSummary, prepareSummary } from './summary.ts';
@@ -687,6 +690,163 @@ export function runDemandBacktest(input: Omit<BacktestInput, 'stepMs' | 'summari
     });
   }
   return report;
+}
+
+/** A finished 5-hour window on one plan with Claude Code messages, either stopped by a rate limit or placed by readings that stayed below 100 %. */
+export interface HitWindow {
+  /** `cost` split by model family: limits need not scale with API price alike for every model. */
+  byFamily: Partial<Record<Family, number>>;
+  /** API-equivalent dollars from the window's start to its first hit, or to its end without one. */
+  cost: number;
+  /** ISO; the first rate-limit hit, absent for a window that did not hit. */
+  hitAt?: string;
+  /** Highest 5-hour % read in the window; absent without a reading. */
+  peak?: number;
+  plan: Plan;
+  /** ISO; the hit's reset time − 5 h when that span holds the hit, else the window's start. */
+  start: string;
+}
+
+/** The 5-hour capacity of one plan in dollars, from its windows, beside the one its 5-hour calibration implies. */
+export interface PlanCapacity {
+  /** 100 / k of the plan's own 5-hour fit: the dollars a full window holds by the readings; absent without a fit. */
+  calibrated?: number;
+  /** The larger of `median` and `floor`; absent without a hit. */
+  capacity?: number;
+  /** The plan's own 5-hour fit, % per dollar; absent without one. */
+  k?: number;
+  /** Highest cost of a window that did not hit: the capacity is at least this. */
+  floor?: number;
+  /** Windows that hit the limit. */
+  hits: number;
+  /** Median cost of the windows that hit the limit. */
+  median?: number;
+  /** Windows placed by readings that stayed below 100 % without a hit. */
+  misses: number;
+  plan: Plan;
+}
+
+export interface HitReport {
+  plans: PlanCapacity[];
+  /** Oldest first. */
+  windows: HitWindow[];
+}
+
+/**
+ * The 5-hour limit in dollars, from the windows that ran into it: the median cost of the windows a rate
+ * limit stopped, floored by the highest cost of a window that stayed below 100 % (a capacity cannot be
+ * lower), per plan, beside `100 / k` of the plan's own 5-hour calibration. A hit window's cost runs from its
+ * start to its first hit. Only windows placed by readings count as misses: an estimated window may straddle
+ * two real ones. Windows on two plans, or starting before the first message, are left out. Claude.ai use
+ * counts toward the limit but not the cost, so it lowers both estimates alike. Read-only.
+ */
+export function runHitBacktest(input: Omit<BacktestInput, 'stepMs' | 'summarize' | 'weeks'> & Pick<SummaryInput, 'events'>): HitReport {
+  const { planHistory } = input;
+  const { costBetween, first, index, sessionHits, sessionWindows, snapshots } = prepareSummary({ ...input, endpointEnabled: true });
+  const byFamily = (from: number, to: number) => {
+    const costs: Partial<Record<Family, number>> = {};
+    for (let i = index.lowerBound(from), end = index.lowerBound(to); i < end; i++) {
+      const family = familyOf(index.records[i]!.model);
+      costs[family] = (costs[family] ?? 0) + index.costs[i]!;
+    }
+    return costs;
+  };
+  // The span's own peak is 100 once a hit blocked it, whatever was read: the readings say how far the % got.
+  const readPeakOf = (end: number) => {
+    let peak: number | undefined;
+    for (const s of snapshots) {
+      if (s.fiveHour !== undefined && s.fiveHourResetsAt && Math.abs(Date.parse(s.fiveHourResetsAt) - end) <= RESET_MATCH_MS)
+        peak = Math.max(peak ?? 0, s.fiveHour);
+    }
+    return peak;
+  };
+  const windows: HitWindow[] = [];
+  const starts = new Set<number>();
+  for (const span of sessionWindows.toReversed()) {
+    if (span.inProgress || span.messages === 0)
+      continue;
+    const hits = span.limitHits ? sessionHits.filter(hit => span.limitHits!.includes(hit.ts)) : [];
+    const hitAt = hits.length > 0 ? Math.min(...hits.map(hit => Date.parse(hit.ts))) : undefined;
+    const resetsAt = hits.find(hit => hit.resetsAt)?.resetsAt;
+    // A reset time that does not hold the hit is not this window's: the span's own place stands.
+    const fromReset = resetsAt !== undefined && hitAt !== undefined && Date.parse(resetsAt) - FIVE_HOURS_MS <= hitAt && hitAt <= Date.parse(resetsAt);
+    const start = fromReset ? Date.parse(resetsAt) - FIVE_HOURS_MS : Date.parse(span.start);
+    const end = hitAt ?? Date.parse(span.end);
+    // Two estimated spans can hold hits of one real window: it counts once.
+    if (start < first || starts.has(start) || planChangeWithin(planHistory, start, end))
+      continue;
+    const plan = planAt(planHistory, new Date(start).toISOString());
+    if (hitAt !== undefined) {
+      const peak = readPeakOf(fromReset ? Date.parse(resetsAt) : Date.parse(span.end));
+      starts.add(start);
+      windows.push({ byFamily: byFamily(start, hitAt), cost: costBetween(start, hitAt), hitAt: new Date(hitAt).toISOString(), ...peak !== undefined && { peak }, plan, start: new Date(start).toISOString() });
+    }
+    else if (span.source === 'reading' && span.peak !== undefined && span.peak < 100) {
+      starts.add(start);
+      windows.push({ byFamily: byFamily(start, end), cost: span.cost, peak: span.peak, plan, start: span.start });
+    }
+  }
+
+  const plans = PLANS.flatMap((plan): PlanCapacity[] => {
+    const own = windows.filter(w => w.plan === plan);
+    if (own.length === 0)
+      return [];
+    const hitCosts = own.filter(w => w.hitAt).map(w => w.cost);
+    const missCosts = own.filter(w => !w.hitAt).map(w => w.cost);
+    const m = median(hitCosts);
+    const floor = missCosts.length > 0 ? Math.max(...missCosts) : undefined;
+    const fit = fitRatio(fiveHourCalibrationPoints(snapshots.filter(s => planAt(planHistory, s.ts) === plan), costBetween, first), input.now);
+    return [{
+      ...fit && { calibrated: 100 / fit.k, k: fit.k },
+      ...m !== undefined && { capacity: Math.max(m, floor ?? 0), median: m },
+      ...floor !== undefined && { floor },
+      hits: hitCosts.length,
+      misses: missCosts.length,
+      plan,
+    }];
+  });
+  return { plans, windows };
+}
+
+/** The limit-hit check as text: one line per window, then each plan's capacity beside its calibration's, then the plans' ratio beside the advertised one. */
+export function formatHitReport(report: HitReport): string {
+  const hits = report.windows.filter(w => w.hitAt);
+  if (hits.length === 0)
+    return 'No finished 5-hour window hit the limit.';
+  const kOf = new Map(report.plans.map(p => [p.plan, p.k]));
+  const dollars = (value: number | undefined) => (value === undefined ? '-' : `$${value.toFixed(0)}`);
+  // The families with a tenth of the cost or more, largest first.
+  const mix = (w: HitWindow) => Object.entries(w.byFamily)
+    .filter(([, cost]) => cost >= w.cost / 10)
+    .sort(([, a], [, b]) => b - a)
+    .map(([family, cost]) => `${family} ${Math.round(cost / w.cost * 100)}%`)
+    .join(', ');
+  const lines = hits.map((w) => {
+    const k = kOf.get(w.plan);
+    return [
+      w.start.slice(0, 16).replace('T', ' '),
+      w.plan.padEnd(5),
+      `hit after ${((Date.parse(w.hitAt!) - Date.parse(w.start)) / HOUR_MS).toFixed(1)} h`,
+      `cost ${dollars(w.cost).padStart(5)}`,
+      `calibration reads ${k === undefined ? '-' : `${(k * w.cost).toFixed(0)}%`}`.padEnd(23),
+      (w.peak === undefined ? 'no reading' : `highest reading ${w.peak}%`).padEnd(20),
+      mix(w),
+    ].join('  ');
+  });
+  lines.push('', 'Capacity of a 5-hour window, in API-equivalent dollars:');
+  for (const p of report.plans) {
+    const versus = p.capacity !== undefined && p.calibrated !== undefined ? ` (hits / calibration ${(p.capacity / p.calibrated).toFixed(2)}x)` : '';
+    lines.push(`${p.plan.padEnd(5)}  ${p.hits} hits, median ${dollars(p.median)}; highest of ${p.misses} windows below 100% ${dollars(p.floor)}; capacity ${dollars(p.capacity)}; calibration ${dollars(p.calibrated)}${versus}`);
+  }
+  const pro = report.plans.find(p => p.plan === 'pro');
+  for (const p of report.plans) {
+    const advertised = FIVE_HOUR_MULTIPLIERS[p.plan];
+    if (p.plan === 'pro' || !pro || advertised === undefined)
+      continue;
+    const ratio = (a?: number, b?: number) => (a !== undefined && b !== undefined ? `${(a / b).toFixed(1)}x` : '-');
+    lines.push(`${p.plan} holds ${ratio(p.capacity, pro.capacity)} Pro's dollars by the hits, ${ratio(p.calibrated, pro.calibrated)} by the calibrations; advertised ${advertised}x.`);
+  }
+  return lines.join('\n');
 }
 
 /** Median |error| in points and as a share of the real %, and the mean signed share: positive when the estimate is too high. */

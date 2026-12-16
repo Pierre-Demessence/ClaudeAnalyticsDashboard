@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BacktestSample, DemandSample, PlanWeekSample, RatioSample } from './backtest.ts';
+import type { BacktestSample, DemandSample, HitReport, PlanWeekSample, RatioSample } from './backtest.ts';
 import type { SummaryInput } from './summary.ts';
-import type { PlanPeriod, Snapshot, UsageRecord } from './types.ts';
+import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
-import { backtestRange, blendRatio, dataSpan, fiveHourFinals, formatDemandReport, formatRatioReport, formatReport, runBacktest, runDemandBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples, weeklyTargets } from './backtest.ts';
+import { backtestRange, blendRatio, dataSpan, fiveHourFinals, formatDemandReport, formatHitReport, formatRatioReport, formatReport, runBacktest, runDemandBacktest, runHitBacktest, runRatioBacktest, sameInstants, scoreRatios, scoreSamples, weeklyTargets } from './backtest.ts';
 import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { TIGHT_FROM } from './forecast.ts';
 import { createRecordIndex } from './recordIndex.ts';
@@ -609,6 +609,128 @@ describe('formatDemandReport', () => {
     expect(text).toContain('real a day before the reset -');
     expect(text).toContain('max5   1 weeks: median plan fit 99.0%; real a day before the reset - (0 weeks, 0 at the limit)');
     expect(text).not.toContain('The max5 weeks used');
+  });
+});
+
+describe('runHitBacktest', () => {
+  const NOW = T0 + 10 * DAY_MS;
+  const MINUTE = 60_000;
+  /** The cost of one `rec` message. */
+  const unit = createRecordIndex([rec(T0)]).costs[0]!;
+  const dayStart = (d: number) => T0 + d * DAY_MS;
+  const messages = (start: number, count: number) => Array.from({ length: count }, (_, i) => rec(start + (i + 1) * MINUTE));
+  const reading = (ts: number, fiveHour: number, start: number) => snap(ts, 1, T0 + 2 * WEEK_MS, { fiveHour, fiveHourResetsAt: new Date(start + FIVE_HOURS_MS).toISOString() });
+  const hit = (ts: number, start: number): ApiEvent => ({ key: `hit ${ts}`, kind: 'limit', limitType: 'five_hour', resetsAt: new Date(start + FIVE_HOURS_MS).toISOString(), ts: new Date(ts).toISOString() });
+  const run = (records: UsageRecord[], snapshots: Snapshot[], events: ApiEvent[], planHistory: PlanPeriod[] = []) =>
+    runHitBacktest({ events, limitThreshold: 95, now: NOW, planHistory, records: [rec(T0 - DAY_MS), ...records], snapshots, timeZone: 'UTC', weekLimitThreshold: 98 });
+
+  it('takes the median cost to the first hit, floored by the costliest window read below 100 %', () => {
+    const report = run([
+      ...messages(dayStart(0), 3),
+      ...messages(dayStart(1), 8),
+      rec(dayStart(1) + 3 * HOUR_MS),
+      ...messages(dayStart(2), 12),
+      ...messages(dayStart(3), 20),
+      ...messages(dayStart(4), 30),
+      ...messages(dayStart(5), 11),
+    ], [
+      reading(dayStart(0) + HOUR_MS, 30, dayStart(0)),
+      reading(dayStart(2) + HOUR_MS, 80, dayStart(2)),
+      reading(dayStart(3) + HOUR_MS, 100, dayStart(3)),
+      reading(dayStart(5) + HOUR_MS, 90, dayStart(5)),
+    ], [hit(dayStart(1) + 2 * HOUR_MS, dayStart(1)), hit(dayStart(2) + 2 * HOUR_MS, dayStart(2))]);
+
+    // The message after the first hit is left out; the window at 100 % without a hit and the estimated one too.
+    expect(report.windows.map(w => [w.start, Math.round(w.cost / unit), w.hitAt !== undefined])).toEqual([
+      [new Date(dayStart(0)).toISOString(), 3, false],
+      [new Date(dayStart(1)).toISOString(), 8, true],
+      [new Date(dayStart(2)).toISOString(), 12, true],
+      [new Date(dayStart(5)).toISOString(), 11, false],
+    ]);
+    expect(report.windows[1]!.byFamily.opus).toBeCloseTo(8 * unit);
+    expect(report.windows[1]!.peak).toBeUndefined();
+    expect(report.windows[2]!.peak).toBe(80);
+    const [pro] = report.plans;
+    expect(pro).toMatchObject({ hits: 2, misses: 2, plan: 'pro' });
+    expect(pro!.median! / unit).toBeCloseTo(10);
+    expect(pro!.floor! / unit).toBeCloseTo(11);
+    expect(pro!.capacity! / unit).toBeCloseTo(11);
+  });
+
+  it('splits the windows by plan, leaves out one across a plan change, and sets each plan\'s calibration beside them', () => {
+    const change = dayStart(2) + HOUR_MS;
+    const planHistory: PlanPeriod[] = [{ from: new Date(T0 - WEEK_MS).toISOString(), plan: 'pro', source: 'manual' }, { from: new Date(change).toISOString(), plan: 'max5', source: 'manual' }];
+    const report = run([
+      ...messages(dayStart(0), 3),
+      ...messages(dayStart(1), 8),
+      ...messages(dayStart(2), 20),
+      ...messages(dayStart(3), 40),
+      ...messages(dayStart(4), 5),
+    ], [
+      // 10 % a message on Pro, 2 % on Max 5x.
+      reading(dayStart(0) + 1.5 * MINUTE, 10, dayStart(0)),
+      reading(dayStart(0) + 2.5 * MINUTE, 20, dayStart(0)),
+      reading(dayStart(0) + 4 * MINUTE, 30, dayStart(0)),
+      reading(dayStart(4) + 3.5 * MINUTE, 6, dayStart(4)),
+      reading(dayStart(4) + 4.5 * MINUTE, 8, dayStart(4)),
+      reading(dayStart(4) + 6 * MINUTE, 10, dayStart(4)),
+    ], [hit(dayStart(1) + 2 * HOUR_MS, dayStart(1)), hit(dayStart(2) + 2 * HOUR_MS, dayStart(2)), hit(dayStart(3) + 2 * HOUR_MS, dayStart(3))], planHistory);
+
+    expect(report.windows.map(w => [w.plan, Math.round(w.cost / unit)])).toEqual([['pro', 3], ['pro', 8], ['max5', 40], ['max5', 5]]);
+    const [pro, max] = report.plans;
+    expect(pro!.k! * unit).toBeCloseTo(10);
+    expect(pro!.calibrated! / unit).toBeCloseTo(10);
+    expect(max!.calibrated! / unit).toBeCloseTo(50);
+    expect(max!.capacity! / unit).toBeCloseTo(40);
+    expect(formatHitReport(report)).toContain('max5 holds 5.0x Pro\'s dollars by the hits, 5.0x by the calibrations; advertised 5x.');
+  });
+
+  it('starts a window at its messages when the hit gives no reset time or one that does not hold it, and keeps one whose plan changed after the hit', () => {
+    const planHistory: PlanPeriod[] = [{ from: new Date(T0 - WEEK_MS).toISOString(), plan: 'pro', source: 'manual' }, { from: new Date(dayStart(3) + 3 * HOUR_MS).toISOString(), plan: 'max5', source: 'manual' }];
+    const noReset: ApiEvent = { key: 'no reset', kind: 'limit', ts: new Date(dayStart(1) + 2 * HOUR_MS).toISOString() };
+    const report = run([
+      ...messages(dayStart(1), 4),
+      { ...rec(dayStart(1) + 10 * MINUTE), model: 'claude-sonnet-5-5' },
+      ...messages(dayStart(2), 6),
+      ...messages(dayStart(3), 7),
+    ], [], [
+      // Before the first message, at T0 − 1 day: its cost is incomplete.
+      hit(T0 - DAY_MS + 30 * MINUTE, T0 - DAY_MS - HOUR_MS),
+      noReset,
+      hit(dayStart(2) + 2 * HOUR_MS, dayStart(2) + 12 * HOUR_MS),
+      hit(dayStart(3) + 2 * HOUR_MS, dayStart(3)),
+    ], planHistory);
+
+    expect(report.windows.map(w => [w.start, w.plan])).toEqual([
+      [new Date(dayStart(1) + MINUTE).toISOString(), 'pro'],
+      [new Date(dayStart(2) + MINUTE).toISOString(), 'pro'],
+      [new Date(dayStart(3)).toISOString(), 'pro'],
+    ]);
+    expect(report.windows[0]!.byFamily.opus).toBeCloseTo(4 * unit);
+    expect(report.windows[0]!.byFamily.sonnet).toBeGreaterThan(0);
+  });
+});
+
+describe('formatHitReport', () => {
+  it('prints each hit with its cost, the calibration\'s % at that cost and the model mix, then each plan\'s capacity', () => {
+    const report: HitReport = {
+      plans: [{ calibrated: 30, capacity: 33, floor: 33, hits: 2, k: 100 / 30, median: 31, misses: 5, plan: 'pro' }],
+      windows: [
+        { byFamily: { opus: 27, sonnet: 3 }, cost: 30, hitAt: '2026-09-01T02:30:00.000Z', peak: 100, plan: 'pro', start: '2026-09-01T00:00:00.000Z' },
+        { byFamily: { haiku: 1, sonnet: 31 }, cost: 32, hitAt: '2026-09-02T04:00:00.000Z', plan: 'pro', start: '2026-09-02T00:00:00.000Z' },
+        { byFamily: { opus: 33 }, cost: 33, peak: 96, plan: 'pro', start: '2026-09-03T00:00:00.000Z' },
+      ],
+    };
+    const text = formatHitReport(report);
+    expect(text).toContain('2026-09-01 00:00  pro    hit after 2.5 h  cost   $30  calibration reads 100%');
+    expect(text).toContain('highest reading 100%  opus 90%, sonnet 10%');
+    expect(text).toContain('no reading            sonnet 97%');
+    expect(text).not.toContain('2026-09-03');
+    expect(text).toContain('pro    2 hits, median $31; highest of 5 windows below 100% $33; capacity $33; calibration $30 (hits / calibration 1.10x)');
+  });
+
+  it('says so when no window hit the limit', () => {
+    expect(formatHitReport({ plans: [], windows: [] })).toBe('No finished 5-hour window hit the limit.');
   });
 });
 
