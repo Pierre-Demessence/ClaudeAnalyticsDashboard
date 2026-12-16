@@ -53,13 +53,19 @@ export interface WarningScore {
 }
 
 export interface BacktestScore {
+  /** Share of finals above the range: a quartile band should leave a quarter there. */
+  above: number;
+  /** Share of finals below the range. */
+  below: number;
+  /** Mean of projected median − final, both capped at 100: positive when the forecast runs high. */
+  bias: number;
   /** Share of finals inside [low, high]. */
   coverage: number;
   kind: WindowKind;
   /** The "Likely to hit the limit" verdict: the median projection reaches 100 %. */
   likely: WarningScore;
-  /** `early`: more than half the window was left at the call. */
-  lead: 'all' | 'early' | 'late';
+  /** `early`: more than half the window was left at the call. `day n`, `hour n`: the call was made in that day of the week, or hour of the 5-hour window. */
+  lead: 'all' | 'early' | 'late' | `day ${number}` | `hour ${number}`;
   /** Median over samples of |projected median − final|, in % points, both capped at 100. */
   medianAbsError: number;
   method: WindowForecast['method'];
@@ -92,6 +98,8 @@ export interface BacktestInput {
   records: readonly UsageRecord[];
   snapshots: readonly Snapshot[];
   stepMs?: number;
+  /** Also scores each day of the week and each hour of the 5-hour window apart. */
+  steps?: boolean;
   timeZone: string;
   summarize?: (input: SummaryInput) => Pick<DashboardSummary, 'current' | 'fiveHourSession'>;
   /** Weekly % from which a week counts as a limit hit. */
@@ -201,8 +209,15 @@ function warningScore(list: readonly BacktestSample[], warnFrom: number, thresho
   return score;
 }
 
-/** Scores per window kind, method and lead; groups without samples are left out. */
-export function scoreSamples(samples: readonly BacktestSample[], thresholds: Thresholds): BacktestScore[] {
+/** The day of the week, or hour of the 5-hour window, a call was made in, from 1. */
+function stepOf(sample: BacktestSample): BacktestScore['lead'] {
+  const [unit, count] = sample.kind === 'weekly' ? ['day', WEEK_MS / DAY_MS] as const : ['hour', FIVE_HOURS_MS / HOUR_MS] as const;
+  // The margin keeps a call made exactly on a boundary in the step it opens: 1 − 0.8 is just under 0.2.
+  return `${unit} ${Math.min(count, Math.floor((1 - sample.remainingShare) * count + 1e-9) + 1)}`;
+}
+
+/** Scores per window kind, method and lead, and per day or hour of the window with `steps`; groups without samples are left out. */
+export function scoreSamples(samples: readonly BacktestSample[], thresholds: Thresholds, steps = false): BacktestScore[] {
   const groups = new Map<string, { lead: BacktestScore['lead']; list: BacktestSample[] }>();
   const add = (key: string, lead: BacktestScore['lead'], sample: BacktestSample) => {
     const group = groups.get(key) ?? { lead, list: [] };
@@ -212,16 +227,21 @@ export function scoreSamples(samples: readonly BacktestSample[], thresholds: Thr
   for (const sample of samples) {
     const base = `${sample.kind}|${sample.method}`;
     add(`${base}|all`, 'all', sample);
-    const lead = sample.remainingShare > EARLY_SHARE ? 'early' : 'late';
-    add(`${base}|${lead}`, lead, sample);
+    const leads: BacktestScore['lead'][] = [sample.remainingShare > EARLY_SHARE ? 'early' : 'late', ...steps ? [stepOf(sample)] : []];
+    for (const lead of leads)
+      add(`${base}|${lead}`, lead, sample);
   }
 
   return [...groups.entries()].map(([key, { lead, list }]) => {
     const [kind, method] = key.split('|') as [WindowKind, WindowForecast['method']];
     const threshold = thresholds[kind];
-    const inRange = list.filter(s => cap(s.low) <= s.final && s.final <= cap(s.high)).length;
+    const above = list.filter(s => s.final > cap(s.high)).length;
+    const below = list.filter(s => s.final < cap(s.low)).length;
     return {
-      coverage: inRange / list.length,
+      above: above / list.length,
+      below: below / list.length,
+      bias: list.reduce((sum, s) => sum + cap(s.median) - s.final, 0) / list.length,
+      coverage: (list.length - above - below) / list.length,
       kind,
       lead,
       // The dashboard's two warnings, not the limit threshold: a window counts as a hit from the threshold, but no verdict warns from it.
@@ -332,6 +352,8 @@ export function runBacktest(input: BacktestInput): BacktestReport {
       records: records.slice(0, upperBound(recordTimes, at)),
       snapshots: snapshots.slice(0, upperBound(snapshotTimes, at)),
       timeZone,
+      // The week is scored on its % a day before the reset, so it is projected to that instant.
+      weekForecastLeadMs: WEEKLY_TARGET_LEAD_MS,
       weekLimitThreshold: input.weekLimitThreshold,
     });
     const { current, fiveHourSession } = summary;
@@ -348,7 +370,7 @@ export function runBacktest(input: BacktestInput): BacktestReport {
   return {
     leftOut: { fiveHour: leftOut('fiveHour'), weekly: leftOut('weekly') },
     samples,
-    scores: scoreSamples(samples, { fiveHour: input.limitThreshold, weekly: input.weekLimitThreshold }),
+    scores: scoreSamples(samples, { fiveHour: input.limitThreshold, weekly: input.weekLimitThreshold }, input.steps),
   };
 }
 
@@ -368,15 +390,18 @@ export function sameInstants(samples: readonly BacktestSample[], baseline: reado
 export function formatReport({ leftOut, scores }: Pick<BacktestReport, 'leftOut' | 'scores'>): string {
   if (scores.length === 0)
     return `No forecast could be scored (left out: ${leftOut.weekly} weekly, ${leftOut.fiveHour} 5-hour windows without a final value).`;
-  const order = [...scores].sort((a, b) => a.kind.localeCompare(b.kind) || a.method.localeCompare(b.method) || a.lead.localeCompare(b.lead));
+  // The days or hours after the three leads every report has.
+  const leadRank = (lead: BacktestScore['lead']) => (['all', 'early', 'late'].includes(lead) ? 0 : 1);
+  const order = [...scores].sort((a, b) => a.kind.localeCompare(b.kind) || a.method.localeCompare(b.method) || leadRank(a.lead) - leadRank(b.lead) || a.lead.localeCompare(b.lead));
   const lines = order.map(s => [
     s.kind.padEnd(8),
     s.method.padEnd(10),
-    s.lead.padEnd(5),
+    s.lead.padEnd(6),
     `${String(s.windows).padStart(3)} windows`,
     `${String(s.samples).padStart(5)} samples`,
     `median error ${s.medianAbsError.toFixed(1)} pts`,
-    `final in range ${percent(s.coverage)}`,
+    `bias ${s.bias >= 0 ? '+' : ''}${s.bias.toFixed(1)} pts`,
+    `final in range ${percent(s.coverage)} (below ${percent(s.below)}, above ${percent(s.above)})`,
     formatWarning('likely', s.likely),
     formatWarning('tight or worse', s.tight),
   ].join('  '));

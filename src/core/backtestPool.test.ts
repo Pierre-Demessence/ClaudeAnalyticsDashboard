@@ -6,6 +6,9 @@ import { poolRatioScores, poolScores } from './backtestPool.ts';
 
 function score(overrides: Partial<BacktestScore>): BacktestScore {
   return {
+    above: 0.25,
+    below: 0.25,
+    bias: 0,
     coverage: 0.5,
     kind: 'weekly',
     lead: 'all',
@@ -21,9 +24,9 @@ function score(overrides: Partial<BacktestScore>): BacktestScore {
 
 describe('poolScores', () => {
   it('gives each person the same weight, whatever their samples', () => {
-    const heavy = [score({ coverage: 0.2, medianAbsError: 20, samples: 1000, windows: 30 })];
-    const light = [score({ coverage: 0.8, medianAbsError: 4, samples: 10, windows: 2 })];
-    expect(poolScores([heavy, light])).toEqual([score({ coverage: 0.5, medianAbsError: 12, samples: 1010, windows: 32 })]);
+    const heavy = [score({ above: 0.5, below: 0.3, bias: 6, coverage: 0.2, medianAbsError: 20, samples: 1000, windows: 30 })];
+    const light = [score({ above: 0, below: 0.2, bias: -2, coverage: 0.8, medianAbsError: 4, samples: 10, windows: 2 })];
+    expect(poolScores([heavy, light])).toEqual([score({ above: 0.25, below: 0.25, bias: 2, coverage: 0.5, medianAbsError: 12, samples: 1010, windows: 32 })]);
   });
 
   it('pools each kind, method and lead apart, over the people who have it', () => {

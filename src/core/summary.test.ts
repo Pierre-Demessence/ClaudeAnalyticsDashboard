@@ -461,6 +461,9 @@ describe('buildSummary', () => {
     expect(current.forecast?.median).toBeCloseTo(50 + 50 / (17 / 3) * 4 / 3);
     expect(current.forecast!.low).toBeLessThanOrEqual(current.forecast!.median);
     expect(current.forecast!.median).toBeLessThanOrEqual(current.forecast!.high);
+    // To a day before the reset, as the backtest asks: ⅓ of a day left.
+    const early = buildSummary({ endpointEnabled: true, flatForecast: true, now: NOW, planHistory: [], records: [...records, ...heavy], snapshots, timeZone: 'UTC', weekForecastLeadMs: DAY_MS }).current!;
+    expect(early.forecast?.median).toBeCloseTo(50 + 50 / (17 / 3) / 3);
   });
 
   it('projects the week over the active hours of past weeks once 3 weeks of history exist', () => {

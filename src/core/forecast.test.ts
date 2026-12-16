@@ -18,6 +18,14 @@ describe('forecastWindow', () => {
     expect(forecast.capAt).toBeUndefined();
   });
 
+  it('projects to an instant before the reset when given one', () => {
+    const input = { ...week, asOf: resetsAt - 4 * DAY_MS, k: 0.5, paceSamples: [10, 20, 30, 40, 50], used: 30 };
+    // Median $30/day × 0.5 %/$ over the 3 days to a day before the reset.
+    expect(forecastWindow({ ...input, until: resetsAt - DAY_MS })!.median).toBeCloseTo(75);
+    // Never past the reset.
+    expect(forecastWindow({ ...input, until: resetsAt + DAY_MS })!.median).toBeCloseTo(90);
+  });
+
   it('gives the time the median projection hits the cap', () => {
     const now = resetsAt - 4 * DAY_MS;
     const forecast = forecastWindow({ ...week, asOf: now, k: 0.5, paceSamples: [40], used: 60 })!;
@@ -171,6 +179,13 @@ describe('forecastWindow', () => {
       expect(forecast.high).toBeCloseTo(35);
     });
 
+    it('resamples the periods up to an instant before the reset when given one', () => {
+      const constant = { ...week, asOf: resetsAt - 4 * DAY_MS, k: 0.5, paceSamples: [20], resampleSum: true, used: 10 };
+      // $20 a day × 0.5 %/$: 40 points to the reset, 25 to a day and a half before it.
+      expect(forecastWindow(constant)!.median).toBeCloseTo(50);
+      expect(forecastWindow({ ...constant, until: resetsAt - 1.5 * DAY_MS })!.median).toBeCloseTo(35);
+    });
+
     it('projects nothing beyond what is used at the reset', () => {
       const forecast = forecastWindow({ ...week, asOf: resetsAt, k: 1, paceSamples: [10], resampleSum: true, used: 40 })!;
       expect(forecast).toEqual({ high: 40, low: 40, median: 40, method: 'calibrated' });
@@ -308,6 +323,12 @@ describe('forecastWindow with a schedule profile', () => {
     expect(forecast.median).toBeCloseTo(62.5);
     expect(forecast.high).toBeCloseTo(68.75);
     expect(forecast.capAt).toBeUndefined();
+  });
+
+  it('counts the active hours up to an instant before the reset when given one', () => {
+    const forecast = forecastWindow({ ...week, asOf, k: 0.5, schedule, until: resetsAt - HOUR_MS, used: 50 })!;
+    // Only the 18:00 half of each week's hours is left: 2.5, 5, 5, 7.5, 10 and 15 points.
+    expect(forecast.median).toBeCloseTo(56.25);
   });
 
   it('gives the cap time by spreading the median over the hours the mean week is active', () => {

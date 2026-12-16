@@ -101,6 +101,17 @@ describe('scoreSamples', () => {
     expect(score!.coverage).toBe(0.25);
   });
 
+  it('says which side of the range the other finals fell on', () => {
+    // 30 under a low of 40 and 60 under a low clamped to 100; 99 over a high of 70.
+    expect(score!.below).toBe(0.5);
+    expect(score!.above).toBe(0.25);
+  });
+
+  it('gives the mean signed error, positive when the forecast runs high', () => {
+    // 0, +20, +40 (the median clamped to 100) and −39.
+    expect(score!.bias).toBe(5.25);
+  });
+
   it('scores the "Likely to hit" warning', () => {
     expect(score!.likely).toEqual({ falseNegatives: 1, falsePositives: 1, precision: 0.5, recall: 0.5, truePositives: 1 });
   });
@@ -136,6 +147,24 @@ describe('scoreSamples', () => {
     expect(keys).not.toContain('weekly/calibrated/late');
   });
 
+  it('scores each day of the week and each hour of the 5-hour window apart, when asked', () => {
+    const list = [
+      // 1.4 days into the week, then 5.9; 4 hours into the 5-hour window.
+      sample({ remainingShare: 0.8 }),
+      sample({ remainingShare: 1.1 / 7 }),
+      sample({ kind: 'fiveHour', remainingShare: 0.2 }),
+    ];
+    const leads = (steps: boolean) => scoreSamples(list, { fiveHour: 95, weekly: 98 }, steps).map(s => `${s.kind}/${s.lead}`);
+    expect(leads(true)).toEqual(expect.arrayContaining(['weekly/day 2', 'weekly/day 6', 'fiveHour/hour 5', 'weekly/all', 'weekly/early']));
+    expect(leads(false).some(lead => /day|hour/.test(lead))).toBe(false);
+  });
+
+  it('puts a call made exactly on a boundary in the step that starts there', () => {
+    // An hour into the 5-hour window and a day into the week: 1 − 0.8 and 1 − 6/7 fall just under the boundary.
+    const scores = scoreSamples([sample({ kind: 'fiveHour', remainingShare: 0.8 }), sample({ remainingShare: 6 / 7 })], { fiveHour: 95, weekly: 98 }, true);
+    expect(scores.map(s => `${s.kind}/${s.lead}`)).toEqual(expect.arrayContaining(['fiveHour/hour 2', 'weekly/day 2']));
+  });
+
   it('gives no precision without warnings and no recall without hits', () => {
     const [only] = scoreSamples([sample({ final: 10, median: 20 })], { fiveHour: 95, weekly: 98 });
     expect(only!.likely.precision).toBeUndefined();
@@ -155,7 +184,7 @@ describe('runBacktest', () => {
   const records = [rec(T0 + DAY_MS), rec(T0 + 20 * DAY_MS), rec(NOW - 2 * HOUR_MS)];
 
   function run(extra: Partial<Parameters<typeof runBacktest>[0]> = {}) {
-    const seen: { at: number; lastRecord: number; lastSnapshot: number }[] = [];
+    const seen: { at: number; lastRecord: number; lastSnapshot: number; weekForecastLeadMs?: number }[] = [];
     const report = runBacktest({
       limitThreshold: 95,
       now: NOW,
@@ -171,6 +200,7 @@ describe('runBacktest', () => {
           at: input.now,
           lastRecord: Math.max(...input.records.map(r => Date.parse(r.ts))),
           lastSnapshot: Math.max(...input.snapshots.map(s => Date.parse(s.ts))),
+          weekForecastLeadMs: input.weekForecastLeadMs,
         });
         return {
           current: {
@@ -206,6 +236,16 @@ describe('runBacktest', () => {
     const second = run({ now: NOW + 41 * 60_000 }).seen.map(call => call.at);
     expect(first).toEqual(second);
     expect(first.every(at => at % (12 * HOUR_MS) === 0)).toBe(true);
+  });
+
+  it('asks for the week projected to a day before its reset, the instant it is scored at', () => {
+    const { seen } = run();
+    expect(seen.every(call => call.weekForecastLeadMs === DAY_MS)).toBe(true);
+  });
+
+  it('scores each day and hour apart with `steps`', () => {
+    expect(run().report.scores.some(s => s.lead.startsWith('day'))).toBe(false);
+    expect(run({ steps: true }).report.scores.some(s => s.lead.startsWith('day'))).toBe(true);
   });
 
   it('scores forecasts against the final of their window', () => {
@@ -310,6 +350,15 @@ describe('formatReport', () => {
     expect(text).toContain('2 5-hour');
     expect(text).toContain('likely: precision 100%, recall 100%');
     expect(text).toContain('tight or worse: precision 100%');
+    expect(text).toContain('bias +0.0 pts');
+    // The sample's range stops at 60.
+    expect(text).toContain('final in range 0% (below 0%, above 100%)');
+  });
+
+  it('prints the days after the leads every report has', () => {
+    const scores = scoreSamples([sample({ remainingShare: 0.8 }), sample({ remainingShare: 0.2 })], { fiveHour: 95, weekly: 98 }, true);
+    const leads = formatReport({ leftOut: { fiveHour: 0, weekly: 0 }, scores }).split('\n').slice(0, 5).map(line => line.split(/\s{2,}/)[2]);
+    expect(leads).toEqual(['all', 'early', 'late', 'day 2', 'day 6']);
   });
 
   it('says so when there is nothing to score', () => {

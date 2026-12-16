@@ -1,5 +1,5 @@
 /**
- * `npm run backtest:shared [-- --ratios | --demand] [--weeks n|all] [--now iso|end] [--step-hours n]`: runs the
+ * `npm run backtest:shared [-- --ratios | --demand] [--weeks n|all] [--now iso|end] [--step-hours n] [--steps]`: runs the
  * backtest on each person of the collection (`share-data/`), in their own time zone, over their
  * whole history (from their first message or reading to their last, unless `--weeks` or `--now`
  * says otherwise; `--demand` keeps its own last 12 weeks, counted back from their last), then pools the scores so that each person counts the same. Read-only on every folder.

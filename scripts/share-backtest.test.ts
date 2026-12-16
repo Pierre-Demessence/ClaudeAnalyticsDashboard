@@ -7,7 +7,7 @@ import { formatShared, personArgs } from './share-backtest.ts';
 
 function score(medianAbsError: number): BacktestScore {
   const none = { falseNegatives: 0, falsePositives: 0, truePositives: 0 };
-  return { coverage: 0.5, kind: 'weekly', lead: 'all', likely: none, medianAbsError, method: 'scheduled', samples: 10, tight: none, windows: 2 };
+  return { above: 0.25, below: 0.25, bias: 0, coverage: 0.5, kind: 'weekly', lead: 'all', likely: none, medianAbsError, method: 'scheduled', samples: 10, tight: none, windows: 2 };
 }
 
 const ratio = (medianAbsError: number): RatioScore => ({ name: 'pooled', band: 'all', bias: 0, horizonMs: 6 * 3_600_000, medianAbsError, samples: 4, windows: 1 });

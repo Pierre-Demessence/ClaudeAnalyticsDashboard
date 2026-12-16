@@ -77,6 +77,8 @@ export interface SummaryInput {
   titles?: Readonly<Record<string, SessionInfo>>;
   /** Whether the server checks npm for a newer release; on by default. */
   updateCheck?: boolean;
+  /** Projects the week to this long before its reset, not to the reset: the instant the backtest scores it at. */
+  weekForecastLeadMs?: number;
   /** Weekly % from which a week counts as having hit the limit; 98 by default. */
   weekLimitThreshold?: number;
 }
@@ -408,6 +410,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
         schedule: weekK === undefined || input.flatForecast ? undefined : weekSchedule(),
         startsAt: running.start,
         typical: typicalBase && { high: typicalBase.high, low: typicalBase.low, median: typicalBase.median },
+        until: input.weekForecastLeadMs === undefined ? undefined : resetsAt - input.weekForecastLeadMs,
         windowMs: WEEK_MS,
       };
       const forecast = estimatedNow !== undefined || withoutReading

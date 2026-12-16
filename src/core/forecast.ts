@@ -62,6 +62,11 @@ export interface ForecastInput {
   tailCosts?: readonly number[];
   /** Final % of past windows (25th, 50th, 75th percentile), for the `typical` method. */
   typical?: { high: number; low: number; median: number };
+  /**
+   * The instant projected to, when before the reset: the backtest scores the week on the % a day
+   * before its reset. Not for `tailCosts`, which run to the window's end, nor the `typical` method.
+   */
+  until?: number;
   /** Used % at `asOf`. */
   used: number;
   windowMs: number;
@@ -138,9 +143,9 @@ const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + 
  * window's first `ownPaceAfterMs`, and at least one, have passed. The median spreads over the hours left as
  * the profile's mean week does, which gives the cap time.
  */
-function scheduledForecast({ asOf, credit, k, ownPaceAfterMs, resetsAt, schedule, startsAt, used }: { asOf: number; credit: number; k: number; ownPaceAfterMs?: number; resetsAt: number; schedule: NonNullable<ForecastInput['schedule']>; startsAt: number; used: number }): WindowForecast {
+function scheduledForecast({ asOf, credit, k, ownPaceAfterMs, schedule, startsAt, until, used }: { asOf: number; credit: number; k: number; ownPaceAfterMs?: number; schedule: NonNullable<ForecastInput['schedule']>; startsAt: number; until: number; used: number }): WindowForecast {
   const { paces, profile } = schedule;
-  const left = asOf < resetsAt ? sliceHours(profile, asOf, resetsAt) : profile.weeks.map(() => 0);
+  const left = asOf < until ? sliceHours(profile, asOf, until) : profile.weeks.map(() => 0);
   const adds = left.flatMap(hours => paces.map(pace => hours * pace * k));
   let [low, middle, high] = [0.25, 0.5, 0.75].map(q => quantile(adds, q)!) as [number, number, number];
   const meanLeft = mean(left);
@@ -159,16 +164,17 @@ function scheduledForecast({ asOf, credit, k, ownPaceAfterMs, resetsAt, schedule
   if (used >= 100)
     forecast.capAt = asOf;
   else if (forecast.median >= 100 && meanLeft > 0)
-    forecast.capAt = timeAfterActiveHours(profile, asOf, resetsAt, (100 - used) / middle * meanLeft) ?? resetsAt;
+    forecast.capAt = timeAfterActiveHours(profile, asOf, until, (100 - used) / middle * meanLeft) ?? until;
   return forecast;
 }
 
 /** Projects a limit window (weekly or 5-hour) to its reset. */
-export function forecastWindow({ asOf, credit = 0, k, ownPaceAfterMs, paceSamples = [], resampleSum, resetsAt, sampleMs, schedule, startsAt: restartedAt, tailCosts = [], typical, used, windowMs }: ForecastInput): WindowForecast | undefined {
+export function forecastWindow({ asOf, credit = 0, k, ownPaceAfterMs, paceSamples = [], resampleSum, resetsAt, sampleMs, schedule, startsAt: restartedAt, tailCosts = [], typical, until: projectedTo, used, windowMs }: ForecastInput): WindowForecast | undefined {
   const startsAt = restartedAt ?? resetsAt - windowMs;
+  const until = Math.min(resetsAt, projectedTo ?? resetsAt);
   if (k !== undefined && schedule && schedule.paces.length > 0)
-    return scheduledForecast({ asOf, credit, k, ownPaceAfterMs, resetsAt, schedule, startsAt, used });
-  const periodsLeft = Math.max(0, (resetsAt - asOf) / sampleMs);
+    return scheduledForecast({ asOf, credit, k, ownPaceAfterMs, schedule, startsAt, until, used });
+  const periodsLeft = Math.max(0, (until - asOf) / sampleMs);
   let method: WindowForecast['method'];
   let rates: [number, number, number];
 

@@ -36,6 +36,7 @@ const input = {
   records: [...records.values()],
   snapshots,
   stepMs: stepHours && stepHours * 3_600_000,
+  steps: process.argv.includes('--steps'),
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   weekLimitThreshold: settings.weekLimitThreshold,
   weeks,
@@ -55,7 +56,7 @@ else {
   // The flat pace is the baseline the scheduled forecast must beat, scored on the instants the schedule was used.
   const flat = runBacktest({ ...input, summarize: summary => buildSummary({ ...summary, flatForecast: true }) });
   const paired = sameInstants(report.samples, flat.samples, 'scheduled');
-  const flatScores = paired.length > 0 ? scoreSamples(paired, { fiveHour: input.limitThreshold, weekly: input.weekLimitThreshold }) : undefined;
+  const flatScores = paired.length > 0 ? scoreSamples(paired, { fiveHour: input.limitThreshold, weekly: input.weekLimitThreshold }, input.steps) : undefined;
   if (json) {
     console.log(JSON.stringify({ flat: flatScores && { leftOut: flat.leftOut, scores: flatScores }, forecast: { leftOut: report.leftOut, scores: report.scores }, span }));
   }

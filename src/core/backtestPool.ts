@@ -42,9 +42,12 @@ function poolWarnings(warnings: readonly WarningScore[]): WarningScore {
   return pooled;
 }
 
-/** One score per window kind, method and lead, over the people who have it: errors and coverage are means, counts are sums. */
+/** One score per window kind, method and lead, over the people who have it: errors, bias and shares are means, counts are sums. */
 export function poolScores(people: readonly (readonly BacktestScore[])[]): BacktestScore[] {
   return groupScores(people, s => `${s.kind}|${s.method}|${s.lead}`).map(group => ({
+    above: mean(group.map(s => s.above))!,
+    below: mean(group.map(s => s.below))!,
+    bias: mean(group.map(s => s.bias))!,
     coverage: mean(group.map(s => s.coverage))!,
     kind: group[0]!.kind,
     lead: group[0]!.lead,
