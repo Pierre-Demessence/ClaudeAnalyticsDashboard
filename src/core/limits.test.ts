@@ -89,6 +89,14 @@ describe('buildLimits drift', () => {
       expect(window!.from).toBeUndefined();
     });
 
+    it('counts the points a credit took off the % as used', () => {
+      // 30% by day 3, 20% just after (a credit of 10), then 40% by day 6: 50 points over $100.
+      const snapshots = [at(2, 3, 30), at(2, 3.1, 20), at(2, 6, 40)];
+      const [window] = driftWindows({ costBetween, dataStart: 0, now: NOW, plan: 'pro', planHistory: [], snapshots });
+      expect(window!.cost).toBeCloseTo(100);
+      expect(window!.ratio).toBeCloseTo(50);
+    });
+
     it('skips a window whose parts add up under 10%', () => {
       const snapshots = [at(2, 3, 6), at(2, 3.5, 1), at(2, 6, 2)];
       expect(driftWindows({ costBetween, dataStart: 0, now: NOW, plan: 'pro', planHistory: [], snapshots })).toEqual([]);

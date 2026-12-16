@@ -173,7 +173,8 @@ sessions since it once there are 3, as for the weekly pace (a smaller plan's lim
 cut its sessions short). The band's centre leans toward the session's own pace (used %
 over the time elapsed) by the share of the window elapsed (`ownPaceAfterMs` of 5 hours),
 keeping the tails' spread around it. The own pace counts from the window's last restart
-(`fiveHourRestartAt`, with `windowParts`' rules): the Pro to Max upgrade moved the 5-hour
+(`fiveHourRestartAt`, with `windowParts`' rules; a credit is no restart, and its points
+are not added back, since none was seen there): the Pro to Max upgrade moved the 5-hour
 reset, and the new window started 7 minutes before the upgrade. The 5-hour window is not
 split into parts, and its calibration still counts from the window start: the restart
 moves both by minutes, a time when the old plan's limit was blocking all usage. Every reading gets the usage since it added back,
@@ -339,10 +340,9 @@ pooled ratio counts as 50 points of the week) but misses the forecast by 7.3 to 
 near the pooled ratio; and the pooled ratio, or a blend leaning on it, once the week passes
 50%: on two people's data (`npm run backtest:shared`) it changes no forecast's median on the
 friend's (the centre rests on the week's own pace by then, so only the band moves) and no
-score on the maintainer's; once the week
-whose % fell by a third (B81) is left out, the own ratio misses the next 24 hours past 50%
-about as much (0.40 points against 0.43 on the friend's data, 1.05 against 0.99 on the
-maintainer's).
+score on the maintainer's; with a credit counted as such (its own entry below), the own
+ratio misses the next 24 hours past 50% about as much (0.93 points against 0.87 on the
+friend's data, 1.05 against 0.99 on the maintainer's).
 
 A restarted week counts from its restart: its own fit takes the running part's
 readings on the current plan, the pace
@@ -602,20 +602,36 @@ such a week misleads every statistic read as one block. `windowParts` (`restarts
 splits a window into parts, recomputed from the readings and the plan history on every
 summary (nothing stored, so weeks already stored come back). A reading 2 points or more
 below the previous one of its window marks a restart, at the latest plan change between
-the two readings, else at the later reading; an upgrade (a larger advertised limit)
+the two readings, else at the later reading, unless it keeps half the % or more without a
+plan change (a credit, below); an upgrade (a larger advertised limit)
 before the window's first reading splits there, since the first reading already reads
 the new part. A plan change without a drop (a downgrade, or one made before a
 reading that shows no restart) keeps the window whole. Each reading's cost counts from
 its part's start, and a week's % is the sum of its parts' final %, converted to one
 plan: only the last part is extended to the reset, the ended ones come from their last
 reading, else from the cost on the calibration. The threshold of 2 points is above the
-rounding of one reading and well below any real restart (the one drop seen was 100 to
-0). Rejected: leaving the week out, which drops one week in every upgrade from the
+rounding of one reading and well below any real restart (each one seen fell to 2% or
+less). Rejected: leaving the week out, which drops one week in every upgrade from the
 typical week, the median peak and the plan comparison; cutting it into separate
 windows, since `weekSpan` (`planFit.ts`) fills the time it did not observe at the typical
 pace and reads a short window as mostly hidden (so the parts stay in one week, each
 with its own observed and hidden time); converting the earlier part on the pacing chart,
 which would draw a Pro week at a fifth of its height instead of what the Pro limit read.
+
+A drop that keeps half the % or more is a credit, not a restart: the usage goes on. On the
+first friend's data the % fell by a third twice with the same reset time (49 to 33 on
+2026-11-25, 89.9 to 59.9 on 2026-12-09) and rose about 0.05 points per dollar both before
+and after. The window stays whole, and its part records each credit (`credits`, the
+drop between the two readings, short of the usage between them): the calibration and
+the Calibration tab's drift add the points lost back to every later reading of the
+part, and the forecast's own pace counts them, while the projection starts from the %
+read. The week's final % stays the last reading, the % Anthropic counts. On the
+friend's data the week's own ratio then misses the next 24 hours past 50% by a median
+of 0.93 points (2.39 as a restart). Rejected: a restart, which counted the next
+readings' 60% against the few dollars since the drop (the week's own % per dollar 4 to
+40 times too high, a forecast up to 753%) and added the 89.9% before the drop to the
+week's final %; fitting the part on its rise since its first reading, which needs 5
+points of rise before it has a fit and drops the readings before the credit.
 
 ## Unused value: list prices, a week the limit stopped is worth nothing
 

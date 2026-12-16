@@ -43,6 +43,12 @@ describe('calibrationPoints', () => {
     const points = calibrationPoints([snap('2026-10-02T00:00:00Z', 30), snap('2026-10-01T00:00:00Z', 4)], costBetween);
     expect(points.map(p => p.usage)).toEqual([30]);
   });
+
+  it('adds a credit back to the reading before its Claude Code share, and keeps a coarse reading it lifts', () => {
+    const creditOf = (s: Snapshot) => (s.weekly === 40 ? 20 : 2);
+    const points = calibrationPoints([snap('2026-10-02T00:00:00Z', 40, 50), snap('2026-10-03T00:00:00Z', 4)], () => 5, 0, undefined, creditOf);
+    expect(points.map(p => p.usage)).toEqual([30, 6]);
+  });
 });
 
 describe('fiveHourCalibrationPoints', () => {

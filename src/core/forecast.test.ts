@@ -264,6 +264,23 @@ describe('forecastWindow', () => {
       expect(forecastWindow({ ...typicalInput, startsAt: windowStart })).toEqual(forecastWindow(typicalInput));
     });
   });
+
+  describe('after a credit inside the window', () => {
+    const windowStart = resetsAt - WEEK_MS;
+
+    it('counts the credit in the trend, and projects from the % used', () => {
+      // 20 % read 4 days in, after a credit of 20: 40 points of usage, 10 a day for the 3 days left.
+      const forecast = forecastWindow({ ...week, asOf: windowStart + 4 * DAY_MS, credit: 20, paceSamples: [], used: 20 })!;
+      expect(forecast.method).toBe('trend');
+      expect(forecast.median).toBeCloseTo(50);
+    });
+
+    it('counts the credit in the blend of the own pace', () => {
+      const input = { ...week, asOf: windowStart + 3 * DAY_MS, k: 1, ownPaceAfterMs: 3 * DAY_MS, paceSamples: [0, 5, 10, 20, 40], resampleSum: true, used: 20 };
+      // 30 points of usage over 3 days: 10 a day for the 4 days left.
+      expect(forecastWindow({ ...input, credit: 10 })!.median).toBeCloseTo(60);
+    });
+  });
 });
 
 describe('forecastWindow with a schedule profile', () => {
@@ -307,6 +324,13 @@ describe('forecastWindow with a schedule profile', () => {
     expect(forecast.median).toBeCloseTo(150);
     expect(forecast.low).toBeCloseTo(147.5);
     expect(forecast.high).toBeCloseTo(156.25);
+  });
+
+  it('counts a credit in the week\'s own pace, and projects from the % used', () => {
+    const busy = { paces: [10, 20], profile: profileWith([1, 2, 3], { 10: HOUR_MS }) };
+    const forecast = forecastWindow({ ...week, asOf, credit: 25, k: 0.5, ownPaceAfterMs: DAY_MS, schedule: busy, used: 25 })!;
+    // 50 points of usage in the expected hour, so 100 in the 2 hours left, from the 25 % read.
+    expect(forecast.median).toBeCloseTo(125);
   });
 
   it('bounds the own pace when the profile expects little active time so far', () => {

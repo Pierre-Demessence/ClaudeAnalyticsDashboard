@@ -17,7 +17,7 @@ function reading(days: number, weekly: number): Snapshot {
   };
 }
 /** One part for the whole window. */
-const whole = (readings: Snapshot[]): WindowPart[] => [{ end: resetsAt, plan: 'pro', readings, start: from }];
+const whole = (readings: Snapshot[]): WindowPart[] => [{ credits: [], end: resetsAt, plan: 'pro', readings, start: from }];
 const base = { resetsAt, windowMs: WEEK_MS };
 
 describe('weekPacing', () => {
@@ -93,8 +93,8 @@ describe('weekPacing', () => {
   describe('after a restart', () => {
     const restartAt = from + 2 * DAY_MS;
     const parts: WindowPart[] = [
-      { end: restartAt, plan: 'pro', readings: [reading(0.5, 40), reading(1.5, 100)], start: from },
-      { end: resetsAt, plan: 'max5', readings: [reading(2, 0), reading(2.5, 6)], start: restartAt },
+      { credits: [], end: restartAt, plan: 'pro', readings: [reading(0.5, 40), reading(1.5, 100)], start: from },
+      { credits: [], end: resetsAt, plan: 'max5', readings: [reading(2, 0), reading(2.5, 6)], start: restartAt },
     ];
 
     it('draws the running part from 0 at its start, and the earlier one on its own plan', () => {
@@ -119,7 +119,7 @@ describe('weekPacing', () => {
     });
 
     it('leaves out an earlier part without readings, but keeps the restart', () => {
-      const empty: WindowPart[] = [{ end: restartAt, plan: 'pro', readings: [], start: from }, parts[1]!];
+      const empty: WindowPart[] = [{ credits: [], end: restartAt, plan: 'pro', readings: [], start: from }, parts[1]!];
       const pacing = weekPacing({ ...base, now: from + 3 * DAY_MS, parts: empty, usedNow: 6 });
       expect(pacing.earlier).toEqual([]);
       expect(pacing.restart).toMatchObject({ previousPlan: 'pro' });

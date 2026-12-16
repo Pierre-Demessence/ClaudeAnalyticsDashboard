@@ -7,7 +7,7 @@ import { TIGHT_FROM } from './forecast.ts';
 import { buildPlanFitInput } from './planFit.ts';
 import { convertWeekly, planAt } from './plans.ts';
 import { createRecordIndex } from './recordIndex.ts';
-import { partStartOf, windowParts } from './restarts.ts';
+import { partCreditOf, partStartOf, windowParts } from './restarts.ts';
 import { FINAL_READING_MS } from './share.ts';
 import { median } from './stats.ts';
 import { buildSummary, prepareSummary } from './summary.ts';
@@ -290,8 +290,8 @@ export function runBacktest(input: BacktestInput): BacktestReport {
   const snapshotTimes = snapshots.map(s => Date.parse(s.ts));
   const weeklyTruth = weeklyTargets(snapshots, now);
   const fiveHourTruth = fiveHourFinals(snapshots, records, now);
-  const restartStarts = [...windowParts(snapshots, planHistory)].map(([resetsAt, parts]) => ({ resetsAt, starts: parts.slice(1).map(part => part.start) }));
-  // A forecast made before a restart of its window predicted a part that ended before the target instant.
+  const restartStarts = [...windowParts(snapshots, planHistory)].map(([resetsAt, parts]) => ({ resetsAt, starts: [...parts.slice(1).map(part => part.start), ...parts.flatMap(part => part.credits.map(credit => credit.at))] }));
+  // A forecast made before a restart of its window predicted a part that ended before the target instant; one made before a credit could not see the points it gave back.
   const restartedAfter = (resetsAt: number, at: number) => restartStarts.some(w => Math.abs(w.resetsAt - resetsAt) <= RESET_TOLERANCE_MS && w.starts.some(start => start > at && start <= resetsAt - WEEKLY_TARGET_LEAD_MS));
 
   const samples: BacktestSample[] = [];
@@ -443,7 +443,9 @@ export function runRatioBacktest(input: Pick<BacktestInput, 'now' | 'planHistory
   const { costBetween } = createRecordIndex(records);
   const snapshots = snapResets([...input.snapshots].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)));
   const snapshotTimes = snapshots.map(s => Date.parse(s.ts));
-  const startOf = partStartOf(windowParts(snapshots, planHistory));
+  const parts = windowParts(snapshots, planHistory);
+  const startOf = partStartOf(parts);
+  const creditOf = partCreditOf(parts);
 
   const samples: RatioSample[] = [];
   let lastOrigin: string | undefined;
@@ -474,10 +476,11 @@ export function runRatioBacktest(input: Pick<BacktestInput, 'now' | 'planHistory
     // Targets on the origin's plan; a plan change in the step between the origin and `at` is rare and left as is.
     const plan = planAt(planHistory, origin.ts);
     const part = startOf(origin);
+    const credit = creditOf(origin);
     for (const horizonMs of RATIO_HORIZONS_MS) {
-      // Past half the horizon: after a pause the last reading within it can come minutes after the origin. A part belongs to one week.
+      // Past half the horizon: after a pause the last reading within it can come minutes after the origin. A part belongs to one week; a credit in between hides the rise.
       const target = snapshots.slice(upperBound(snapshotTimes, t0 + horizonMs / 2), upperBound(snapshotTimes, t0 + horizonMs)).findLast(s =>
-        startOf(s) === part && planAt(planHistory, s.ts) === plan && s.weekly < 100);
+        startOf(s) === part && creditOf(s) === credit && planAt(planHistory, s.ts) === plan && s.weekly < 100);
       const cost = target ? costBetween(t0, Date.parse(target.ts)) : 0;
       // No cost in between: every ratio predicts no rise, which says nothing about them.
       if (!target || cost === 0)

@@ -59,7 +59,7 @@ function pointsOf(readings: readonly Snapshot[], start: number, until: number, i
 /** How the weekly % builds up over the current window since its last restart, and the daily room left. */
 export function weekPacing({ now, parts, resetsAt, roomFrom, usedAt, usedNow, windowMs }: PacingInput): WeekPacing {
   const from = resetsAt - windowMs;
-  const running = parts.at(-1) ?? { end: resetsAt, plan: 'pro' as const, readings: [], start: from };
+  const running = parts.at(-1) ?? { credits: [], end: resetsAt, plan: 'pro' as const, readings: [], start: from };
   const restarted = parts.length > 1;
   const points = pointsOf(running.readings, running.start, now, restarted);
   const last = points.at(-1)!;

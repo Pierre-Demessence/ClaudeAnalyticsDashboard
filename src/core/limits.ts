@@ -1,7 +1,7 @@
 import type { Plan, PlanPeriod, Snapshot } from './types.ts';
 
 import { WEEK_MS } from './calibration.ts';
-import { windowParts } from './restarts.ts';
+import { partCreditOf, windowParts } from './restarts.ts';
 import { median } from './stats.ts';
 
 /** Weekly windows drawn in the drift chart. */
@@ -63,10 +63,13 @@ export const isOff = (ratio: number, usual: number): boolean => Math.abs(ratio -
 /**
  * The last 12 windows taken on `plan` (the current one by default), oldest first.
  * A window whose usage restarted counts its parts on that plan: their % added up
- * over their cost added up, each cost from its own part's start.
+ * over their cost added up, each cost from its own part's start. A credit's points
+ * count as used, as in the calibration.
  */
 export function driftWindows({ costBetween, dataStart, now, plan, planHistory, snapshots }: LimitsInput, onPlan: Plan = plan): DriftWindow[] {
-  return [...windowParts(snapshots, planHistory)]
+  const windows = windowParts(snapshots, planHistory);
+  const creditOf = partCreditOf(windows);
+  return [...windows]
     .sort(([a], [b]) => a - b)
     .flatMap(([reset, parts]): DriftWindow[] => {
       const counted = parts.filter(part => part.plan === onPlan && part.readings.length > 0 && part.start >= dataStart);
@@ -75,8 +78,9 @@ export function driftWindows({ costBetween, dataStart, now, plan, planHistory, s
       let cost = 0;
       for (const part of counted) {
         const last = part.readings.at(-1)!;
-        weekly += last.weekly;
-        usage += last.weekly * (last.claudeCodeShare ?? 100) / 100;
+        const used = last.weekly + creditOf(last);
+        weekly += used;
+        usage += used * (last.claudeCodeShare ?? 100) / 100;
         cost += costBetween(part.start, Date.parse(last.ts));
       }
       // All claude.ai usage: Claude Code's cost says nothing about the limit.

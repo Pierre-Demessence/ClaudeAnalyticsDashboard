@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PlanPeriod, Snapshot } from './types.ts';
 
-import { endedPartPercent, fiveHourRestartAt, partStartOf, windowParts } from './restarts.ts';
+import { endedPartPercent, fiveHourRestartAt, partCreditOf, partStartOf, windowParts } from './restarts.ts';
 
 const RESET = '2026-10-28T20:00:00.000Z';
 const RESET_MS = Date.parse(RESET);
@@ -28,14 +28,47 @@ describe('windowParts', () => {
     expect(windowParts([], [pro]).size).toBe(0);
   });
 
-  it('splits at the later reading when the % drops by 2 points', () => {
-    const parts = windowParts([snap('2026-10-23T10:00:00Z', 40), snap('2026-10-23T12:00:00Z', 38)], [pro]).get(RESET_MS)!;
+  it('splits at the later reading when the % falls under half of the one before', () => {
+    const parts = windowParts([snap('2026-10-23T10:00:00Z', 40), snap('2026-10-23T12:00:00Z', 19)], [pro]).get(RESET_MS)!;
     expect(parts.map(p => [p.start, p.end])).toEqual([[START_MS, Date.parse('2026-10-23T12:00:00Z')], [Date.parse('2026-10-23T12:00:00Z'), RESET_MS]]);
     expect(parts.map(p => p.readings.length)).toEqual([1, 1]);
   });
 
-  it('does not split on a drop of 1 point', () => {
-    expect(windowParts([snap('2026-10-23T10:00:00Z', 40), snap('2026-10-23T12:00:00Z', 39)], [pro]).get(RESET_MS)).toHaveLength(1);
+  it('does not split on a drop of 1 point, nor take it for a credit', () => {
+    // 1.5 to 0.5 falls under half, yet a drop under 2 points is neither.
+    for (const [before, after] of [[40, 39], [1.5, 0.5]] as const) {
+      const parts = windowParts([snap('2026-10-23T10:00:00Z', before), snap('2026-10-23T12:00:00Z', after)], [pro]).get(RESET_MS)!;
+      expect(parts).toHaveLength(1);
+      expect(parts[0]!.credits).toEqual([]);
+    }
+  });
+
+  it('keeps a window whole when the % falls by a third and goes on, the fall as a credit', () => {
+    // The first friend's week of 2026-12-12: 89.9 then 59.9, same reset time, same % per dollar after.
+    const readings = [snap('2026-10-23T10:00:00Z', 80), snap('2026-10-23T12:00:00Z', 89.9), snap('2026-10-23T12:05:00Z', 59.9), snap('2026-10-23T14:00:00Z', 64)];
+    const parts = windowParts(readings, [pro]).get(RESET_MS)!;
+    expect(parts).toHaveLength(1);
+    expect(parts[0]!.readings).toHaveLength(4);
+    expect(parts[0]!.credits.map(c => c.at)).toEqual([Date.parse('2026-10-23T12:05:00Z')]);
+    expect(parts[0]!.credits[0]!.points).toBeCloseTo(30);
+  });
+
+  it('takes a fall to half or more for a restart only when a plan change explains it', () => {
+    const history = [pro, max5From('2026-10-26T16:27:00Z')];
+    const parts = windowParts([snap('2026-10-26T16:16:00Z', 60), snap('2026-10-26T16:28:00Z', 40)], history).get(RESET_MS)!;
+    expect(parts).toHaveLength(2);
+    expect(parts.flatMap(p => p.credits)).toEqual([]);
+  });
+
+  it('gives a credit to the part it falls in', () => {
+    const readings = [snap('2026-10-23T10:00:00Z', 50), snap('2026-10-23T12:00:00Z', 2), snap('2026-10-24T10:00:00Z', 30), snap('2026-10-24T12:00:00Z', 20)];
+    const parts = windowParts(readings, [pro]).get(RESET_MS)!;
+    expect(parts.map(p => p.credits.map(c => c.points))).toEqual([[], [10]]);
+    // The first friend's week of 2026-11-28: 49 to 33, then 39 to 2.
+    const creditFirst = [snap('2026-10-23T10:00:00Z', 49), snap('2026-10-23T11:00:00Z', 33), snap('2026-10-23T14:00:00Z', 39), snap('2026-10-23T15:00:00Z', 2), snap('2026-10-24T10:00:00Z', 8)];
+    const split = windowParts(creditFirst, [pro]).get(RESET_MS)!;
+    expect(split.map(p => p.credits.map(c => c.points))).toEqual([[16], []]);
+    expect(creditFirst.map(partCreditOf(windowParts(creditFirst, [pro])))).toEqual([0, 16, 16, 0, 0]);
   });
 
   it('splits at the plan change between the two readings (the real upgrade)', () => {
@@ -113,6 +146,11 @@ describe('fiveHourRestartAt', () => {
     expect(fiveHourRestartAt(other, [pro], resetMs)).toBeUndefined();
   });
 
+  it('does not take a drop that keeps half the 5-hour % for a restart', () => {
+    const readings = [fiveHour('2026-10-26T16:00:00Z', 60), fiveHour('2026-10-26T16:10:00Z', 40)];
+    expect(fiveHourRestartAt(readings, [pro], resetMs)).toBeUndefined();
+  });
+
   it('does not take a downgrade for a restart', () => {
     const down: PlanPeriod[] = [{ ...pro, plan: 'max5' }, { from: '2026-10-26T16:27:00Z', plan: 'pro', source: 'manual' }];
     expect(fiveHourRestartAt([fiveHour('2026-10-26T17:00:00Z', 3)], down, resetMs)).toBeUndefined();
@@ -129,8 +167,17 @@ describe('partStartOf', () => {
   });
 });
 
+describe('partCreditOf', () => {
+  it('sums the credits of the reading\'s part up to it, and is 0 for an unknown window', () => {
+    const readings = [snap('2026-10-23T10:00:00Z', 30), snap('2026-10-23T12:00:00Z', 20), snap('2026-10-24T10:00:00Z', 40), snap('2026-10-24T12:00:00Z', 30), snap('2026-10-25T12:00:00Z', 1)];
+    const creditOf = partCreditOf(windowParts(readings, [pro]));
+    expect(readings.map(creditOf)).toEqual([0, 10, 10, 20, 0]);
+    expect(creditOf(snap('2026-10-10T10:00:00Z', 5, '2026-10-14T20:00:00.000Z'))).toBe(0);
+  });
+});
+
 describe('endedPartPercent', () => {
-  const part = { end: START_MS + 1000, plan: 'pro' as const, readings: [] as Snapshot[], start: START_MS };
+  const part = { credits: [], end: START_MS + 1000, plan: 'pro' as const, readings: [] as Snapshot[], start: START_MS };
 
   it('takes the last reading', () => {
     const withReadings = { ...part, readings: [snap(iso(START_MS + 10), 40), snap(iso(START_MS + 20), 100)] };

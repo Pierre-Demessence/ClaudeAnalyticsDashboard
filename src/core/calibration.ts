@@ -48,12 +48,14 @@ export function calibrationPoints(
   dataStart = Number.NEGATIVE_INFINITY,
   /** Where a reading's cost counts from; the window start unless its usage restarted inside the window. */
   startOf: (snapshot: Snapshot) => number = windowStart,
+  /** Points a reading's % lost to credits since its start while the usage went on: added back. */
+  creditOf: (snapshot: Snapshot) => number = () => 0,
 ): CalibrationPoint[] {
   return snapshots
-    .filter(s => s.weekly >= MIN_PERCENT_FOR_FIT && startOf(s) >= dataStart)
+    .filter(s => s.weekly + creditOf(s) >= MIN_PERCENT_FOR_FIT && startOf(s) >= dataStart)
     .map((s) => {
       const ts = Date.parse(s.ts);
-      return { cost: costBetween(startOf(s), ts), ts, usage: s.weekly * (s.claudeCodeShare ?? 100) / 100 };
+      return { cost: costBetween(startOf(s), ts), ts, usage: (s.weekly + creditOf(s)) * (s.claudeCodeShare ?? 100) / 100 };
     });
 }
 

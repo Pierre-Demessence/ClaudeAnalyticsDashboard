@@ -31,7 +31,7 @@ import { convertPercent, planAt, planChanges, planFromSubscription } from './pla
 import { priceFor } from './pricing.ts';
 import { addDays } from './range.ts';
 import { createRecordIndex } from './recordIndex.ts';
-import { endedPartPercent, fiveHourRestartAt, partStartOf, windowParts } from './restarts.ts';
+import { endedPartPercent, fiveHourRestartAt, partCreditOf, partStartOf, windowParts } from './restarts.ts';
 import { buildSchedule, dailyActivePaces } from './schedule.ts';
 import { DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShifts } from './sessions.ts';
 import { typicalWeek, weeklyShares } from './share.ts';
@@ -266,10 +266,12 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
   const firstDay = dayKey(first, timeZone);
 
   // Calibrate only on readings taken under the current plan. A reading's cost counts from the start of its part: a restart inside the window (an upgrade, a free reset) empties the % but not the cost since the window start.
+  // A credit lowers the % while the usage goes on: the fit adds it back.
   const parts = windowParts(snapshots, planHistory);
   const startOf = partStartOf(parts);
+  const creditOf = partCreditOf(parts);
   const onPlan = (which: Plan) => snapshots.filter(s => planAt(planHistory, s.ts) === which);
-  const fitOn = (which: Plan) => fitRatio(calibrationPoints(onPlan(which), costBetween, first, startOf), now);
+  const fitOn = (which: Plan) => fitRatio(calibrationPoints(onPlan(which), costBetween, first, startOf, creditOf), now);
   const fiveHourFitOn = (which: Plan) => fitRatio(fiveHourCalibrationPoints(onPlan(which), costBetween, first), now);
   const calibration = fitOn(plan) ?? borrowedFit(fitOn, plan, planHistory, 'week');
   // Ultra's 5-hour limit exists only where readings show it (an account not verified yet); the Plans tab's hypothetical Ultra is the verified one.
@@ -361,14 +363,14 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
     const resetsAt = withoutReading ? windowStartOf(now, latestReset) + WEEK_MS : latestReset;
     const windowFrom = resetsAt - WEEK_MS;
     // The window's parts: a restart (an upgrade, a free reset) empties the % but not the cost since the window start, so the week is counted from its running part.
-    const weekParts = parts.get(resetsAt) ?? [{ end: resetsAt, plan, readings: [], start: windowFrom }];
+    const weekParts = parts.get(resetsAt) ?? [{ credits: [], end: resetsAt, plan, readings: [], start: windowFrom }];
     const running = weekParts.at(-1)!;
     const restarted = weekParts.length > 1;
     // Weeks of one plan can burn the limit at very different rates per dollar (model mix):
     // with enough readings of its own, the week uses its own ratio rather than the pooled one.
     const weekCalibration = withoutReading
       ? undefined
-      : fitRatio(calibrationPoints(running.readings.filter(s => planAt(planHistory, s.ts) === plan), costBetween, first, startOf), now);
+      : fitRatio(calibrationPoints(running.readings.filter(s => planAt(planHistory, s.ts) === plan), costBetween, first, startOf, creditOf), now);
     const weekK = (weekCalibration ?? calibration)?.k;
 
     let used: number | undefined;
@@ -396,6 +398,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
     if (used !== undefined) {
       const from = estimatedNow ?? projectedFrom ?? used;
       const week = {
+        credit: withoutReading ? 0 : creditOf(latest),
         k: weekK,
         ownPaceAfterMs: OWN_PACE_AFTER_MS,
         paceSamples: dailyCosts,

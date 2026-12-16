@@ -247,6 +247,29 @@ describe('buildSummary', () => {
       expect(current.pacing.roomPerDay).toBeCloseTo(37.5);
     });
 
+    it('fits the whole week and keeps its pace across a fall of the % that is not a restart', () => {
+      // 0.5 %/$ all week; an hour after the third reading the % falls by a third (a credit) and goes on at the same ratio.
+      const thisWeek = [snap(windowStart + DAY_MS, 10, RESET), snap(windowStart + 2 * DAY_MS, 20, RESET), snap(windowStart + 3 * DAY_MS, 30, RESET), snap(windowStart + 3 * DAY_MS + HOUR_MS, 20, RESET), snap(windowStart + 4 * DAY_MS, 30, RESET)];
+      const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots: [...lastWeek, ...thisWeek], timeZone: 'UTC' });
+      const current = summary.current!;
+      expect(current.parts).toBeUndefined();
+      expect(current.weekCalibration?.k).toBeCloseTo(0.5);
+      expect(current.weekCalibration?.n).toBe(5);
+      // 30 % at the last reading, $20 since.
+      expect(current.estimatedNow).toBeCloseTo(40);
+      // The pace counts the 10 points given back: 50 % of usage over 5⅔ days, kept for the 1⅓ days left.
+      expect(current.forecast?.median).toBeCloseTo(40 + 50 / (17 / 3) * 4 / 3);
+    });
+
+    it('does not carry last week\'s credit into a week without a reading', () => {
+      // An hour after its last reading, last week's % falls from 80 to 50 with no message in between: the fit is unchanged.
+      const credit = snap(lastWeekStart + 4 * DAY_MS + HOUR_MS, 50, new Date(windowStart).toISOString());
+      const run = (snapshots: Snapshot[]) => buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' }).current!;
+      const credited = run([...lastWeek, credit]);
+      expect(credited.withoutReading).toBe(true);
+      expect(credited.forecast).toEqual(run(lastWeek).forecast);
+    });
+
     it('keeps the pooled ratio with fewer readings of 5 % or more', () => {
       const thisWeek = [snap(windowStart + DAY_MS / 2, 4, RESET), ...[2, 3].map(d => snap(windowStart + d * DAY_MS, d * 10, RESET))];
       const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots: [...lastWeek, ...thisWeek], timeZone: 'UTC' });

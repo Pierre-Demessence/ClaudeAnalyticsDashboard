@@ -21,6 +21,11 @@ export interface WindowForecast {
 export interface ForecastInput {
   /** Time at which `used` holds: the projection starts there. */
   asOf: number;
+  /**
+   * Points `used` lost to credits since `startsAt` while the usage went on: the window's own pace
+   * and trend count them back, the projection still starts from `used`.
+   */
+  credit?: number;
   /** Calibrated % per dollar, when available. */
   k?: number;
   /**
@@ -133,7 +138,7 @@ const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + 
  * window's first `ownPaceAfterMs`, and at least one, have passed. The median spreads over the hours left as
  * the profile's mean week does, which gives the cap time.
  */
-function scheduledForecast({ asOf, k, ownPaceAfterMs, resetsAt, schedule, startsAt, used }: { asOf: number; k: number; ownPaceAfterMs?: number; resetsAt: number; schedule: NonNullable<ForecastInput['schedule']>; startsAt: number; used: number }): WindowForecast {
+function scheduledForecast({ asOf, credit, k, ownPaceAfterMs, resetsAt, schedule, startsAt, used }: { asOf: number; credit: number; k: number; ownPaceAfterMs?: number; resetsAt: number; schedule: NonNullable<ForecastInput['schedule']>; startsAt: number; used: number }): WindowForecast {
   const { paces, profile } = schedule;
   const left = asOf < resetsAt ? sliceHours(profile, asOf, resetsAt) : profile.weeks.map(() => 0);
   const adds = left.flatMap(hours => paces.map(pace => hours * pace * k));
@@ -143,7 +148,7 @@ function scheduledForecast({ asOf, k, ownPaceAfterMs, resetsAt, schedule, starts
   if (ownPaceAfterMs !== undefined && meanLeft > 0 && meanElapsed > 0) {
     // A week busier than its profile so far keeps its own pace: % per active hour the profile expected, not per hour of the clock.
     // Both count in expected active hours, at least one: a start the profile expects to be idle cannot turn a few % into hundreds.
-    const ownAdd = used / Math.max(MIN_OWN_HOURS, meanElapsed) * meanLeft;
+    const ownAdd = (used + credit) / Math.max(MIN_OWN_HOURS, meanElapsed) * meanLeft;
     const handover = ownPaceAfterMs > 0 ? mean(sliceHours(profile, startsAt, startsAt + ownPaceAfterMs)) : 0;
     const weight = Math.min(1, meanElapsed / Math.max(MIN_OWN_HOURS, handover));
     const center = weight * ownAdd + (1 - weight) * middle;
@@ -159,10 +164,10 @@ function scheduledForecast({ asOf, k, ownPaceAfterMs, resetsAt, schedule, starts
 }
 
 /** Projects a limit window (weekly or 5-hour) to its reset. */
-export function forecastWindow({ asOf, k, ownPaceAfterMs, paceSamples = [], resampleSum, resetsAt, sampleMs, schedule, startsAt: restartedAt, tailCosts = [], typical, used, windowMs }: ForecastInput): WindowForecast | undefined {
+export function forecastWindow({ asOf, credit = 0, k, ownPaceAfterMs, paceSamples = [], resampleSum, resetsAt, sampleMs, schedule, startsAt: restartedAt, tailCosts = [], typical, used, windowMs }: ForecastInput): WindowForecast | undefined {
   const startsAt = restartedAt ?? resetsAt - windowMs;
   if (k !== undefined && schedule && schedule.paces.length > 0)
-    return scheduledForecast({ asOf, k, ownPaceAfterMs, resetsAt, schedule, startsAt, used });
+    return scheduledForecast({ asOf, credit, k, ownPaceAfterMs, resetsAt, schedule, startsAt, used });
   const periodsLeft = Math.max(0, (resetsAt - asOf) / sampleMs);
   let method: WindowForecast['method'];
   let rates: [number, number, number];
@@ -174,7 +179,7 @@ export function forecastWindow({ asOf, k, ownPaceAfterMs, paceSamples = [], resa
       ? [0.25, 0.5, 0.75].map(q => quantile(tailCosts, q)! * k / periodsLeft) as [number, number, number]
       : [0, 0, 0];
     if (ownPaceAfterMs !== undefined && periodsLeft > 0)
-      rates = blendOwnPace(rates, used, Math.max(0, asOf - startsAt) / sampleMs, ownPaceAfterMs / sampleMs);
+      rates = blendOwnPace(rates, used + credit, Math.max(0, asOf - startsAt) / sampleMs, ownPaceAfterMs / sampleMs);
   }
   else if (k !== undefined && paceSamples.length > 0 && resampleSum) {
     method = 'calibrated';
@@ -183,7 +188,7 @@ export function forecastWindow({ asOf, k, ownPaceAfterMs, paceSamples = [], resa
       ? resampledSums(paceSamples, periodsLeft).map(sum => sum / periodsLeft * k) as [number, number, number]
       : [0, 0, 0];
     if (ownPaceAfterMs !== undefined && periodsLeft > 0)
-      rates = blendOwnPace(rates, used, Math.max(0, asOf - startsAt) / sampleMs, ownPaceAfterMs / sampleMs);
+      rates = blendOwnPace(rates, used + credit, Math.max(0, asOf - startsAt) / sampleMs, ownPaceAfterMs / sampleMs);
   }
   else if (k !== undefined && paceSamples.length > 0) {
     method = 'calibrated';
@@ -194,7 +199,7 @@ export function forecastWindow({ asOf, k, ownPaceAfterMs, paceSamples = [], resa
     if (elapsed < windowMs * MIN_TREND_SHARE)
       return typical && typicalForecast(typical, used, asOf, (resetsAt - startsAt) / windowMs);
     method = 'trend';
-    const rate = used / (elapsed / sampleMs);
+    const rate = (used + credit) / (elapsed / sampleMs);
     rates = [rate, rate, rate];
   }
 

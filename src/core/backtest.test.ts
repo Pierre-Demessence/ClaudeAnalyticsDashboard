@@ -246,6 +246,9 @@ describe('runBacktest', () => {
     const { report } = run({ snapshots: restarted });
     expect(weeklySamples(report)).toBe(2);
     expect(report.leftOut.weekly).toBe(0);
+    // A credit (60 to 35) two days before the reset leaves out the same forecasts: they could not see the points it gave back.
+    const credited = [snap(reset3 - 3 * DAY_MS, 60, reset3), snap(reset3 - 2 * DAY_MS, 35, reset3), ...snapshots];
+    expect(weeklySamples(run({ snapshots: credited }).report)).toBe(2);
   });
 
   it('scores forecasts made after a restart that came after the target instant', () => {
@@ -373,6 +376,19 @@ describe('runRatioBacktest', () => {
     for (const s of first)
       expect(s.error).toBeCloseTo(0, 6);
     expect(new Set(ofWeek(reset2, 'own').map(s => s.horizonMs))).toEqual(new Set([6 * HOUR_MS, DAY_MS]));
+  });
+
+  it('keeps the own ratio across a credit, and scores no rise across it', () => {
+    // Four days into the second week (about 46 %), its % falls by 15 points and goes on at the same ratio.
+    // Two readings on each side of the drop, with no message between them, read the whole credit.
+    const cut = reset1 + 4 * DAY_MS + HOUR_MS / 2;
+    const at = (ts: number, credit: number) => snap(ts, kSecond * costBetween(reset1, ts) - credit, reset2);
+    const second = [...readings(reset1, reset2, kSecond).map(s => Date.parse(s.ts) > cut ? { ...s, weekly: s.weekly - 15 } : s), at(cut - HOUR_MS / 4, 0), at(cut + HOUR_MS / 4, 15)]
+      .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+    const own = run([...readings(T0, reset1, kFirst), ...second]).filter(s => s.resetsAt === reset2 && s.name === 'own');
+    expect(own.some(s => s.at > cut)).toBe(true);
+    for (const s of own)
+      expect(s.error).toBeCloseTo(0, 6);
   });
 
   it('leaves out the readings at the cap, before which the week still counts', () => {

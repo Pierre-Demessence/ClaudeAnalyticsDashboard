@@ -15,6 +15,10 @@ Noteworthy changes for users. The format follows
 
 - Most expensive conversations shows active time instead of the time from the first message to the last: pauses over 15 minutes no longer count.
 
+### Fixed
+
+- When the weekly % falls partway mid-week and then keeps rising, the Weekly limit forecast no longer jumps far above 100%.
+
 ## [0.6.5]
 
 ### Added
