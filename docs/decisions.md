@@ -322,22 +322,23 @@ takes over. Only a first week without any history has no projection.
 The weekly calibration pools every reading of the current plan, but the current week
 uses its own fit (`weekCalibration`) once it has 3 readings of 5% or more, for its
 estimate since a stale reading, its forecast and its active time; everything else
-(past weeks, Plans, value, the 5-hour side) keeps the pooled fit. The weekly forecast
-is the reason: on 126 calls over 7 weeks (heavily overlapping) it misses by a median
-of 6.9 points with the own ratio and 7.5 with the pooled one, with the same warnings.
-As a ratio, the own one is the worse: `npm run backtest -- --ratios` scores each ratio
-on the rise of the % to a later reading, and over the next 24 hours the own ratio
-misses by a median of 1.14 points against 0.91, by the most below 20 % of the week.
-It runs high, 0.7 to 1.2 points a day at any %, which probably offsets part of the
-forecast's low misses on weeks that speed up (B75; untested). The pooled ratio ran low
-on the Pro weeks, whose ratio rose every week, and up to 0.85 points a day high on Max
-weeks, yet beat the own ratio on every Max week but the first. The estimate since a
-stale reading and the active time keep the own ratio too, at that cost, so that the
-week's numbers and its forecast start from one estimate. Rejected: the pooled ratio
-for the week, for the forecast's sake; a blend leaning on the own ratio as the week's
-% grows, which scores best on the next readings (0.79 points over 24 hours when the
-pooled ratio counts as 50 points of the week) but misses the forecast by 7.3 to 7.4,
-near the pooled ratio; and the pooled ratio, or a blend leaning on it, once the week passes
+(past weeks, Plans, value, the 5-hour side) keeps the pooled fit. Neither ratio wins
+on both checks for both people of `share-data/`. On the forecast (`npm run
+backtest:shared`, each week projected to the instant it is scored at), the own ratio
+misses by a median of 7.2 points and the pooled one by 7.1 on the maintainer's data
+(179 calls over 9 weeks, heavily overlapping), and by 8.3 and 6.0 on the friend's (121
+calls over 7 weeks). On the rise of the % to a later reading (`-- --ratios`), over the
+next 24 hours the own ratio misses by a median of 1.06 points against 0.99 on the
+maintainer's data and by 0.70 against 1.11 on the friend's; it runs high (0.5 to 0.8
+points a day), the pooled one low (0.5 to 1.3). The estimate since a stale reading and
+the active time keep the own ratio too, so that the week's numbers and its forecast
+start from one estimate. An earlier forecast check, which projected the week to its
+reset and scored it on the % a day before, set the own ratio ahead (6.9 points against
+7.5): the extra day hid a forecast that ran low. Rejected: the pooled ratio for the
+week, which gains on one person's forecast and loses on their next readings; a blend
+leaning on the own ratio as the week's % grows, which scores best on the next readings
+for both people together (0.84 points over 24 hours against 0.88 and 1.05), by too
+little to give the week a third ratio; and the pooled ratio, or a blend leaning on it, once the week passes
 50%: on two people's data (`npm run backtest:shared`) it changes no forecast's median on the
 friend's (the centre rests on the week's own pace by then, so only the band moves) and no
 score on the maintainer's; with a credit counted as such (its own entry below), the own
@@ -388,10 +389,11 @@ read as a pause, dropping about a fifth of the active time.
 
 ## Weekly forecast: the active hours past weeks had until the reset
 
-Once 3 whole weeks of history exist, the weekly forecast counts the time to the
-reset as the active hours the user usually has in it, not clock days: a profile
-of active time per local weekday × hour over the last 8 weeks. Each past week
-gives the active hours of the slice left (the current hour pro-rata); paired with
+Once 3 whole weeks of history exist under the current plan, the weekly forecast counts
+the time to the reset as the active hours the user usually has in it, not clock days: a
+profile of active time per local weekday × hour over the last 8 weeks, counted from the
+latest plan change like the paces. Each past week gives the active hours of the slice
+left (the current hour pro-rata); paired with
 each recent day's $ per active hour, these give a fixed set of projections whose
 quartiles are low/median/high. A day with under 15 active minutes gives no pace (a
 few seconds between two messages would make it huge), and fewer than 3 paced days
@@ -400,20 +402,33 @@ pace per active hour the profile expected so far, so a week busier than usual ke
 its pace. The handover counts in expected active hours too, and both count at
 least one, since a start the profile expects to be idle would otherwise turn a few
 % into hundreds. The cap
-time spreads the median over the profile's mean week. On 7 weeks of the
-maintainer's data, scored on the % a day before the reset at the same instants,
-the median error fell from 9.8 to 6.9 points, the share of targets inside the band
-rose from 44 % to 71 %, and "Cap likely" precision from 38 % to 67 % (recall 100 %
-to 88 %). The flat pace stays as the
-fallback and as the backtest's baseline (`flatForecast`). Rejected: one percentile
-day applied to every day left, which ignores that weekends and evenings differ. Also
-rejected: carrying the uncertainty of `k` into the band. Fitted on distinct readings
-(the endpoint repeats a point while the PC idles), its standard error is about 0.3 %
-of `k` (at most 2 %), and the spread of past weeks' own `k` about 2 % (at most 11 %),
-against a band about 27 points wide. Neither moved more than one of 126 calls in or
-out of the band, which already holds 71 % of the targets, more than the half a
-quartile band should. Its misses come from the centre: a week that starts slow and
-then speeds up.
+time spreads the median over the profile's mean week.
+
+The weeks under another plan stay out because a smaller plan's limit cuts the active
+hours short. After their upgrade from Pro, both people of `share-data/` had 1.4 to 2
+times the active hours their last 8 weeks gave, and the forecast ran 9 points low on
+average; with the weeks on the plan alone the maintainer's hours are 0.9 to 1.2 times
+the profile's, and over every weekly call the bias falls from −9.6 to −3.6 points on
+the maintainer's data (mean error 12.3 to 10.1) and from −8.9 to −0.5 on the friend's
+(mean error 11.8 to 12.5). Rejected: the 8 weeks until the plan has 3 of its own,
+which keeps much of the bias (−8.0 and −5.9 points); and a profile from 1 or 2 weeks
+on the plan, which misses by more on the maintainer's data (mean error 13.2 and 11.3
+points).
+
+Scored like for like (`npm run backtest:shared`, each week projected to a day before
+its reset, the instant of its target), the profile does not beat the flat pace on the
+error: at the same instants on both people's data (8 weeks, 107 calls), the median
+error is 8.1 points against 7.6. It stays for its bias (−2.0 points against −4.7) and
+its band, which holds 46 % of the targets against 38 %. An earlier check projected the
+week to its reset and scored it on the % a day before: it credited the profile with
+6.9 points against 9.8, the extra day hiding a profile that ran low. The flat pace
+stays as the fallback and as the backtest's baseline (`flatForecast`). Rejected: one
+percentile day applied to every day left, which ignores that weekends and evenings
+differ. Also rejected: carrying the uncertainty of `k` into the band. Fitted on
+distinct readings (the endpoint repeats a point while the PC idles), its standard
+error is about 0.3 % of `k` (at most 2 %), and the spread of past weeks' own `k` about
+2 % (at most 11 %): under a point of a week's rise, against a band over 10 points
+wide.
 
 The 5-hour forecast keeps the tails of past sessions: with the profile it caught
 2 of 6 windows that hit the limit instead of 5, since a session's own hours are

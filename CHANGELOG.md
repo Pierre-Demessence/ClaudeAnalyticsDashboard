@@ -18,6 +18,7 @@ Noteworthy changes for users. The format follows
 ### Fixed
 
 - When the weekly % falls partway mid-week and then keeps rising, the Weekly limit forecast no longer jumps far above 100%.
+- In the first weeks after a plan change, the Weekly limit forecast no longer follows how much you worked on the old plan. After an upgrade it ran well below where the week ended.
 
 ## [0.6.5]
 

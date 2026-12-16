@@ -296,7 +296,8 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
   const dailyCosts = planDays.length >= MIN_PLAN_DAYS ? planDays : typicalSeries.map(d => d.cost);
   // When the user is active and the paces of the same days as the daily costs. Built on demand: range views share this preparation.
   const weekSchedule = (): ForecastInput['schedule'] => {
-    const profile = buildSchedule(index.times, now, timeZone, first);
+    // Like the paces: under a smaller plan the limit cut the active hours short, so those weeks stay out.
+    const profile = buildSchedule(index.times, now, timeZone, Math.max(first, latestChange?.at ?? -Infinity));
     if (!profile)
       return undefined;
     const pacesFrom = planDays.length >= MIN_PLAN_DAYS ? planFrom : typicalFrom;

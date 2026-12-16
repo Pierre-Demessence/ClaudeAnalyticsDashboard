@@ -478,6 +478,22 @@ describe('buildSummary', () => {
     expect(run({}, records.slice(0, -1)).forecast?.method).toBe('calibrated');
   });
 
+  it('counts the active hours of the weeks under the current plan only', () => {
+    const windowStart = Date.parse(RESET) - 7 * DAY_MS;
+    const active = Array.from({ length: 20 }, (_, i) => Array.from({ length: 16 }, (_, m) => rec(NOW - (i + 1) * DAY_MS + (m + 1) * 60_000))).flat();
+    const snapshots = [1, 2, 3].map(d => snap(windowStart + d * DAY_MS, d * 10, RESET));
+    const run = (planHistory: PlanPeriod[]) => buildSummary({ endpointEnabled: true, now: NOW, planHistory, records: [...records, ...active], snapshots, timeZone: 'UTC' }).current!;
+    const since = (daysAgo: number, plan: PlanPeriod['plan']): PlanPeriod[] => [
+      { from: '2026-01-01T00:00:00.000Z', plan: 'pro', source: 'manual' },
+      { from: new Date(NOW - daysAgo * DAY_MS).toISOString(), plan, source: 'manual' },
+    ];
+    // An upgrade 2 weeks ago: the weeks before it ran under a smaller limit, and 2 weeks are too few for a profile.
+    expect(run(since(14, 'max5')).forecast?.method).toBe('calibrated');
+    // A period that keeps the plan changes nothing, nor does a change older than the history.
+    expect(run(since(14, 'pro')).forecast?.method).toBe('scheduled');
+    expect(run(since(60, 'max5')).forecast?.method).toBe('scheduled');
+  });
+
   it('gives the pace so far up to an old reading, without a calibration', () => {
     const windowStart = Date.parse(RESET) - 7 * DAY_MS;
     const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots: [snap(windowStart + 3 * DAY_MS, 30, RESET)], timeZone: 'UTC' });
