@@ -1,5 +1,7 @@
 # B73 Summary build cost
 
+Status: B73.1 done; next open item B73.2 Keep the index for the same records.
+
 ## Goal
 
 The dashboard, its history tabs and the taskbar widget take about as long to answer with
@@ -124,13 +126,43 @@ records, about 15 ms) and the copies (about 30 ms).
 
 ### B73.1 Bench modes and baselines
 
-- [ ] With `src/` clean (another session's backtest work committed), freeze the data and
+- [x] With `src/` clean (another session's backtest work committed), freeze the data and
   write the baselines from HEAD: bench `--out` at 0 and 24 extra months, backtest
   `--json` plain, `--ratios`, `--demand`, `--hits`. Record the values and hashes here.
-- [ ] Bench: the three modes, rows `summary`, `widget`, `range 28d` per mode, the exit 1;
+- [x] Bench: the three modes, rows `summary`, `widget`, `range 28d` per mode, the exit 1;
   `bench/modes.ts` and its test. CONTRIBUTING.md's bench row and AGENTS.md's bench line
   (`--out` writes the kept mode).
-- [ ] Check AC1, AC3, AC9; record the new rows (AC6's reference) in the commit.
+- [x] Check AC1, AC3, AC9; record the new rows (AC6's reference) in the commit.
+
+Baselines (taken from `3e2bb74`, `src/` clean): the data frozen in `%LOCALAPPDATA%\cca-b73\data\`
+(203,871 messages, 2026-09 to 2026-12), read through `CCA_DATA_DIR`; every command with
+`--now 2026-12-19T18:05:00Z`, the time zone `Europe/Paris` (`--tz` for the bench; the
+backtest reads the system's, the same). The files sit in `%LOCALAPPDATA%\cca-b73\`; the
+`--demand` and `--hits` gave the same hash on a second run.
+
+| File | SHA-256 |
+| --- | --- |
+| `baseline-bench-0.json` | `B38222B8FC33EA9F7AC12A46552CED06338570544A58FF63FAA494B48CF44960` |
+| `baseline-bench-24.json` | `A01DE1C09023F1445898BAD165226CCFA65EEFC288598B42F6BB4E6836D0469F` |
+| `baseline-backtest-plain.json` | `3F86E330922191CB9A84EEDD097E6AC59BF7A9C584C1F651DB762619D6F2AEFE` |
+| `baseline-backtest-ratios.json` | `385477A4F94E70F1A2EFFB09D80354F57FA32E4CFC5D2161162E335063270BFF` |
+| `baseline-backtest-demand.json` | `5CA3516CC758A6E223D8BF908CD842123D9B823106F3908C1880C1ABB21F2A95` |
+| `baseline-backtest-hits.json` | `312DC45A63CF4F8819D77FD10EBE2C33D8C32035EE8B39A6F52BAAEFDA1D45CD` |
+
+Old bench at `3e2bb74` (one build per row, 5 runs): 0 months (203,871 messages) summary 340,
+widget 330, range 28d 446 ms; 24 months (2,026,715) 848, 849, 964 ms. The backtest takes
+about 90 s plain and 70 s with `--ratios`.
+
+New bench, medians in ms, two runs each (`--out` files hash as the baselines in both):
+
+| Months | Row | New data | After a write | Kept |
+| --- | --- | --- | --- | --- |
+| 0 | summary | 452 / 463 | 373 / 379 | 327 / 333 |
+| 0 | widget | 472 / 462 | 392 / 380 | 340 / 337 |
+| 0 | range 28d | 468 / 479 | 475 / 488 | 416 / 420 |
+| 24 | summary | 989 / 1131 | 943 / 818 | 799 / 770 |
+| 24 | widget | 892 / 932 | 873 / 898 | 745 / 778 |
+| 24 | range 28d | 963 / 1001 | 975 / 977 | 878 / 869 |
 
 Visible after: nothing: the bench only.
 Needs you: nothing.

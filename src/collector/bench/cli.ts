@@ -3,11 +3,13 @@ import process from 'node:process';
 
 import type { SummaryInput } from '../../core/summary.ts';
 import type { UsageRecord } from '../../core/types.ts';
+import type { Mode } from './modes.ts';
 
 import { buildRanged } from '../../core/ranged.ts';
 import { buildSummary } from '../../core/summary.ts';
 import { widgetView } from '../../core/widget.ts';
 import { dataDir, Store } from '../store.ts';
+import { afterWrite, copyRecords, differingBuilds, MODES } from './modes.ts';
 
 const RUNS = 5;
 const DAY_MS = 86_400_000;
@@ -24,14 +26,23 @@ function median(values: number[]): number {
   return values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)]!;
 }
 
-/** Times `run` over `RUNS` runs; the result is the last run's. */
-function time<T>(run: () => T): { ms: number; result: T } {
+/**
+ * Times `build` over `RUNS` runs in `mode`; the result is the last run's. Each run makes its
+ * input before its timer starts and drops it before the next: `new data` copies every
+ * record, `after a write` replaces the newest month's, after an untimed build of `stored`
+ * that sets what a build keeps, and `kept` builds `stored` again.
+ */
+function time(mode: Mode, stored: UsageRecord[], build: (records: UsageRecord[]) => unknown): { ms: number; result: unknown } {
   const times: number[] = [];
-  let result!: T;
+  let result: unknown;
   for (let i = 0; i < RUNS; i++) {
+    let records: UsageRecord[] | undefined = mode === 'new data' ? copyRecords(stored) : mode === 'kept' ? stored : afterWrite(stored);
+    if (mode !== 'new data')
+      build(stored);
     const start = performance.now();
-    result = run();
+    result = build(records);
     times.push(performance.now() - start);
+    records = undefined;
   }
   return { ms: median(times), result };
 }
@@ -116,17 +127,31 @@ const input: SummaryInput = {
   weekLimitThreshold: settings.weekLimitThreshold,
 };
 
-const summary = time(() => buildSummary(input));
-// The widget route builds a whole summary before reading its two rows.
-const widget = time(() => widgetView(buildSummary(input), now));
-const ranged = time(() => buildRanged(input, { from: now - RANGE_DAYS * DAY_MS, to: now }));
+const builds: Record<string, (records: UsageRecord[]) => unknown> = {
+  // The widget route builds a whole summary before reading its two rows.
+  [`range ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, { from: now - RANGE_DAYS * DAY_MS, to: now }),
+  summary: rows => buildSummary({ ...input, records: rows }),
+  widget: rows => widgetView(buildSummary({ ...input, records: rows }), now),
+};
+const timed: Record<string, Record<Mode, { ms: number; result: unknown }>> = {};
+for (const [name, build] of Object.entries(builds)) {
+  timed[name] = { 'after a write': time('after a write', records, build), 'kept': time('kept', records, build), 'new data': time('new data', records, build) };
+}
 
 console.log(`${records.length} messages${extraMonths > 0 ? ` (${stored.size} stored, ${extraMonths} months added)` : ''}, median of ${RUNS} runs`);
 console.log(`load        ${loadMs.toFixed(0).padStart(6)} ms (once)`);
-console.log(`summary     ${summary.ms.toFixed(0).padStart(6)} ms`);
-console.log(`widget      ${widget.ms.toFixed(0).padStart(6)} ms (summary + view)`);
-console.log(`range ${RANGE_DAYS}d   ${ranged.ms.toFixed(0).padStart(6)} ms`);
+console.log(`${''.padEnd(11)} ${MODES.map(mode => mode.padStart(15)).join('')}`);
+for (const name of ['summary', 'widget', `range ${RANGE_DAYS}d`])
+  console.log(`${name.padEnd(11)} ${MODES.map(mode => `${timed[name]![mode].ms.toFixed(0)} ms`.padStart(15)).join('')}`);
+
+const differing = differingBuilds(Object.fromEntries(Object.entries(timed).map(([name, modes]) => [name, Object.fromEntries(MODES.map(mode => [mode, modes[mode].result])) as Record<Mode, unknown>])));
+if (differing.length > 0) {
+  console.error(`The results differ between modes for: ${differing.join(', ')}`);
+  process.exit(1);
+}
 
 const out = stringArg('--out');
-if (out)
-  writeFileSync(out, JSON.stringify({ ranged: ranged.result, summary: summary.result, widget: widget.result }));
+if (out) {
+  const kept = (name: string) => timed[name]!.kept.result;
+  writeFileSync(out, JSON.stringify({ ranged: kept(`range ${RANGE_DAYS}d`), summary: kept('summary'), widget: kept('widget') }));
+}
