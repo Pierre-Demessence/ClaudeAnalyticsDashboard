@@ -4,15 +4,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defaultChoice, hasRange, HISTORY_TABS, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useRangeChoice, useTab } from '@/dashboard/tabs';
 
 describe('tabs', () => {
-  it('lists the ten tabs in the menu\'s order, in its two groups', () => {
-    expect(TABS.map(t => t.id)).toEqual(['overview', 'weeks', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']);
+  it('lists the eleven tabs in the menu\'s order, in its two groups', () => {
+    expect(TABS.map(t => t.id)).toEqual(['overview', 'weeks', 'sessions', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']);
     expect(TAB_GROUPS.map(g => [g.label, TABS.filter(t => t.group === g.id).map(t => t.label)])).toEqual([
-      ['Limits', ['Overview', 'Weeks', 'Plans', 'Calibration']],
+      ['Limits', ['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration']],
       ['Usage', ['Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights']],
     ]);
   });
 
-  it('reads a range on Weeks and the six usage tabs only', () => {
+  it('reads a range on Weeks and the six usage tabs only, not on 5-hour sessions', () => {
     expect(HISTORY_TABS).toEqual(['weeks', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']);
     expect(TABS.filter(t => hasRange(t.id)).map(t => t.id)).toEqual([...HISTORY_TABS]);
   });
@@ -20,6 +20,7 @@ describe('tabs', () => {
   it('groups the usage tabs and gives Weeks its own range', () => {
     expect(HISTORY_TABS.map(id => rangeGroupOf(id))).toEqual(['weeks', 'usage', 'usage', 'usage', 'usage', 'usage', 'usage']);
     expect(rangeGroupOf('overview')).toBeUndefined();
+    expect(rangeGroupOf('sessions')).toBeUndefined();
     expect(rangeGroupOf('plans')).toBeUndefined();
   });
 
@@ -47,6 +48,7 @@ describe('tabFromHash', () => {
     expect(tabFromHash('#/insights')).toBe('insights');
     expect(tabFromHash('#/weeks')).toBe('weeks');
     expect(tabFromHash('#/plans')).toBe('plans');
+    expect(tabFromHash('#/sessions')).toBe('sessions');
     expect(tabFromHash('#calibration')).toBe('calibration');
   });
 
@@ -60,7 +62,6 @@ describe('tabFromHash', () => {
     expect(tabFromHash('#/nope')).toBe('overview');
     expect(tabFromHash('#/usage')).toBe('overview');
     expect(tabFromHash('#/breakdown?range=week')).toBe('overview');
-    expect(tabFromHash('#/sessions')).toBe('overview');
   });
 
   it('ignores the range after the tab', () => {

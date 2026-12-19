@@ -101,8 +101,8 @@ else works without readings.
 
 ## Tour
 
-Ten views, in a side menu with two groups. **Limits** holds Overview, Weeks, Plans and
-Calibration; **Usage** holds Tokens, Activity, Projects, Conversations, Tools and Insights.
+Eleven views, in a side menu with two groups. **Limits** holds Overview, Weeks, 5-hour
+sessions, Plans and Calibration; **Usage** holds Tokens, Activity, Projects, Conversations, Tools and Insights.
 **Overview**, pictured at the top, shows both limits with their projection at reset, the
 room left a day, and this week's cost and top projects.
 
@@ -116,10 +116,10 @@ room left a day, and this week's cost and top projects.
       </picture>
     </td>
     <td width="50%">
-      <b>Activity</b>: when you work, and your 5-hour sessions with the rate limits hit.
+      <b>Activity</b>: when you work, by hour and weekday.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/activity-dark.png">
-        <img alt="Activity view: the hours you work, and the last 7 days of 5-hour sessions" src="docs/screenshots/activity-light.png">
+        <img alt="Activity view: the hours you work, by hour and weekday" src="docs/screenshots/activity-light.png">
       </picture>
     </td>
   </tr>
@@ -147,7 +147,13 @@ room left a day, and this week's cost and top projects.
         <img alt="Calibration view: the weekly limit per $100 of usage over time, the fit of the forecasts, and the model ratios" src="docs/screenshots/calibration-light.png">
       </picture>
     </td>
-    <td width="50%"></td>
+    <td width="50%">
+      <b>5-hour sessions</b>: each session of the last 7 days on its day, and the rate limits hit.
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sessions-dark.png">
+        <img alt="5-hour sessions view: the sessions of the last 7 days, each as a block on its day, and the session list" src="docs/screenshots/sessions-light.png">
+      </picture>
+    </td>
   </tr>
 </table>
 

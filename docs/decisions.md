@@ -496,7 +496,9 @@ The usage views (Tokens, Activity, Projects, Conversations, Tools, Insights) and
 read a range that `/api/range` computes from the stored data, their group's own preset
 when none is picked: measuring all time on every poll for views opened rarely was wasted
 work, and a range is picked by the user, so a loading state per pick is acceptable. A conversation that straddles
-the range start is ranked and measured by its messages inside the range only.
+the range start is ranked and measured by its messages inside the range only. The 5-hour sessions
+view asks the same endpoint for the 7 days it shows, no more: it steps through the whole history
+without a range picker, and the usage views' range does not apply to it.
 
 ## Tokens and Insights: upgrades by highest version, outliers from $1
 
@@ -545,7 +547,7 @@ forecast, the "Limit reached" verdict and the Plans tab's blocked hours stay at 
 they predict or compare against the real wall, not the user's behaviour near it.
 
 A capped window's estimate without the limit (the Plans tab's, as on the Weeks tab) is
-shown in the Activity tab's session list only, never on the timeline: the blocks are narrow and cut at
+shown in the 5-hour sessions view's session list only, never on the timeline: the blocks are narrow and cut at
 midnight, so a second number crowds their label, and the list carries it in full. A
 finished window of the week in progress gets it too, by the same method, in a list of its
 own (`thisWeekSessions`): it neither sets a pace nor counts in a plan's verdict, which

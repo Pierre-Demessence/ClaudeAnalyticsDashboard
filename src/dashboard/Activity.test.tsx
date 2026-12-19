@@ -36,8 +36,8 @@ function renderTab(records: UsageRecord[], wrapper?: typeof TipProvider, choice:
     snapshots: [{ source: 'endpoint', ts: new Date(NOW - 10 * 60_000).toISOString(), weekly: 42, weeklyResetsAt: resetsAt }],
     timeZone: 'UTC',
   };
-  const { summary, view } = viewOver(input, choice);
-  return render(<Activity summary={summary} view={view} />, { wrapper });
+  const { view } = viewOver(input, choice);
+  return render(<Activity view={view} />, { wrapper });
 }
 
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!;
@@ -76,9 +76,9 @@ describe('activity tab', () => {
     expect(within(card('When you work')).getByText('No usage in this range.')).toBeTruthy();
   });
 
-  it('shows the 5-hour sessions of the range under the heatmap', () => {
+  it('holds no 5-hour sessions, which have a view of their own', () => {
     renderTab([rec(5 * DAY_MS)], TipProvider);
-    expect(screen.getByRole('heading', { name: '5-hour sessions' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Session list' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'By day' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Session list' })).toBeNull();
   });
 });

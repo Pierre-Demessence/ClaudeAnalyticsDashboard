@@ -7,6 +7,7 @@ import { formatRangeQuery, parseRangeQuery } from '@/core/range';
 export const TABS = [
   { id: 'overview', group: 'limits', label: 'Overview' },
   { id: 'weeks', group: 'limits', label: 'Weeks' },
+  { id: 'sessions', group: 'limits', label: '5-hour sessions' },
   { id: 'plans', group: 'limits', label: 'Plans' },
   { id: 'calibration', group: 'limits', label: 'Calibration' },
   { id: 'tokens', group: 'usage', label: 'Tokens' },

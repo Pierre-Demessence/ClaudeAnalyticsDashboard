@@ -1,5 +1,5 @@
 import type { FitSession, PlanFitInput } from '@/core/planFit';
-import type { FiveHourSpan, FiveHourWindow } from '@/core/sessions';
+import type { FiveHourWindow } from '@/core/sessions';
 import type { Plan } from '@/core/types';
 
 import { dayKey, startOfDay } from '@/core/aggregate';
@@ -124,13 +124,4 @@ export function uncappedSessionOf(planFit: PlanFitInput, window: FiveHourWindow)
 export function uncappedSessionTip(window: FiveHourWindow, fit: FitSession, plan: Plan, timeZone: string): string {
   const since = window.cappedAt === undefined ? ' by the limit' : ` after ${formatTime(window.cappedAt, timeZone)}`;
   return `At least ${formatPercent(fit.floor)}${fit.plan === plan ? '' : ` of ${PLAN_LABELS[fit.plan]}`}.\n${formatDuration(Math.round(fit.hiddenHours * HOUR_MS))} hidden${since}, filled at ${fit.pace === 'own' ? 'this session\'s pace' : 'your typical pace'}.`;
-}
-
-/** The windows that overlap any of the local `days` (a contiguous run, newest first), in the order given. */
-export function windowsOnDays<T extends FiveHourSpan>(windows: readonly T[], days: readonly string[], timeZone: string): T[] {
-  if (days.length === 0)
-    return [];
-  const from = startOfDay(days.at(-1)!, timeZone);
-  const to = startOfDay(nextDay(days[0]!), timeZone);
-  return windows.filter(w => Date.parse(w.end) > from && Date.parse(w.start) < to);
 }

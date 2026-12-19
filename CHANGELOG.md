@@ -14,7 +14,8 @@ Noteworthy changes for users. The format follows
 ### Changed
 
 - The side menu has two groups, Limits and Usage, and the usage views are Tokens, Activity, Projects, Conversations, Tools and Insights. The Costs tab is gone: its figures join Tokens, its tables move to Projects, Conversations and Tools, and a `#/costs` bookmark opens Tokens.
-- Tokens holds the daily chart by model, Activity keeps When you work and the 5-hour sessions, and the new Insights view holds Where context grows, Cost per message and Cache efficiency.
+- Tokens holds the daily chart by model, Activity keeps When you work, and the new Insights view holds Where context grows, Cost per message and Cache efficiency.
+- The 5-hour sessions are a view of their own in the Limits group, no longer on Activity. They show 7 days at a time, opening on the 7 days ending today, with arrows to step back; the date range does not apply to them.
 - Most expensive conversations shows active time instead of the time from the first message to the last: pauses over 15 minutes no longer count.
 - Weeks keeps its own date range: picking one on a usage view no longer changes it, nor the other way round. The usage views open on Last 4 weeks instead of This week.
 

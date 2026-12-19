@@ -99,9 +99,9 @@ describe('app', () => {
     expect(screen.queryByRole('heading', { name: 'Daily usage by model' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview');
     const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
-    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Weeks', 'Plans', 'Calibration', 'Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights']);
+    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration', 'Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights']);
     expect(within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('heading').map(h => h.textContent)).toEqual(['Limits', 'Usage']);
-    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', ...Array.from({ length: 9 }).fill(null)]);
+    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', ...Array.from({ length: 10 }).fill(null)]);
     expect(document.querySelector('.brand')!.textContent).toBe(brand.name);
     expect(document.querySelector('.status-bar')).toBeNull();
     // 95 % after 4 days: the trend fallback crosses the cap before reset.
@@ -157,7 +157,7 @@ describe('app', () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Weekly limit' });
     expect(document.querySelector('.status-bar')).toBeNull();
-    for (const id of ['weeks', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']) {
+    for (const id of ['weeks', 'sessions', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']) {
       act(() => {
         location.hash = `#/${id}`;
         dispatchEvent(new HashChangeEvent('hashchange'));
@@ -180,6 +180,7 @@ describe('app', () => {
       conversations: ['Most expensive conversations'],
       insights: ['Where context grows', 'Cost per message', 'Cache efficiency'],
       projects: ['By project'],
+      sessions: ['By day', 'Session list'],
       tokens: ['Daily usage by model', 'Where output goes', 'Who spends it'],
       tools: ['By skill or command'],
     };
@@ -207,6 +208,23 @@ describe('app', () => {
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(await screen.findByLabelText('Costs summary')).toBeTruthy();
+  });
+
+  it('opens 5-hour sessions without a range picker, asking for the 7 days ending today only', async () => {
+    location.hash = '#/sessions';
+    const fetch = serve();
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'By day' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('5-hour sessions');
+    expect(screen.getByRole('link', { name: '5-hour sessions' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('button', { name: 'Last 4 weeks' })).toBeNull();
+    expect(document.querySelector('.status-bar')).toBeTruthy();
+    const calls = fetch.mock.calls.filter(([url]) => url.startsWith('/api/range'));
+    expect(calls.length).toBeGreaterThan(0);
+    for (const [url] of calls) {
+      const params = new URL(url, 'http://localhost').searchParams;
+      expect(Number(params.get('to')) - Number(params.get('from'))).toBe(7 * DAY_MS);
+    }
   });
 
   it('opens the usage tabs on Last 4 weeks and Weeks on Last 3 months, and shows the status bar', async () => {

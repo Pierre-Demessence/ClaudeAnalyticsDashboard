@@ -17,6 +17,7 @@ import { PhoneShell } from '@/dashboard/PhoneShell';
 import { Plans } from '@/dashboard/Plans';
 import { DEFAULT_WHAT_IF } from '@/dashboard/plansData';
 import { Projects } from '@/dashboard/Projects';
+import { Sessions } from '@/dashboard/Sessions';
 import { SettingsDialog } from '@/dashboard/SettingsDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
 import { StatusBar } from '@/dashboard/StatusBar';
@@ -119,6 +120,7 @@ export function App() {
             <>
               {tab === 'overview' && <Overview phone={phone} summary={shown} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}
+              {tab === 'sessions' && <Sessions anonymous={anonymous} summary={shown} />}
               {tab === 'plans' && <Plans onWhatIfChange={setWhatIf} phone={phone} summary={shown} whatIf={whatIf} />}
               {tab === 'calibration' && (
                 <Calibration
@@ -130,7 +132,7 @@ export function App() {
                 />
               )}
               {tab === 'tokens' && <Tokens summary={shown} view={view} />}
-              {tab === 'activity' && <Activity summary={shown} view={view} />}
+              {tab === 'activity' && <Activity view={view} />}
               {tab === 'projects' && <Projects view={view} />}
               {tab === 'conversations' && <Conversations view={view} />}
               {tab === 'tools' && <Tools view={view} />}

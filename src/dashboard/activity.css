@@ -1,4 +1,4 @@
-/* The Activity tab: the chart's upgrade legend mark, the heatmap, the 5-hour timeline and the session list. Tokens and tiles live in styles.css, the list's table rules in costs.css. */
+/* The Activity tab's heatmap and the 5-hour sessions view's timeline and session list, plus the chart's upgrade legend mark. Tokens and tiles live in styles.css, the list's table rules in costs.css. */
 
 .legend-upgrade {
   display: inline-block;
@@ -104,7 +104,8 @@
 /* One row per day, split by hairlines: the day on the left, the 24 hours as a track. */
 .session-timeline {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  /* Wide enough for "Wed 30 Sept" and the "tomorrow" pill on one line, so today's row is as tall as the rest. */
+  grid-template-columns: 144px minmax(0, 1fr);
   align-items: stretch;
 }
 

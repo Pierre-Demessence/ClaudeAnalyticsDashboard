@@ -140,10 +140,11 @@ describe('phone shell', () => {
     fireEvent.click(more);
     const dialog = within(await sheet());
     const links = dialog.getAllByRole('link');
-    expect(links.map(link => link.textContent)).toEqual(['Plans', 'Calibration', 'Projects', 'Conversations', 'Tools', 'Insights']);
-    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', null, null, null, null, null]);
-    expect(links[1]!.getAttribute('href')).toBe('#/calibration');
-    expect(links[5]!.getAttribute('href')).toBe('#/insights');
+    expect(links.map(link => link.textContent)).toEqual(['5-hour sessions', 'Plans', 'Calibration', 'Projects', 'Conversations', 'Tools', 'Insights']);
+    expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, 'page', null, null, null, null, null]);
+    expect(links[0]!.getAttribute('href')).toBe('#/sessions');
+    expect(links[2]!.getAttribute('href')).toBe('#/calibration');
+    expect(links[6]!.getAttribute('href')).toBe('#/insights');
   });
 
   it('closes a sheet on Escape, a tap on the scrim, and a tap on its own button', async () => {

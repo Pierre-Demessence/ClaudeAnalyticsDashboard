@@ -3,17 +3,21 @@ import type { FocusEvent, PointerEvent } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
+import type { RangeChoice, RangeContext } from '@/core/range';
 import type { FiveHourWindow } from '@/core/sessions';
 import type { Summary } from '@/dashboard/api';
-import type { LoadedView } from '@/dashboard/history';
+import type { HistoryView, LoadedView } from '@/dashboard/history';
 
 import { dayKey } from '@/core/aggregate';
+import { addDays, includesNow, resolveRange, stepRange } from '@/core/range';
 import { sessionStats } from '@/core/sessions';
 import { BlockedIcon } from '@/dashboard/BlockedIcon';
 import { isUniform } from '@/dashboard/costsData';
 import { formatDollars, formatPercent, formatUsd } from '@/dashboard/format';
+import { rangeContext, useRangeData } from '@/dashboard/history';
 import { Pager } from '@/dashboard/Pager';
-import { formatSessionDay, formatSpan, formatTime, nowMark, peakText, projectsText, timelineRows, uncappedSessionOf, uncappedSessionTip, windowsOnDays } from '@/dashboard/sessionsData';
+import { RangeFrame } from '@/dashboard/RangePicker';
+import { formatSessionDay, formatSpan, formatTime, nowMark, peakText, projectsText, timelineRows, uncappedSessionOf, uncappedSessionTip } from '@/dashboard/sessionsData';
 import { Tile } from '@/dashboard/Tile';
 import { InfoTip } from '@/dashboard/Tip';
 import { useNow } from '@/dashboard/useNow';
@@ -27,14 +31,13 @@ const HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
 
 const CappedIcon = ({ size = 14 }: { size?: number }) => <TriangleAlert aria-hidden="true" className="icon-inline icon-critical" size={size} />;
 
-/** Days shown at a time on the block chart; the tiles and the list read the same days. */
-const CHART_DAYS = 7;
+/** Days a page covers; the tiles, the block chart and the list read the same days. */
+const PAGE_DAYS = 7;
 /** Rows per page of the session list. */
 const LIST_ROWS = 10;
 
-/** "in these 7 days", "on this day" for a page of one. */
-const daysScope = (count: number) => (count === 1 ? 'on this day' : `in these ${count} days`);
-/** A range key, so a page resets to the first when another range is picked. */
+const DAYS_SCOPE = `in these ${PAGE_DAYS} days`;
+/** A range key, so the list goes back to its first page when the days change. */
 const keyOf = (view: LoadedView) => `${view.range.from}-${view.range.to}`;
 
 const SOURCE_TEXT: Record<FiveHourWindow['source'], string> = { estimated: 'estimated', reading: 'reading' };
@@ -50,42 +53,11 @@ function windowTip(window: FiveHourWindow, timeZone: string): string {
   return `${windowText(window, timeZone)}${window.inProgress ? ' (in progress)' : ''} · ${formatUsd(window.cost)}\n${window.messages} messages${hits}`;
 }
 
-/** The days on the chart's page, and what the tiles and the list read: the windows touching them. */
-interface Shown {
-  /** The days counted on the page, tomorrow left out. */
-  count: number;
-  /** The page's days, newest first; tomorrow leads on the first page while the window in progress runs into it. */
-  days: string[];
-  page: number;
-  pages: number;
-  setPage: (page: number) => void;
-  /** "Thu 24 Sept – Wed 30 Sept". */
-  span: string;
-  windows: FiveHourWindow[];
-}
-
-function useShown(summary: Summary, view: LoadedView): Shown {
-  const { days, windows } = view.history.sessions;
-  // Tomorrow's row, while the window in progress runs into it, stays on the first page without using one of its days.
-  const leading = days[0] !== undefined && days[0] > dayKey(view.ctx.now, summary.timeZone) ? 1 : 0;
-  const { end, page, pages, setPage, start } = usePage(days.length - leading, CHART_DAYS, keyOf(view));
-  const shown = [...page === 0 ? days.slice(0, leading) : [], ...days.slice(leading + start, leading + end)];
-  return {
-    count: end - start,
-    days: shown,
-    page,
-    pages,
-    setPage,
-    span: days.length > leading ? `${formatSessionDay(days[leading + end - 1]!)} – ${formatSessionDay(days[leading + start]!)}` : '',
-    windows: windowsOnDays(windows, shown, summary.timeZone),
-  };
-}
-
-function Tiles({ shown, summary }: { shown: Shown; summary: Summary }) {
-  const stats = sessionStats(shown.windows);
+function Tiles({ summary, windows }: { summary: Summary; windows: FiveHourWindow[] }) {
+  const stats = sessionStats(windows);
   return (
     <div aria-label="Sessions summary" className="tile-grid tile-row" role="group">
-      <Tile foot={daysScope(shown.count)} label="Sessions" value={stats.count} />
+      <Tile foot={DAYS_SCOPE} label="Sessions" value={stats.count} />
       <Tile
         foot={`${stats.blocked} blocked by a rate limit`}
         hint={`Sessions whose measured or estimated (~) peak reached ${summary.limitThreshold}% (set in Settings).\nBlocked: Claude Code showed a rate-limit message.`}
@@ -112,7 +84,8 @@ function Tiles({ shown, summary }: { shown: Shown; summary: Summary }) {
   );
 }
 
-function Timeline({ shown, summary }: { shown: Shown; summary: Summary }) {
+/** `days` is newest first; tomorrow leads it while the window in progress runs into it. */
+function Timeline({ days, summary, windows }: { days: string[]; summary: Summary; windows: FiveHourWindow[] }) {
   const { limitThreshold, timeZone } = summary;
   const tip = useTip();
   // The hovered or focused window's start; its block(s) stay lit while the rest dim.
@@ -128,7 +101,7 @@ function Timeline({ shown, summary }: { shown: Shown; summary: Summary }) {
         <div aria-hidden="true" className="session-hours">
           {HOURS.map(h => <span key={h}>{`${String(h).padStart(2, '0')}:00`}</span>)}
         </div>
-        {timelineRows(shown.windows, shown.days, timeZone).map(row => (
+        {timelineRows(windows, days, timeZone).map(row => (
           <div className="session-row" key={row.day}>
             <span className={`session-day${row.day === mark.day ? ' today' : ''}`}>
               {formatSessionDay(row.day)}
@@ -202,43 +175,45 @@ function Timeline({ shown, summary }: { shown: Shown; summary: Summary }) {
   );
 }
 
+/** The arrows of the "By day" card; the page's days sit between them. A missing step is a disabled arrow. */
+interface Paging {
+  /** Toward today. */
+  onNext?: () => void;
+  /** Into the past. */
+  onPrevious?: () => void;
+  /** "Thu 24 Sept – Wed 30 Sept". */
+  text: string;
+}
+
 /** Seven days of 5-hour windows: their figures, then each window as a block on its day. */
-function FiveHourCard({ shown, summary, view }: { shown: Shown; summary: Summary; view: LoadedView }) {
+function DayCard({ paging, summary, view }: { paging: Paging; summary: Summary; view: LoadedView }) {
+  const { days, windows } = view.history.sessions;
   return (
     <section className="card sessions-card">
       <div className="card-head">
-        <h2>5-hour sessions</h2>
+        <h2>By day</h2>
         <span className="card-head-spacer" />
-        {shown.pages > 1 && (
-          // Page 1 holds the newest days: the left button goes back in time, like the range picker's.
-          <Pager
-            canNext={shown.page > 0}
-            canPrevious={shown.page < shown.pages - 1}
-            label="Chart days"
-            onNext={() => shown.setPage(shown.page - 1)}
-            onPrevious={() => shown.setPage(shown.page + 1)}
-            text={shown.span}
-          />
-        )}
+        {/* The left arrow goes back in time, like the range picker's. */}
+        <Pager canNext={paging.onNext !== undefined} canPrevious={paging.onPrevious !== undefined} label="Days" onNext={() => paging.onNext?.()} onPrevious={() => paging.onPrevious?.()} text={paging.text} />
       </div>
-      {view.history.sessions.windows.length === 0
-        ? <p className="empty">No 5-hour session in this range.</p>
+      {windows.length === 0
+        ? <p className="empty">{`No 5-hour session ${DAYS_SCOPE}.`}</p>
         : (
             <>
-              <Tiles shown={shown} summary={summary} />
-              <Timeline shown={shown} summary={summary} />
+              <Tiles summary={summary} windows={windows} />
+              <Timeline days={days} summary={summary} windows={windows} />
             </>
           )}
     </section>
   );
 }
 
-function List({ shown, summary, view }: { shown: Shown; summary: Summary; view: LoadedView }) {
+function List({ summary, view }: { summary: Summary; view: LoadedView }) {
   const { planFit, timeZone } = summary;
-  const { windows } = shown;
+  const { windows } = view.history.sessions;
   const tip = useTip();
-  // Back at the first page when the chart moves to other days.
-  const { end, page, pages, setPage, start } = usePage(windows.length, LIST_ROWS, `${keyOf(view)}|${shown.page}`);
+  // Back at the first page when the days change.
+  const { end, page, pages, setPage, start } = usePage(windows.length, LIST_ROWS, keyOf(view));
   const uncappeds = windows.map(window => uncappedSessionOf(planFit, window));
   const uncappedTexts = uncappeds.map(uncapped => (uncapped ? uncappedText(uncapped.demand) : ''));
   // Empty on every row, a single one included; the same estimate on every row goes too.
@@ -250,106 +225,138 @@ function List({ shown, summary, view }: { shown: Shown; summary: Summary; view: 
         <h2>Session list</h2>
         <span className="card-subtitle">{windows.length === 1 ? '1 session' : `${windows.length} sessions`}</span>
       </div>
-      {view.history.sessions.windows.length === 0
-        ? <p className="empty">No 5-hour session in this range.</p>
-        : windows.length === 0
-          ? <p className="empty">{`No 5-hour session ${daysScope(shown.count)}.`}</p>
-          : (
-              <>
-                <div className="cost-scroll">
-                  <table className="cost-table session-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Window</th>
-                        <th className="session-left" scope="col">Projects</th>
-                        <th scope="col">Messages</th>
+      {windows.length === 0
+        ? <p className="empty">{`No 5-hour session ${DAYS_SCOPE}.`}</p>
+        : (
+            <>
+              <div className="cost-scroll">
+                <table className="cost-table session-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Window</th>
+                      <th className="session-left" scope="col">Projects</th>
+                      <th scope="col">Messages</th>
+                      <th scope="col">
+                        Cost
+                        <InfoTip label="About cost">API-equivalent cost of the window's Claude Code messages.</InfoTip>
+                      </th>
+                      <th className="session-left" scope="col">
+                        Peak
+                        <InfoTip label="About peak">
+                          {'Highest 5-hour % read during the window.\n~ marks an estimate from the 5-hour calibration.\n'}
+                          <CappedIcon size={13} />
+                          {` peak ≥ ${summary.limitThreshold}%\n`}
+                          <BlockedIcon size={13} />
+                          {' blocked by a rate limit: hover the icon for the time'}
+                        </InfoTip>
+                      </th>
+                      {showUncapped && (
                         <th scope="col">
-                          Cost
-                          <InfoTip label="About cost">API-equivalent cost of the window's Claude Code messages.</InfoTip>
+                          Without the limit
+                          <InfoTip label="About without the limit">{UNCAPPED_HINT}</InfoTip>
                         </th>
+                      )}
+                      {showSource && (
                         <th className="session-left" scope="col">
-                          Peak
-                          <InfoTip label="About peak">
-                            {'Highest 5-hour % read during the window.\n~ marks an estimate from the 5-hour calibration.\n'}
-                            <CappedIcon size={13} />
-                            {` peak ≥ ${summary.limitThreshold}%\n`}
-                            <BlockedIcon size={13} />
-                            {' blocked by a rate limit: hover the icon for the time'}
-                          </InfoTip>
+                          Source
+                          <InfoTip label="About source">The window's start: from a reading, or estimated from transcripts.</InfoTip>
                         </th>
-                        {showUncapped && (
-                          <th scope="col">
-                            Without the limit
-                            <InfoTip label="About without the limit">{UNCAPPED_HINT}</InfoTip>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {windows.slice(start, end).map((window, index) => {
+                      const uncapped = uncappeds[start + index];
+                      return (
+                        <tr key={window.start}>
+                          <th scope="row">
+                            <span className="cost-name">
+                              {windowText(window, timeZone)}
+                              {window.inProgress && <span className="session-now">in progress</span>}
+                            </span>
                           </th>
-                        )}
-                        {showSource && (
-                          <th className="session-left" scope="col">
-                            Source
-                            <InfoTip label="About source">The window's start: from a reading, or estimated from transcripts.</InfoTip>
-                          </th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {windows.slice(start, end).map((window, index) => {
-                        const uncapped = uncappeds[start + index];
-                        return (
-                          <tr key={window.start}>
-                            <th scope="row">
-                              <span className="cost-name">
-                                {windowText(window, timeZone)}
-                                {window.inProgress && <span className="session-now">in progress</span>}
+                          <td className="cost-meta session-projects" {...(window.projects.length > 0 ? tip(window.projects.map(p => p.path).join('\n')) : {})}>{projectsText(window)}</td>
+                          <td className="cost-meta cost-messages" data-unit={window.messages === 1 ? 'message' : 'messages'}>{window.messages}</td>
+                          <td className="cost-cost">{formatUsd(window.cost)}</td>
+                          <td className="cost-meta session-peak-cell">
+                            <div className="session-peak">
+                              <span className="session-peak-text">{peakText(window)}</span>
+                              <span className="session-peak-track">
+                                {window.peak !== undefined && <span className={`session-peak-bar${window.capped ? ' capped' : window.peakEstimated ? ' estimated' : ''}`} style={{ width: `${Math.min(window.peak, 100)}%` }} />}
                               </span>
-                            </th>
-                            <td className="cost-meta session-projects" {...(window.projects.length > 0 ? tip(window.projects.map(p => p.path).join('\n')) : {})}>{projectsText(window)}</td>
-                            <td className="cost-meta cost-messages" data-unit={window.messages === 1 ? 'message' : 'messages'}>{window.messages}</td>
-                            <td className="cost-cost">{formatUsd(window.cost)}</td>
-                            <td className="cost-meta session-peak-cell">
-                              <div className="session-peak">
-                                <span className="session-peak-text">{peakText(window)}</span>
-                                <span className="session-peak-track">
-                                  {window.peak !== undefined && <span className={`session-peak-bar${window.capped ? ' capped' : window.peakEstimated ? ' estimated' : ''}`} style={{ width: `${Math.min(window.peak, 100)}%` }} />}
-                                </span>
-                                {/* A fixed slot right of the bar, so the icon lines up whatever the % width. A blocked window is capped too: its icon says more. */}
-                                <span className="session-peak-icon">
-                                  {window.limitHits
-                                    ? (
-                                        <span className="session-peak-blocked" {...tip(window.limitHits.map(hit => `Rate limit hit at ${formatTime(hit, timeZone)}`).join('\n'))}>
-                                          <BlockedIcon />
-                                        </span>
-                                      )
-                                    : window.capped && <CappedIcon />}
-                                </span>
-                              </div>
-                            </td>
-                            {showUncapped && <td className="cost-meta session-uncapped" {...(uncapped ? tip(uncappedSessionTip(window, uncapped, planFit.plan, timeZone)) : {})}>{uncappedTexts[start + index]}</td>}
-                            {showSource && <td className="cost-meta session-source">{SOURCE_TEXT[window.source]}</td>}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                              {/* A fixed slot right of the bar, so the icon lines up whatever the % width. A blocked window is capped too: its icon says more. */}
+                              <span className="session-peak-icon">
+                                {window.limitHits
+                                  ? (
+                                      <span className="session-peak-blocked" {...tip(window.limitHits.map(hit => `Rate limit hit at ${formatTime(hit, timeZone)}`).join('\n'))}>
+                                        <BlockedIcon />
+                                      </span>
+                                    )
+                                  : window.capped && <CappedIcon />}
+                              </span>
+                            </div>
+                          </td>
+                          {showUncapped && <td className="cost-meta session-uncapped" {...(uncapped ? tip(uncappedSessionTip(window, uncapped, planFit.plan, timeZone)) : {})}>{uncappedTexts[start + index]}</td>}
+                          {showSource && <td className="cost-meta session-source">{SOURCE_TEXT[window.source]}</td>}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {pages > 1 && (
+                <div className="card-foot">
+                  <span>{`Page ${page + 1} of ${pages}`}</span>
+                  <Pager canNext={page < pages - 1} canPrevious={page > 0} label="Session list pages" onNext={() => setPage(page + 1)} onPrevious={() => setPage(page - 1)} />
                 </div>
-                {pages > 1 && (
-                  <div className="card-foot">
-                    <span>{`Page ${page + 1} of ${pages}`}</span>
-                    <Pager canNext={page < pages - 1} canPrevious={page > 0} label="Session list pages" onNext={() => setPage(page + 1)} onPrevious={() => setPage(page - 1)} />
-                  </div>
-                )}
-              </>
-            )}
+              )}
+            </>
+          )}
     </section>
   );
 }
 
-/** Past 5-hour windows, seven days at a time: summary figures, a day × hour timeline and the list; the Activity tab's frame holds the range. */
-export function Sessions({ summary, view }: { summary: Summary; view: LoadedView }) {
-  const shown = useShown(summary, view);
+/** A page: `PAGE_DAYS` local days as a custom range, the latest ending today. */
+type Page = Extract<RangeChoice, { kind: 'custom' }>;
+
+/** The page one step into the past (`-1`) or toward today (`1`); undefined past the first stored message and past today. */
+function stepPage(page: Page, direction: -1 | 1, ctx: RangeContext): Page | undefined {
+  const next = stepRange(page, direction, ctx);
+  return next?.kind === 'custom' ? next : undefined;
+}
+
+/**
+ * The 5-hour sessions, seven days at a time: summary figures, a day × hour
+ * timeline and the list. It asks `/api/range` for the shown days only, and
+ * opens on the seven ending today, which a summary reload loads again.
+ */
+export function Sessions({ anonymous, summary }: { anonymous: boolean; summary: Summary }) {
+  const ctx = rangeContext(summary);
+  const today = dayKey(ctx.now, ctx.timeZone);
+  const latest: Page = { from: addDays(today, 1 - PAGE_DAYS), kind: 'custom', to: today };
+  // Undefined on the latest page, which follows today when midnight passes.
+  const [stepped, setStepped] = useState<Page>();
+  const page = stepped ?? latest;
+  const range = resolveRange(page, ctx);
+  const { error, history, loading } = useRangeData(range, anonymous, includesNow(range, ctx.now) ? summary.generatedAt : undefined);
+  const previous = stepPage(page, -1, ctx);
+  const next = stepPage(page, 1, ctx);
+  const go = (to: Page) => setStepped(to.to === today ? undefined : to);
+  const paging: Paging = {
+    onNext: next && (() => go(next)),
+    onPrevious: previous && (() => go(previous)),
+    text: `${formatSessionDay(page.from)} – ${formatSessionDay(page.to)}`,
+  };
+  // The frame wants a history tab's view: this page is its range, and the arrows above do the choosing.
+  const view: HistoryView = { choice: page, ctx, error, history, loading, range, onChoose: () => {} };
   return (
-    <>
-      <FiveHourCard shown={shown} summary={summary} view={view} />
-      <List shown={shown} summary={summary} view={view} />
-    </>
+    <RangeFrame view={view}>
+      {loaded => (
+        <>
+          <DayCard paging={paging} summary={summary} view={loaded} />
+          <List summary={summary} view={loaded} />
+        </>
+      )}
+    </RangeFrame>
   );
 }

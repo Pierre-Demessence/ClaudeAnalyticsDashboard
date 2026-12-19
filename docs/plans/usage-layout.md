@@ -160,13 +160,17 @@ Decided during the run: until B83.6 the phone bar holds Overview, Tokens, Activi
 
 ### B83.3 5-hour sessions as a Limits view
 
-- [ ] `sessions` in `TABS`; `Sessions` paging through `useRangeData`; `Activity` without
+- [x] `sessions` in `TABS`; `Sessions` paging through `useRangeData`; `Activity` without
   sessions; tests for AC5.
-- [ ] Screenshots beside `desk-sessions-*`; the phone through the interim More sheet.
-- [ ] Docs: README; CHANGELOG.
+- [x] Screenshots beside `desk-sessions-*`; the phone through the interim More sheet.
+- [x] Docs: README; CHANGELOG.
 
 Visible after: 5-hour sessions in Limits, stepping 7 days without a range.
 Needs you: nothing.
+
+Decided during the run: the date next to the arrows keeps today's wording, "Sun 13 Dec – Sat 19 Dec", not the board's shorter "Wed 2 – Tue 8 Dec" (month once), since it is the sample's text. Alternative: the shorter form. Change it in `Sessions.tsx` (`paging.text`).
+Decided during the run: a page without any session keeps its arrows and says "No 5-hour session in these 7 days." in both cards; a first load that fails shows the error alone, without arrows, as a history tab does. Alternative: show the arrows during the error. Change it in `Sessions.tsx`.
+Decided during the run: on the phone, 5-hour sessions is the first row of the interim More sheet (the bar is unchanged until B83.6). Change it in `PhoneShell.tsx` (`MORE_TABS`).
 
 ### B83.4 Phone Summary
 
@@ -192,4 +196,4 @@ Needs you: nothing.
 Visible after: the phone opens on Summary; Browse lists every view with its value.
 Needs you: look at the desktop and phone on your own data beside the boards (at the end).
 
-Status: B83.1 and B83.2 done; next open item B83.3.
+Status: B83.1 to B83.3 done; next open item B83.4.
