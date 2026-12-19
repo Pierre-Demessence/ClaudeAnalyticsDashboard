@@ -1009,3 +1009,19 @@ closed while npm runs: it is the one place that shows the failure or reloads the
 Rejected: `@latest` in the command (npm could install a release newer than the one the dialog
 names); an update the server starts on its own (an install the user did not ask for); a
 Docker update through the socket (it would give the container the host's Docker).
+
+## History tabs lead with tokens
+
+The history tabs show tokens by default, with a switch to dollars; the limit views (Overview,
+Weeks, Plans, Calibration) stay in % and dollars. Users count their usage in tokens, and every
+other Claude Code dashboard leads with them (`docs/design/references/other-dashboards.md`).
+Dollars remain the common unit of the forecasts and the plan fit, since they weigh each model by
+its price. Rejected: dollars everywhere (a unit users must translate before reading a chart).
+
+## The scan derives labels from text it does not keep
+
+Quality views (B87) need facts that live in text: whether a tool call failed and why, an
+interruption, the kind of a Bash command, lines changed. The scan reads that text, as it already
+reads every transcript, and stores only a flag, a count or a label from a fixed list; the text
+itself is never stored. Rejected: storing the text (the data dir must hold no message content) and
+leaving these views out (they are what tells a user what to change, not only how much they used).

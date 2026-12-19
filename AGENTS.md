@@ -46,8 +46,7 @@ considering work done.
 - `widget/` — the taskbar widget, one native Rust process; `core/widget.ts` builds the
   API's answer (`docs/technical/widget.md`).
 - `docs/` — `backlog.md`, `decisions.md`, `roadmap.md`, `plans/` (see "Docs"); `design/`:
-  `references/other-dashboards.md` (what other dashboards show), `research/` (open
-  brainstorms, deleted once decided); `technical/`:
+  `references/other-dashboards.md` (what other dashboards show); `technical/`:
   `usage-endpoint.md` (every field of the endpoint's answer), `stored-data.md`, `docker.md`,
   `widget.md`, `release.md`, `updates.md`. `screenshots/`: the README's images, each tab (named
   as in `TABS`) as `<tab>-light.png` and `<tab>-dark.png`, Hide names on, 1280 px wide at 2×

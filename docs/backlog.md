@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B83
+Next ID: B91
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -25,6 +25,14 @@ New capabilities.
 - B2 `[forensics]` Project drill-down page: a project's sessions, weekly cost and cache health, reached from the Costs tab's "By project".
 - B3 claude.ai vs Claude Code split per week from `claudeCodeShare`, which today feeds the fit and shows only per reading (Calibration tab, `ReadingsCard.tsx`). Design board: `Split.dc.html`.
 - B79 The taskbar widget shows neither its version nor that a newer one is out (`widget/`); the dashboard shows both.
+- B83 `[usage]` A tab layout that holds the usage views of B84–B88 next to the limit views, for example a Limits group (Overview, Weeks, Plans, Calibration) and a Usage group (Tokens, Projects, Conversations, Tools, Cache), on phone and desktop. 3–4 options on the Claude Design canvas first, then a plan. Ideas: `docs/design/references/other-dashboards.md`.
+- B84 `[usage]` Tokens as the lead unit of the history tabs (decisions: "History tabs lead with tokens"): a tokens / $ switch, tokens by default; headline cards (input, output, cache read, cache write, conversations, prompts) with a change vs the previous period and a sparkline (with B8); tokens per day by kind, per project, model, branch, entrypoint and Claude Code version; a year calendar heatmap, streaks and records; a project / model / branch filter bar kept in the hash's query on every history tab; CSV export (B10).
+- B85 `[usage]` Conversation explorer and conversation page: a table of every conversation (title, project, branch, models, duration, tokens, cost, cache %, subagents) searchable by title, sortable and filtered; a page per conversation with tokens per call over time, main agent vs subagents, compactions, tools and cache; "vs your usual" badges and the spread of conversations (median, p90, share of the top 10 %). The project page (B2) reuses its parts.
+- B86 `[usage]` Insights: each large cache write classified (first call, model switch, compaction, idle expiry, unexplained) with its cost and a grade per conversation; the baseline weight trend (first cache write per conversation, i.e. CLAUDE.md, MCP and system prompt growth); a feed of calls and conversations far above the user's median; savings from the cache and from cheaper models against all-Opus uncached; rule-based tips (Opus for small answers, a project with a low cache hit rate, oversized tool results). With B29 and B6.
+- B87 `[usage]` Quality fields derived at scan time, stored as flags, counts or labels only (decisions: "The scan derives labels from text it does not keep"): tool errors per tool and their category, interruptions, the prompt each call belongs to (`promptId`: steps and tools per prompt), lines added and removed from edit diffs, the kind of a Bash command (build, test, git, install); then their views. Updates the README's Privacy table, `stored-data.md` and the data-dir invariant in `AGENTS.md`; `SCAN_FORMAT` bump last.
+- B88 `[usage]` Sharing: a share image (heatmap, totals, top model, streak) that applies Hide names, a year in review, achievements.
+- B89 `[usage]` Small usage extras: terminal `today` / `week` commands, output tokens per second and time to first response per model, a glossary of the token kinds, a keyboard shortcut for Hide names.
+- B90 `[usage]` One range query, measures × dimensions × grain, behind `GET /api/range`, so each usage card of B84–B86 is a query instead of its own aggregation; after B73.
 
 ## Enhancements
 

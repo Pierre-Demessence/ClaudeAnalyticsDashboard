@@ -2,7 +2,7 @@
 
 What six other local dashboards for Claude Code show, as a pool of ideas. Gathered on
 2026-12-19 from each repository's default branch (README plus the UI and metric code); refresh or
-trim it when it goes stale. `docs/design/research/expansion.md` draws the recommendations from it.
+trim it when it goes stale. The usage views it informs are B83–B90 in `docs/backlog.md`.
 
 Session management (launching or stopping agents, kanban, task lists, config editors, skill
 stores, cloud accounts) is left out.
