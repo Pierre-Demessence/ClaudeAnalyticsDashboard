@@ -1012,11 +1012,18 @@ Docker update through the socket (it would give the container the host's Docker)
 
 ## History tabs lead with tokens
 
-The history tabs show tokens by default, with a switch to dollars; the limit views (Overview,
-Weeks, Plans, Calibration) stay in % and dollars. Users count their usage in tokens, and every
-other Claude Code dashboard leads with them (`docs/design/references/other-dashboards.md`).
-Dollars remain the common unit of the forecasts and the plan fit, since they weigh each model by
-its price. Rejected: dollars everywhere (a unit users must translate before reading a chart).
+The history tabs show tokens by default, with a Tokens | API $ switch (the dollars are API
+prices, not what the plan costs); the limit views (Overview, Weeks, Plans, Calibration) stay in
+% and dollars. Users count their usage in tokens, and every other Claude Code dashboard leads
+with them (`docs/design/references/other-dashboards.md`). Dollars remain the common unit of the
+forecasts and the plan fit, since they weigh each model by its price. Rejected: dollars
+everywhere (a unit users must translate before reading a chart).
+
+## A stored record is shown as a call, not a message
+
+A record is one model reply, and each tool step makes one, so a prompt makes several: the
+dashboard counts them as "Calls". "Messages" reads as what the user sent, which is a prompt.
+The code keeps the name `messages` for the stored field.
 
 ## The scan derives labels from text it does not keep
 
@@ -1025,3 +1032,21 @@ interruption, the kind of a Bash command, lines changed. The scan reads that tex
 reads every transcript, and stores only a flag, a count or a label from a fixed list; the text
 itself is never stored. Rejected: storing the text (the data dir must hold no message content) and
 leaving these views out (they are what tells a user what to change, not only how much they used).
+
+## One menu with Limits and Usage groups; the phone lands on Summary
+
+The desktop side menu lists every view under two headings, Limits (Overview, Weeks, 5-hour
+sessions, Plans, Calibration) and Usage (Tokens, Activity, Projects, Conversations, Tools,
+Insights): each view stays one click away, and the heading says which unit it leads with. The
+5-hour sessions leave Activity for Limits: they measure the 5-hour limit, which counts every
+project and model, so the usage filters do not apply to them. The view keeps "5-hour" in its
+name: Claude Code calls a conversation a session, so "Sessions" alone reads as the chats. Tokens says how much (the one
+per-day chart) and Activity says when (the year calendar, streaks, the hour × weekday grid),
+each with the page's one Tokens | API $ switch. The phone bar holds Summary, Conversations and
+Browse: Summary answers "will I last, and how much did I use" on one screen, and Browse lists
+every view with its current value. Overview stays the desktop landing page. Canvas page "Usage
+layout (B83)". Rejected: a Limits | Usage switch above the menu (a click each time you cross
+over), four sections with the views as tabs (Weeks, Plans and Calibration one level down), a
+phone More sheet (six views hidden, with no values), phone section chips (three rows of controls
+before the first card), and the 5-hour sessions on Activity (under filters that do not apply to
+them).
