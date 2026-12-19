@@ -11,6 +11,7 @@ import type { WeekHistory } from './weekHistory.ts';
 import { buildActivity } from './activity.ts';
 import { aggregateIndexed, dayKey } from './aggregate.ts';
 import { buildBreakdown } from './breakdown.ts';
+import { FIVE_HOURS_MS } from './calibration.ts';
 import { planCost } from './planCost.ts';
 import { buildPlanFitInput } from './planFit.ts';
 import { DAILY_RANGE_MAX_DAYS, rangeDays } from './range.ts';
@@ -38,7 +39,9 @@ export interface RangedSummary {
 /** What the history tabs show for a range. */
 export function buildRanged(input: SummaryInput, range: Range): RangedSummary {
   const { now, records, timeZone } = input;
-  const { calibration, costBetween, current, first, fiveHourCalibration, index, limitThreshold, plan, recordWeekStarts, resets, sessionHits, sessionWindows, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepareSummary(input);
+  const { calibration, costBetween, current, first, fiveHourCalibration, index, limitThreshold, plan, recordWeekStarts, resets, sessionHits, sessionWindowsFrom, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepareSummary(input);
+  // The range's sessions need the oldest windows of the three readers (a window ends after the range starts: it starts within 5 h of it), asked first so the weeks and the plan fit reuse the build.
+  const sessionWindows = sessionWindowsFrom(range.from - FIVE_HOURS_MS);
 
   const usage = {
     day: rangeDays(range) <= DAILY_RANGE_MAX_DAYS ? aggregateIndexed(index, range.from, range.to, ms => dayKey(ms, timeZone)) : undefined,
@@ -57,7 +60,7 @@ export function buildRanged(input: SummaryInput, range: Range): RangedSummary {
     range,
     records,
     recordWeekStarts,
-    sessionWindows,
+    sessionWindowsFrom,
     shares: weeks,
     snapshots,
     subscriptionStart,

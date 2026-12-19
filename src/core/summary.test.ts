@@ -47,6 +47,22 @@ describe('buildSummary', () => {
     expect(prepareSummary({ ...input, records: [...records] }).index).not.toBe(first);
   });
 
+  it('builds the 5-hour windows once from the oldest start asked and only rebuilds for an older one', () => {
+    const long = Array.from({ length: 60 }, (_, i) => rec(NOW - (i + 1) * DAY_MS));
+    const { sessionWindowsFrom } = prepareSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: long, snapshots: [], timeZone: 'UTC' });
+    // The preparation already asked for the 28 days of the 5-hour forecast; windows are listed newest first.
+    const late = sessionWindowsFrom(NOW - 10 * DAY_MS);
+    expect(sessionWindowsFrom(NOW - 5 * DAY_MS)).toBe(late);
+    const older = sessionWindowsFrom(NOW - 40 * DAY_MS);
+    expect(older).not.toBe(late);
+    expect(older.length).toBeGreaterThan(late.length);
+    expect(older.slice(0, late.length)).toEqual(late);
+    const all = sessionWindowsFrom(-Infinity);
+    expect(all.length).toBeGreaterThan(older.length);
+    expect(all.slice(0, older.length)).toEqual(older);
+    expect(sessionWindowsFrom(NOW - 40 * DAY_MS)).toBe(all);
+  });
+
   describe('with a plan change in a week', () => {
     const upgradeTo = (ms: number): PlanPeriod[] => [
       { from: '2026-09-01T00:00:00.000Z', plan: 'pro', source: 'detected' },

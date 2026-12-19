@@ -623,7 +623,8 @@ export interface DemandReport {
 export function runDemandBacktest(input: Omit<BacktestInput, 'stepMs' | 'summarize' | 'weeks'> & Pick<SummaryInput, 'events' | 'subscriptionStart'>): DemandReport {
   const summaryInput: SummaryInput = { ...input, endpointEnabled: true };
   const { plan, planFit, weekHistory } = buildSummary(summaryInput);
-  const { costBetween, sessionWindows, snapshots, subscriptionStart } = prepareSummary(summaryInput);
+  const { costBetween, sessionWindowsFrom, snapshots, subscriptionStart } = prepareSummary(summaryInput);
+  const sessionWindows = sessionWindowsFrom(-Infinity);
   const targets = weeklyTargets(snapshots, input.now);
 
   // A week on one plan, whose readings are all on that plan's limit.
@@ -742,7 +743,8 @@ export interface HitReport {
  */
 export function runHitBacktest(input: Omit<BacktestInput, 'stepMs' | 'summarize' | 'weeks'> & Pick<SummaryInput, 'events'>): HitReport {
   const { planHistory } = input;
-  const { costBetween, first, index, sessionHits, sessionWindows, snapshots } = prepareSummary({ ...input, endpointEnabled: true });
+  const { costBetween, first, index, sessionHits, sessionWindowsFrom, snapshots } = prepareSummary({ ...input, endpointEnabled: true });
+  const sessionWindows = sessionWindowsFrom(-Infinity);
   const byFamily = (from: number, to: number) => {
     const costs: Partial<Record<Family, number>> = {};
     for (let i = index.lowerBound(from), end = index.lowerBound(to); i < end; i++) {

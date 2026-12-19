@@ -73,8 +73,8 @@ considering work done.
 - Console output and top-level `await` are only allowed in `cli.ts` files.
 - A step of the summary bounded to a time span reads `RecordIndex` slices (`between`,
   `sessionsTouching`), never every record; the costly per-record parts are computed for
-  the windows shown only. Check a refactor of these with `npm run bench -- --out` (the kept
-  mode's), two files compared byte for byte.
+  the windows shown only, the 5-hour windows from the oldest a view reads (`sessionWindowsFrom`).
+  Check a refactor with `npm run bench -- --out` (the kept mode's), two files compared byte for byte.
 - Tabs are `#/<id>` hash links (`dashboard/tabs.ts`); a new tab is one entry in `TABS`
   plus its branch in `App.tsx`. The history tabs (`HISTORY_TABS`) share a range kept in
   the hash's query (`?range=<preset>[&back=<n>]` or `?from=YYYY-MM-DD&to=YYYY-MM-DD`;

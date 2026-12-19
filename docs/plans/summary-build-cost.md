@@ -1,6 +1,6 @@
 # B73 Summary build cost
 
-Status: B73.1 to B73.4 done; next open item B73.5 5-hour windows from the oldest one read.
+Status: B73.1 to B73.5 done; next open item B73.6 finish (every criterion together, decisions, deletions).
 
 ## Goal
 
@@ -96,8 +96,8 @@ records, about 15 ms) and the copies (about 30 ms).
 - **5-hour windows** (`sessions.ts`): an exported `restartPoint` finds `r ≤ from`: a
   message whose previous one is at least 5 h + `RESET_MATCH_MS` earlier, that no reading
   window holds or ends (after the upgrade trim) within `RESET_MATCH_MS` before, and with no
-  limit hit at or after it whose reset is at or before it; the first message when none
-  is. `fiveHourSpans` takes `from`, walks from `r`, and keeps the reading windows starting
+  limit hit at or after it whose reset is at or before it; -Infinity (build everything)
+  when none is. `fiveHourSpans` takes `from`, walks from `r`, and keeps the reading windows starting
   at or after `r`. From `r` on the windows cannot depend on older messages: an estimated
   window opens at the first message after the last one ended, reading windows come from
   readings, and no hit can move between a window before `r` and one after.
@@ -245,10 +245,23 @@ Needs you: nothing.
 
 ### B73.5 5-hour windows from the oldest one read
 
-- [ ] `restartPoint`, `fiveHourSpans` `from`; AC8's tests.
-- [ ] `sessionWindowsFrom` and its readers; AGENTS.md (Conventions, RecordIndex slices):
+- [x] `restartPoint`, `fiveHourSpans` `from`; AC8's tests.
+- [x] `sessionWindowsFrom` and its readers; AGENTS.md (Conventions, RecordIndex slices):
   the 5-hour windows start from the oldest one a view reads.
-- [ ] Check AC1, AC2, AC4, AC5, AC6, AC8, AC9.
+- [x] Check AC1, AC2, AC4, AC5, AC6, AC8, AC9.
+
+`restartPoint` returns -Infinity (build everything) when no message qualifies, not the first
+message, so that `sessionWindowsFrom(-Infinity)` keeps the reading windows older than the first
+message. The weeks and the plan fit ask `oldest week − 5 h` alike (one build serves both); a range
+asks `range.from − 5 h` first, so a range builds the windows twice (28 days, then the range).
+
+Measured (reference as in B73.2, three interleaved runs, medians in ms; AC6 is judged on the
+middle of the three, the outer values only show the noise; 24 months / 0 months): new
+data, summary 951-1136 / 533-550 against 999-1014 / 533-548 for the reference (middle values 961
+against 1005; one run at 1136 on a busy moment), widget 943-1035 / 529-559 against 989-995 /
+535-554, range 28d 978-1189 / 520-533 against 1005-1022 / 542-571; after a write, summary 397-431,
+range 28d 542-620 at 24 months; kept, summary 310-405, widget 312-388, range 28d 377-589. `--out`
+files at 0 and 24 months and the four backtests hash as the baselines.
 
 Visible after: nothing: about 20 ms less per build at 1.95M messages.
 Needs you: nothing.
