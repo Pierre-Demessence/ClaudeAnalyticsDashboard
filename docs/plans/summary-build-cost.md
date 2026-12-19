@@ -1,6 +1,6 @@
 # B73 Summary build cost
 
-Status: B73.1 done; next open item B73.2 Keep the index for the same records.
+Status: B73.1 and B73.2 done; next open item B73.3 Extend the index after a write.
 
 ## Goal
 
@@ -31,7 +31,8 @@ the better of the two medians counts.
 - AC4 Kept: summary ≤ 500 ms, widget ≤ 520 ms, range 28d ≤ 620 ms. Check: bench.
 - AC5 After a write: summary ≤ 560 ms, range 28d ≤ 680 ms. Check: bench.
 - AC6 New data, and every mode without extra months: no row more than 5 % slower than the
-  same row measured at the end of B73.1. Check: bench.
+  same row of B73.1's `src/core` (a copy kept in `%LOCALAPPDATA%\cca-b73\core-b73.1\`)
+  built and timed with the current bench, three interleaved runs. Check: bench.
 - AC7 WHEN a build gets the array of the previous build again, with the same length, it
   reuses that build's index whole. WHEN the array's first `p` records are the first `p`
   records the previous index was built from (`p` at most its count), the same objects in
@@ -109,8 +110,10 @@ records, about 15 ms) and the copies (about 30 ms).
   (`weekHistory`, `planFit`, `ranged`) pass a function.
 - **Bench** (`src/collector/bench/cli.ts`, the comparison in `bench/modes.ts` with its
   test): the three modes of AC3. Each run makes its copies before its timer starts and
-  drops them before the next; an untimed build first sets the kept slot. `--out` writes
-  the kept mode's results in today's shape. Fresh copies, not just a fresh array: a new
+  drops them before the next, and a full collection runs before each timer. An untimed
+  build first sets the kept slot (`stored` for after a write and kept, no records for new
+  data, so the slot is empty as at a server start). `--out` writes the kept mode's results
+  in today's shape. Fresh copies, not just a fresh array: a new
   array of the same objects would reuse the kept index through the shared prefix and the
   per-record savings, and time neither cost.
 - **Frozen data and baselines:** `~/.claude-code-analytics` without its
@@ -169,12 +172,35 @@ Needs you: nothing.
 
 ### B73.2 Keep the index for the same records
 
-- [ ] `indexOf` with the same-array case and the contract (comments, AGENTS.md
+- [x] `indexOf` with the same-array case and the contract (comments, AGENTS.md
   Invariants); `prepareSummary` uses it; AC7's same-array, `push` and from-scratch tests.
-- [ ] AGENTS.md Layout (`recordIndex.ts`): the index is kept across builds while the
+- [x] AGENTS.md Layout (`recordIndex.ts`): the index is kept across builds while the
   records are the same. CHANGELOG under Unreleased: pages and the taskbar widget answer
   faster with months of history stored.
-- [ ] Check AC1, AC2, AC4, AC6, AC9.
+- [x] Check AC1, AC2, AC4, AC6, AC9.
+
+Reference for AC6: B73.1's `src/core` (a copy of commit `cf24ca9`'s, kept in
+`%LOCALAPPDATA%\cca-b73\core-b73.1\` until B73.6 deletes it with the baselines) timed with
+the current bench; B73.3 and B73.5 measure against it the same way. The bench runs a full
+collection before each timer, since a major collection inside a 1 s build moves a median by
+about 300 ms, and the new-data mode builds no records first, so the slot is empty as at a
+server start. Medians in ms, three runs each, interleaved on the same PC (24 months / 0
+months):
+
+| Row | B73.1 core, new data | B73.2, new data | B73.1 core, after a write | B73.2, after a write |
+| --- | --- | --- | --- | --- |
+| summary | 946-952 / 519-537 | 938-960 / 498-527 | 814-920 / 371-391 | 796-861 / 367-370 |
+| widget | 932-957 / 515-533 | 948-954 / 503-517 | 848-882 / 432-448 | 847-887 / 428-443 |
+| range 28d | 971-991 / 494-505 | 939-960 / 489-497 | 943-1042 / 487-496 | 932-952 / 483-485 |
+
+Kept at 24 months: summary 302-325, widget 321 (one run 686), range 419-426, against
+754-784, 747-762 and 865-903 for B73.1's core. Kept at 0 months (two runs of B73.2): summary
+286 / 288, widget 290 / 303, range 361 / 372, against 327-333, 337-340 and 416-420 in the
+B73.1 table above (its older bench, no collection before the timer): faster than that table
+in every row, so AC6 holds for the kept mode at 0 months against either reference.
+`--out` files hash as the baselines at 0 and 24 months. AC2: `backtest --json` plain,
+`--ratios`, `--demand` and `--hits` on the frozen copy hash as the four baselines (the
+backtest builds through `prepareSummary`, so it runs `indexOf`).
 
 Visible after: with months of history, pages, history tabs and the widget answer faster
 between collector runs; with a few months, too little to notice.
@@ -211,7 +237,9 @@ Needs you: nothing.
 
 - [ ] Check every criterion together; the final bench table goes in the commit message.
 - [ ] `docs/decisions.md`: one slot compared by identity, with its no-mutation contract,
-  rather than a `WeakMap` per array or an index the server passes in. Delete B73 from
+  rather than a `WeakMap` per array or an index the server passes in; the slot also keeps
+  the previous array alive until the next build (small in the server, where arrays share
+  their records), and serves one-shot callers such as the backtest, which only rebuild. Delete B73 from
   `docs/backlog.md`; add any growth left above 10 % per year of history as a new item.
   Delete `%LOCALAPPDATA%\cca-b73\` and this plan.
 

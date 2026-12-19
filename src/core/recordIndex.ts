@@ -142,3 +142,22 @@ export function createRecordIndex(input: readonly UsageRecord[]): RecordIndex {
     },
   };
 }
+
+/** The last index `indexOf` built, with the array it was built from and that array's length then. */
+let last: { count: number; index: RecordIndex; input: readonly UsageRecord[] } | undefined;
+
+/**
+ * The index of `input`, kept for the next call: a build that gets the same array again with the same length
+ * (a page load or a widget poll between collector runs) skips the parsing and pricing of every record.
+ * An array given here is never changed in place afterwards, except by `push`, which the length check catches:
+ * the server's record cache replaces its array and every record it holds instead of editing them.
+ * The kept index is one slot, so two arrays used in turn each rebuild. The index holds `input` itself
+ * when it is in time order, so a caller must not change it either.
+ */
+export function indexOf(input: readonly UsageRecord[]): RecordIndex {
+  if (last?.input === input && last.count === input.length)
+    return last.index;
+  const index = createRecordIndex(input);
+  last = { count: input.length, index, input };
+  return index;
+}

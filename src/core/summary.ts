@@ -30,7 +30,7 @@ import { buildPlanFitInput } from './planFit.ts';
 import { convertPercent, planAt, planChanges, planFromSubscription } from './plans.ts';
 import { priceFor } from './pricing.ts';
 import { addDays } from './range.ts';
-import { createRecordIndex } from './recordIndex.ts';
+import { indexOf } from './recordIndex.ts';
 import { endedPartPercent, fiveHourRestartAt, partCreditOf, partStartOf, windowParts } from './restarts.ts';
 import { buildSchedule, dailyActivePaces } from './schedule.ts';
 import { DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShifts } from './sessions.ts';
@@ -66,6 +66,7 @@ export interface SummaryInput {
   limitThreshold?: number;
   now: number;
   planHistory: readonly PlanPeriod[];
+  /** Never changed in place after a build has read it, except by `push`: the index is kept for the same array (`indexOf`). */
   records: readonly UsageRecord[];
   snapshots: readonly Snapshot[];
   /** When the paid subscription started (ms), from Claude Code's account; a manual first plan period overrides it. */
@@ -260,7 +261,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
   const snapshots = snapResets([...input.snapshots].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)));
   const nowIso = new Date(now).toISOString();
   const plan = planAt(planHistory, nowIso);
-  const index = createRecordIndex(records);
+  const index = indexOf(records);
   const costBetween = index.costBetween;
   const latest = snapshots.at(-1);
 

@@ -1,5 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import process from 'node:process';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 
 import type { SummaryInput } from '../../core/summary.ts';
 import type { UsageRecord } from '../../core/types.ts';
@@ -14,6 +16,16 @@ import { afterWrite, copyRecords, differingBuilds, MODES } from './modes.ts';
 const RUNS = 5;
 const DAY_MS = 86_400_000;
 const MONTH_MS = 30 * DAY_MS;
+// `--expose-gc` without a flag on the command line, so the bench keeps Node's default heap.
+setFlagsFromString('--expose-gc');
+let collect: () => void;
+try {
+  collect = runInNewContext('gc') as () => void;
+}
+catch {
+  console.error('The bench needs `gc`, which `--expose-gc` should give: this Node ignored it at runtime. Run it with `node --expose-gc`.');
+  process.exit(1);
+}
 /** The range the history tabs open on. */
 const RANGE_DAYS = 28;
 
@@ -29,16 +41,23 @@ function median(values: number[]): number {
 /**
  * Times `build` over `RUNS` runs in `mode`; the result is the last run's. Each run makes its
  * input before its timer starts and drops it before the next: `new data` copies every
- * record, `after a write` replaces the newest month's, after an untimed build of `stored`
- * that sets what a build keeps, and `kept` builds `stored` again.
+ * record, after an untimed build of no records that empties what a build keeps, as a server
+ * start finds it (the previous run's copies and index would add heap and GC work to the
+ * timed build); `after a write` replaces the newest month's, after an untimed build of
+ * `stored` that sets what a build keeps, and `kept` builds `stored` again. A full collection
+ * runs before each timer: whether a major collection falls inside a 1 s build otherwise
+ * decides the median (about 300 ms apart) and not the build.
  */
 function time(mode: Mode, stored: UsageRecord[], build: (records: UsageRecord[]) => unknown): { ms: number; result: unknown } {
   const times: number[] = [];
   let result: unknown;
   for (let i = 0; i < RUNS; i++) {
-    let records: UsageRecord[] | undefined = mode === 'new data' ? copyRecords(stored) : mode === 'kept' ? stored : afterWrite(stored);
-    if (mode !== 'new data')
+    if (mode === 'new data')
+      build([]);
+    else
       build(stored);
+    let records: UsageRecord[] | undefined = mode === 'new data' ? copyRecords(stored) : mode === 'kept' ? stored : afterWrite(stored);
+    collect();
     const start = performance.now();
     result = build(records);
     times.push(performance.now() - start);

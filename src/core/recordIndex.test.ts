@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { UsageRecord } from './types.ts';
 
 import { messageCost, saving } from './pricing.ts';
-import { createRecordIndex } from './recordIndex.ts';
+import { createRecordIndex, indexOf } from './recordIndex.ts';
 
 const at = (ts: string) => Date.parse(ts);
 
@@ -146,5 +146,61 @@ describe('createRecordIndex', () => {
       const index = createRecordIndex(conversation);
       expect(index.sessionsTouching(-Infinity, Infinity).every(r => r.sessionId)).toBe(true);
     });
+  });
+});
+
+describe('indexOf', () => {
+  const same = (kept: ReturnType<typeof indexOf>, built: ReturnType<typeof createRecordIndex>) => {
+    expect(Array.from(kept.times)).toEqual(Array.from(built.times));
+    expect(Array.from(kept.costs)).toEqual(Array.from(built.costs));
+    expect(kept.records).toEqual(built.records);
+    expect([...kept.models]).toEqual([...built.models]);
+  };
+
+  it('gives the kept index for the same array of the same length', () => {
+    const records = [rec('2026-10-01T10:00:00Z'), rec('2026-10-01T12:00:00Z')];
+    const first = indexOf(records);
+    expect(indexOf(records)).toBe(first);
+    same(first, createRecordIndex(records));
+  });
+
+  it('keeps the index of an array that comes unsorted', () => {
+    const records = [rec('2026-10-01T12:00:00Z'), rec('2026-10-01T10:00:00Z')];
+    const first = indexOf(records);
+    expect(indexOf(records)).toBe(first);
+    same(first, createRecordIndex(records));
+  });
+
+  it('builds again when records are pushed onto the array, leaving the previous index as it was', () => {
+    const records = [rec('2026-10-01T10:00:00Z'), rec('2026-10-01T12:00:00Z')];
+    const first = indexOf(records);
+    const before = Array.from(first.times);
+    records.push(rec('2026-10-02T10:00:00Z', { model: 'claude-haiku-4-5' }));
+    const second = indexOf(records);
+    expect(second).not.toBe(first);
+    same(second, createRecordIndex(records));
+    expect(second.times).toHaveLength(3);
+    expect(Array.from(first.times)).toEqual(before);
+    expect(indexOf(records)).toBe(second);
+  });
+
+  it('builds from scratch for another array, equal or shorter', () => {
+    const records = [rec('2026-10-01T10:00:00Z'), rec('2026-10-01T12:00:00Z'), rec('2026-10-01T14:00:00Z')];
+    const first = indexOf(records);
+    const copy = [...records];
+    const second = indexOf(copy);
+    expect(second).not.toBe(first);
+    same(second, createRecordIndex(copy));
+    const shorter = records.slice(0, 2);
+    const third = indexOf(shorter);
+    expect(third).not.toBe(second);
+    same(third, createRecordIndex(shorter));
+    expect(third.times).toHaveLength(2);
+  });
+
+  it('indexes no records', () => {
+    const none: UsageRecord[] = [];
+    expect(indexOf(none).costBetween(0, Infinity)).toBe(0);
+    expect(indexOf(none)).toBe(indexOf(none));
   });
 });

@@ -40,6 +40,13 @@ describe('buildSummary', () => {
     expect(prepareSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' }).weeks).toEqual([]);
   });
 
+  it('reuses the index for the same records array and builds a new one for a copy', () => {
+    const input = { endpointEnabled: true, now: NOW, planHistory: [], records, snapshots: [], timeZone: 'UTC' };
+    const first = prepareSummary(input).index;
+    expect(prepareSummary(input).index).toBe(first);
+    expect(prepareSummary({ ...input, records: [...records] }).index).not.toBe(first);
+  });
+
   describe('with a plan change in a week', () => {
     const upgradeTo = (ms: number): PlanPeriod[] => [
       { from: '2026-09-01T00:00:00.000Z', plan: 'pro', source: 'detected' },

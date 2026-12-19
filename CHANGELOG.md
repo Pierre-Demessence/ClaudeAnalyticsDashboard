@@ -14,6 +14,7 @@ Noteworthy changes for users. The format follows
 ### Changed
 
 - Most expensive conversations shows active time instead of the time from the first message to the last: pauses over 15 minutes no longer count.
+- With months of history stored, pages and the taskbar widget answer faster between collector runs.
 
 ### Fixed
 
