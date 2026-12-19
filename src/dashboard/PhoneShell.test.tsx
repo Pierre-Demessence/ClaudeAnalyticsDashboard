@@ -253,9 +253,9 @@ describe('phone shell', () => {
     expect((screen.getByLabelText('From') as HTMLInputElement).value).toBe('2026-10-01');
   });
 
-  it('keeps the range in the bar links of the history tabs', () => {
+  it('keeps each group\'s range in the bar links of its tabs', () => {
     const { view } = viewOf({ back: 0, kind: 'preset', preset: 'week' });
-    renderShell({ tab: 'plans', view: { ...view, picked: { back: 1, kind: 'preset', preset: '4weeks' } } });
+    renderShell({ tab: 'plans', view: { ...view, picked: { usage: { back: 1, kind: 'preset', preset: '4weeks' } } } });
     expect(bar().getByRole('link', { name: 'Costs' }).getAttribute('href')).toBe('#/costs?range=4weeks&back=1');
     expect(bar().getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('#/overview');
   });

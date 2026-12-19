@@ -163,7 +163,7 @@ export function App() {
                   onChooseTheme={chooseTheme}
                   onOpenSettings={() => setSettingsOpen(true)}
                   onToggleAnonymous={toggleAnonymous}
-                  range={view?.picked}
+                  picked={view?.picked}
                   summary={shown}
                   tab={tab}
                   theme={theme}

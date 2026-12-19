@@ -141,11 +141,11 @@ describe('app', () => {
     expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('opens each history tab on its own preset, and shows the status bar', async () => {
+  it('opens the usage tabs on Last 4 weeks and Weeks on Last 3 months, and shows the status bar', async () => {
     location.hash = '#/costs';
     const fetch = serve();
     render(<App />);
-    expect((await screen.findByRole('button', { name: 'This week' })).getAttribute('aria-pressed')).toBe('true');
+    expect((await screen.findByRole('button', { name: 'Last 4 weeks' })).getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByRole('button', { name: 'Default' })).toBeNull();
     expect(document.querySelector('.status-bar')).toBeTruthy();
     expect(await screen.findByRole('heading', { name: 'By project' })).toBeTruthy();
@@ -164,14 +164,14 @@ describe('app', () => {
       ? new Promise<Response>((resolve) => { finish = resolve; })
       : Promise.resolve(Response.json(summary()))));
     render(<App />);
-    expect((await screen.findByRole('button', { name: 'This week' })).getAttribute('aria-pressed')).toBe('true');
+    expect((await screen.findByRole('button', { name: 'Last 4 weeks' })).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('status').textContent).toBe('Loading…');
     expect(screen.queryByRole('heading', { name: 'Cache efficiency' })).toBeNull();
     await act(async () => finish(Response.json(buildRanged(input(), { from: NOW - 7 * DAY_MS, to: NOW }))));
     expect(await screen.findByRole('heading', { name: 'Cache efficiency' })).toBeTruthy();
   });
 
-  it('opens a tab on the range in the hash, and carries it to the other history tabs', async () => {
+  it('opens a tab on the range in the hash, carries it to the other usage tabs and never to Weeks', async () => {
     location.hash = '#/costs?range=3months';
     const fetch = serve();
     render(<App />);
@@ -179,22 +179,29 @@ describe('app', () => {
     expect(screen.getByRole('button', { name: 'Last 3 months' }).getAttribute('aria-pressed')).toBe('true');
     await waitFor(() => expect(document.querySelector('.tile-value')?.textContent).toBe('$13'));
     expect(fetch.mock.calls.filter(([url]) => url.startsWith('/api/range'))).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Weeks' }).getAttribute('href')).toBe('#/weeks?range=3months');
+    expect(screen.getByRole('link', { name: 'Tokens' }).getAttribute('href')).toBe('#/tokens?range=3months');
+    expect(screen.getByRole('link', { name: 'Weeks' }).getAttribute('href')).toBe('#/weeks');
     expect(screen.getByRole('link', { name: 'Plans' }).getAttribute('href')).toBe('#/plans');
 
+    // Weeks opens on its own preset, not the usage range.
     act(() => {
-      location.hash = '#/weeks?range=3months';
+      location.hash = '#/weeks';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(screen.getByRole('button', { name: 'Last 3 months' }).getAttribute('aria-pressed')).toBe('true');
     expect(await screen.findByRole('heading', { name: 'Peak per week' })).toBeTruthy();
+    act(() => {
+      location.hash = '#/weeks?range=12months';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
 
-    // The picked range stays in the links while a tab without one is open.
+    // Each range stays in its own group's links while a tab without one is open.
     act(() => {
       location.hash = '#/plans';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(screen.getByRole('link', { name: 'Costs' }).getAttribute('href')).toBe('#/costs?range=3months');
+    expect(screen.getByRole('link', { name: 'Weeks' }).getAttribute('href')).toBe('#/weeks?range=12months');
   });
 
   it('puts the Plans what-if in the title row, where it re-prices the plan rows, and starts again from Opus on Sonnet, None moved, on each visit', async () => {
@@ -357,7 +364,7 @@ describe('app', () => {
       const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
       expect(links.map(link => link.textContent)).toEqual(['Overview', 'Activity', 'Costs', 'Weeks']);
       expect(links[2]!.getAttribute('aria-current')).toBe('page');
-      expect(screen.getByRole('button', { name: 'This week' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Last 4 weeks' })).toBeTruthy();
       expect(await screen.findByRole('heading', { name: 'By project' })).toBeTruthy();
     });
 

@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { defaultChoice, hasRange, HISTORY_TABS, rangeFromHash, tabFromHash, tabHref, TABS, useRangeChoice, useTab } from '@/dashboard/tabs';
+import { defaultChoice, hasRange, HISTORY_TABS, rangeFromHash, rangeGroupOf, tabFromHash, tabHref, TABS, useRangeChoice, useTab } from '@/dashboard/tabs';
 
 describe('tabs', () => {
   it('lists the seven tabs in order', () => {
@@ -13,11 +13,17 @@ describe('tabs', () => {
     expect(TABS.filter(t => hasRange(t.id)).map(t => t.id)).toEqual([...HISTORY_TABS]);
   });
 
-  it('opens each history tab on its own preset', () => {
+  it('groups the usage tabs and gives Weeks its own range', () => {
+    expect(HISTORY_TABS.map(id => rangeGroupOf(id))).toEqual(['usage', 'usage', 'usage', 'weeks']);
+    expect(rangeGroupOf('overview')).toBeUndefined();
+    expect(rangeGroupOf('plans')).toBeUndefined();
+  });
+
+  it('opens the usage tabs on Last 4 weeks and Weeks on Last 3 months', () => {
     expect(HISTORY_TABS.map(id => defaultChoice(id))).toEqual([
       { back: 0, kind: 'preset', preset: '4weeks' },
-      { back: 0, kind: 'preset', preset: 'week' },
-      { back: 0, kind: 'preset', preset: 'week' },
+      { back: 0, kind: 'preset', preset: '4weeks' },
+      { back: 0, kind: 'preset', preset: '4weeks' },
       { back: 0, kind: 'preset', preset: '3months' },
     ]);
   });
@@ -67,17 +73,27 @@ describe('rangeFromHash', () => {
 });
 
 describe('tabHref', () => {
-  const range = { back: 1, kind: 'preset', preset: '4weeks' } as const;
+  const usage = { back: 1, kind: 'preset', preset: '4weeks' } as const;
+  const weeks = { from: '2026-09-01', kind: 'custom', to: '2026-09-30' } as const;
 
-  it('carries the range on the tabs that read it', () => {
-    expect(tabHref('activity', range)).toBe('#/activity?range=4weeks&back=1');
-    expect(tabHref('weeks', { from: '2026-09-01', kind: 'custom', to: '2026-09-30' })).toBe('#/weeks?from=2026-09-01&to=2026-09-30');
+  it('carries each group\'s own range on the tabs of that group', () => {
+    const picked = { usage, weeks };
+    expect(tabHref('activity', picked)).toBe('#/activity?range=4weeks&back=1');
+    expect(tabHref('costs', picked)).toBe('#/costs?range=4weeks&back=1');
+    expect(tabHref('tokens', picked)).toBe('#/tokens?range=4weeks&back=1');
+    expect(tabHref('weeks', picked)).toBe('#/weeks?from=2026-09-01&to=2026-09-30');
+  });
+
+  it('never carries one group\'s range to the other\'s tabs', () => {
+    expect(tabHref('weeks', { usage })).toBe('#/weeks');
+    expect(tabHref('tokens', { weeks })).toBe('#/tokens');
   });
 
   it('leaves the other tabs and a missing range alone', () => {
-    expect(tabHref('overview', range)).toBe('#/overview');
-    expect(tabHref('calibration', range)).toBe('#/calibration');
+    expect(tabHref('overview', { usage, weeks })).toBe('#/overview');
+    expect(tabHref('calibration', { usage, weeks })).toBe('#/calibration');
     expect(tabHref('costs')).toBe('#/costs');
+    expect(tabHref('costs', {})).toBe('#/costs');
   });
 });
 
@@ -89,7 +105,13 @@ describe('useRangeChoice', () => {
   it('restores the range from the hash', () => {
     location.hash = '#/costs?range=12months';
     const { result } = renderHook(() => useRangeChoice());
-    expect(result.current[0]).toEqual({ back: 0, kind: 'preset', preset: '12months' });
+    expect(result.current[0]).toEqual({ usage: { back: 0, kind: 'preset', preset: '12months' } });
+  });
+
+  it('restores the Weeks range into its own group', () => {
+    location.hash = '#/weeks?range=12months';
+    const { result } = renderHook(() => useRangeChoice());
+    expect(result.current[0]).toEqual({ weeks: { back: 0, kind: 'preset', preset: '12months' } });
   });
 
   it('writes a chosen range into the current tab hash and reads it back', () => {
@@ -98,28 +120,52 @@ describe('useRangeChoice', () => {
     act(() => result.current[1]({ back: 0, kind: 'preset', preset: 'all' }));
     expect(location.hash).toBe('#/activity?range=all');
     act(() => dispatchEvent(new HashChangeEvent('hashchange')));
-    expect(result.current[0]).toEqual({ back: 0, kind: 'preset', preset: 'all' });
+    expect(result.current[0]).toEqual({ usage: { back: 0, kind: 'preset', preset: 'all' } });
   });
 
-  it('keeps the range while a tab without one is open', () => {
+  it('keeps the ranges while a tab without one is open', () => {
     location.hash = '#/weeks?range=3months';
     const { result } = renderHook(() => useRangeChoice());
     act(() => {
       location.hash = '#/plans';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(result.current[0]).toEqual({ back: 0, kind: 'preset', preset: '3months' });
+    expect(result.current[0]).toEqual({ weeks: { back: 0, kind: 'preset', preset: '3months' } });
+  });
+
+  it('keeps each group\'s range apart, and never lets one reset the other', () => {
+    location.hash = '#/tokens?range=12months';
+    const { result } = renderHook(() => useRangeChoice());
+    act(() => {
+      location.hash = '#/weeks?range=week&back=2';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(result.current[0]).toEqual({
+      usage: { back: 0, kind: 'preset', preset: '12months' },
+      weeks: { back: 2, kind: 'preset', preset: 'week' },
+    });
+    // A usage tab with no range in its hash drops the usage pick only.
     act(() => {
       location.hash = '#/costs';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(result.current[0]).toBeUndefined();
+    expect(result.current[0]).toEqual({ weeks: { back: 2, kind: 'preset', preset: 'week' } });
+  });
+
+  it('writes a chosen range into the hash of the open tab only', () => {
+    location.hash = '#/weeks';
+    const { result } = renderHook(() => useRangeChoice());
+    act(() => result.current[1]({ back: 0, kind: 'preset', preset: '12months' }));
+    expect(location.hash).toBe('#/weeks?range=12months');
+    location.hash = '#/plans';
+    act(() => result.current[1]({ back: 0, kind: 'preset', preset: 'all' }));
+    expect(location.hash).toBe('#/plans');
   });
 
   it('falls back to no range for an invalid hash', () => {
     location.hash = '#/costs?range=nope';
     const { result } = renderHook(() => useRangeChoice());
-    expect(result.current[0]).toBeUndefined();
+    expect(result.current[0]).toEqual({});
   });
 });
 

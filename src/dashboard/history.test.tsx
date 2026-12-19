@@ -9,7 +9,7 @@ import { DAY_MS } from '@/core/calibration';
 import { resolveRange } from '@/core/range';
 import { buildRanged } from '@/core/ranged';
 import { buildSummary } from '@/core/summary';
-import { rangeContext, useHistoryView } from '@/dashboard/history';
+import { rangeContext, useHistoryView, useRangeData } from '@/dashboard/history';
 
 const NOW = Date.parse('2026-10-19T12:00:00Z');
 
@@ -50,10 +50,10 @@ describe('useHistoryView', () => {
     location.hash = '';
   });
 
-  it('opens a history tab on its own preset, and fetches it', async () => {
+  it('opens a usage tab on Last 4 weeks, and fetches it', async () => {
     const fetch = serve();
     const { result } = renderHook(() => useHistoryView(summary, false, 'costs'));
-    expect(result.current).toMatchObject({ choice: { back: 0, kind: 'preset', preset: 'week' }, history: undefined, loading: true, picked: undefined });
+    expect(result.current).toMatchObject({ choice: { back: 0, kind: 'preset', preset: '4weeks' }, history: undefined, loading: true, picked: {} });
     await waitFor(() => expect(result.current!.history).toBeDefined());
     expect(fetch).toHaveBeenCalledOnce();
   });
@@ -66,15 +66,29 @@ describe('useHistoryView', () => {
     expect(result.current!.history!.planFit).toEqual(buildRanged(input, { from: range.from, to: range.to }).planFit);
   });
 
-  it('gives each history tab its own preset', () => {
+  it('opens the usage tabs on Last 4 weeks and Weeks on Last 3 months', () => {
     serve();
     const preset = (tab: 'activity' | 'costs' | 'tokens' | 'weeks') => renderHook(() => useHistoryView(summary, false, tab)).result.current!.choice;
     expect([preset('activity'), preset('costs'), preset('tokens'), preset('weeks')]).toEqual([
       { back: 0, kind: 'preset', preset: '4weeks' },
-      { back: 0, kind: 'preset', preset: 'week' },
-      { back: 0, kind: 'preset', preset: 'week' },
+      { back: 0, kind: 'preset', preset: '4weeks' },
+      { back: 0, kind: 'preset', preset: '4weeks' },
       { back: 0, kind: 'preset', preset: '3months' },
     ]);
+  });
+
+  it('keeps the usage range out of Weeks while both are picked', () => {
+    serve();
+    location.hash = '#/tokens?range=12months';
+    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'tokens' | 'weeks' } });
+    expect(result.current!.choice).toEqual({ back: 0, kind: 'preset', preset: '12months' });
+    act(() => {
+      location.hash = '#/weeks';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    rerender({ tab: 'weeks' });
+    expect(result.current!.choice).toEqual({ back: 0, kind: 'preset', preset: '3months' });
+    expect(result.current!.picked).toEqual({ usage: { back: 0, kind: 'preset', preset: '12months' } });
   });
 
   it('is undefined until the summary is there', () => {
@@ -135,11 +149,11 @@ describe('useHistoryView', () => {
   });
 
   it('fetches nothing while the open tab does not read a range, and keeps what was picked', () => {
-    location.hash = '#/plans?range=3months';
+    location.hash = '#/costs?range=3months';
     const fetch = serve();
     const { result } = renderHook(() => useHistoryView(summary, false, 'plans'));
     expect(fetch).not.toHaveBeenCalled();
-    expect(result.current).toMatchObject({ choice: undefined, history: undefined, picked: { back: 0, kind: 'preset', preset: '3months' }, range: undefined });
+    expect(result.current).toMatchObject({ choice: undefined, history: undefined, picked: { usage: { back: 0, kind: 'preset', preset: '3months' } }, range: undefined });
   });
 
   it('abandons the request of a range left behind', async () => {
@@ -166,5 +180,30 @@ describe('useHistoryView', () => {
     rerender({ shown: { ...summary, generatedAt: new Date(NOW + 120_000).toISOString() } });
     await waitFor(() => expect(result.current!.loading).toBe(false));
     expect(fetch).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('useRangeData', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('fetches nothing without a range', () => {
+    const fetch = serve();
+    const { result } = renderHook(() => useRangeData(undefined, false));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(result.current).toEqual({ error: undefined, history: undefined, loading: false });
+  });
+
+  it('fetches a range, masks it when anonymous and fetches again for a new reload key', async () => {
+    const fetch = serve();
+    const range = resolveRange({ back: 0, kind: 'preset', preset: 'all' }, rangeContext(summary));
+    const { rerender, result } = renderHook(({ key }) => useRangeData(range, true, key), { initialProps: { key: 'a' } });
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(JSON.stringify(result.current.history)).not.toContain('secret');
+    rerender({ key: 'b' });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   });
 });

@@ -132,7 +132,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
   const barRef = useRef<HTMLElement>(null);
   const close = () => setSheet(undefined);
   const inMore = MORE_TABS.includes(tab);
-  const range = view?.picked;
+  const picked = view?.picked;
 
   return (
     <div className="phone-shell">
@@ -159,7 +159,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
               aria-current={id === tab ? 'page' : undefined}
               className="phone-tab"
               data-on={id === tab && sheet !== 'more' ? '' : undefined}
-              href={tabHref(id, range)}
+              href={tabHref(id, picked)}
               key={id}
               onClick={close}
             >
@@ -191,7 +191,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
                 aria-current={id === tab ? 'page' : undefined}
                 className="sheet-item"
                 data-on={id === tab ? '' : undefined}
-                href={tabHref(id, range)}
+                href={tabHref(id, picked)}
                 key={id}
                 onClick={close}
               >

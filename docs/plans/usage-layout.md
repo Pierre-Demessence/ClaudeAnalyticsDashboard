@@ -130,9 +130,9 @@ before B83.6, the phone's bar and header.
 
 ### B83.1 Weeks' own range, Last 4 weeks for the usage views
 
-- [ ] `tabs.ts` range groups, `history.ts` (`useRangeData`, `picked` record), `SideMenu`,
+- [x] `tabs.ts` range groups, `history.ts` (`useRangeData`, `picked` record), `SideMenu`,
   `PhoneShell` links; tests for AC2.
-- [ ] Docs: AGENTS.md range convention; CHANGELOG.
+- [x] Docs: AGENTS.md range convention; CHANGELOG.
 
 Visible after: Weeks keeps its own range; Costs and Tokens open on Last 4 weeks.
 Needs you: nothing.
@@ -187,4 +187,4 @@ Needs you: nothing.
 Visible after: the phone opens on Summary; Browse lists every view with its value.
 Needs you: look at the desktop and phone on your own data beside the boards (at the end).
 
-Status: waiting for approval.
+Status: B83.1 done; next open item B83.2.

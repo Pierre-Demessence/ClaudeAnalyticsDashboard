@@ -14,6 +14,7 @@ Noteworthy changes for users. The format follows
 ### Changed
 
 - Most expensive conversations shows active time instead of the time from the first message to the last: pauses over 15 minutes no longer count.
+- Weeks keeps its own date range: picking one on Activity, Costs or Tokens no longer changes it, nor the other way round. Costs and Tokens open on Last 4 weeks instead of This week.
 
 ### Fixed
 
