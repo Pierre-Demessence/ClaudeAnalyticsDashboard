@@ -186,10 +186,14 @@ Decided during the run: until B83.6, `#/summary` opens Summary on a phone only a
 
 ### B83.5 Phone Browse
 
-- [ ] `Browse.tsx` and its values; tests for AC11; screenshots beside `phone-browse-*`.
+- [x] `Browse.tsx` and its values; tests for AC11; screenshots beside `phone-browse-*`.
 
 Visible after: Browse in the phone's More sheet.
 Needs you: nothing.
+
+Decided during the run: Calibration's value keeps the fit card's precision, "Fit ±3.1%" ("Fit ±3%" when whole), not the board's rounded "±3%", so a small error never reads "±0%". Alternative: whole numbers. Change it in `browseData.ts`.
+Decided during the run: the Overview value adds the status word only once a projection exists (as the status bar shows its chip only then): without one it reads "62%" alone; the Weeks count is over the weeks listed (the last 12, the one in progress included) and the Plans value is the best plan as the Plans tab opens, with its what-if at nothing moved ("Max too small" when no plan fits). Alternative: always a word; Weeks counting finished weeks only. Change them in `browseData.ts`.
+Decided during the run: until B83.6, `#/browse` opens Browse on a phone only (Overview on a desktop) and the second row of the More sheet links it, after Summary; Browse's usage links carry the usage range picked so far. Change it in `tabs.ts` and `PhoneShell.tsx` (`MORE_TABS`).
 
 ### B83.6 Phone bar, header and landing
 
@@ -200,4 +204,4 @@ Needs you: nothing.
 Visible after: the phone opens on Summary; Browse lists every view with its value.
 Needs you: look at the desktop and phone on your own data beside the boards (at the end).
 
-Status: B83.1 to B83.4 done; next open item B83.5.
+Status: B83.1 to B83.5 done; next open item B83.6.

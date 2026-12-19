@@ -1,0 +1,56 @@
+import type { Summary } from '@/dashboard/api';
+import type { TabId } from '@/dashboard/tabs';
+import type { VerdictKind } from '@/dashboard/verdict';
+
+import { bestPlan, evaluatePlans } from '@/core/planFit';
+import { PLAN_LABELS } from '@/core/plans';
+import { formatReadingPercent } from '@/dashboard/format';
+import { sessionStatus, statusNumber, weeklyStatus } from '@/dashboard/limitStatusData';
+import { canCompare, FIT_LABEL } from '@/dashboard/plansData';
+import { statusLabel } from '@/dashboard/verdict';
+
+/** What a Browse row says at its right end. `kind` colors it as the status bar's chip is colored. */
+export interface BrowseValue {
+  kind?: Exclude<VerdictKind, 'info'>;
+  text: string;
+}
+
+/**
+ * The limits views' values, as the views and the status bar say them; a view without a value is absent. The usage views have
+ * none until B84–B87 build them.
+ */
+export function browseValues(summary: Summary, now: number): Partial<Record<TabId, BrowseValue>> {
+  const values: Partial<Record<TabId, BrowseValue>> = {};
+
+  const weekly = weeklyStatus(summary.current, now);
+  if (weekly) {
+    // The chip's word only where the status bar draws a chip, that is, once a projection exists. 'Not enough history' is too
+    // long for a phone row, so `info` shows the number alone.
+    const kind = weekly.projected === undefined || weekly.verdict.kind === 'info' ? undefined : weekly.verdict.kind;
+    const number = statusNumber(weekly.used, weekly.approximate);
+    values.overview = kind
+      ? { kind, text: `${number} · ${statusLabel(kind, weekly.used).toLowerCase()}` }
+      : { text: number };
+  }
+
+  // `hit` is set from the week's own plan limit and `weekLimitThreshold`, as the Weeks tab counts it.
+  const { weeks } = summary.weekHistory;
+  if (weeks.length > 0)
+    values.weeks = { text: `${weeks.filter(week => week.hit).length} of ${weeks.length} capped` };
+
+  if (summary.fiveHourSession) {
+    const session = sessionStatus(summary.fiveHourSession);
+    values.sessions = { text: `${statusNumber(session.used, session.approximate)} now` };
+  }
+
+  // The plan the Plans tab names best as it opens, with nothing moved by its what-if.
+  if (canCompare(summary.planFit)) {
+    const best = bestPlan(evaluatePlans(summary.planFit));
+    values.plans = { text: `${PLAN_LABELS[best.plan]} ${FIT_LABEL[best.verdict].toLowerCase()}` };
+  }
+
+  if (summary.calibration)
+    values.calibration = { text: `Fit ±${formatReadingPercent(summary.calibration.rmse)}` };
+
+  return values;
+}

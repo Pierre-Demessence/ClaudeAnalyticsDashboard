@@ -1,0 +1,66 @@
+/* The phone's Browse: the views in two groups. A row is a sheet row (phone.css) as a link, with its value and a chevron. */
+
+.browse-heading {
+  margin: 8px 4px 8px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.browse-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+/* After phone.css, whose `.sheet-item` sets the row's height and corners. */
+.sheet-item.browse-row {
+  min-height: 51px;
+  border-radius: 0;
+  font-weight: 500;
+}
+
+.browse-row + .browse-row {
+  border-top: 1px solid var(--grid);
+}
+
+.sheet-item.browse-row:hover,
+.sheet-item.browse-row:focus-visible {
+  background: var(--hover);
+}
+
+.browse-value {
+  font-weight: 400;
+}
+
+.browse-value[data-kind] {
+  font-weight: 600;
+}
+
+.browse-value[data-kind='cap'] {
+  color: var(--critical-text);
+}
+
+.browse-value[data-kind='tight'] {
+  color: var(--warning-text);
+}
+
+.browse-value[data-kind='good'] {
+  color: var(--good-text);
+}
+
+/* At the right end: pushed there by its own margin only when the row has no value to do it. */
+.browse-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
+.browse-value + .browse-chevron {
+  margin-left: 0;
+}

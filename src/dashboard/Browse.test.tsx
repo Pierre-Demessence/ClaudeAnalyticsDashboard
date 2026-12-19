@@ -1,0 +1,211 @@
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { PlanFitInput } from '@/core/planFit';
+import type { UsageRecord } from '@/core/types';
+import type { WeekRow } from '@/core/weekHistory';
+import type { Summary } from '@/dashboard/api';
+
+import { DAY_MS, HOUR_MS } from '@/core/calibration';
+import { buildSummary } from '@/core/summary';
+import { Browse } from '@/dashboard/Browse';
+import { browseValues } from '@/dashboard/browseData';
+
+const NOW = Date.now();
+
+/** Ten days of steady use, so the weekly projection is a trend. */
+const records: UsageRecord[] = Array.from({ length: 10 }, (_, i) => ({
+  cacheRead: 0,
+  cacheWrite1h: 0,
+  cacheWrite5m: 0,
+  input: 0,
+  key: `k${i}`,
+  model: 'claude-opus-5-5',
+  output: 100_000,
+  project: 'p',
+  ts: new Date(NOW - (i + 1) * 3_600_000).toISOString(),
+}));
+
+/** A reading `ago` ms old, with a 5-hour window unless `fiveHour` is left out. */
+function summary({ ago = 3_600_000, fiveHour = 10, past, weekly = 95 }: { ago?: number; fiveHour?: number | null; past?: number; weekly?: number } = {}): Summary {
+  return {
+    ...buildSummary({
+      endpointEnabled: true,
+      now: NOW,
+      planHistory: [{ from: new Date(NOW - 30 * DAY_MS).toISOString(), plan: 'pro', source: 'detected' }],
+      records,
+      timeZone: 'UTC',
+      snapshots: [...past === undefined ? [] : [{ source: 'endpoint' as const, ts: new Date(NOW - 4 * DAY_MS - HOUR_MS).toISOString(), weekly: past, weeklyResetsAt: new Date(NOW - 4 * DAY_MS).toISOString() }], {
+        ...(fiveHour === null ? {} : { fiveHour, fiveHourResetsAt: new Date(NOW + 2 * HOUR_MS).toISOString() }),
+        source: 'endpoint',
+        ts: new Date(NOW - ago).toISOString(),
+        weekly,
+        weeklyResetsAt: new Date(NOW + 3 * DAY_MS).toISOString(),
+      }],
+    }),
+    status: {},
+  };
+}
+
+/** Twelve completed weeks and a few sessions, enough for the Plans tab to compare plans. */
+function withPlanFit(data: Summary, demands = [41, 55, 63, 47, 118, 72, 58, 66, 49, 84, 62, 77]): Summary {
+  const planFit: PlanFitInput = {
+    plan: 'pro',
+    sessions: [12, 35, 48, 22, 64, 71].map((demand, i) => ({ demand, estimated: false, floor: demand, hiddenHours: 0, hours: 5, pace: 'typical' as const, plan: 'pro' as const, shifts: {}, start: new Date(Date.UTC(2026, 6, 10, 7 + i)).toISOString() })),
+    thisWeekSessions: [],
+    weeklyBudget: 480,
+    weeks: demands.map((demand, i) => ({ cost: demand * 4.8, demand, estimated: false, floor: demand, hiddenHours: 0, hours: 168, plans: ['pro' as const], shifts: {}, start: new Date(Date.UTC(2026, 6, 10 + 7 * i, 7)).toISOString() })),
+  };
+  return { ...data, planFit };
+}
+
+/** The Weeks list with `hits` of `total` weeks over the limit. */
+function withWeeks(data: Summary, hits: number, total: number): Summary {
+  const weeks = Array.from({ length: total }, (_, i) => (i < hits ? { hit: true } : {})) as WeekRow[];
+  return { ...data, weekHistory: { ...data.weekHistory, weeks } };
+}
+
+const rowOf = (name: string) => screen.getByRole('link', { name: new RegExp(`^${name}`) });
+const valueOf = (name: string) => rowOf(name).querySelector('.browse-value')?.textContent;
+
+function renderBrowse(data: Summary, picked?: Parameters<typeof Browse>[0]['picked']) {
+  return render(<Browse picked={picked} summary={data} />);
+}
+
+describe('browse', () => {
+  afterEach(cleanup);
+
+  it('lists the limits views, then the usage views, under their headings, each one link to its view', () => {
+    renderBrowse(summary());
+    const groups = screen.getAllByRole('navigation');
+    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Limits', 'Usage']);
+    expect(groups.map(group => within(group).getAllByRole('link').map(link => link.getAttribute('href')))).toEqual([
+      ['#/overview', '#/weeks', '#/sessions', '#/plans', '#/calibration'],
+      ['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights'],
+    ]);
+    expect(within(groups[0]!).getAllByRole('link').map(link => link.querySelector('svg')).every(Boolean)).toBe(true);
+  });
+
+  it('carries the usage range picked so far on the usage links and the Weeks one on Weeks only', () => {
+    renderBrowse(summary(), { usage: { back: 0, kind: 'preset', preset: '12months' }, weeks: { back: 1, kind: 'preset', preset: 'week' } });
+    expect(rowOf('Tokens').getAttribute('href')).toBe('#/tokens?range=12months');
+    expect(rowOf('Insights').getAttribute('href')).toBe('#/insights?range=12months');
+    expect(rowOf('Weeks').getAttribute('href')).toBe('#/weeks?range=week&back=1');
+    expect(rowOf('Plans').getAttribute('href')).toBe('#/plans');
+  });
+
+  it('gives the usage rows no value', () => {
+    renderBrowse(withWeeks(withPlanFit(summary()), 2, 12));
+    for (const name of ['Tokens', 'Activity', 'Projects', 'Tools', 'Insights'])
+      expect(valueOf(name)).toBeUndefined();
+  });
+
+  describe('overview', () => {
+    it('says the weekly % and the status word, in the status color', () => {
+      renderBrowse(summary());
+      expect(valueOf('Overview')).toMatch(/^95% · cap likely$/);
+      expect(rowOf('Overview').querySelector('.browse-value')!.getAttribute('data-kind')).toBe('cap');
+    });
+
+    it('colors an on-track week as such', () => {
+      renderBrowse(summary({ weekly: 33 }));
+      expect(valueOf('Overview')).toBe('33% · on track');
+      expect(rowOf('Overview').querySelector('.browse-value')!.getAttribute('data-kind')).toBe('good');
+    });
+
+    it('writes ≈ for an estimate, as the status bar does', () => {
+      renderBrowse(summary({ ago: 8 * HOUR_MS }));
+      expect(valueOf('Overview')).toMatch(/^≈ 9\d% · cap likely$/);
+    });
+
+    it('says the % alone without a projection, and nothing without a reading', () => {
+      const data = summary();
+      renderBrowse({ ...data, current: { ...data.current!, forecast: undefined } });
+      expect(valueOf('Overview')).toBe('95%');
+      expect(rowOf('Overview').querySelector('.browse-value')!.getAttribute('data-kind')).toBeNull();
+      cleanup();
+      renderBrowse({ ...data, current: undefined });
+      expect(valueOf('Overview')).toBeUndefined();
+    });
+  });
+
+  describe('weeks', () => {
+    it('counts the weeks over the limit among the listed ones', () => {
+      renderBrowse(withWeeks(summary(), 2, 12));
+      expect(valueOf('Weeks')).toBe('2 of 12 capped');
+    });
+
+    it('says none capped, and nothing without a week', () => {
+      renderBrowse(withWeeks(summary(), 0, 3));
+      expect(valueOf('Weeks')).toBe('0 of 3 capped');
+      cleanup();
+      renderBrowse(withWeeks(summary(), 0, 0));
+      expect(valueOf('Weeks')).toBeUndefined();
+    });
+
+    it('counts the weeks at or over the weekly limit threshold, as the Weeks tab does', () => {
+      const capped = summary({ past: 99 });
+      renderBrowse(capped);
+      expect(capped.weekHistory.stats.hit).toBe(1);
+      expect(valueOf('Weeks')).toBe(`1 of ${capped.weekHistory.weeks.length} capped`);
+      cleanup();
+      const calm = summary({ past: 40 });
+      renderBrowse(calm);
+      expect(valueOf('Weeks')).toBe(`0 of ${calm.weekHistory.weeks.length} capped`);
+    });
+  });
+
+  describe('5-hour sessions', () => {
+    it('says the % now while a window runs', () => {
+      renderBrowse(summary());
+      expect(valueOf('5-hour sessions')).toBe('10% now');
+    });
+
+    it('says nothing without a window', () => {
+      renderBrowse(summary({ fiveHour: null }));
+      expect(valueOf('5-hour sessions')).toBeUndefined();
+    });
+
+    it('prints an estimated % with ≈', () => {
+      const data = summary();
+      renderBrowse({ ...data, fiveHourSession: { ...data.fiveHourSession!, estimatedNow: 14 } });
+      expect(valueOf('5-hour sessions')).toBe('≈ 14% now');
+    });
+  });
+
+  describe('plans', () => {
+    it('names the best plan and its verdict, as the Plans tab does', () => {
+      renderBrowse(withPlanFit(summary(), Array.from<number>({ length: 12 }).fill(40)));
+      expect(valueOf('Plans')).toBe('Pro fits');
+      cleanup();
+      renderBrowse(withPlanFit(summary(), Array.from<number>({ length: 12 }).fill(300)));
+      expect(valueOf('Plans')).toBe('Max fits');
+    });
+
+    it('says nothing below the weeks a comparison needs', () => {
+      renderBrowse(summary());
+      expect(valueOf('Plans')).toBeUndefined();
+    });
+  });
+
+  describe('calibration', () => {
+    it('says the typical error of the fit', () => {
+      const data = summary();
+      renderBrowse({ ...data, calibration: { from: new Date(NOW - 10 * DAY_MS).toISOString(), k: 0.5, n: 6, rmse: 3 } });
+      expect(valueOf('Calibration')).toBe('Fit ±3%');
+      cleanup();
+      renderBrowse({ ...data, calibration: { from: new Date(NOW - 10 * DAY_MS).toISOString(), k: 0.5, n: 6, rmse: 3.14 } });
+      expect(valueOf('Calibration')).toBe('Fit ±3.1%');
+    });
+
+    it('says nothing without a calibration', () => {
+      renderBrowse({ ...summary(), calibration: undefined });
+      expect(valueOf('Calibration')).toBeUndefined();
+    });
+  });
+
+  it('has the values as data, for the views that have one', () => {
+    const data = withWeeks(withPlanFit(summary()), 1, 4);
+    expect(Object.keys(browseValues(data, NOW)).sort()).toEqual(['overview', 'plans', 'sessions', 'weeks']);
+  });
+});

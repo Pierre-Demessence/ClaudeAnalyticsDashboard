@@ -8,6 +8,7 @@ import { checksForUpdates } from '@/core/versions';
 import { Activity } from '@/dashboard/Activity';
 import { anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
 import { addReading, deleteReading, loadStoredSummary, loadSummary, refreshNow, saveSettings } from '@/dashboard/api';
+import { Browse } from '@/dashboard/Browse';
 import { Calibration } from '@/dashboard/Calibration';
 import { Conversations } from '@/dashboard/Conversations';
 import { useHistoryView } from '@/dashboard/history';
@@ -45,8 +46,8 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const phone = usePhone();
   const open = useView(phone);
-  // Summary is a phone page without a tab: the data work below follows Overview, its tab.
-  const tab = open === 'summary' ? 'overview' : open;
+  // Summary and Browse are phone pages without a tab: the data work below follows Overview, its tab.
+  const tab = open === 'summary' || open === 'browse' ? 'overview' : open;
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The Plans tab's what-if lives here: its menus are in the title row, outside the tab's content. It starts again from Opus on Sonnet, None moved, on each visit.
   const [whatIf, setWhatIf] = useState<WhatIfState>(DEFAULT_WHAT_IF);
@@ -122,6 +123,7 @@ export function App() {
         ? (
             <>
               {open === 'summary' && <SummaryView summary={shown} />}
+              {open === 'browse' && <Browse picked={view.picked} summary={shown} />}
               {open === 'overview' && <Overview phone={phone} summary={shown} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}
               {tab === 'sessions' && <Sessions anonymous={anonymous} summary={shown} />}

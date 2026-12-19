@@ -20,11 +20,13 @@ export const TABS = [
 
 export type TabId = (typeof TABS)[number]['id'];
 
-/** What the app can open: a tab, or Summary, the phone's page that is no tab. */
-export type ViewId = 'summary' | TabId;
+/** What the app can open: a tab, or Summary and Browse, the phone's pages that are no tab. */
+export type ViewId = 'browse' | 'summary' | TabId;
+
+const PHONE_PAGES = { browse: 'Browse', summary: 'Summary' } as const;
 
 /** The name of a view, in the menu, the bar and the phone's title. */
-export const viewLabel = (id: ViewId): string => (id === 'summary' ? 'Summary' : TABS.find(tab => tab.id === id)!.label);
+export const viewLabel = (id: ViewId): string => (id === 'summary' || id === 'browse' ? PHONE_PAGES[id] : TABS.find(tab => tab.id === id)!.label);
 
 /** The menu's two groups, in order: where the plan's limits stand, and what the usage was. */
 export const TAB_GROUPS = [
@@ -92,9 +94,10 @@ export function rangeFromHash(hash: string): RangeChoice | undefined {
   return parseRangeQuery(splitHash(hash).query);
 }
 
-/** What a hash opens: Summary on a phone for `#/summary`, else the tab it names. */
+/** What a hash opens: Summary or Browse on a phone for `#/summary` and `#/browse`, else the tab it names. */
 export function viewFromHash(hash: string, phone: boolean): ViewId {
-  return phone && splitHash(hash).path === 'summary' ? 'summary' : tabFromHash(hash);
+  const path = splitHash(hash).path;
+  return phone && (path === 'summary' || path === 'browse') ? path : tabFromHash(hash);
 }
 
 /** Active view, kept in the URL hash so the back button and bookmarks work. */

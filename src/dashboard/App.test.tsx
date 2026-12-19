@@ -467,6 +467,28 @@ describe('app', () => {
       expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: 'More' }).getAttribute('aria-current')).toBe('page');
     });
 
+    it('opens Browse for #/browse: the two groups of views with their values, with the title and More marked', async () => {
+      narrowWindow(true);
+      location.hash = '#/browse';
+      serve();
+      render(<App />);
+      expect(await screen.findByRole('heading', { name: 'Limits' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Browse');
+      expect(screen.getByRole('heading', { name: 'Usage' })).toBeTruthy();
+      expect(within(screen.getByRole('navigation', { name: 'Limits' })).getByRole('link', { name: /^Overview/ }).textContent).toMatch(/95% · cap likely/);
+      expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights']);
+      expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: 'More' }).getAttribute('aria-current')).toBe('page');
+    });
+
+    it('shows Overview on a desktop for #/browse', async () => {
+      narrowWindow(false);
+      location.hash = '#/browse';
+      serve();
+      render(<App />);
+      expect(await screen.findByRole('heading', { name: 'Weekly limit' })).toBeTruthy();
+      expect(document.querySelector('.browse-list')).toBeNull();
+    });
+
     it('shows Overview on a desktop for #/summary', async () => {
       narrowWindow(false);
       location.hash = '#/summary';

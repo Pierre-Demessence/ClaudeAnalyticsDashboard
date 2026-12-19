@@ -1,12 +1,13 @@
 import type { LucideIcon } from 'lucide-react';
 
-import { Activity, Calendar, Folder, Gauge, Layers, LayoutGrid, Lightbulb, List, MessagesSquare, SlidersVertical, Timer, Wrench } from 'lucide-react';
+import { Activity, Calendar, Folder, Gauge, Layers, LayoutGrid, Lightbulb, List, Menu, MessagesSquare, SlidersVertical, Timer, Wrench } from 'lucide-react';
 
 import type { ViewId } from '@/dashboard/tabs';
 
 /** Each view's icon, in the side menu and the phone's bottom bar and More sheet. */
 export const TAB_ICONS: Record<ViewId, LucideIcon> = {
   activity: Activity,
+  browse: Menu,
   calibration: SlidersVertical,
   conversations: MessagesSquare,
   insights: Lightbulb,

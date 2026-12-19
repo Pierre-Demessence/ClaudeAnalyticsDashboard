@@ -140,12 +140,19 @@ describe('phone shell', () => {
     fireEvent.click(more);
     const dialog = within(await sheet());
     const links = dialog.getAllByRole('link');
-    expect(links.map(link => link.textContent)).toEqual(['Summary', '5-hour sessions', 'Plans', 'Calibration', 'Projects', 'Conversations', 'Tools', 'Insights']);
-    expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null, null, null, null]);
+    expect(links.map(link => link.textContent)).toEqual(['Summary', 'Browse', '5-hour sessions', 'Plans', 'Calibration', 'Projects', 'Conversations', 'Tools', 'Insights']);
+    expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, null, null, 'page', null, null, null, null, null]);
     expect(links[0]!.getAttribute('href')).toBe('#/summary');
-    expect(links[1]!.getAttribute('href')).toBe('#/sessions');
-    expect(links[3]!.getAttribute('href')).toBe('#/calibration');
-    expect(links[7]!.getAttribute('href')).toBe('#/insights');
+    expect(links[1]!.getAttribute('href')).toBe('#/browse');
+    expect(links[2]!.getAttribute('href')).toBe('#/sessions');
+    expect(links[4]!.getAttribute('href')).toBe('#/calibration');
+    expect(links[8]!.getAttribute('href')).toBe('#/insights');
+  });
+
+  it('titles Browse and marks More on it', () => {
+    renderShell({ tab: 'browse' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Browse');
+    expect(bar().getByRole('button', { name: 'More' }).getAttribute('aria-current')).toBe('page');
   });
 
   it('closes a sheet on Escape, a tap on the scrim, and a tap on its own button', async () => {

@@ -200,10 +200,12 @@ describe('useView', () => {
 });
 
 describe('viewFromHash', () => {
-  it('opens Summary on a phone only; a desktop hash for it opens the fallback tab', () => {
+  it('opens Summary and Browse on a phone only; a desktop hash for them opens the fallback tab', () => {
     expect(viewFromHash('#/summary', true)).toBe('summary');
     expect(viewFromHash('#/summary?range=week', true)).toBe('summary');
     expect(viewFromHash('#/summary', false)).toBe('overview');
+    expect(viewFromHash('#/browse', true)).toBe('browse');
+    expect(viewFromHash('#/browse', false)).toBe('overview');
   });
 
   it('reads a tab the same on both', () => {
@@ -212,8 +214,10 @@ describe('viewFromHash', () => {
     expect(viewFromHash('#/nope', true)).toBe('overview');
   });
 
-  it('gives Summary no range and a plain link', () => {
+  it('gives Summary and Browse no range and a plain link', () => {
     expect(hasRange('summary')).toBe(false);
+    expect(hasRange('browse')).toBe(false);
     expect(tabHref('summary', { usage: { back: 0, kind: 'preset', preset: 'week' } })).toBe('#/summary');
+    expect(tabHref('browse', { usage: { back: 0, kind: 'preset', preset: 'week' } })).toBe('#/browse');
   });
 });

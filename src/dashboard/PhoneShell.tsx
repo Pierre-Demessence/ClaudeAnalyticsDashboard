@@ -30,7 +30,7 @@ type SheetId = 'menu' | 'more' | 'range';
 
 /** The tabs of the bottom bar; the others are in its More sheet. */
 const BAR_TABS: readonly TabId[] = ['overview', 'tokens', 'activity', 'weeks'];
-const MORE_TABS: readonly ViewId[] = ['summary', 'sessions', 'plans', 'calibration', 'projects', 'conversations', 'tools', 'insights'];
+const MORE_TABS: readonly ViewId[] = ['summary', 'browse', 'sessions', 'plans', 'calibration', 'projects', 'conversations', 'tools', 'insights'];
 
 interface Props {
   anonymous: boolean;
