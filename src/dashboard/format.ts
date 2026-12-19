@@ -74,6 +74,9 @@ export function formatCountdown(value: string | number, now = Date.now()): strin
   return `in ${days} d${hours % 24 > 0 ? ` ${hours % 24} h` : ''}`;
 }
 
+/** "17:50" (local time). */
+export const formatClock = (value: string | number) => time.format(new Date(value));
+
 /** "today, 17:50" for an instant later today, otherwise "Fri 2 Oct, 09:00" (local time). */
 export function formatResets(value: string | number, now = Date.now()): string {
   const at = new Date(value);

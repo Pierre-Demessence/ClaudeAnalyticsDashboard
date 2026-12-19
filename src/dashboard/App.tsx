@@ -21,7 +21,8 @@ import { Sessions } from '@/dashboard/Sessions';
 import { SettingsDialog } from '@/dashboard/SettingsDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
 import { StatusBar } from '@/dashboard/StatusBar';
-import { hasRange, useTab } from '@/dashboard/tabs';
+import { SummaryView } from '@/dashboard/Summary';
+import { hasRange, useView } from '@/dashboard/tabs';
 import { useTheme } from '@/dashboard/theme';
 import { TipProvider } from '@/dashboard/Tip';
 import { TitleRow } from '@/dashboard/TitleRow';
@@ -42,8 +43,10 @@ export function App() {
   const [summary, setSummary] = useState<Summary>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const tab = useTab();
   const phone = usePhone();
+  const open = useView(phone);
+  // Summary is a phone page without a tab: the data work below follows Overview, its tab.
+  const tab = open === 'summary' ? 'overview' : open;
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The Plans tab's what-if lives here: its menus are in the title row, outside the tab's content. It starts again from Opus on Sonnet, None moved, on each visit.
   const [whatIf, setWhatIf] = useState<WhatIfState>(DEFAULT_WHAT_IF);
@@ -118,7 +121,8 @@ export function App() {
       {shown && view
         ? (
             <>
-              {tab === 'overview' && <Overview phone={phone} summary={shown} />}
+              {open === 'summary' && <SummaryView summary={shown} />}
+              {open === 'overview' && <Overview phone={phone} summary={shown} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}
               {tab === 'sessions' && <Sessions anonymous={anonymous} summary={shown} />}
               {tab === 'plans' && <Plans onWhatIfChange={setWhatIf} phone={phone} summary={shown} whatIf={whatIf} />}
@@ -156,7 +160,7 @@ export function App() {
                 onRefresh={refresh}
                 onToggleAnonymous={toggleAnonymous}
                 summary={shown}
-                tab={tab}
+                tab={open}
                 theme={theme}
                 update={update}
                 view={hasRange(tab) ? view : undefined}

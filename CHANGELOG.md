@@ -10,6 +10,7 @@ Noteworthy changes for users. The format follows
 
 - A refresh icon beside the version in the My dashboard menu checks for a new version right away, instead of waiting for the daily check. The icon appears only where the dashboard checks for updates.
 - The By project table, now on the Projects view, shows each project's active time.
+- On a phone, a Summary view in the More menu stacks the weekly and 5-hour use, with their bars and status, above the week in progress.
 
 ### Changed
 

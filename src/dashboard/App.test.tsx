@@ -454,6 +454,28 @@ describe('app', () => {
       expect(await screen.findByRole('heading', { name: 'Where output goes' })).toBeTruthy();
     });
 
+    it('opens Summary for #/summary: the Limits card linking Overview, then This week, with the title and More marked', async () => {
+      narrowWindow(true);
+      location.hash = '#/summary';
+      serve();
+      render(<App />);
+      expect(await screen.findByRole('heading', { name: 'Limits' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Summary');
+      expect(within(document.querySelector<HTMLElement>('.summary-limits')!).getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('#/overview');
+      expect(screen.getByRole('heading', { name: 'This week' })).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: 'Weekly limit' })).toBeNull();
+      expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: 'More' }).getAttribute('aria-current')).toBe('page');
+    });
+
+    it('shows Overview on a desktop for #/summary', async () => {
+      narrowWindow(false);
+      location.hash = '#/summary';
+      serve();
+      render(<App />);
+      expect(await screen.findByRole('heading', { name: 'Weekly limit' })).toBeTruthy();
+      expect(document.querySelector('.summary-limits')).toBeNull();
+    });
+
     it('puts the Plans what-if above the best plan, not in a title row, and it re-prices the plan rows', async () => {
       narrowWindow(true);
       location.hash = '#/plans';

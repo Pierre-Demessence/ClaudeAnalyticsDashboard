@@ -255,7 +255,7 @@ publishes no image; the image, unlike the npm version, goes live without the 2FA
 
 ## Tabs as hash links, no router
 
-The dashboard's tabs are `<a href="#/overview">` links read by `useTab()`: the back
+The dashboard's tabs are `<a href="#/overview">` links read by `useView()`: the back
 button and bookmarks work, and the dev/preview server needs no fallback route.
 A router library was rejected as a dependency for a few static views.
 

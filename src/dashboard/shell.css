@@ -434,6 +434,13 @@
   width: 72px;
 }
 
+/* On the phone's Summary the bar fills its row and is taller. */
+.mini-meter.mini-meter-block {
+  width: 100%;
+  height: 12px;
+  border-radius: 6px;
+}
+
 .mini-used,
 .mini-projected,
 .mini-over {

@@ -5,7 +5,7 @@ import type { RangeChoice, RangeContext } from '@/core/range';
 import type { Status, VersionAnswer } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
 import type { HistoryView } from '@/dashboard/history';
-import type { TabId } from '@/dashboard/tabs';
+import type { ViewId } from '@/dashboard/tabs';
 import type { UpdateView } from '@/dashboard/useUpdate';
 
 import { DAY_MS } from '@/core/calibration';
@@ -31,7 +31,7 @@ function viewOf(choice: RangeChoice) {
 interface Options {
   anonymous?: boolean;
   summary?: Summary;
-  tab?: TabId;
+  tab?: ViewId;
   theme?: 'dark' | 'light';
   update?: UpdateView;
   view?: HistoryView;
@@ -140,11 +140,12 @@ describe('phone shell', () => {
     fireEvent.click(more);
     const dialog = within(await sheet());
     const links = dialog.getAllByRole('link');
-    expect(links.map(link => link.textContent)).toEqual(['5-hour sessions', 'Plans', 'Calibration', 'Projects', 'Conversations', 'Tools', 'Insights']);
-    expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, 'page', null, null, null, null, null]);
-    expect(links[0]!.getAttribute('href')).toBe('#/sessions');
-    expect(links[2]!.getAttribute('href')).toBe('#/calibration');
-    expect(links[6]!.getAttribute('href')).toBe('#/insights');
+    expect(links.map(link => link.textContent)).toEqual(['Summary', '5-hour sessions', 'Plans', 'Calibration', 'Projects', 'Conversations', 'Tools', 'Insights']);
+    expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null, null, null, null]);
+    expect(links[0]!.getAttribute('href')).toBe('#/summary');
+    expect(links[1]!.getAttribute('href')).toBe('#/sessions');
+    expect(links[3]!.getAttribute('href')).toBe('#/calibration');
+    expect(links[7]!.getAttribute('href')).toBe('#/insights');
   });
 
   it('closes a sheet on Escape, a tap on the scrim, and a tap on its own button', async () => {

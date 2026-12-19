@@ -174,11 +174,15 @@ Decided during the run: on the phone, 5-hour sessions is the first row of the in
 
 ### B83.4 Phone Summary
 
-- [ ] Shared limit-status module; `Summary.tsx`; tests for AC10; screenshots beside
+- [x] Shared limit-status module; `Summary.tsx`; tests for AC10; screenshots beside
   `phone-summary-*`.
 
 Visible after: Summary in the phone's More sheet.
 Needs you: nothing.
+
+Decided during the run: the Limits card matches the board where the bar differs: its chip adds the cap time when a cap is expected ("Cap likely · Tue 8 Dec, 03:49"), its 5-hour bar has no limit line and its reset is a clock time ("resets 17:40"), while the status bar keeps the plain chip, both lines and the countdown (AC10 asks for the same values, meters, chip and states, read as the same state with the card's own wording). Alternative: the bar's wording on the card. Change it in `Summary.tsx` (`foot`, `noLimitLine`, `clock`).
+Decided during the run: the card's projection ("→ 132%") is plain grey text as the board draws it, while the bar keeps it red when a cap is expected (the chip carries the color on the card). Alternative: red projection. Change it in `summary.css`.
+Decided during the run: until B83.6, `#/summary` opens Summary on a phone only and the first row of the More sheet links it; on a desktop it opens Overview (`viewFromHash` in `tabs.ts`). Change it in `tabs.ts` and `PhoneShell.tsx` (`MORE_TABS`).
 
 ### B83.5 Phone Browse
 
@@ -196,4 +200,4 @@ Needs you: nothing.
 Visible after: the phone opens on Summary; Browse lists every view with its value.
 Needs you: look at the desktop and phone on your own data beside the boards (at the end).
 
-Status: B83.1 to B83.3 done; next open item B83.4.
+Status: B83.1 to B83.4 done; next open item B83.5.

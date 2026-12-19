@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { defaultChoice, hasRange, HISTORY_TABS, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useRangeChoice, useTab } from '@/dashboard/tabs';
+import { defaultChoice, hasRange, HISTORY_TABS, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useRangeChoice, useView, viewFromHash } from '@/dashboard/tabs';
 
 describe('tabs', () => {
   it('lists the eleven tabs in the menu\'s order, in its two groups', () => {
@@ -182,19 +182,38 @@ describe('useRangeChoice', () => {
   });
 });
 
-describe('useTab', () => {
+describe('useView', () => {
   afterEach(() => {
     location.hash = '';
   });
 
   it('follows hash changes', () => {
     location.hash = '#/costs';
-    const { result } = renderHook(() => useTab());
+    const { result } = renderHook(() => useView(false));
     expect(result.current).toBe('tokens');
     act(() => {
       location.hash = '#/calibration';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(result.current).toBe('calibration');
+  });
+});
+
+describe('viewFromHash', () => {
+  it('opens Summary on a phone only; a desktop hash for it opens the fallback tab', () => {
+    expect(viewFromHash('#/summary', true)).toBe('summary');
+    expect(viewFromHash('#/summary?range=week', true)).toBe('summary');
+    expect(viewFromHash('#/summary', false)).toBe('overview');
+  });
+
+  it('reads a tab the same on both', () => {
+    expect(viewFromHash('#/tokens', true)).toBe('tokens');
+    expect(viewFromHash('#/costs', false)).toBe('tokens');
+    expect(viewFromHash('#/nope', true)).toBe('overview');
+  });
+
+  it('gives Summary no range and a plain link', () => {
+    expect(hasRange('summary')).toBe(false);
+    expect(tabHref('summary', { usage: { back: 0, kind: 'preset', preset: 'week' } })).toBe('#/summary');
   });
 });

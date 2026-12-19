@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 
 import type { Summary } from '@/dashboard/api';
 import type { HistoryView } from '@/dashboard/history';
-import type { TabId } from '@/dashboard/tabs';
+import type { TabId, ViewId } from '@/dashboard/tabs';
 import type { Theme } from '@/dashboard/theme';
 import type { UpdateView } from '@/dashboard/useUpdate';
 
@@ -18,7 +18,7 @@ import { RangeDates, RangeStep } from '@/dashboard/RangePicker';
 import { RefreshButton } from '@/dashboard/Refresh';
 import { Sheet } from '@/dashboard/Sheet';
 import { TAB_ICONS } from '@/dashboard/tabIcons';
-import { hasRange, tabHref, TABS } from '@/dashboard/tabs';
+import { hasRange, tabHref, viewLabel } from '@/dashboard/tabs';
 import { UpdateCard } from '@/dashboard/UpdateNotice';
 import { CHECK_LABEL, useCheckUpdate } from '@/dashboard/useCheckUpdate';
 import { useNow } from '@/dashboard/useNow';
@@ -30,16 +30,14 @@ type SheetId = 'menu' | 'more' | 'range';
 
 /** The tabs of the bottom bar; the others are in its More sheet. */
 const BAR_TABS: readonly TabId[] = ['overview', 'tokens', 'activity', 'weeks'];
-const MORE_TABS: readonly TabId[] = ['sessions', 'plans', 'calibration', 'projects', 'conversations', 'tools', 'insights'];
-
-const labelOf = (id: TabId) => TABS.find(tab => tab.id === id)!.label;
+const MORE_TABS: readonly ViewId[] = ['summary', 'sessions', 'plans', 'calibration', 'projects', 'conversations', 'tools', 'insights'];
 
 interface Props {
   anonymous: boolean;
   busy: boolean;
   children: ReactNode;
   summary?: Summary;
-  tab: TabId;
+  tab: ViewId;
   theme: Theme;
   /** The card of a newer version, and the sheet's update item and version line. */
   update?: UpdateView;
@@ -139,7 +137,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
       <header className="phone-header">
         <div className="phone-title">
           {summary && <Meta summary={summary} />}
-          <h1>{labelOf(tab)}</h1>
+          <h1>{viewLabel(tab)}</h1>
         </div>
         {summary && <RefreshButton busy={busy} endpointEnabled={summary.endpointEnabled} iconOnly onRefresh={onRefresh} />}
         <button aria-expanded={sheet === 'menu'} aria-haspopup="dialog" aria-label="My dashboard" className="phone-round" onClick={() => setSheet('menu')} type="button">
@@ -164,7 +162,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
               onClick={close}
             >
               <span className="phone-pill"><Icon aria-hidden="true" size={20} /></span>
-              {labelOf(id)}
+              {viewLabel(id)}
             </a>
           );
         })}
@@ -196,7 +194,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
                 onClick={close}
               >
                 <Icon aria-hidden="true" size={20} />
-                {labelOf(id)}
+                {viewLabel(id)}
               </a>
             );
           })}

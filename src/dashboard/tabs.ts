@@ -20,6 +20,12 @@ export const TABS = [
 
 export type TabId = (typeof TABS)[number]['id'];
 
+/** What the app can open: a tab, or Summary, the phone's page that is no tab. */
+export type ViewId = 'summary' | TabId;
+
+/** The name of a view, in the menu, the bar and the phone's title. */
+export const viewLabel = (id: ViewId): string => (id === 'summary' ? 'Summary' : TABS.find(tab => tab.id === id)!.label);
+
 /** The menu's two groups, in order: where the plan's limits stand, and what the usage was. */
 export const TAB_GROUPS = [
   { id: 'limits', label: 'Limits' },
@@ -53,16 +59,16 @@ const DEFAULT_PRESETS: Record<RangeGroup, PresetId> = {
   weeks: '3months',
 };
 
-export const hasRange = (id: TabId): id is HistoryTabId => (HISTORY_TABS as readonly TabId[]).includes(id);
+export const hasRange = (id: ViewId): id is HistoryTabId => (HISTORY_TABS as readonly ViewId[]).includes(id);
 
 /** The range group of a tab; undefined for a tab without a range. */
-export const rangeGroupOf = (id: TabId): RangeGroup | undefined => (hasRange(id) ? GROUPS[id] : undefined);
+export const rangeGroupOf = (id: ViewId): RangeGroup | undefined => (hasRange(id) ? GROUPS[id] : undefined);
 
 /** What a history tab shows while the hash names no range. */
 export const defaultChoice = (id: HistoryTabId): RangeChoice => ({ back: 0, kind: 'preset', preset: DEFAULT_PRESETS[GROUPS[id]] });
 
 /** `#/<id>`, followed by the range its group picked, for a history tab. */
-export function tabHref(id: TabId, picked?: PickedRanges): string {
+export function tabHref(id: ViewId, picked?: PickedRanges): string {
   const group = rangeGroupOf(id);
   const range = group && picked?.[group];
   return range ? `#/${id}?${formatRangeQuery(range)}` : `#/${id}`;
@@ -86,15 +92,20 @@ export function rangeFromHash(hash: string): RangeChoice | undefined {
   return parseRangeQuery(splitHash(hash).query);
 }
 
-/** Active tab, kept in the URL hash so the back button and bookmarks work. */
-export function useTab(): TabId {
-  const [tab, setTab] = useState(() => tabFromHash(location.hash));
+/** What a hash opens: Summary on a phone for `#/summary`, else the tab it names. */
+export function viewFromHash(hash: string, phone: boolean): ViewId {
+  return phone && splitHash(hash).path === 'summary' ? 'summary' : tabFromHash(hash);
+}
+
+/** Active view, kept in the URL hash so the back button and bookmarks work. */
+export function useView(phone: boolean): ViewId {
+  const [hash, setHash] = useState(() => location.hash);
   useEffect(() => {
-    const onChange = () => setTab(tabFromHash(location.hash));
+    const onChange = () => setHash(location.hash);
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
-  return tab;
+  return viewFromHash(hash, phone);
 }
 
 /** `picked` with the open tab's group read from `hash`; the other group is untouched. */

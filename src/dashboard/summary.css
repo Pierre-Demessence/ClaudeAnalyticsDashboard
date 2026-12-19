@@ -1,0 +1,65 @@
+/* The phone's Summary: the Limits card, the weekly and 5-hour use stacked. Its parts (labels, meter, chip) are the status bar's, in shell.css. */
+
+.summary-limits {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.summary-head h2 {
+  margin: 0;
+}
+
+.summary-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.summary-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.summary-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  align-self: stretch;
+}
+
+.summary-figure {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.summary-number {
+  font-size: 20px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* The projection reads as plain text beside the number: the chip under the bar carries the verdict's color. */
+.summary-figure .status-cap-text,
+.summary-figure .status-muted {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
