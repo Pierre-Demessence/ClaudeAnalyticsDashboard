@@ -1,6 +1,6 @@
 # B73 Summary build cost
 
-Status: B73.1, B73.2 and B73.3 done; next open item B73.4 Upgrades once per index.
+Status: B73.1 to B73.4 done; next open item B73.5 5-hour windows from the oldest one read.
 
 ## Goal
 
@@ -237,8 +237,8 @@ Needs you: nothing.
 
 ### B73.4 Upgrades once per index
 
-- [ ] Version changes per index in `activity.ts`; the existing upgrade tests pass.
-- [ ] Check AC1, AC4, AC9.
+- [x] Version changes per index in `activity.ts`; the existing upgrade tests pass.
+- [x] Check AC1, AC4, AC9.
 
 Visible after: nothing: about 18 ms less per history-tab load at 1.95M messages.
 Needs you: nothing.

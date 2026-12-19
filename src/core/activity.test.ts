@@ -4,6 +4,7 @@ import type { ActivityInput } from './activity.ts';
 import type { UsageRecord } from './types.ts';
 
 import { buildActivity } from './activity.ts';
+import { createRecordIndex } from './recordIndex.ts';
 
 /** Opus 5.5: $20 per million output tokens, $4 input, $0.2 cache read, $5 5-minute write, $8 1-hour write. */
 function rec(ts: string, extra: Partial<UsageRecord> = {}): UsageRecord {
@@ -267,5 +268,16 @@ describe('over a past range', () => {
       rec('2026-10-01T10:00:00Z', { version: '2.0.3' }),
     ], { chartFrom: '2026-09-01', chartTo: '2026-09-30' });
     expect(upgrades).toEqual([{ day: '2026-09-10', version: '2.0.2' }]);
+  });
+
+  it('gives the days of each time zone from the same index', () => {
+    const records = [
+      rec('2026-09-10T10:00:00Z', { version: '2.0.1' }),
+      rec('2026-09-10T23:00:00Z', { version: '2.0.2' }),
+    ];
+    const index = createRecordIndex(records);
+    expect(activity(records, { index }).upgrades).toEqual([{ day: '2026-09-11', version: '2.0.2' }]);
+    expect(activity(records, { index, timeZone: 'UTC' }).upgrades).toEqual([{ day: '2026-09-10', version: '2.0.2' }]);
+    expect(activity(records, { chartFrom: '2026-09-11', index }).upgrades).toEqual([{ day: '2026-09-11', version: '2.0.2' }]);
   });
 });
