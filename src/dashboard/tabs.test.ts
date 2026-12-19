@@ -200,7 +200,24 @@ describe('useView', () => {
 });
 
 describe('viewFromHash', () => {
-  it('opens Summary and Browse on a phone only; a desktop hash for them opens the fallback tab', () => {
+  it('opens the landing with no view in the hash: Summary on a phone, Overview on a desktop', () => {
+    for (const hash of ['', '#', '#/', '#/nope', '#/usage', '#/breakdown?range=week']) {
+      expect(viewFromHash(hash, true), hash).toBe('summary');
+      expect(viewFromHash(hash, false), hash).toBe('overview');
+    }
+  });
+
+  it('opens Overview itself on both, by its id', () => {
+    expect(viewFromHash('#/overview', true)).toBe('overview');
+    expect(viewFromHash('#/overview', false)).toBe('overview');
+  });
+
+  it('opens Tokens for the old Costs link on both, with or without a range', () => {
+    expect(viewFromHash('#/costs', true)).toBe('tokens');
+    expect(viewFromHash('#/costs?range=3months', false)).toBe('tokens');
+  });
+
+  it('opens Summary and Browse on a phone only; a desktop hash for them opens the landing', () => {
     expect(viewFromHash('#/summary', true)).toBe('summary');
     expect(viewFromHash('#/summary?range=week', true)).toBe('summary');
     expect(viewFromHash('#/summary', false)).toBe('overview');
@@ -211,7 +228,7 @@ describe('viewFromHash', () => {
   it('reads a tab the same on both', () => {
     expect(viewFromHash('#/tokens', true)).toBe('tokens');
     expect(viewFromHash('#/costs', false)).toBe('tokens');
-    expect(viewFromHash('#/nope', true)).toBe('overview');
+    expect(viewFromHash('#/nope', true)).toBe('summary');
   });
 
   it('gives Summary and Browse no range and a plain link', () => {

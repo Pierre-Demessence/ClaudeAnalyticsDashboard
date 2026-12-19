@@ -1,12 +1,12 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { Calendar, Check, ChevronDown, CircleArrowUp, Ellipsis, Eye, Moon, Settings, User } from 'lucide-react';
+import { Calendar, Check, ChevronDown, ChevronLeft, CircleArrowUp, Eye, Moon, Settings, User } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import type { Summary } from '@/dashboard/api';
 import type { HistoryView } from '@/dashboard/history';
-import type { TabId, ViewId } from '@/dashboard/tabs';
+import type { PickedRanges, ViewId } from '@/dashboard/tabs';
 import type { Theme } from '@/dashboard/theme';
 import type { UpdateView } from '@/dashboard/useUpdate';
 
@@ -26,11 +26,12 @@ import { CollectorStatus } from '@/dashboard/UserMenu';
 import { releaseUrl } from '@/dashboard/useUpdate';
 import '@/dashboard/phone.css';
 
-type SheetId = 'menu' | 'more' | 'range';
+type SheetId = 'menu' | 'range';
 
-/** The tabs of the bottom bar; the others are in its More sheet. */
-const BAR_TABS: readonly TabId[] = ['overview', 'tokens', 'activity', 'weeks'];
-const MORE_TABS: readonly ViewId[] = ['summary', 'browse', 'sessions', 'plans', 'calibration', 'projects', 'conversations', 'tools', 'insights'];
+/** The bottom bar: Summary, Conversations and Browse, which lists every other view. */
+const BAR_VIEWS = ['summary', 'conversations', 'browse'] as const;
+/** The views whose header shows the plan and the last reading; every other one shows a way back to Browse. */
+const META_VIEWS: readonly ViewId[] = BAR_VIEWS;
 
 interface Props {
   anonymous: boolean;
@@ -41,6 +42,8 @@ interface Props {
   theme: Theme;
   /** The card of a newer version, and the sheet's update item and version line. */
   update?: UpdateView;
+  /** The ranges picked so far, carried by the bar's Conversations link from any view. */
+  picked?: PickedRanges;
   /** The open history tab's range; absent on a tab without one. */
   view?: HistoryView;
   onChooseTheme: (theme: Theme) => void;
@@ -106,6 +109,16 @@ function Meta({ summary }: { summary: Summary }) {
   );
 }
 
+/** The way back from a view Browse lists, above its title. */
+function BackToBrowse() {
+  return (
+    <a className="phone-back" href={tabHref('browse')}>
+      <ChevronLeft aria-hidden="true" size={18} />
+      {viewLabel('browse')}
+    </a>
+  );
+}
+
 /** The range of a history tab: its button (opening the range sheet), the dates with their arrows, and the date fields of a custom range. */
 function PhoneRange({ onOpen, view }: { onOpen: () => void; view: HistoryView }) {
   if (!view.choice || !view.range)
@@ -124,19 +137,19 @@ function PhoneRange({ onOpen, view }: { onOpen: () => void; view: HistoryView })
   );
 }
 
-/** The layout under 768 px: a large title with Refresh and My dashboard, a bottom bar, and sheets for More, My dashboard and the range. */
-export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, summary, tab, theme, update, view }: Props) {
+/** The layout under 768 px: a large title with Refresh and My dashboard, a bottom bar of Summary, Conversations and Browse, and sheets for My dashboard and the range. */
+export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, picked, summary, tab, theme, update, view }: Props) {
   const [sheet, setSheet] = useState<SheetId>();
   const barRef = useRef<HTMLElement>(null);
   const close = () => setSheet(undefined);
-  const inMore = MORE_TABS.includes(tab);
-  const picked = view?.picked;
+  // Any view the bar does not hold is reached through Browse, which stays highlighted there.
+  const barOn = BAR_VIEWS.find(id => id === tab) ?? 'browse';
 
   return (
     <div className="phone-shell">
       <header className="phone-header">
         <div className="phone-title">
-          {summary && <Meta summary={summary} />}
+          {META_VIEWS.includes(tab) ? summary && <Meta summary={summary} /> : <BackToBrowse />}
           <h1>{viewLabel(tab)}</h1>
         </div>
         {summary && <RefreshButton busy={busy} endpointEnabled={summary.endpointEnabled} iconOnly onRefresh={onRefresh} />}
@@ -150,13 +163,13 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
         {children}
       </main>
       <nav aria-label="Sections" className="phone-bar" ref={barRef}>
-        {BAR_TABS.map((id) => {
+        {BAR_VIEWS.map((id) => {
           const Icon = TAB_ICONS[id];
           return (
             <a
-              aria-current={id === tab ? 'page' : undefined}
+              aria-current={id === tab ? 'page' : id === barOn ? 'true' : undefined}
               className="phone-tab"
-              data-on={id === tab && sheet !== 'more' ? '' : undefined}
+              data-on={id === barOn ? '' : undefined}
               href={tabHref(id, picked)}
               key={id}
               onClick={close}
@@ -166,40 +179,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
             </a>
           );
         })}
-        <button
-          aria-current={inMore ? 'page' : undefined}
-          aria-expanded={sheet === 'more'}
-          aria-haspopup="dialog"
-          className="phone-tab"
-          data-on={inMore || sheet === 'more' ? '' : undefined}
-          onClick={() => setSheet(sheet === 'more' ? undefined : 'more')}
-          type="button"
-        >
-          <span className="phone-pill"><Ellipsis aria-hidden="true" size={20} /></span>
-          More
-        </button>
       </nav>
-
-      <Sheet label="More" onClose={close} open={sheet === 'more'} stayOpenIn={barRef}>
-        <nav aria-label="More sections">
-          {MORE_TABS.map((id) => {
-            const Icon = TAB_ICONS[id];
-            return (
-              <a
-                aria-current={id === tab ? 'page' : undefined}
-                className="sheet-item"
-                data-on={id === tab ? '' : undefined}
-                href={tabHref(id, picked)}
-                key={id}
-                onClick={close}
-              >
-                <Icon aria-hidden="true" size={20} />
-                {viewLabel(id)}
-              </a>
-            );
-          })}
-        </nav>
-      </Sheet>
 
       <Sheet label="My dashboard" onClose={close} open={sheet === 'menu'} stayOpenIn={barRef}>
         {summary && (

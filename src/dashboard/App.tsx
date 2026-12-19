@@ -161,6 +161,7 @@ export function App() {
                 onOpenSettings={() => setSettingsOpen(true)}
                 onRefresh={refresh}
                 onToggleAnonymous={toggleAnonymous}
+                picked={view?.picked}
                 summary={shown}
                 tab={open}
                 theme={theme}

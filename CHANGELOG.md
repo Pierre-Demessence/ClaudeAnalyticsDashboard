@@ -10,8 +10,8 @@ Noteworthy changes for users. The format follows
 
 - A refresh icon beside the version in the My dashboard menu checks for a new version right away, instead of waiting for the daily check. The icon appears only where the dashboard checks for updates.
 - The By project table, now on the Projects view, shows each project's active time.
-- On a phone, a Summary view in the More menu stacks the weekly and 5-hour use, with their bars and status, above the week in progress.
-- On a phone, a Browse view in the More menu lists the Limits and Usage views, each Limits row with its current value ("62% · cap likely", "2 of 12 capped", "Max fits").
+- On a phone, a Summary view stacks the weekly and 5-hour use, with their bars and status, above the week in progress.
+- On a phone, a Browse view lists the Limits and Usage views, each Limits row with its current value ("62% · cap likely", "2 of 12 capped", "Max fits").
 
 ### Changed
 
@@ -19,6 +19,7 @@ Noteworthy changes for users. The format follows
 - Tokens holds the daily chart by model, Activity keeps When you work, and the new Insights view holds Where context grows, Cost per message and Cache efficiency.
 - The 5-hour sessions are a view of their own in the Limits group, no longer on Activity. They show 7 days at a time, opening on the 7 days ending today, with arrows to step back; the date range does not apply to them.
 - Most expensive conversations shows active time instead of the time from the first message to the last: pauses over 15 minutes no longer count.
+- On a phone, the dashboard opens on Summary, and the bottom bar holds Summary, Conversations and Browse in place of Overview, Tokens, Activity, Weeks and More. Every other view opens from Browse and has a Browse link above its title.
 - Weeks keeps its own date range: picking one on a usage view no longer changes it, nor the other way round. The usage views open on Last 4 weeks instead of This week.
 
 ### Fixed

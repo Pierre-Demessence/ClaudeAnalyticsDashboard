@@ -197,11 +197,11 @@ Decided during the run: until B83.6, `#/browse` opens Browse on a phone only (Ov
 
 ### B83.6 Phone bar, header and landing
 
-- [ ] `PhoneShell` bar, back link, landing; More sheet removed; tests for AC7–AC9, AC12.
-- [ ] Screenshots at 390 beside every `phone-*` frame, light and dark.
-- [ ] Docs: README ("On a narrow window…"); AGENTS.md shells line; CHANGELOG.
+- [x] `PhoneShell` bar, back link, landing; More sheet removed; tests for AC7–AC9, AC12.
+- [x] Screenshots at 390 beside every `phone-*` frame, light and dark.
+- [x] Docs: README ("On a narrow window…"); AGENTS.md shells line; CHANGELOG.
 
 Visible after: the phone opens on Summary; Browse lists every view with its value.
 Needs you: look at the desktop and phone on your own data beside the boards (at the end).
 
-Status: B83.1 to B83.5 done; next open item B83.6.
+Status: B83.1 to B83.6 done; finished, waiting for the user's review.

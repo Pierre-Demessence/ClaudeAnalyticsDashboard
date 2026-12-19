@@ -5,7 +5,7 @@ import type { RangeChoice, RangeContext } from '@/core/range';
 import type { Status, VersionAnswer } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
 import type { HistoryView } from '@/dashboard/history';
-import type { ViewId } from '@/dashboard/tabs';
+import type { PickedRanges, ViewId } from '@/dashboard/tabs';
 import type { UpdateView } from '@/dashboard/useUpdate';
 
 import { DAY_MS } from '@/core/calibration';
@@ -30,6 +30,7 @@ function viewOf(choice: RangeChoice) {
 
 interface Options {
   anonymous?: boolean;
+  picked?: PickedRanges;
   summary?: Summary;
   tab?: ViewId;
   theme?: 'dark' | 'light';
@@ -37,12 +38,12 @@ interface Options {
   view?: HistoryView;
 }
 
-function renderShell({ anonymous = false, summary: data = summary(), tab = 'overview', theme = 'light', update, view }: Options = {}) {
+function renderShell({ anonymous = false, picked, summary: data = summary(), tab = 'overview', theme = 'light', update, view }: Options = {}) {
   const handlers = { onChooseTheme: vi.fn(), onOpenSettings: vi.fn(), onRefresh: vi.fn(), onToggleAnonymous: vi.fn() };
   render(
     <TipProvider>
       <ToastProvider>
-        <PhoneShell anonymous={anonymous} busy={false} summary={data} tab={tab} theme={theme} update={update} view={view} {...handlers}>
+        <PhoneShell anonymous={anonymous} busy={false} picked={picked} summary={data} tab={tab} theme={theme} update={update} view={view} {...handlers}>
           <p>Page content</p>
         </PhoneShell>
       </ToastProvider>
@@ -58,11 +59,29 @@ const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull
 describe('phone shell', () => {
   afterEach(cleanup);
 
-  it('shows the open tab as a large title, with the plan and last reading above it, and the page below', () => {
-    renderShell({ tab: 'tokens' });
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tokens');
+  it('shows the open view as a large title, with the plan and last reading above it, and the page below', () => {
+    renderShell({ tab: 'summary' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Summary');
     expect(document.querySelector('.phone-meta')!.textContent).toBe('Max · no reading yet');
+    expect(document.querySelector('.phone-back')).toBeNull();
     expect(screen.getByText('Page content')).toBeTruthy();
+  });
+
+  it.each(['summary', 'conversations', 'browse'] as const)('shows the plan and last reading above the title of %s, with no way back', (tab) => {
+    renderShell({ tab });
+    expect(document.querySelector('.phone-meta')!.textContent).toBe('Max · no reading yet');
+    expect(document.querySelector('.phone-back')).toBeNull();
+  });
+
+  it.each(['overview', 'weeks', 'sessions', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'tools', 'insights'] as const)('shows a Browse link with a chevron above the title of %s, and no plan line', (tab) => {
+    renderShell({ tab });
+    const back = document.querySelector<HTMLAnchorElement>('.phone-back')!;
+    expect(back.textContent).toBe('Browse');
+    expect(back.getAttribute('href')).toBe('#/browse');
+    expect(back.querySelector('svg')).toBeTruthy();
+    expect(document.querySelector('.phone-meta')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'My dashboard' })).toBeTruthy();
   });
 
   describe('update', () => {
@@ -125,54 +144,43 @@ describe('phone shell', () => {
     });
   });
 
-  it('has the bottom bar: Overview, Tokens, Activity, Weeks and More, the open tab marked', () => {
-    renderShell({ tab: 'activity' });
+  it('has a bottom bar of Summary, Conversations and Browse, and no More', () => {
+    renderShell({ tab: 'conversations' });
     const links = bar().getAllByRole('link');
-    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Tokens', 'Activity', 'Weeks']);
-    expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, null, 'page', null]);
-    expect(bar().getByRole('button', { name: 'More' }).getAttribute('aria-current')).toBeNull();
+    expect(links.map(link => link.textContent)).toEqual(['Summary', 'Conversations', 'Browse']);
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['#/summary', '#/conversations', '#/browse']);
+    expect(bar().queryByRole('button')).toBeNull();
   });
 
-  it('lists the other views in the More sheet, and marks More on one of them', async () => {
-    renderShell({ tab: 'plans' });
-    const more = bar().getByRole('button', { name: 'More' });
-    expect(more.getAttribute('aria-current')).toBe('page');
-    fireEvent.click(more);
-    const dialog = within(await sheet());
-    const links = dialog.getAllByRole('link');
-    expect(links.map(link => link.textContent)).toEqual(['Summary', 'Browse', '5-hour sessions', 'Plans', 'Calibration', 'Projects', 'Conversations', 'Tools', 'Insights']);
-    expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, null, null, 'page', null, null, null, null, null]);
-    expect(links[0]!.getAttribute('href')).toBe('#/summary');
-    expect(links[1]!.getAttribute('href')).toBe('#/browse');
-    expect(links[2]!.getAttribute('href')).toBe('#/sessions');
-    expect(links[4]!.getAttribute('href')).toBe('#/calibration');
-    expect(links[8]!.getAttribute('href')).toBe('#/insights');
+  it.each([
+    ['summary', 0],
+    ['conversations', 1],
+    ['browse', 2],
+  ] as const)('highlights its own bar item on %s', (tab, index) => {
+    renderShell({ tab });
+    const links = bar().getAllByRole('link');
+    expect(links.map(link => link.hasAttribute('data-on'))).toEqual([0, 1, 2].map(i => i === index));
+    expect(links[index]!.getAttribute('aria-current')).toBe('page');
   });
 
-  it('titles Browse and marks More on it', () => {
-    renderShell({ tab: 'browse' });
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Browse');
-    expect(bar().getByRole('button', { name: 'More' }).getAttribute('aria-current')).toBe('page');
+  it.each(['overview', 'weeks', 'sessions', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'tools', 'insights'] as const)('highlights Browse on %s', (tab) => {
+    renderShell({ tab });
+    const links = bar().getAllByRole('link');
+    expect(links.map(link => link.hasAttribute('data-on'))).toEqual([false, false, true]);
   });
 
-  it('closes a sheet on Escape, a tap on the scrim, and a tap on its own button', async () => {
+  it('closes a sheet on Escape, and a tap on the scrim', async () => {
     renderShell();
-    const more = bar().getByRole('button', { name: 'More' });
-    fireEvent.click(more);
+    const menu = screen.getByRole('button', { name: 'My dashboard' });
+    fireEvent.click(menu);
     await sheet();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     await closed();
 
-    fireEvent.click(more);
+    fireEvent.click(menu);
     await sheet();
     fireEvent.pointerDown(document.querySelector('.sheet-backdrop')!);
     fireEvent.click(document.querySelector('.sheet-backdrop')!);
-    await closed();
-
-    fireEvent.click(more);
-    await sheet();
-    fireEvent.pointerDown(more);
-    fireEvent.click(more);
     await closed();
   });
 
@@ -181,12 +189,12 @@ describe('phone shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'My dashboard' }));
     await sheet();
     // The bar stays under the scrim for a tap but is hidden from screen readers while the sheet is open.
-    expect(screen.queryByRole('link', { name: 'Tokens' })).toBeNull();
-    const tokens = screen.getByRole('link', { name: 'Tokens', hidden: true });
-    fireEvent.pointerDown(tokens);
-    fireEvent.click(tokens);
+    expect(screen.queryByRole('link', { name: 'Conversations' })).toBeNull();
+    const conversations = screen.getByRole('link', { name: 'Conversations', hidden: true });
+    fireEvent.pointerDown(conversations);
+    fireEvent.click(conversations);
     await closed();
-    expect(screen.getByRole('link', { name: 'Tokens' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Conversations' })).toBeTruthy();
   });
 
   it('opens My dashboard with the plan and the collector, Hide names, Theme and Settings', async () => {
@@ -232,6 +240,17 @@ describe('phone shell', () => {
     expect(document.querySelector('.phone-range')).toBeNull();
   });
 
+  it('shows the range row on Weeks and the usage views, and none on 5-hour sessions', () => {
+    const { view } = viewOf({ back: 0, kind: 'preset', preset: '4weeks' });
+    for (const tab of ['weeks', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights'] as const) {
+      renderShell({ tab, view });
+      expect(document.querySelector('.phone-range'), tab).toBeTruthy();
+      cleanup();
+    }
+    renderShell({ tab: 'sessions' });
+    expect(document.querySelector('.phone-range')).toBeNull();
+  });
+
   it('shows the range on a history tab and picks another in the range sheet, with a check on the current one', async () => {
     const { onChoose, view } = viewOf({ back: 0, kind: 'preset', preset: '4weeks' });
     renderShell({ tab: 'tokens', view });
@@ -263,10 +282,10 @@ describe('phone shell', () => {
     expect((screen.getByLabelText('From') as HTMLInputElement).value).toBe('2026-10-01');
   });
 
-  it('keeps each group\'s range in the bar links of its tabs', () => {
-    const { view } = viewOf({ back: 0, kind: 'preset', preset: 'week' });
-    renderShell({ tab: 'plans', view: { ...view, picked: { usage: { back: 1, kind: 'preset', preset: '4weeks' } } } });
-    expect(bar().getByRole('link', { name: 'Tokens' }).getAttribute('href')).toBe('#/tokens?range=4weeks&back=1');
-    expect(bar().getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('#/overview');
+  it('keeps the usage range in the Conversations bar link, and none in Summary and Browse', () => {
+    renderShell({ picked: { usage: { back: 1, kind: 'preset', preset: '4weeks' } }, tab: 'plans' });
+    expect(bar().getByRole('link', { name: 'Conversations' }).getAttribute('href')).toBe('#/conversations?range=4weeks&back=1');
+    expect(bar().getByRole('link', { name: 'Summary' }).getAttribute('href')).toBe('#/summary');
+    expect(bar().getByRole('link', { name: 'Browse' }).getAttribute('href')).toBe('#/browse');
   });
 });

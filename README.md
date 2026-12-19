@@ -163,7 +163,7 @@ the context grows, the cost per message and the cache).
 
 The usage views and Weeks show the dates picked in the title row; the usage views share one
 range, and Weeks keeps its own. Your plan, Settings, Hide names and the theme are in the menu
-at the foot of the side menu. On a narrow window the views move to a bottom bar.
+at the foot of the side menu. On a narrow window the dashboard opens on Summary, with a bottom bar of Summary, Conversations and Browse; Browse lists every other view with its current value.
 
 ## Taskbar widget (Windows)
 

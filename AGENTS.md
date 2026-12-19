@@ -77,12 +77,11 @@ considering work done.
   mode's), two files compared byte for byte.
 - Tabs are `#/<id>` hash links (`dashboard/tabs.ts`); a new tab is one entry in `TABS` (its `group`: `limits` or
   `usage`) plus its branch in `App.tsx`; Summary is a phone page outside `TABS` (`ViewId`, `viewFromHash`). The
-  history tabs (`HISTORY_TABS`) keep a range per group (Weeks its own, the rest shared), in the hash's query
-  (`?range=<preset>[&back=<n>]` or `?from=YYYY-MM-DD&to=YYYY-MM-DD`; none = the group's preset, `DEFAULT_PRESETS`);
-  they read `HistoryView` (`dashboard/history.ts`), wrap their content in `RangeFrame` (it renders once the
-  range's data is there), and page long lists with `Pager`/`usePage`.
-- Two shells, by width (`usePhone`, 768 px): the side menu, or `PhoneShell` with its
-  bottom bar and `Sheet` bottom sheets. A table wider than a phone goes in `TableScroll`.
+  history tabs (`HISTORY_TABS`) keep a range per group (Weeks its own, the rest shared), in the hash's query (`?range=<preset>[&back=<n>]`
+  or `?from=YYYY-MM-DD&to=YYYY-MM-DD`; none = the group's preset, `DEFAULT_PRESETS`); they read `HistoryView` (`dashboard/history.ts`),
+  wrap their content in `RangeFrame` (it renders once the range's data is there), and page long lists with `Pager`/`usePage`.
+- Two shells, by width (`usePhone`, 768 px): the side menu (landing Overview), or `PhoneShell` (landing
+  Summary) with its bar of Summary, Conversations and Browse, and `Sheet` bottom sheets. A table wider than a phone goes in `TableScroll`.
 - Theme: `data-theme` on `<html>`. Dark variables exist twice in `styles.css`
   (OS media query and `[data-theme='dark']`): change both. The storage key
   `cca-theme` is also read by the inline script in `index.html`.

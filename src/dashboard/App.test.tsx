@@ -448,13 +448,14 @@ describe('app', () => {
       expect(document.querySelector('.status-bar')).toBeNull();
       expect(document.querySelector('.title-row')).toBeNull();
       const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
-      expect(links.map(link => link.textContent)).toEqual(['Overview', 'Tokens', 'Activity', 'Weeks']);
-      expect(links[1]!.getAttribute('aria-current')).toBe('page');
+      expect(links.map(link => link.textContent)).toEqual(['Summary', 'Conversations', 'Browse']);
+      expect(links.map(link => link.hasAttribute('data-on'))).toEqual([false, false, true]);
+      expect(document.querySelector('.phone-back')!.getAttribute('href')).toBe('#/browse');
       expect(screen.getByRole('button', { name: 'Last 4 weeks' })).toBeTruthy();
       expect(await screen.findByRole('heading', { name: 'Where output goes' })).toBeTruthy();
     });
 
-    it('opens Summary for #/summary: the Limits card linking Overview, then This week, with the title and More marked', async () => {
+    it('opens Summary for #/summary: the Limits card linking Overview, then This week, with the title and its bar item marked', async () => {
       narrowWindow(true);
       location.hash = '#/summary';
       serve();
@@ -464,10 +465,35 @@ describe('app', () => {
       expect(within(document.querySelector<HTMLElement>('.summary-limits')!).getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('#/overview');
       expect(screen.getByRole('heading', { name: 'This week' })).toBeTruthy();
       expect(screen.queryByRole('heading', { name: 'Weekly limit' })).toBeNull();
-      expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: 'More' }).getAttribute('aria-current')).toBe('page');
+      expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Summary' }).getAttribute('aria-current')).toBe('page');
+      expect(document.querySelector('.phone-meta')).toBeTruthy();
     });
 
-    it('opens Browse for #/browse: the two groups of views with their values, with the title and More marked', async () => {
+    it('opens Summary when the hash names no view, or an unknown one', async () => {
+      narrowWindow(true);
+      location.hash = '';
+      serve();
+      render(<App />);
+      expect(await screen.findByRole('heading', { name: 'Limits' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Summary');
+      act(() => {
+        location.hash = '#/nope';
+        dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Summary');
+    });
+
+    it('opens Overview on a phone by its own link, with the way back to Browse', async () => {
+      narrowWindow(true);
+      location.hash = '#/overview';
+      serve();
+      render(<App />);
+      expect(await screen.findByRole('heading', { name: 'Weekly limit' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview');
+      expect(document.querySelector('.phone-back')).toBeTruthy();
+    });
+
+    it('opens Browse for #/browse: the two groups of views with their values, with the title and its bar item marked', async () => {
       narrowWindow(true);
       location.hash = '#/browse';
       serve();
@@ -477,7 +503,25 @@ describe('app', () => {
       expect(screen.getByRole('heading', { name: 'Usage' })).toBeTruthy();
       expect(within(screen.getByRole('navigation', { name: 'Limits' })).getByRole('link', { name: /^Overview/ }).textContent).toMatch(/95% · cap likely/);
       expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights']);
-      expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: 'More' }).getAttribute('aria-current')).toBe('page');
+      expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Browse' }).getAttribute('aria-current')).toBe('page');
+    });
+
+    it('keeps the usage range in the bar\'s Conversations link on Browse and Summary, and none in the others', async () => {
+      narrowWindow(true);
+      location.hash = '#/tokens?range=3months';
+      serve();
+      render(<App />);
+      await screen.findByRole('button', { name: 'Last 3 months' });
+      const bar = () => within(screen.getByRole('navigation', { name: 'Sections' }));
+      for (const hash of ['#/browse', '#/summary']) {
+        act(() => {
+          location.hash = hash;
+          dispatchEvent(new HashChangeEvent('hashchange'));
+        });
+        expect(bar().getByRole('link', { name: 'Conversations' }).getAttribute('href')).toBe('#/conversations?range=3months');
+        expect(bar().getByRole('link', { name: 'Summary' }).getAttribute('href')).toBe('#/summary');
+        expect(bar().getByRole('link', { name: 'Browse' }).getAttribute('href')).toBe('#/browse');
+      }
     });
 
     it('shows Overview on a desktop for #/browse', async () => {
@@ -517,7 +561,7 @@ describe('app', () => {
       narrowWindow(true);
       const fetch = serve();
       render(<App />);
-      await screen.findByRole('heading', { name: 'Weekly limit' });
+      await screen.findByRole('heading', { name: 'Limits' });
       await waitFor(() => expect((screen.getByRole('button', { name: 'Refresh' }) as HTMLButtonElement).disabled).toBe(false));
       fetch.mockImplementation(async () => Response.json({ error: 'refresh failed' }, { status: 500 }));
       fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
@@ -533,7 +577,7 @@ describe('app', () => {
       resize(true);
       expect(document.querySelector('.side-menu')).toBeNull();
       expect(document.querySelector('.phone-bar')).toBeTruthy();
-      expect(screen.getByRole('heading', { name: 'Weekly limit' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Summary');
       resize(false);
       expect(document.querySelector('.phone-bar')).toBeNull();
       expect(document.querySelector('.side-menu')).toBeTruthy();

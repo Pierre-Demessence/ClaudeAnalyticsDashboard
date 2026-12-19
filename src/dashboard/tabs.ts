@@ -82,11 +82,10 @@ function splitHash(hash: string): { path: string; query: string } {
   return { path, query };
 }
 
-/** The tab named by a `#/<id>` hash, whatever follows a `?`; Overview for anything else. `#/costs`, the old Costs tab's link, opens Tokens. */
+/** The tab named by a `#/<id>` hash, whatever follows a `?`; Overview for anything else (the range code reads tabs only). `#/costs`, the old Costs tab's link, opens Tokens. */
 export function tabFromHash(hash: string): TabId {
-  const path = splitHash(hash).path;
-  const id = path === 'costs' ? 'tokens' : path;
-  return TABS.find(tab => tab.id === id)?.id ?? 'overview';
+  const view = viewFromHash(hash, false);
+  return view === 'summary' || view === 'browse' ? 'overview' : view;
 }
 
 /** The range named by the hash's query; undefined for none or an invalid one. */
@@ -94,10 +93,13 @@ export function rangeFromHash(hash: string): RangeChoice | undefined {
   return parseRangeQuery(splitHash(hash).query);
 }
 
-/** What a hash opens: Summary or Browse on a phone for `#/summary` and `#/browse`, else the tab it names. */
+/** What a hash opens: Summary or Browse on a phone for `#/summary` and `#/browse`, else the tab it names; with no view in the hash, or an unknown one, the device's landing: Summary on a phone, Overview on a desktop. */
 export function viewFromHash(hash: string, phone: boolean): ViewId {
   const path = splitHash(hash).path;
-  return phone && (path === 'summary' || path === 'browse') ? path : tabFromHash(hash);
+  if (phone && (path === 'summary' || path === 'browse'))
+    return path;
+  const id = path === 'costs' ? 'tokens' : path;
+  return TABS.find(tab => tab.id === id)?.id ?? (phone ? 'summary' : 'overview');
 }
 
 /** Active view, kept in the URL hash so the back button and bookmarks work. */

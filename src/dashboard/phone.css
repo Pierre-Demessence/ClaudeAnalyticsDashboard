@@ -36,6 +36,19 @@
   font-size: 12px;
 }
 
+/* The way back to Browse takes the meta line's place above the title. */
+.phone-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  margin-left: -2px;
+  color: var(--link);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+  text-decoration: none;
+}
+
 .phone-title h1 {
   font-size: 26px;
   font-weight: 700;
@@ -97,7 +110,7 @@
   box-sizing: border-box;
   height: var(--phone-bar-total);
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 4px 4px calc(12px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   background: var(--surface-2);

@@ -4,7 +4,7 @@ import { Activity, Calendar, Folder, Gauge, Layers, LayoutGrid, Lightbulb, List,
 
 import type { ViewId } from '@/dashboard/tabs';
 
-/** Each view's icon, in the side menu and the phone's bottom bar and More sheet. */
+/** Each view's icon, in the side menu and the phone's bottom bar and Browse. */
 export const TAB_ICONS: Record<ViewId, LucideIcon> = {
   activity: Activity,
   browse: Menu,
