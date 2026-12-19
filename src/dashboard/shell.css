@@ -63,6 +63,26 @@
   overflow-y: auto;
 }
 
+.side-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.side-group + .side-group {
+  margin-top: 10px;
+}
+
+.side-group-title {
+  margin: 0;
+  padding: 4px 10px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .side-nav a {
   display: flex;
   align-items: center;

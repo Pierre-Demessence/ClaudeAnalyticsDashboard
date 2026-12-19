@@ -29,8 +29,8 @@ import '@/dashboard/phone.css';
 type SheetId = 'menu' | 'more' | 'range';
 
 /** The tabs of the bottom bar; the others are in its More sheet. */
-const BAR_TABS: readonly TabId[] = ['overview', 'activity', 'costs', 'weeks'];
-const MORE_TABS: readonly TabId[] = ['tokens', 'plans', 'calibration'];
+const BAR_TABS: readonly TabId[] = ['overview', 'tokens', 'activity', 'weeks'];
+const MORE_TABS: readonly TabId[] = ['plans', 'calibration', 'projects', 'conversations', 'tools', 'insights'];
 
 const labelOf = (id: TabId) => TABS.find(tab => tab.id === id)!.label;
 

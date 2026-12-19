@@ -48,7 +48,7 @@ considering work done.
 - `docs/` — `backlog.md`, `decisions.md`, `roadmap.md`, `plans/` (see "Docs"); `design/`:
   `references/other-dashboards.md` (what other dashboards show); `technical/`:
   `usage-endpoint.md` (every field of the endpoint's answer), `stored-data.md`, `docker.md`,
-  `widget.md`, `release.md`, `updates.md`. `screenshots/`: the README's images, each tab (named
+  `widget.md`, `release.md`, `updates.md`. `screenshots/`: the README's images, each view it shows (named
   as in `TABS`) as `<tab>-light.png` and `<tab>-dark.png`, Hide names on, 1280 px wide at 2×
   scale, cut below the last whole card.
 - `Dockerfile` — the one image. `docker-compose.yml` — the always-on dashboard behind
@@ -76,7 +76,7 @@ considering work done.
   the windows shown only. Check a refactor of these with `npm run bench -- --out` (the kept
   mode's), two files compared byte for byte.
 - Tabs are `#/<id>` hash links (`dashboard/tabs.ts`); a new tab is one entry in `TABS`
-  plus its branch in `App.tsx`. The history tabs (`HISTORY_TABS`) keep a range per group
+  (its `group`: `limits` or `usage`, the menu's headings) plus its branch in `App.tsx`. The history tabs (`HISTORY_TABS`) keep a range per group
   (Weeks its own, the others one shared), in the hash's query (`?range=<preset>[&back=<n>]`
   or `?from=YYYY-MM-DD&to=YYYY-MM-DD`; none = the group's preset, `DEFAULT_PRESETS`); they
   read `HistoryView` (`dashboard/history.ts`), wrap their content in `RangeFrame` (it renders once the range's

@@ -1,30 +1,33 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { defaultChoice, hasRange, HISTORY_TABS, rangeFromHash, rangeGroupOf, tabFromHash, tabHref, TABS, useRangeChoice, useTab } from '@/dashboard/tabs';
+import { defaultChoice, hasRange, HISTORY_TABS, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useRangeChoice, useTab } from '@/dashboard/tabs';
 
 describe('tabs', () => {
-  it('lists the seven tabs in order', () => {
-    expect(TABS.map(t => t.id)).toEqual(['overview', 'activity', 'costs', 'tokens', 'weeks', 'plans', 'calibration']);
+  it('lists the ten tabs in the menu\'s order, in its two groups', () => {
+    expect(TABS.map(t => t.id)).toEqual(['overview', 'weeks', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']);
+    expect(TAB_GROUPS.map(g => [g.label, TABS.filter(t => t.group === g.id).map(t => t.label)])).toEqual([
+      ['Limits', ['Overview', 'Weeks', 'Plans', 'Calibration']],
+      ['Usage', ['Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights']],
+    ]);
   });
 
-  it('reads a range on the four history tabs only', () => {
-    expect(HISTORY_TABS).toEqual(['activity', 'costs', 'tokens', 'weeks']);
+  it('reads a range on Weeks and the six usage tabs only', () => {
+    expect(HISTORY_TABS).toEqual(['weeks', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']);
     expect(TABS.filter(t => hasRange(t.id)).map(t => t.id)).toEqual([...HISTORY_TABS]);
   });
 
   it('groups the usage tabs and gives Weeks its own range', () => {
-    expect(HISTORY_TABS.map(id => rangeGroupOf(id))).toEqual(['usage', 'usage', 'usage', 'weeks']);
+    expect(HISTORY_TABS.map(id => rangeGroupOf(id))).toEqual(['weeks', 'usage', 'usage', 'usage', 'usage', 'usage', 'usage']);
     expect(rangeGroupOf('overview')).toBeUndefined();
     expect(rangeGroupOf('plans')).toBeUndefined();
   });
 
   it('opens the usage tabs on Last 4 weeks and Weeks on Last 3 months', () => {
+    const usage = { back: 0, kind: 'preset', preset: '4weeks' };
     expect(HISTORY_TABS.map(id => defaultChoice(id))).toEqual([
-      { back: 0, kind: 'preset', preset: '4weeks' },
-      { back: 0, kind: 'preset', preset: '4weeks' },
-      { back: 0, kind: 'preset', preset: '4weeks' },
       { back: 0, kind: 'preset', preset: '3months' },
+      ...Array.from({ length: 6 }).fill(usage),
     ]);
   });
 });
@@ -37,11 +40,20 @@ describe('tabFromHash', () => {
 
   it('reads a known tab', () => {
     expect(tabFromHash('#/activity')).toBe('activity');
-    expect(tabFromHash('#/costs')).toBe('costs');
     expect(tabFromHash('#/tokens')).toBe('tokens');
+    expect(tabFromHash('#/projects')).toBe('projects');
+    expect(tabFromHash('#/conversations')).toBe('conversations');
+    expect(tabFromHash('#/tools')).toBe('tools');
+    expect(tabFromHash('#/insights')).toBe('insights');
     expect(tabFromHash('#/weeks')).toBe('weeks');
     expect(tabFromHash('#/plans')).toBe('plans');
     expect(tabFromHash('#calibration')).toBe('calibration');
+  });
+
+  it('opens Tokens for the old Costs link, with or without a range', () => {
+    expect(tabFromHash('#/costs')).toBe('tokens');
+    expect(tabFromHash('#/costs?range=3months')).toBe('tokens');
+    expect(tabFromHash('#/costs?from=2026-09-01&to=2026-09-30')).toBe('tokens');
   });
 
   it('falls back to overview for an unknown tab, the former ones included', () => {
@@ -79,8 +91,8 @@ describe('tabHref', () => {
   it('carries each group\'s own range on the tabs of that group', () => {
     const picked = { usage, weeks };
     expect(tabHref('activity', picked)).toBe('#/activity?range=4weeks&back=1');
-    expect(tabHref('costs', picked)).toBe('#/costs?range=4weeks&back=1');
     expect(tabHref('tokens', picked)).toBe('#/tokens?range=4weeks&back=1');
+    expect(tabHref('insights', picked)).toBe('#/insights?range=4weeks&back=1');
     expect(tabHref('weeks', picked)).toBe('#/weeks?from=2026-09-01&to=2026-09-30');
   });
 
@@ -92,8 +104,8 @@ describe('tabHref', () => {
   it('leaves the other tabs and a missing range alone', () => {
     expect(tabHref('overview', { usage, weeks })).toBe('#/overview');
     expect(tabHref('calibration', { usage, weeks })).toBe('#/calibration');
-    expect(tabHref('costs')).toBe('#/costs');
-    expect(tabHref('costs', {})).toBe('#/costs');
+    expect(tabHref('tokens')).toBe('#/tokens');
+    expect(tabHref('tokens', {})).toBe('#/tokens');
   });
 });
 
@@ -177,7 +189,7 @@ describe('useTab', () => {
   it('follows hash changes', () => {
     location.hash = '#/costs';
     const { result } = renderHook(() => useTab());
-    expect(result.current).toBe('costs');
+    expect(result.current).toBe('tokens');
     act(() => {
       location.hash = '#/calibration';
       dispatchEvent(new HashChangeEvent('hashchange'));

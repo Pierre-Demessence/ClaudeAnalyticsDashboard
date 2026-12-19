@@ -1,4 +1,4 @@
-/* The Weeks tab: the Peak per week chart and the week list, which stacks like the Costs tables on a phone. Tokens and tiles live in styles.css, the table rules in costs.css. */
+/* The Weeks tab: the Peak per week chart and the week list, which stacks like the project, skill and conversation tables of costs.css on a phone. Tokens and tiles live in styles.css, the table rules in costs.css. */
 
 /* The plot leaves room for the % scale at its left, the labels above its bars and the dates under them. */
 .wk-chart {
@@ -345,7 +345,7 @@
   text-align: left;
 }
 
-/* The projects' cap follows the card, as the names' in the Costs tables, so the figures keep their room; the tooltip lists them all. */
+/* The projects' cap follows the card, as the names' in the project, skill and conversation tables of costs.css, so the figures keep their room; the tooltip lists them all. */
 .week-table td.week-projects {
   max-width: clamp(100px, calc(25cqi - 60px), 300px);
   overflow: hidden;

@@ -9,12 +9,14 @@ import { Activity } from '@/dashboard/Activity';
 import { anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
 import { addReading, deleteReading, loadStoredSummary, loadSummary, refreshNow, saveSettings } from '@/dashboard/api';
 import { Calibration } from '@/dashboard/Calibration';
-import { Costs } from '@/dashboard/Costs';
+import { Conversations } from '@/dashboard/Conversations';
 import { useHistoryView } from '@/dashboard/history';
+import { Insights } from '@/dashboard/Insights';
 import { Overview } from '@/dashboard/Overview';
 import { PhoneShell } from '@/dashboard/PhoneShell';
 import { Plans } from '@/dashboard/Plans';
 import { DEFAULT_WHAT_IF } from '@/dashboard/plansData';
+import { Projects } from '@/dashboard/Projects';
 import { SettingsDialog } from '@/dashboard/SettingsDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
 import { StatusBar } from '@/dashboard/StatusBar';
@@ -24,6 +26,7 @@ import { TipProvider } from '@/dashboard/Tip';
 import { TitleRow } from '@/dashboard/TitleRow';
 import { ToastProvider } from '@/dashboard/Toasts';
 import { Tokens } from '@/dashboard/Tokens';
+import { Tools } from '@/dashboard/Tools';
 import { UpdateDialog } from '@/dashboard/UpdateDialog';
 import { UpdateBar } from '@/dashboard/UpdateNotice';
 import { usePhone } from '@/dashboard/usePhone';
@@ -115,9 +118,6 @@ export function App() {
         ? (
             <>
               {tab === 'overview' && <Overview phone={phone} summary={shown} />}
-              {tab === 'activity' && <Activity summary={shown} view={view} />}
-              {tab === 'costs' && <Costs summary={shown} view={view} />}
-              {tab === 'tokens' && <Tokens view={view} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}
               {tab === 'plans' && <Plans onWhatIfChange={setWhatIf} phone={phone} summary={shown} whatIf={whatIf} />}
               {tab === 'calibration' && (
@@ -129,6 +129,12 @@ export function App() {
                   summary={shown}
                 />
               )}
+              {tab === 'tokens' && <Tokens summary={shown} view={view} />}
+              {tab === 'activity' && <Activity summary={shown} view={view} />}
+              {tab === 'projects' && <Projects view={view} />}
+              {tab === 'conversations' && <Conversations view={view} />}
+              {tab === 'tools' && <Tools view={view} />}
+              {tab === 'insights' && <Insights view={view} />}
             </>
           )
         : !error && <p className="empty">Loading…</p>}

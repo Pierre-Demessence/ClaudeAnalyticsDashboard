@@ -5,19 +5,28 @@ import type { PresetId, RangeChoice } from '@/core/range';
 import { formatRangeQuery, parseRangeQuery } from '@/core/range';
 
 export const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'activity', label: 'Activity' },
-  { id: 'costs', label: 'Costs' },
-  { id: 'tokens', label: 'Tokens' },
-  { id: 'weeks', label: 'Weeks' },
-  { id: 'plans', label: 'Plans' },
-  { id: 'calibration', label: 'Calibration' },
+  { id: 'overview', group: 'limits', label: 'Overview' },
+  { id: 'weeks', group: 'limits', label: 'Weeks' },
+  { id: 'plans', group: 'limits', label: 'Plans' },
+  { id: 'calibration', group: 'limits', label: 'Calibration' },
+  { id: 'tokens', group: 'usage', label: 'Tokens' },
+  { id: 'activity', group: 'usage', label: 'Activity' },
+  { id: 'projects', group: 'usage', label: 'Projects' },
+  { id: 'conversations', group: 'usage', label: 'Conversations' },
+  { id: 'tools', group: 'usage', label: 'Tools' },
+  { id: 'insights', group: 'usage', label: 'Insights' },
 ] as const;
 
 export type TabId = (typeof TABS)[number]['id'];
 
+/** The menu's two groups, in order: where the plan's limits stand, and what the usage was. */
+export const TAB_GROUPS = [
+  { id: 'limits', label: 'Limits' },
+  { id: 'usage', label: 'Usage' },
+] as const;
+
 /** The tabs that read a history range; their links and hashes carry it. */
-export const HISTORY_TABS = ['activity', 'costs', 'tokens', 'weeks'] as const;
+export const HISTORY_TABS = ['weeks', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights'] as const;
 
 export type HistoryTabId = (typeof HISTORY_TABS)[number];
 
@@ -29,8 +38,11 @@ export type PickedRanges = Partial<Record<RangeGroup, RangeChoice>>;
 
 const GROUPS: Record<HistoryTabId, RangeGroup> = {
   activity: 'usage',
-  costs: 'usage',
+  conversations: 'usage',
+  insights: 'usage',
+  projects: 'usage',
   tokens: 'usage',
+  tools: 'usage',
   weeks: 'weeks',
 };
 
@@ -61,9 +73,10 @@ function splitHash(hash: string): { path: string; query: string } {
   return { path, query };
 }
 
-/** The tab named by a `#/<id>` hash, whatever follows a `?`; Overview for anything else. */
+/** The tab named by a `#/<id>` hash, whatever follows a `?`; Overview for anything else. `#/costs`, the old Costs tab's link, opens Tokens. */
 export function tabFromHash(hash: string): TabId {
-  const id = splitHash(hash).path;
+  const path = splitHash(hash).path;
+  const id = path === 'costs' ? 'tokens' : path;
   return TABS.find(tab => tab.id === id)?.id ?? 'overview';
 }
 

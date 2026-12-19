@@ -257,7 +257,7 @@ publishes no image; the image, unlike the npm version, goes live without the 2FA
 
 The dashboard's tabs are `<a href="#/overview">` links read by `useTab()`: the back
 button and bookmarks work, and the dev/preview server needs no fallback route.
-A router library was rejected as a dependency for seven static views.
+A router library was rejected as a dependency for a few static views.
 
 ## Theme: `data-theme` on `<html>`, dark values written twice
 
@@ -483,7 +483,7 @@ repeats the re-read. Records whose transcripts are gone keep their fields.
 
 ## A conversation's project is the directory it started in
 
-The Costs tab counts every message of a conversation, subagents included,
+The Projects and Conversations views count every message of a conversation, subagents included,
 under the working directory of its first message, drive letter lower-cased.
 Claude Code moves into subfolders mid-conversation (seen: `node_modules\…`,
 `docs\plans\done`), so each message's own directory scattered one project into
@@ -492,13 +492,13 @@ dots become `-`) and only serves as a fallback for records without a directory.
 
 ## History tabs fetched on demand through `/api/range`
 
-Activity, Costs, Tokens and Weeks read a range that `/api/range` computes from the
-stored data, their own preset when none is picked: measuring all time on every
-poll for views opened rarely was wasted work, and a range is picked by the
-user, so a loading state per pick is acceptable. A conversation that straddles
+The usage views (Tokens, Activity, Projects, Conversations, Tools, Insights) and Weeks
+read a range that `/api/range` computes from the stored data, their group's own preset
+when none is picked: measuring all time on every poll for views opened rarely was wasted
+work, and a range is picked by the user, so a loading state per pick is acceptable. A conversation that straddles
 the range start is ranked and measured by its messages inside the range only.
 
-## Activity and Tokens: upgrades by highest version, outliers from $1
+## Tokens and Insights: upgrades by highest version, outliers from $1
 
 An upgrade is a local day on which the highest Claude Code version seen so far
 rose: several surfaces run at once (the Python SDK stayed on 2.1.281 while VS
@@ -858,7 +858,7 @@ turn in the context is the carrying-cost model left in the backlog.
 
 ## Plan cost: prorated per day, from the subscription start
 
-The Costs tab sets a range's API value against what the plan cost for the same days: each
+The Tokens view's tiles set a range's API value against what the plan cost for the same days: each
 local day counts a seventh of the weekly list price (the monthly price × 12 / 52) of the plan
 active on it, from the latest of the range's start, the first message and the subscription
 start, to the range's end or now. A plan change applies from the next local day. Prorating by

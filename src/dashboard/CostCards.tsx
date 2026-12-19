@@ -37,7 +37,7 @@ export function ProjectCard({ breakdown }: { breakdown: Breakdown }) {
   const branches = projects.map(project => branchRows(project));
   const canOpen = branches.map(rows => rows.length > 1);
   const anyCanOpen = canOpen.some(Boolean);
-  // Only what the user toggled; the rest follows the period shown. Costs.tsx remounts the card per range, since a path (a Hide names label) can name another project in the next one.
+  // Only what the user toggled; the rest follows the period shown. Projects.tsx remounts the card per range, since a path (a Hide names label) can name another project in the next one.
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const isOpenAt = (path: string) => chosen.get(path) ?? projects.length === 1;
   const toggle = (path: string) => setChosen(new Map(chosen).set(path, !isOpenAt(path)));

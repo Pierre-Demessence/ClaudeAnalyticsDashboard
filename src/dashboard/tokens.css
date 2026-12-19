@@ -1,18 +1,4 @@
-/* The Tokens tab: its group titles, the output and context tables (the cost-table rules of costs.css), the cache dots, the cost histogram and the spend split. Tokens and tiles live in styles.css. */
-
-.token-group {
-  display: grid;
-  gap: 12px;
-}
-
-.group-title {
-  margin: 6px 0 -2px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
+/* The Tokens and Insights tabs: the output and context tables (the cost-table rules of costs.css), the cache dots, the cost histogram and the spend split. Tokens and tiles live in styles.css. */
 
 /* The name keeps its whole text up to a limit, so the bar column, which takes the rest, cannot squeeze it. */
 @media (min-width: 768px) {

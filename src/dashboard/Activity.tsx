@@ -5,19 +5,15 @@ import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { Heatmap } from '@/dashboard/Heatmap';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { Sessions } from '@/dashboard/Sessions';
-import { UsageChart } from '@/dashboard/UsageChart';
 
-/** When the usage happens: the daily chart beside the heatmap, then the 5-hour sessions of seven days at a time. */
+/** When the usage happens: the heatmap across the width, then the 5-hour sessions of seven days at a time. */
 export function Activity({ summary, view }: { summary: Summary; view: HistoryView }) {
   return (
     <RangeFrame view={view}>
       {loaded => (
         <>
           <CardGrid>
-            <Cell span={8}>
-              <UsageChart view={loaded} />
-            </Cell>
-            <Cell span={4}>
+            <Cell span={12}>
               <Heatmap heatmap={loaded.history.activity.heatmap} />
             </Cell>
           </CardGrid>

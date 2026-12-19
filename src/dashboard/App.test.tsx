@@ -99,8 +99,9 @@ describe('app', () => {
     expect(screen.queryByRole('heading', { name: 'Daily usage by model' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview');
     const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
-    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Activity', 'Costs', 'Tokens', 'Weeks', 'Plans', 'Calibration']);
-    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', null, null, null, null, null, null]);
+    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Weeks', 'Plans', 'Calibration', 'Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights']);
+    expect(within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('heading').map(h => h.textContent)).toEqual(['Limits', 'Usage']);
+    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', ...Array.from({ length: 9 }).fill(null)]);
     expect(document.querySelector('.brand')!.textContent).toBe(brand.name);
     expect(document.querySelector('.status-bar')).toBeNull();
     // 95 % after 4 days: the trend fallback crosses the cap before reset.
@@ -116,7 +117,7 @@ describe('app', () => {
       location.hash = '#/activity';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(await screen.findByRole('heading', { name: 'Daily usage by model' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'When you work' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Activity');
     expect(screen.queryByRole('heading', { name: 'Weekly limit' })).toBeNull();
     act(() => {
@@ -141,14 +142,81 @@ describe('app', () => {
     expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page');
   });
 
+  it('opens Tokens for the old Costs link, on the range it carries', async () => {
+    location.hash = '#/costs?range=12months';
+    serve();
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Where output goes' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tokens');
+    expect(screen.getByRole('link', { name: 'Tokens' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: 'Last 12 months' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows the status bar on every tab but Overview', async () => {
+    serve();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Weekly limit' });
+    expect(document.querySelector('.status-bar')).toBeNull();
+    for (const id of ['weeks', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']) {
+      act(() => {
+        location.hash = `#/${id}`;
+        dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(document.querySelector('.status-bar'), id).toBeTruthy();
+    }
+    act(() => {
+      location.hash = '#/overview';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(document.querySelector('.status-bar')).toBeNull();
+  });
+
+  it('shows each card of the former Activity, Costs and Tokens tabs on exactly one view', async () => {
+    serve();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Weekly limit' });
+    const cards = {
+      activity: ['When you work'],
+      conversations: ['Most expensive conversations'],
+      insights: ['Where context grows', 'Cost per message', 'Cache efficiency'],
+      projects: ['By project'],
+      tokens: ['Daily usage by model', 'Where output goes', 'Who spends it'],
+      tools: ['By skill or command'],
+    };
+    const seen: string[] = [];
+    for (const [id, headings] of Object.entries(cards)) {
+      act(() => {
+        location.hash = `#/${id}`;
+        dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      for (const name of headings) {
+        expect(await screen.findByRole('heading', { name })).toBeTruthy();
+        seen.push(name);
+      }
+      for (const [other, names] of Object.entries(cards)) {
+        if (other !== id) {
+          for (const name of names)
+            expect(screen.queryByRole('heading', { name }), `${name} on ${id}`).toBeNull();
+        }
+      }
+    }
+    expect(new Set(seen).size).toBe(seen.length);
+    // Tokens holds the Costs tiles.
+    act(() => {
+      location.hash = '#/tokens';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByLabelText('Costs summary')).toBeTruthy();
+  });
+
   it('opens the usage tabs on Last 4 weeks and Weeks on Last 3 months, and shows the status bar', async () => {
-    location.hash = '#/costs';
+    location.hash = '#/tokens';
     const fetch = serve();
     render(<App />);
     expect((await screen.findByRole('button', { name: 'Last 4 weeks' })).getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByRole('button', { name: 'Default' })).toBeNull();
     expect(document.querySelector('.status-bar')).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'By project' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Where output goes' })).toBeTruthy();
     act(() => {
       location.hash = '#/weeks';
       dispatchEvent(new HashChangeEvent('hashchange'));
@@ -158,7 +226,7 @@ describe('app', () => {
   });
 
   it('shows "Loading…" in the content until the first range arrives', async () => {
-    location.hash = '#/tokens';
+    location.hash = '#/insights';
     let finish!: (response: Response) => void;
     vi.stubGlobal('fetch', vi.fn((url: string) => url.startsWith('/api/range')
       ? new Promise<Response>((resolve) => { finish = resolve; })
@@ -200,7 +268,7 @@ describe('app', () => {
       location.hash = '#/plans';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(screen.getByRole('link', { name: 'Costs' }).getAttribute('href')).toBe('#/costs?range=3months');
+    expect(screen.getByRole('link', { name: 'Projects' }).getAttribute('href')).toBe('#/projects?range=3months');
     expect(screen.getByRole('link', { name: 'Weeks' }).getAttribute('href')).toBe('#/weeks?range=12months');
   });
 
@@ -353,19 +421,19 @@ describe('app', () => {
 
     it('shows the phone shell instead of the side menu and the status bar', async () => {
       narrowWindow(true);
-      location.hash = '#/costs';
+      location.hash = '#/tokens';
       serve();
       render(<App />);
       expect((await screen.findByRole('button', { name: 'Previous period' }))).toBeTruthy();
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Costs');
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tokens');
       expect(document.querySelector('.side-menu')).toBeNull();
       expect(document.querySelector('.status-bar')).toBeNull();
       expect(document.querySelector('.title-row')).toBeNull();
       const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
-      expect(links.map(link => link.textContent)).toEqual(['Overview', 'Activity', 'Costs', 'Weeks']);
-      expect(links[2]!.getAttribute('aria-current')).toBe('page');
+      expect(links.map(link => link.textContent)).toEqual(['Overview', 'Tokens', 'Activity', 'Weeks']);
+      expect(links[1]!.getAttribute('aria-current')).toBe('page');
       expect(screen.getByRole('button', { name: 'Last 4 weeks' })).toBeTruthy();
-      expect(await screen.findByRole('heading', { name: 'By project' })).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: 'Where output goes' })).toBeTruthy();
     });
 
     it('puts the Plans what-if above the best plan, not in a title row, and it re-prices the plan rows', async () => {

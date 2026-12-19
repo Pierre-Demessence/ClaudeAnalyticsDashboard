@@ -1,0 +1,188 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { RangeChoice } from '@/core/range';
+import type { SummaryInput } from '@/core/summary';
+import type { UsageRecord } from '@/core/types';
+
+import { DAY_MS, HOUR_MS } from '@/core/calibration';
+import { formatTokens } from '@/dashboard/format';
+import { Insights } from '@/dashboard/Insights';
+import { viewOver } from '@/dashboard/rangeTesting';
+import { TipProvider } from '@/dashboard/Tip';
+
+const NOW = Date.now();
+
+/** The tooltip text `el` shows when focused. */
+function tipOf(el: Element): string {
+  fireEvent.focus(el);
+  const text = screen.getByRole('tooltip').textContent ?? '';
+  fireEvent.blur(el);
+  return text;
+}
+
+/** $20 of Opus 5.5 output by default. */
+function rec(ago: number, extra: Partial<UsageRecord> = {}): UsageRecord {
+  const ts = new Date(NOW - ago).toISOString();
+  return { cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, cwd: 'S:\\Dev\\app', input: 0, key: ts + JSON.stringify(extra), model: 'claude-opus-5-5', output: 1_000_000, project: 'p', sessionId: 's1', ts, ...extra };
+}
+
+function inputOf(records: UsageRecord[]): SummaryInput {
+  const resetsAt = new Date(NOW + 3 * DAY_MS).toISOString();
+  return {
+    endpointEnabled: true,
+    now: NOW,
+    planHistory: [],
+    records,
+    snapshots: [{ source: 'endpoint', ts: new Date(NOW - 10 * 60_000).toISOString(), weekly: 42, weeklyResetsAt: resetsAt }],
+    timeZone: 'UTC',
+  };
+}
+
+const day = (ago: number) => new Date(NOW - ago * DAY_MS).toISOString().slice(0, 10);
+
+/** The view of a tab with `choice` picked, this week by default. */
+const viewOf = (records: UsageRecord[], choice: RangeChoice = { back: 0, kind: 'preset', preset: 'week' }) => viewOver(inputOf(records), choice).view;
+
+const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!;
+
+describe('insights tab', () => {
+  afterEach(cleanup);
+
+  it('holds where the context grows, the cost per message and the cache, and nothing of the other views', () => {
+    render(<Insights view={viewOf([rec(HOUR_MS)])} />, { wrapper: TipProvider });
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Where context grows', 'Cost per message', 'Cache efficiency']);
+  });
+
+  it('shows the context each tool added, with its screenshots', () => {
+    render(
+      <Insights view={viewOf([
+        rec(HOUR_MS, { context: { Read: { chars: 4_800_000, images: 0, results: 4 } } }),
+        rec(2 * HOUR_MS, { context: { mcp__plugin_playwright_playwright__browser_take_screenshot: { chars: 0, images: 625, results: 625 } } }),
+      ])}
+      />,
+      { wrapper: TipProvider },
+    );
+    const context = card('Where context grows');
+    expect(context.textContent).toContain(`${formatTokens(3_000_000)} input tokens, 625 screenshots`);
+    expect(within(context).getAllByRole('row').slice(1).map(row => row.textContent)).toEqual([
+      `Read–${formatTokens(2_000_000)}67%`,
+      `MCP playwright625${formatTokens(1_000_000)}33%`,
+    ]);
+  });
+
+  it('leaves out the screenshots column when no tool sent a screenshot', () => {
+    render(<Insights view={viewOf([rec(HOUR_MS, { context: { Read: { chars: 4_800_000, images: 0, results: 4 } } })])} />, { wrapper: TipProvider });
+    const context = card('Where context grows');
+    expect(within(context).queryByRole('columnheader', { name: 'Screenshots' })).toBeNull();
+    expect(within(context).getAllByRole('row').slice(1).map(row => row.textContent)).toEqual([`Read${formatTokens(2_000_000)}100%`]);
+  });
+
+  it('says so when no tool result was sized in the period', () => {
+    render(<Insights view={viewOf([rec(HOUR_MS)])} />, { wrapper: TipProvider });
+    expect(card('Where context grows').textContent).toContain('No tool results in this period.');
+  });
+
+  it('shows this week\'s cache figures and flags poor days', () => {
+    // Whole days apart, so the two days never merge whatever the time of the run.
+    render(<Insights view={viewOf([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 }), rec(2 * DAY_MS, { cacheRead: 100, input: 900 })])} />, { wrapper: TipProvider });
+    const cache = card('Cache efficiency');
+    expect(within(cache).getByText('Input from cache').nextElementSibling!.textContent).toBe('90%');
+    const columns = [...cache.querySelectorAll('.cache-col')].filter(col => tipOf(col).endsWith('of input from cache'));
+    expect(columns.map(col => [tipOf(col).endsWith('\n10% of input from cache'), col.querySelector('.cache-dot')!.classList.contains('poor'), col.querySelector('.cache-value')?.textContent])).toEqual([[true, true, '10%'], [false, false, undefined]]);
+    expect(cache.querySelectorAll('.cache-dot')).toHaveLength(2);
+  });
+
+  it('draws the cache share as a line over the days with usage, labelled by weekday and day', () => {
+    // Whole days apart; the two middle days are empty, so the line breaks between the two groups of days.
+    render(<Insights view={viewOf([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 }), rec(2 * DAY_MS, { cacheRead: 800_000, input: 200_000 }), rec(5 * DAY_MS, { cacheRead: 950_000, input: 50_000 })], { from: day(13), kind: 'custom', to: day(0) })} />, { wrapper: TipProvider });
+    const cache = card('Cache efficiency');
+    const lines = [...cache.querySelectorAll('.cache-line polyline')];
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.getAttribute('points')!.split(' ')).toHaveLength(2);
+    expect(cache.querySelectorAll('.cache-dot')).toHaveLength(3);
+    const labels = [...cache.querySelectorAll('.cache-day')].map(label => label.textContent);
+    expect(labels).toHaveLength(14);
+    expect(labels.every(label => /^[A-Z][a-z]{2} \d{1,2}$/.test(label!))).toBe(true);
+  });
+
+  it('starts the cache scale under the lowest day instead of at 50%', () => {
+    render(<Insights view={viewOf([rec(DAY_MS, { cacheRead: 970_000, input: 30_000 }), rec(2 * DAY_MS, { cacheRead: 930_000, input: 70_000 })])} />, { wrapper: TipProvider });
+    const ticks = [...card('Cache efficiency').querySelectorAll('.cache-tick')].map(tick => tick.textContent);
+    expect(ticks).toEqual(['85%', '90%', '100%']);
+  });
+
+  it('marks the days that flushed the cache, and totals them in a tile', () => {
+    // Ten steady turns three days ago, then one after a 10-minute pause that writes their 20.2k-token prompt again: $0.10 more than reading it.
+    const steady = Array.from({ length: 10 }, (_, i) => rec(3 * DAY_MS - i * 30_000, { cacheRead: 20_000, cacheWrite5m: 200, output: 0 }));
+    const flush = rec(3 * DAY_MS - 270_000 - 600_000, { cacheRead: 0, cacheWrite5m: 50_000, output: 0 });
+    render(<Insights view={viewOf([...steady, flush])} />, { wrapper: TipProvider });
+    const cache = card('Cache efficiency');
+    const flushed = [...cache.querySelectorAll('.cache-col')].filter(col => tipOf(col).includes('flush'));
+    expect(flushed).toHaveLength(1);
+    expect(tipOf(flushed[0]!)).toMatch(/\n1 flush after a pause\n\$0\.10 extra$/);
+    // The day is the tooltip's bold title, with its weekday.
+    fireEvent.focus(flushed[0]!);
+    expect(screen.getByRole('tooltip').querySelector('strong')!.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]+$/);
+    fireEvent.blur(flushed[0]!);
+    const tile = within(cache).getByText('Cache flushes').parentElement!;
+    expect(tile.textContent).toContain('1');
+    expect(tile.textContent).toContain('$0.10 extra');
+  });
+
+  it('shows no flushes in the tile or the days without any', () => {
+    render(<Insights view={viewOf([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 })])} />, { wrapper: TipProvider });
+    const cache = card('Cache efficiency');
+    expect([...cache.querySelectorAll('.cache-col')].some(col => tipOf(col).includes('flush'))).toBe(false);
+    expect(within(cache).getByText('Cache flushes').parentElement!.textContent).toContain('none');
+  });
+
+  it('explains its figures behind info icons, not under the title', () => {
+    render(<Insights view={viewOf([rec(DAY_MS, { cacheRead: 900_000, input: 100_000 })])} />, { wrapper: TipProvider });
+    const cache = card('Cache efficiency');
+    expect(cache.textContent).not.toContain('Drops mean');
+    expect(tipOf(within(cache).getByRole('button', { name: 'About the cache chart' }))).toContain('Drops mean long pauses');
+    expect(tipOf(within(cache).getByRole('button', { name: 'About saved' }))).toContain('after paying for cache writes');
+  });
+
+  it('lists the outliers with their cause, and the total count', () => {
+    // Two hours apart: each one's 1-hour cache had expired.
+    const outliers = [1, 2, 3, 4, 5, 6].map(n => rec(n * 2 * HOUR_MS, { cacheWrite1h: 500_000, output: 0 }));
+    render(<Insights view={viewOf(outliers)} />, { wrapper: TipProvider });
+    const costs = card('Cost per message');
+    expect(costs.textContent).toContain('Over $1 · the 5 costliest of 6');
+    expect(within(costs).getAllByRole('row')).toHaveLength(6);
+    expect(within(costs).getAllByText(new RegExp(`^1h cache write, ${formatTokens(500_000)} tokens`))).toHaveLength(5);
+    // The 5 newest tie on cost and stay in order: each has an older message 2 hours before it.
+    expect(within(costs).getAllByText(/after a 2 h 0 min pause$/)).toHaveLength(5);
+  });
+
+  it('draws the cost bins over $1 apart and counts the messages', () => {
+    render(<Insights view={viewOf([rec(HOUR_MS, { cacheWrite1h: 500_000, output: 0 }), rec(2 * HOUR_MS, { output: 0 })])} />, { wrapper: TipProvider });
+    const costs = card('Cost per message');
+    expect(costs.textContent).toContain('2 messages, bar heights on a log scale');
+    expect(costs.querySelectorAll('.cost-bin-bar.over')).toHaveLength(3);
+    expect(costs.querySelectorAll('.cost-bin-bar')).toHaveLength(8);
+  });
+
+  it('shows empty states for the cache and the cost per message without usage in the range', () => {
+    render(<Insights view={viewOf([rec(40 * DAY_MS)])} />, { wrapper: TipProvider });
+    expect(within(card('Cache efficiency')).getByText('No usage in this range.')).toBeTruthy();
+    expect(within(card('Cost per message')).getByText('No usage in this range.')).toBeTruthy();
+  });
+
+  it('names the range in the cache tiles', () => {
+    const input = { endpointEnabled: true, now: NOW, planHistory: [], records: [rec(5 * DAY_MS), rec(40 * DAY_MS)].map(r => ({ ...r, cacheRead: 900, input: 100 })), snapshots: [], timeZone: 'UTC' };
+    const { view } = viewOver(input, { back: 0, kind: 'preset', preset: '4weeks' });
+    render(<Insights view={view} />, { wrapper: TipProvider });
+    expect(card('Cache efficiency').textContent).toContain('in this range');
+  });
+
+  it('shows the cost per message and the cache, not the context, with a note for a period without usage', () => {
+    render(<Insights view={viewOf([rec(10 * DAY_MS)])} />, { wrapper: TipProvider });
+    expect(screen.getByText('No usage in this period.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Where context grows' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Cost per message' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Cache efficiency' })).toBeTruthy();
+  });
+});

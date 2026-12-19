@@ -828,7 +828,7 @@ details .table {
   color: var(--critical-text);
 }
 
-/* History range: the picker in the title row of the Activity, Costs, Tokens and Weeks tabs. */
+/* History range: the picker in the title row of every history tab. */
 .range-picker {
   display: flex;
   flex-wrap: wrap;

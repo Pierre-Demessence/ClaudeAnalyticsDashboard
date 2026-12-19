@@ -139,19 +139,24 @@ Needs you: nothing.
 
 ### B83.2 Two menu groups and the usage views
 
-- [ ] `TABS` groups and ids (no `sessions` yet), `costs` alias, `tabIcons.ts`, `SideMenu`
+- [x] `TABS` groups and ids (no `sessions` yet), `costs` alias, `tabIcons.ts`, `SideMenu`
   headings, `App.tsx` branches, `TitleRow`; `Projects.tsx`, `Conversations.tsx`,
   `Tools.tsx`, `Insights.tsx`; cards moved; `Costs.tsx` deleted; interim phone bar.
-- [ ] Tests for AC1, AC3, AC4, AC6; existing tests moved, none weakened.
-- [ ] Screenshots at 1920 beside `desk-overview`, `desk-tokens`, `desk-activity`,
+- [x] Tests for AC1, AC3, AC4, AC6; existing tests moved, none weakened.
+- [x] Screenshots at 1920 beside `desk-overview`, `desk-tokens`, `desk-activity`,
   `desk-projects`, light and dark; one at 1280 × 720.
-- [ ] Docs: README; AGENTS.md tabs and screenshots lines; `docs/decisions.md` "A
+- [x] Docs: README; AGENTS.md tabs and screenshots lines; `docs/decisions.md` "A
   conversation's project is the directory it started in", "History tabs fetched on demand",
   "Tabs as hash links, no router" (eleven views), "Plan cost: prorated per day"; backlog B2
   and B91 pointers; CHANGELOG.
 
 Visible after: the grouped menu, the new views holding today's cards, Costs gone.
 Needs you: nothing.
+
+Decided during the run: Tokens lays out the Costs tiles, then "Daily usage by model" across the full width, then "Where output goes" beside "Who spends it" (their heights are close); the old "Output and context", "Cost" and "Cache" group headings are gone, since no group keeps its cards together. Alternative: a different pairing. Change it in `Tokens.tsx` (B84 rebuilds this view).
+Decided during the run: Insights stacks "Where context grows", "Cost per message" and "Cache efficiency" across the full width, since the context card is far shorter than the cost card (the plan's 12 + 12 rule); a period without usage drops Where context grows and keeps the other two under "No usage in this period.", as today's Tokens tab did. Alternative: pair the context card beside the cost card. Change it in `Insights.tsx`.
+Decided during the run: the README's Tokens and Activity pictures (and the `costs-*` ones, removed) are retaken from a generated sample data dir, Hide names on, because the maintainer's own data is not reachable from a run. Alternative: keep the old pictures, which show cards that moved. Retake them from real data with the AGENTS.md recipe if the sample look is not wanted.
+Decided during the run: until B83.6 the phone bar holds Overview, Tokens, Activity, Weeks, and the More sheet Plans, Calibration, Projects, Conversations, Tools, Insights (the plan's interim bar, with Tokens replacing the dropped Costs tab). Change it in `PhoneShell.tsx`.
 
 ### B83.3 5-hour sessions as a Limits view
 
@@ -187,4 +192,4 @@ Needs you: nothing.
 Visible after: the phone opens on Summary; Browse lists every view with its value.
 Needs you: look at the desktop and phone on your own data beside the boards (at the end).
 
-Status: B83.1 done; next open item B83.2.
+Status: B83.1 and B83.2 done; next open item B83.3.

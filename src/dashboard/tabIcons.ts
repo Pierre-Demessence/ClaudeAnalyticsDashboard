@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 
-import { Activity, Calendar, CircleDollarSign, Gauge, Layers, List, SlidersVertical } from 'lucide-react';
+import { Activity, Calendar, Folder, Gauge, Layers, Lightbulb, List, MessagesSquare, SlidersVertical, Wrench } from 'lucide-react';
 
 import type { TabId } from '@/dashboard/tabs';
 
@@ -8,9 +8,12 @@ import type { TabId } from '@/dashboard/tabs';
 export const TAB_ICONS: Record<TabId, LucideIcon> = {
   activity: Activity,
   calibration: SlidersVertical,
-  costs: CircleDollarSign,
+  conversations: MessagesSquare,
+  insights: Lightbulb,
   overview: Gauge,
   plans: List,
+  projects: Folder,
   tokens: Layers,
+  tools: Wrench,
   weeks: Calendar,
 };

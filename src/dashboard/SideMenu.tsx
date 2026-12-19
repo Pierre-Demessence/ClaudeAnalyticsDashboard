@@ -4,7 +4,7 @@ import type { Theme } from '@/dashboard/theme';
 import type { UpdateView } from '@/dashboard/useUpdate';
 
 import { TAB_ICONS } from '@/dashboard/tabIcons';
-import { tabHref, TABS } from '@/dashboard/tabs';
+import { TAB_GROUPS, tabHref, TABS } from '@/dashboard/tabs';
 import { UserMenu } from '@/dashboard/UserMenu';
 
 import brand from '../../brand.json';
@@ -28,15 +28,20 @@ export function SideMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAno
     <aside className="side-menu">
       <p className="brand">{brand.name}</p>
       <nav aria-label="Sections" className="side-nav">
-        {TABS.map(({ id, label }) => {
-          const Icon = TAB_ICONS[id];
-          return (
-            <a aria-current={id === tab ? 'page' : undefined} href={tabHref(id, picked)} key={id}>
-              <Icon aria-hidden="true" size={18} />
-              {label}
-            </a>
-          );
-        })}
+        {TAB_GROUPS.map(group => (
+          <div aria-labelledby={`side-group-${group.id}`} className="side-group" key={group.id} role="group">
+            <h2 className="side-group-title" id={`side-group-${group.id}`}>{group.label}</h2>
+            {TABS.filter(t => t.group === group.id).map(({ id, label }) => {
+              const Icon = TAB_ICONS[id];
+              return (
+                <a aria-current={id === tab ? 'page' : undefined} href={tabHref(id, picked)} key={id}>
+                  <Icon aria-hidden="true" size={18} />
+                  {label}
+                </a>
+              );
+            })}
+          </div>
+        ))}
       </nav>
       <UserMenu
         anonymous={anonymous}

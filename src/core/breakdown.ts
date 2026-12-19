@@ -6,7 +6,7 @@ import { contextTokens } from './contextAdded.ts';
 import { splitOutput, toolLabel } from './outputSplit.ts';
 import { createRecordIndex } from './recordIndex.ts';
 
-/** Conversations listed per period: two pages of the Costs tab. */
+/** Conversations listed per period: two pages of the Conversations view. */
 const TOP_CONVERSATIONS = 20;
 /** Tools and skills listed one by one; the rest of each is grouped. */
 const TOP_TOOLS = 8;

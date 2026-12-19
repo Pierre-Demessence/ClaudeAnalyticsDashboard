@@ -101,64 +101,63 @@ else works without readings.
 
 ## Tour
 
-Seven tabs, in a side menu. **Overview**, pictured at the top, shows both limits
-with their projection at reset, the room left a day, and this week's cost and top
-projects.
+Ten views, in a side menu with two groups. **Limits** holds Overview, Weeks, Plans and
+Calibration; **Usage** holds Tokens, Activity, Projects, Conversations, Tools and Insights.
+**Overview**, pictured at the top, shows both limits with their projection at reset, the
+room left a day, and this week's cost and top projects.
 
 <table>
   <tr>
     <td width="50%">
-      <b>Activity</b>: daily cost by model, when you work, and your 5-hour sessions with the rate limits hit.
+      <b>Tokens</b>: what the period cost at API prices against your plan's price, the daily chart by model, where the output goes, and who spends it.
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/activity-dark.png">
-        <img alt="Activity tab: daily cost by model, the hours you work, and the last 7 days of 5-hour sessions" src="docs/screenshots/activity-light.png">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tokens-dark.png">
+        <img alt="Tokens view: the API value against the subscription cost, daily usage by model, where the output goes, and the split between the main agent and subagents" src="docs/screenshots/tokens-light.png">
       </picture>
     </td>
     <td width="50%">
-      <b>Costs</b>: your usage at API prices against your plan's price, by project, branch, skill and conversation.
+      <b>Activity</b>: when you work, and your 5-hour sessions with the rate limits hit.
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/costs-dark.png">
-        <img alt="Costs tab: this week's API value against the subscription cost, by project, branch and skill" src="docs/screenshots/costs-light.png">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/activity-dark.png">
+        <img alt="Activity view: the hours you work, and the last 7 days of 5-hour sessions" src="docs/screenshots/activity-light.png">
       </picture>
     </td>
   </tr>
   <tr>
-    <td width="50%">
-      <b>Tokens</b>: output by tool and effort level, context and cache efficiency, subagents.
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tokens-dark.png">
-        <img alt="Tokens tab: output and context by tool, cost per message, and the split between the main agent and subagents" src="docs/screenshots/tokens-light.png">
-      </picture>
-    </td>
     <td width="50%">
       <b>Weeks</b>: each week day by day, its peak, and what you'd have used without the limit.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/weeks-dark.png">
-        <img alt="Weeks tab: the peak of each week against the limit, and the week list with the cost of each day" src="docs/screenshots/weeks-light.png">
+        <img alt="Weeks view: the peak of each week against the limit, and the week list with the cost of each day" src="docs/screenshots/weeks-light.png">
+      </picture>
+    </td>
+    <td width="50%">
+      <b>Plans</b>: which plan would have fit your recent weeks, and what it would cost.
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/plans-dark.png">
+        <img alt="Plans view: the best plan for the last 10 weeks, and Pro, Max and Ultra compared on them" src="docs/screenshots/plans-light.png">
       </picture>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <b>Plans</b>: which plan would have fit your recent weeks, and what it would cost.
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/plans-dark.png">
-        <img alt="Plans tab: the best plan for the last 10 weeks, and Pro, Max and Ultra compared on them" src="docs/screenshots/plans-light.png">
-      </picture>
-    </td>
-    <td width="50%">
       <b>Calibration</b>: your limit readings, how well the forecasts fit them, and your plan history.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/calibration-dark.png">
-        <img alt="Calibration tab: the weekly limit per $100 of usage over time, the fit of the forecasts, and the model ratios" src="docs/screenshots/calibration-light.png">
+        <img alt="Calibration view: the weekly limit per $100 of usage over time, the fit of the forecasts, and the model ratios" src="docs/screenshots/calibration-light.png">
       </picture>
     </td>
+    <td width="50%"></td>
   </tr>
 </table>
 
-Activity, Costs, Tokens and Weeks show the dates picked in the title row. Your plan,
-Settings, Hide names and the theme are in the menu at the foot of the side menu.
-On a narrow window the tabs move to a bottom bar.
+The other usage views: **Projects** (the cost of each project and branch), **Conversations**
+(the costliest ones), **Tools** (the cost of each skill and command) and **Insights** (where
+the context grows, the cost per message and the cache).
+
+The usage views and Weeks show the dates picked in the title row; the usage views share one
+range, and Weeks keeps its own. Your plan, Settings, Hide names and the theme are in the menu
+at the foot of the side menu. On a narrow window the views move to a bottom bar.
 
 ## Taskbar widget (Windows)
 

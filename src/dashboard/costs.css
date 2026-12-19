@@ -1,4 +1,4 @@
-/* The Costs tab: the tiles row and the three tables, which stack as a title, a bar and a meta line on a phone. Tokens and tiles live in styles.css. */
+/* The project, skill and conversation tables (Projects, Tools, Conversations) and the tiles row of Tokens, which stack as a title, a bar and a meta line on a phone. Tokens and tiles live in styles.css. */
 
 .cost-card {
   display: flex;

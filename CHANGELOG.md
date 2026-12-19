@@ -9,12 +9,14 @@ Noteworthy changes for users. The format follows
 ### Added
 
 - A refresh icon beside the version in the My dashboard menu checks for a new version right away, instead of waiting for the daily check. The icon appears only where the dashboard checks for updates.
-- The By project table on the Costs tab shows each project's active time. Below a window about 1,730 px wide, it takes the full width above By skill or command.
+- The By project table, now on the Projects view, shows each project's active time.
 
 ### Changed
 
+- The side menu has two groups, Limits and Usage, and the usage views are Tokens, Activity, Projects, Conversations, Tools and Insights. The Costs tab is gone: its figures join Tokens, its tables move to Projects, Conversations and Tools, and a `#/costs` bookmark opens Tokens.
+- Tokens holds the daily chart by model, Activity keeps When you work and the 5-hour sessions, and the new Insights view holds Where context grows, Cost per message and Cache efficiency.
 - Most expensive conversations shows active time instead of the time from the first message to the last: pauses over 15 minutes no longer count.
-- Weeks keeps its own date range: picking one on Activity, Costs or Tokens no longer changes it, nor the other way round. Costs and Tokens open on Last 4 weeks instead of This week.
+- Weeks keeps its own date range: picking one on a usage view no longer changes it, nor the other way round. The usage views open on Last 4 weeks instead of This week.
 
 ### Fixed
 
