@@ -155,6 +155,15 @@ describe('indexOf', () => {
     expect(Array.from(kept.costs)).toEqual(Array.from(built.costs));
     expect(kept.records).toEqual(built.records);
     expect([...kept.models]).toEqual([...built.models]);
+    expect(kept.costBetween(-Infinity, Infinity)).toBe(built.costBetween(-Infinity, Infinity));
+    expect(kept.sessionsTouching(-Infinity, Infinity)).toEqual(built.sessionsTouching(-Infinity, Infinity));
+    for (const id of new Set(built.records.map(r => r.sessionId)))
+      expect(kept.sessionRecords(id ?? '')).toEqual(built.sessionRecords(id ?? ''));
+    for (let i = 0; i < built.records.length; i++) {
+      expect(kept.origin(i)).toBe(built.origin(i));
+      expect(kept.costBetween(built.times[i]!, built.times[built.records.length - 1]!)).toBe(built.costBetween(built.times[i]!, built.times[built.records.length - 1]!));
+      expect(kept.lowerBound(built.times[i]!)).toBe(built.lowerBound(built.times[i]!));
+    }
   };
 
   it('gives the kept index for the same array of the same length', () => {
@@ -202,5 +211,150 @@ describe('indexOf', () => {
     const none: UsageRecord[] = [];
     expect(indexOf(none).costBetween(0, Infinity)).toBe(0);
     expect(indexOf(none)).toBe(indexOf(none));
+    expect(indexOf([])).not.toBe(indexOf(none));
+    same(indexOf([rec('2026-10-01T10:00:00Z')]), createRecordIndex([rec('2026-10-01T10:00:00Z')]));
+    same(indexOf([]), createRecordIndex([]));
+  });
+
+  describe('after a write', () => {
+    const day = (d: number, hour = 10) => `2026-10-${String(d).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00Z`;
+    const base = () => [
+      rec(day(1), { sessionId: 'a' }),
+      rec(day(2), { model: 'claude-haiku-4-5', sessionId: 'b' }),
+      rec(day(3), { sessionId: 'a' }),
+      rec(day(4), { model: 'mystery-1' }),
+      rec(day(5), { sessionId: 'b' }),
+    ];
+    /** What a collector run hands over: the older records are the same objects, the newest ones new copies. */
+    const written = (records: readonly UsageRecord[], keep: number, more: readonly UsageRecord[]) => [
+      ...records.slice(0, keep),
+      ...records.slice(keep).map(r => ({ ...r })),
+      ...more,
+    ];
+    /** The members of an index that must not change when a later one is built from it. */
+    const snapshot = (index: ReturnType<typeof indexOf>) => ({
+      costs: Array.from(index.costs),
+      models: [...index.models],
+      sessions: ['a', 'b', 'c'].map(id => index.sessionRecords(id).map(r => r.key)),
+      times: Array.from(index.times),
+    });
+
+    it('indexes only what follows the shared records, as a full build would', () => {
+      const first = base();
+      const previous = indexOf(first);
+      previous.sessionRecords('a');
+      const before = snapshot(previous);
+      const second = written(first, 3, [rec(day(6), { model: 'claude-sonnet-5-5', sessionId: 'c' }), rec(day(6, 12), { sessionId: 'a' })]);
+      const next = indexOf(second);
+      expect(next).not.toBe(previous);
+      expect(next.records).toBe(second);
+      same(next, createRecordIndex(second));
+      expect([...next.models]).toEqual(['claude-opus-5-5', 'claude-haiku-4-5', 'mystery-1', 'claude-sonnet-5-5']);
+      expect(snapshot(previous)).toEqual(before);
+      expect(previous.records).toBe(first);
+    });
+
+    it('carries the session lists over, cutting those of replaced records and sharing none it changes', () => {
+      const first = base();
+      const previous = indexOf(first);
+      const listA = previous.sessionRecords('a');
+      previous.sessionRecords('b');
+      const second = written(first, 2, [rec(day(7), { sessionId: 'a' })]);
+      const next = indexOf(second);
+      same(next, createRecordIndex(second));
+      expect(next.sessionRecords('a').map(r => r.ts)).toEqual([day(1), day(3), day(7)]);
+      expect(next.sessionRecords('b').map(r => r.ts)).toEqual([day(2), day(5)]);
+      expect(listA.map(r => r.ts)).toEqual([day(1), day(3)]);
+      expect(previous.sessionRecords('a').map(r => r.ts)).toEqual([day(1), day(3)]);
+    });
+
+    it('builds the session map on first use when the previous index never made one', () => {
+      const first = base();
+      indexOf(first);
+      const second = written(first, 4, [rec(day(6), { sessionId: 'c' })]);
+      same(indexOf(second), createRecordIndex(second));
+    });
+
+    it('drops the models of the records it leaves behind and keeps the order the models first appear in', () => {
+      const first = base();
+      indexOf(first);
+      const second = [first[0]!, { ...first[1]!, model: 'claude-sonnet-5-5' }, rec(day(6), { model: 'claude-haiku-4-5' })];
+      const next = indexOf(second);
+      expect([...next.models]).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-4-5']);
+      same(next, createRecordIndex(second));
+    });
+
+    it('extends an index that was itself extended, and one built from a pushed array', () => {
+      const first = base();
+      const a = indexOf(first);
+      first.push(rec(day(6), { sessionId: 'c' }));
+      const b = indexOf(first);
+      expect(b).not.toBe(a);
+      same(b, createRecordIndex(first));
+      const second = [...first, rec(day(7), { sessionId: 'a' })];
+      const c = indexOf(second);
+      expect(c.records).toBe(second);
+      same(c, createRecordIndex(second));
+      const third = written(second, 6, [rec(day(8))]);
+      same(indexOf(third), createRecordIndex(third));
+      expect(a.times).toHaveLength(5);
+      expect(b.times).toHaveLength(6);
+    });
+
+    it('keeps a shorter array that is a prefix, and one that shares only a prefix', () => {
+      const first = base();
+      indexOf(first);
+      const prefix = first.slice(0, 3);
+      same(indexOf(prefix), createRecordIndex(prefix));
+      const shared = [first[0]!, first[1]!, { ...first[2]! }, rec(day(9))];
+      same(indexOf(shared), createRecordIndex(shared));
+    });
+
+    it('takes records at the time of the last shared one', () => {
+      const first = base();
+      indexOf(first);
+      const second = [...first, rec(day(5), { key: 'tie-a' }), rec(day(5), { key: 'tie-b', sessionId: 'a' })];
+      const next = indexOf(second);
+      same(next, createRecordIndex(second));
+      expect(next.records).toBe(second);
+    });
+
+    it('indexes from scratch when the new records start before the shared ones end, or are unsorted', () => {
+      const first = base();
+      indexOf(first);
+      const earlier = [...first, rec(day(2, 12), { key: 'early', sessionId: 'a' })];
+      const a = indexOf(earlier);
+      same(a, createRecordIndex(earlier));
+      expect(a.records).not.toBe(earlier);
+      const unsorted = [...earlier, rec(day(9)), rec(day(8))];
+      same(indexOf(unsorted), createRecordIndex(unsorted));
+    });
+
+    it('indexes from scratch after an index built from an unsorted array', () => {
+      const first = [rec(day(3)), rec(day(1)), rec(day(2))];
+      indexOf(first);
+      const second = [...first, rec(day(4))];
+      same(indexOf(second), createRecordIndex(second));
+    });
+
+    it('indexes from scratch when nothing is shared, and when a key that sits in two files replaced the first record', () => {
+      const first = base();
+      indexOf(first);
+      const other = base();
+      same(indexOf(other), createRecordIndex(other));
+      const replaced = [{ ...other[0]! }, ...other.slice(1), rec(day(6))];
+      same(indexOf(replaced), createRecordIndex(replaced));
+    });
+
+    it('treats a record with an invalid time as in order, as a full build does', () => {
+      const first = [...base(), rec('not a date', { key: 'bad-1' })];
+      indexOf(first);
+      const second = [...first, rec(day(7), { key: 'late' }), rec('also bad', { key: 'bad-2' })];
+      const next = indexOf(second);
+      expect(Array.from(next.times).map(Number.isNaN)).toEqual(Array.from(createRecordIndex(second).times).map(Number.isNaN));
+      same(next, createRecordIndex(second));
+      const third = [...second.slice(0, 5), { ...second[5]! }, ...second.slice(6)];
+      same(indexOf(third), createRecordIndex(third));
+    });
   });
 });

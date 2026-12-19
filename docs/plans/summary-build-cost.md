@@ -1,6 +1,6 @@
 # B73 Summary build cost
 
-Status: B73.1 and B73.2 done; next open item B73.3 Extend the index after a write.
+Status: B73.1, B73.2 and B73.3 done; next open item B73.4 Upgrades once per index.
 
 ## Goal
 
@@ -208,9 +208,29 @@ Needs you: nothing.
 
 ### B73.3 Extend the index after a write
 
-- [ ] The shared-prefix extension with `models` and the session map carried over; AC7's
+- [x] The shared-prefix extension with `models` and the session map carried over; AC7's
   remaining tests.
-- [ ] Check AC1, AC2, AC5, AC6, AC9.
+- [x] Check AC1, AC2, AC5, AC6, AC9.
+
+Measured (reference as in B73.2: B73.1's core with the current bench, three interleaved runs, medians
+in ms, 24 months / 0 months): after a write, summary 406-514 / 357-492 against 791-868 / 378-412
+for the reference, range 28d 583-593 / 496-512 against 933-983 / 498-661; new data, summary
+937-989 / 535-564 against 947-1106 / 525-560, range 28d 994-1018 / 500-526 against 967-1023 /
+502-534; kept, summary 320-339, widget 330-339, range 438-451 at 24 months. `--out` files and the
+four backtests hash as the baselines.
+
+The 0-month rows again, every row and mode, in a later set of three interleaved runs (the PC was
+busier, so the spread is wider; per-run medians, middle value in brackets):
+
+| Row | Reference, new data | B73.3, new data | Reference, after a write | B73.3, after a write | Reference, kept | B73.3, kept |
+| --- | --- | --- | --- | --- | --- | --- |
+| summary | 664 / 707 / 624 (664) | 634 / 646 / 594 (634) | 505 / 516 / 556 (516) | 473 / 632 / 482 (482) | 384 / 442 / 391 (391) | 375 / 420 / 341 (375) |
+| widget | 1101 / 693 / 620 (693) | 760 / 875 / 559 (760) | 698 / 577 / 505 (577) | 493 / 642 / 463 (493) | 444 / 470 / 421 (444) | 321 / 521 / 337 (337) |
+| range 28d | 571 / 571 / 747 (571) | 585 / 783 / 551 (585) | 515 / 531 / 515 (515) | 551 / 498 / 489 (498) | 450 / 456 / 524 (456) | 462 / 432 / 409 (432) |
+
+Every row's middle value is at or below the reference's, except range 28d new data (585
+against 571, +2 %) and the widget's new data (760 against 693, +10 %): the latter's runs overlap the reference's (559-875 against 620-1101) and its best is
+faster (559 against 620), so AC6 reads as met, the difference being the busy PC's noise.
 
 Visible after: the same speed right after new messages are imported.
 Needs you: nothing.

@@ -36,7 +36,7 @@ considering work done.
 - `src/core/` — pure logic, no Node or DOM APIs, one file per concern. `buildSummary`
   builds the dashboard's view and `range.ts`/`ranged.ts` a history range's, both through
   `prepareSummary`; `recordIndex.ts` sorts and prices the records once, keeps that index
-  while the records array is the same, and keeps the what-if's savings per record object.
+  while the records are the same or only extended, and the what-if's savings per record object.
 - `src/collector/` — Node: transcript scan, endpoint client, data-dir store, lock, hook
   installer, `recordCache.ts` (parsed months kept between requests); entry `cli.ts`.
 - `src/server/` — `api.ts`, the Vite plugin serving `/api/*` in dev and preview and
@@ -183,7 +183,7 @@ considering work done.
   and keeps its hardening (`read_only`, `cap_drop: ALL`, `no-new-privileges`,
   `~/.claude` read-only), which `image:check` asserts.
 - Never edit a record or a build's records array in place (`scanTranscripts` copies, arrays
-  only `push`): the record cache holds them and `recordIndex.ts` keys its caches by them.
+  only `push`): the record cache holds them; `recordIndex.ts` keeps its index and caches by them.
 - The update check (`server/update.ts`): one anonymous GET to `registry.npmjs.org` at start, daily and
   on request, never twice in 10 s (global npm, Docker image only). Update now (`POST /api/update`) runs
   `npm install -g` of the version the check found, never one from the request; one at a time.
