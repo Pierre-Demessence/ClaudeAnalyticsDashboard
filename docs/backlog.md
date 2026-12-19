@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B92
+Next ID: B93
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -32,7 +32,7 @@ New capabilities.
 - B87 `[usage]` Quality fields derived at scan time, stored as flags, counts or labels only (decisions: "The scan derives labels from text it does not keep"): tool errors per tool and their category, interruptions, the prompt each call belongs to (`promptId`: steps and tools per prompt), lines added and removed from edit diffs, the kind of a Bash command (build, test, git, install); then their views. Updates the README's Privacy table, `stored-data.md` and the data-dir invariant in `AGENTS.md`; `SCAN_FORMAT` bump last. Browse's Tools value (the share of failed tool calls).
 - B88 `[usage]` Sharing: a share image (heatmap, totals, top model, streak) that applies Hide names, a year in review, achievements.
 - B89 `[usage]` Small usage extras: terminal `today` / `week` commands, output tokens per second and time to first response per model, a glossary of the token kinds, a keyboard shortcut for Hide names.
-- B90 `[usage]` One range query, measures × dimensions × grain, behind `GET /api/range`, so each usage card of B84–B86 is a query instead of its own aggregation; after B73.
+- B90 `[usage]` One range query, measures × dimensions × grain, behind `GET /api/range`, so each usage card of B84–B86 is a query instead of its own aggregation.
 
 ## Enhancements
 
@@ -98,4 +98,4 @@ moves to its kind's section once the data it waits for exists.
 ## Technical debt
 
 - B72 The dev server's memory climbed to 3.9 GB over 11 hours while it and the Docker container re-read every transcript at each run. Watch it for a few hours with both running; if it still climbs, find whether the record cache (`src/collector/recordCache.ts`) or kept summaries leak, or whether it is heap Node does not return.
-- B73 The summary build grows with the whole history, not the weeks shown: `npm run bench` takes about 0.25 s on 154k messages (about 2 months) and about 0.8 s with `--extra-months 24` (1.8M), about 23 ms more per month of history, and the server builds one per page load, per widget poll and each minute; a range build grows the same through `prepareSummary`, and more (about 0.34 s and 0.79 s). A CPU profile at 1.8M puts the growth in: `createRecordIndex` (`src/core/recordIndex.ts:61`, about 360 ms: `Date.parse` and `messageCost` of every record) and `fiveHourSpans` (`src/core/sessions.ts:114`, about 27 ms, every 5-hour window since the first message), which the summary and the range builds both pay; and, for the range builds only, the session map (`positionsOf`, about 65 ms, built over every record on the first `sessionRecords`) and `upgradesOf` (`src/core/activity.ts:271`, about 18 ms). Keep the index, with its session map and upgrades, across builds while the record cache hands the same array (`src/collector/recordCache.ts`), and build the 5-hour windows from the oldest span a view reads only; make the bench pass a fresh array per run, or it times a kept index. A collector run that writes still rebuilds the whole index: if that matters, build it per month file.
+- B92 A build on new data (a server start, a `SCAN_FORMAT` re-scan) still grows with the whole history, about 37 % of the build per year stored (a history range's, about 46 %): `npm run bench -- --extra-months 24` takes 0.95 s on 2M messages against 0.54 s on 204k, since `createRecordIndex` (`src/core/recordIndex.ts`) prices and parses every record once and a changed older month re-indexes everything. Kept and after-a-write builds grow about 4-7 % a year, a range's kept build about 10 % (noisy). Index per month file (a month's times and costs kept while its file is unchanged) if a start or a re-scan of a long history becomes slow.

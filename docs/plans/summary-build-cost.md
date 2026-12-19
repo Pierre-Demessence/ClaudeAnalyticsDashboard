@@ -1,6 +1,6 @@
 # B73 Summary build cost
 
-Status: B73.1 to B73.5 done; next open item B73.6 finish (every criterion together, decisions, deletions).
+Status: finished, waiting for the user's review.
 
 ## Goal
 
@@ -268,8 +268,8 @@ Needs you: nothing.
 
 ### B73.6 Finish
 
-- [ ] Check every criterion together; the final bench table goes in the commit message.
-- [ ] `docs/decisions.md`: one slot compared by identity, with its no-mutation contract,
+- [x] Check every criterion together; the final bench table goes in the commit message.
+- [x] `docs/decisions.md`: one slot compared by identity, with its no-mutation contract,
   rather than a `WeakMap` per array or an index the server passes in; the slot also keeps
   the previous array alive until the next build (small in the server, where arrays share
   their records), and serves one-shot callers such as the backtest, which only rebuild. Delete B73 from
