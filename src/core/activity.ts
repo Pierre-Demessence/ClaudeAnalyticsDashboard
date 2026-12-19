@@ -268,8 +268,16 @@ function messageCostOf(week: readonly UsageRecord[], first: number, index: Recor
   return { bins, outlierCount: expensive.length, outliers };
 }
 
-function upgradesOf(index: RecordIndex, localTime: ReturnType<typeof localTimeOf>, chartFrom: string, chartTo: string): Activity['upgrades'] {
-  const byDay = new Map<string, string>();
+interface VersionChange { time: number; version: string }
+
+/** The version changes of an index depend on its records only, so a build in any time zone shares them. */
+const versionChanges = new WeakMap<RecordIndex, VersionChange[]>();
+
+function versionChangesOf(index: RecordIndex): VersionChange[] {
+  const kept = versionChanges.get(index);
+  if (kept)
+    return kept;
+  const changes: VersionChange[] = [];
   let highest: string | undefined;
   // Versions known to be below the highest so far, so a message of an older install is not compared again.
   const lower = new Set<string>();
@@ -286,11 +294,19 @@ function upgradesOf(index: RecordIndex, localTime: ReturnType<typeof localTimeOf
       continue;
     }
     if (highest) {
-      byDay.set(localTime(Date.parse(record.ts)).day, version);
+      changes.push({ time: Date.parse(record.ts), version });
       lower.add(highest);
     }
     highest = version;
   }
+  versionChanges.set(index, changes);
+  return changes;
+}
+
+function upgradesOf(index: RecordIndex, localTime: ReturnType<typeof localTimeOf>, chartFrom: string, chartTo: string): Activity['upgrades'] {
+  const byDay = new Map<string, string>();
+  for (const { time, version } of versionChangesOf(index))
+    byDay.set(localTime(time).day, version);
   return [...byDay].filter(([day]) => day >= chartFrom && day <= chartTo).map(([day, version]) => ({ day, version }));
 }
 

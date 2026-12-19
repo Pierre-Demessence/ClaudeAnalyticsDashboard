@@ -55,7 +55,7 @@ describe('buildRanged on the former default windows', () => {
     activity: buildActivity({ chartFrom, events: input.events, index, now: NOW, records: input.records, timeZone: 'UTC', weekStart }),
     breakdown: buildBreakdown(input.records, input.titles ?? {}, weekStart, Infinity, index),
     daily: aggregateIndexed(index, startOfDay(chartFrom, 'UTC') - DAY_MS, Infinity, ms => dayKey(ms, 'UTC')).filter(row => row.bucket >= chartFrom),
-    sessions: buildSessions({ hits: prepared.sessionHits, index, k: prepared.fiveHourCalibration?.k, limitThreshold: prepared.limitThreshold, now: NOW, planHistory: input.planHistory, records: input.records, snapshots: prepared.snapshots, spans: prepared.sessionWindows, timeZone: 'UTC' }),
+    sessions: buildSessions({ hits: prepared.sessionHits, index, k: prepared.fiveHourCalibration?.k, limitThreshold: prepared.limitThreshold, now: NOW, planHistory: input.planHistory, records: input.records, snapshots: prepared.snapshots, spans: prepared.sessionWindowsFrom(-Infinity), timeZone: 'UTC' }),
   };
 
   it('gives the Breakdown of the current weekly window', () => {

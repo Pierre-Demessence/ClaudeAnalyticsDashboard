@@ -1052,3 +1052,19 @@ over), four sections with the views as tabs (Weeks, Plans and Calibration one le
 phone More sheet (six views hidden, with no values), phone section chips (three rows of controls
 before the first card), and the 5-hour sessions on Activity (under filters that do not apply to
 them).
+
+## The record index is one slot, compared by identity
+
+`indexOf` (`src/core/recordIndex.ts`) keeps the last index with the array it was built from.
+The same array and length gives that index back; an array that starts with the same objects
+in the same places and goes on in time order extends it, which is what a collector run gives,
+since the record cache replaces only the newest month's objects. Parsing and pricing every
+record was 330 ms of a 920 ms build at 1.95M messages, paid again by each page load and widget
+poll. The price is a contract: an array given to a build is never changed in place afterwards,
+except by `push`. The slot keeps the previous array alive until the next build (small in the
+server, where arrays share their records), and it also serves one-shot callers such as the
+backtest, which only rebuild. Rejected: a `WeakMap` by array (an extension needs the previous
+index, which a new array has no key for), an index the server passes in (every caller of
+`prepareSummary` would carry it), and indexing per month file (the shared prefix gives the
+same for a write to the newest month; an older month changing, as in a `SCAN_FORMAT` bump,
+still indexes everything, which is rare).

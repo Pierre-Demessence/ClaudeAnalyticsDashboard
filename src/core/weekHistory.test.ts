@@ -35,10 +35,10 @@ const base: WeekHistoryInput = {
   plan: 'max5',
   planHistory: [],
   records: [],
-  sessionWindows: [],
   shares: [],
   snapshots: [],
   weekLimitThreshold: 98,
+  sessionWindowsFrom: () => [],
   weekStartOf: ms => START + Math.floor((ms - START) / WEEK_MS) * WEEK_MS,
 };
 const weeks = (extra: Partial<WeekHistoryInput> = {}) => buildWeekHistory({ ...base, ...extra });
@@ -311,7 +311,7 @@ describe('sessions', () => {
   it('counts the 5-hour windows started in each week, and those that hit the limit', () => {
     const { weeks: rows } = weeks({
       records: [rec(weekStart(1) + DAY_MS), rec(START + DAY_MS)],
-      sessionWindows: [
+      sessionWindowsFrom: () => [
         session(START + DAY_MS, { capped: true }),
         session(START + 2 * DAY_MS),
         session(weekStart(1) + DAY_MS),
@@ -325,7 +325,7 @@ describe('sessions', () => {
   it('counts the 5-hour windows that were blocked by a rate limit seen in the transcripts', () => {
     const { weeks: rows } = weeks({
       records: [rec(START + DAY_MS)],
-      sessionWindows: [
+      sessionWindowsFrom: () => [
         session(START + DAY_MS, { limitHits: [iso(START + DAY_MS + 3_600_000)] }),
         session(START + 2 * DAY_MS),
         session(START + 3 * DAY_MS, { capped: true }),
@@ -354,7 +354,7 @@ describe('weekly limit hits', () => {
     const { stats } = weeks({
       hits: [hit(weekStart(1) + DAY_MS)],
       records: [rec(START + DAY_MS), rec(weekStart(1) + DAY_MS), rec(weekStart(2) + DAY_MS), rec(weekStart(3) + DAY_MS)],
-      sessionWindows: [session(weekStart(2) + DAY_MS, { limitHits: [iso(weekStart(2) + DAY_MS)] })],
+      sessionWindowsFrom: () => [session(weekStart(2) + DAY_MS, { limitHits: [iso(weekStart(2) + DAY_MS)] })],
     });
     expect(stats.blocked).toBe(2);
   });

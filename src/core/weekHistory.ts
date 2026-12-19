@@ -7,7 +7,7 @@ import type { Savings, Shifts } from './shifts.ts';
 import type { ApiEvent, Plan, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { sessionProjects } from './breakdown.ts';
-import { DAY_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
+import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { convertWeekly, PLAN_PRICES, planAt, planChangeWithin } from './plans.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { addSavings, shiftsOf } from './shifts.ts';
@@ -135,8 +135,8 @@ export interface WeekHistoryInput {
   /** Lists the windows that start in it, without a cap; without one, the last 12. */
   range?: Range;
   records: readonly UsageRecord[];
-  /** Every 5-hour window, as `fiveHourSpans` builds them. */
-  sessionWindows: readonly FiveHourSpan[];
+  /** The 5-hour windows, as `fiveHourSpans` builds them: every one starting at or after `from`, older ones may come too. */
+  sessionWindowsFrom: (from: number) => readonly FiveHourSpan[];
   /** Final % of every completed window with readings. */
   shares: readonly WeekShare[];
   snapshots: readonly Snapshot[];
@@ -211,7 +211,7 @@ function unusedValueOf(week: WeekRow, subscriptionStart: number | undefined): { 
 
 /** The weekly windows starting in a range, or the last 12: final %, cost per day, sessions and projects. */
 export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
-  const { calibrationK, current, hits = [], now, plan, planHistory, range, records, sessionWindows, shares, snapshots, subscriptionStart, weekLimitThreshold, weekStartOf } = input;
+  const { calibrationK, current, hits = [], now, plan, planHistory, range, records, sessionWindowsFrom, shares, snapshots, subscriptionStart, weekLimitThreshold, weekStartOf } = input;
   const index = input.index ?? createRecordIndex(records);
 
   const starts = new Set<number>(snapshots.map(s => Date.parse(s.weeklyResetsAt) - WEEK_MS));
@@ -228,6 +228,8 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
   // plans in one part, whose plan is its last reading's. Without a history, that plan is the only one known.
   const readingPlan = (reading: Snapshot, fallback: Plan) => (planHistory.length > 0 ? planAt(planHistory, reading.ts) : fallback);
 
+  // Asked a margin before the oldest week, as the plan fit asks for its windows, so one build serves both.
+  const sessionWindows = shown.length > 0 ? sessionWindowsFrom(Math.min(...shown) - FIVE_HOURS_MS) : [];
   const building = new Map<number, Building>(shown.map(start => [start, { cost: 0, days: Array.from<number>({ length: 7 }).fill(0), messages: 0, projects: new Map(), savings: {}, spend: [] }]));
   const projectOf = sessionProjects(index);
   for (const [start, week] of building) {

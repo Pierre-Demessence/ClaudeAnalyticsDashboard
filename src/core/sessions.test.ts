@@ -5,7 +5,7 @@ import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { createCostIndex } from './aggregate.ts';
 import { createRecordIndex } from './recordIndex.ts';
-import { buildSessions, finishedSessions, fiveHourSpans, fiveHourWindows, sessionStats, sessionTailCosts, withProjects, withShifts } from './sessions.ts';
+import { buildSessions, finishedSessions, fiveHourSpans, fiveHourWindows, RESET_MATCH_MS, restartPoint, sessionStats, sessionTailCosts, withProjects, withShifts } from './sessions.ts';
 
 /** $20 of Opus 5.5 output by default. */
 function rec(ts: string, extra: Partial<UsageRecord> = {}): UsageRecord {
@@ -416,6 +416,120 @@ describe('spans and details', () => {
     const index = createRecordIndex(records);
     const given = buildSessions({ ...input, index, spans: fiveHourSpans({ ...input, index }), timeZone: 'Europe/Paris' });
     expect(given).toEqual(buildSessions({ ...input, timeZone: 'Europe/Paris' }));
+  });
+});
+
+describe('restartPoint', () => {
+  const HOUR = 3_600_000;
+  const GAP = 5 * HOUR + RESET_MATCH_MS;
+
+  it('is the last message at or before the time that comes 5 h and the margin after the previous one', () => {
+    const times = [0, HOUR, HOUR + GAP, HOUR + GAP + HOUR, 2 * HOUR + 2 * GAP];
+    expect(restartPoint(times, 3 * HOUR + GAP, [])).toBe(HOUR + GAP);
+    expect(restartPoint(times, HOUR + GAP, [])).toBe(HOUR + GAP);
+    expect(restartPoint(times, HOUR + GAP - 1, [])).toBe(-Infinity);
+    expect(restartPoint(times, Infinity, [])).toBe(2 * HOUR + 2 * GAP);
+  });
+
+  it('asks for everything without a time, and finds nothing in a gap short of 5 h and the margin', () => {
+    expect(restartPoint([0, GAP + 1], -Infinity, [])).toBe(-Infinity);
+    expect(restartPoint([0, GAP - 1, 2 * GAP - 2], Infinity, [])).toBe(-Infinity);
+    expect(restartPoint([], 0, [])).toBe(-Infinity);
+  });
+
+  it('skips a message held by a reading window or just after one ended, and takes an earlier one', () => {
+    const times = [0, GAP, 2 * GAP + 1];
+    const point = (windows: { end: number; start: number }[]) => restartPoint(times, 3 * GAP, windows);
+    expect(point([])).toBe(2 * GAP + 1);
+    expect(point([{ end: 2 * GAP + 1 + HOUR, start: 2 * GAP + 1 - HOUR }])).toBe(GAP);
+    expect(point([{ end: 2 * GAP + 1, start: 2 * GAP + 1 - 5 * HOUR }])).toBe(GAP);
+    expect(point([{ end: 2 * GAP + 1 - RESET_MATCH_MS, start: 2 * GAP + 1 - 5 * HOUR }])).toBe(2 * GAP + 1);
+    // Starting after it, a window holds nothing of the older messages.
+    expect(point([{ end: 2 * GAP + 1 + 5 * HOUR, start: 2 * GAP + 2 }])).toBe(2 * GAP + 1);
+  });
+
+  it('skips a message that a hit at or after it with a reset time at or before it could belong to a window before', () => {
+    const times = [0, GAP, 2 * GAP + 1];
+    const hit = (at: number, resetsAt?: number): ApiEvent => ({ key: String(at), kind: 'limit', ts: new Date(at).toISOString(), ...resetsAt !== undefined && { resetsAt: new Date(resetsAt).toISOString() } });
+    expect(restartPoint(times, 3 * GAP, [], [hit(2 * GAP + 1, 2 * GAP + 1)])).toBe(GAP);
+    expect(restartPoint(times, 3 * GAP, [], [hit(2 * GAP + 5000, GAP)])).toBe(-Infinity);
+    expect(restartPoint(times, 3 * GAP, [], [hit(2 * GAP + 5000, 2 * GAP + 2)])).toBe(2 * GAP + 1);
+    expect(restartPoint(times, 3 * GAP, [], [hit(2 * GAP + 5000)])).toBe(2 * GAP + 1);
+    expect(restartPoint(times, 3 * GAP, [], [hit(2 * GAP, GAP)])).toBe(2 * GAP + 1);
+  });
+
+  it('never starts at an invalid time or after one', () => {
+    expect(restartPoint([0, Number.NaN, 3 * GAP], Infinity, [])).toBe(-Infinity);
+    expect(restartPoint([0, 3 * GAP, Number.NaN], Infinity, [])).toBe(3 * GAP);
+  });
+});
+
+describe('fiveHourSpans from a time', () => {
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  const START = Date.parse('2026-09-01T00:00:00Z');
+  const NOW = START + 40 * 24 * HOUR;
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  /** A small seeded generator, so a failure repeats. */
+  function random(seed: number) {
+    let state = seed;
+    return () => {
+      state = (state + 0x6D2B79F5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function scenario(seed: number) {
+    const next = random(seed);
+    const pick = <T>(items: readonly T[]) => items[Math.floor(next() * items.length)]!;
+    const records: UsageRecord[] = [];
+    for (let t = START + Math.floor(next() * 5 * HOUR); t < NOW - 2 * HOUR && records.length < 1500;) {
+      records.push(rec(iso(t), { output: Math.floor(next() * 400_000) + 1, sessionId: `s${records.length % 7}` }));
+      // Gaps of exactly 5 h and of the restart's margin on both sides are the edges that matter.
+      t += pick([MINUTE, 3 * MINUTE, 20 * MINUTE, 2 * HOUR, 5 * HOUR - 1, 5 * HOUR, 5 * HOUR + 59_999, 5 * HOUR + RESET_MATCH_MS, 5 * HOUR + RESET_MATCH_MS + 1, 7 * HOUR, 26 * HOUR]) + Math.floor(next() * MINUTE);
+    }
+    const times = records.map(r => Date.parse(r.ts));
+    const snapshots: Snapshot[] = [];
+    for (let i = 0; i < 25; i++) {
+      const anchor = pick(times);
+      // Reset times round to the minute; some land in the next window (an upgrade moves the reset).
+      const resetsAt = Math.round((anchor + Math.floor(next() * 5 * HOUR)) / MINUTE) * MINUTE;
+      const ts = Math.max(START, resetsAt - Math.floor(next() * 5 * HOUR));
+      snapshots.push(snap(iso(ts), iso(resetsAt), Math.floor(next() * 101)));
+    }
+    const ends = snapshots.map(s => Date.parse(s.fiveHourResetsAt!));
+    const hits: ApiEvent[] = [];
+    for (let i = 0; i < 12; i++) {
+      const at = pick(times) + Math.floor(next() * 4 * HOUR);
+      const resetsAt = pick([undefined, pick(ends) + Math.floor(next() * 90_000) - 45_000, at + 2 * HOUR, pick(times)]);
+      hits.push({ key: `h${i}`, kind: 'limit', limitType: 'five_hour', ts: iso(at), ...resetsAt !== undefined && { resetsAt: iso(resetsAt) } });
+    }
+    const planHistory: PlanPeriod[] = [{ from: iso(START), plan: 'max5', source: 'manual' }, { from: iso(START + 20 * 24 * HOUR), plan: 'max20', source: 'manual' }];
+    return { hits, index: createRecordIndex(records), k: next() < 0.8 ? 2 : undefined, limitThreshold: 95, now: NOW - Math.floor(next() * 3 * HOUR), planHistory, records, snapshots, times };
+  }
+
+  it('gives the full build\'s newest windows, all those starting at or after the time included', () => {
+    let shorter = 0;
+    let checked = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const { times, ...input } = scenario(seed);
+      const full = fiveHourSpans(input);
+      const froms = [-Infinity, Infinity, input.now, START - HOUR, ...Array.from({ length: 16 }, (_, i) => times[Math.floor((i * 7919 + seed * 31) % times.length)]! + (i % 3) * 7 * HOUR - 3 * HOUR)];
+      for (const from of froms) {
+        const spans = fiveHourSpans({ ...input, from });
+        expect(spans, `seed ${seed}, from ${from}`).toEqual(full.slice(0, spans.length));
+        expect(spans.length, `seed ${seed}, from ${from}`).toBeGreaterThanOrEqual(full.filter(w => Date.parse(w.start) >= from).length);
+        if (spans.length < full.length)
+          shorter++;
+        checked++;
+      }
+      expect(fiveHourSpans({ ...input, from: -Infinity })).toEqual(full);
+    }
+    // Most asks leave the oldest windows out, or the test checks nothing.
+    expect(shorter).toBeGreaterThan(checked / 3);
   });
 });
 

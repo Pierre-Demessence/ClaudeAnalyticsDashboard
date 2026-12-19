@@ -97,6 +97,52 @@ interface Indexed {
   index?: RecordIndex;
 }
 
+/** A message this long after the previous one cannot belong to a window of it: 5 h, plus the margin readings round a window's end by. */
+const RESTART_GAP_MS = FIVE_HOURS_MS + RESET_MATCH_MS;
+
+/** The first position of `times` (sorted) at or after `ms`, or after it when `after`. */
+function boundOf(times: ArrayLike<number>, ms: number, after = false): number {
+  let lo = 0;
+  let hi = times.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const time = times[mid]!;
+    if (after ? time <= ms : time < ms)
+      lo = mid + 1;
+    else
+      hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * The time of the last message at or before `from` from which the 5-hour windows can be built without the older
+ * messages, or -Infinity (build everything) when there is none. Such a message comes at least 5 h + the reset margin
+ * after the previous one, so no estimated window runs into it, and no reading window (`windows`, after the upgrade
+ * trim) holds it or ended just before it. A hit at or after it whose reset time is at or before it could belong to a
+ * window before it, so one stops the search there too. From it on, an estimated window opens at the first message
+ * after the last one ended, reading windows come from readings, and a hit finds the same window as in a full build.
+ */
+export function restartPoint(times: ArrayLike<number>, from: number, windows: readonly { end: number; start: number }[], hits: readonly ApiEvent[] = []): number {
+  if (!(from > -Infinity))
+    return -Infinity;
+  const hitTimes = hits.map(hit => ({ at: Date.parse(hit.ts), resetsAt: hit.resetsAt ? Date.parse(hit.resetsAt) : Number.NaN }));
+  for (let i = boundOf(times, from, true) - 1; i > 0; i--) {
+    const at = times[i]!;
+    // Written so that a NaN time fails: an invalid timestamp is never a restart.
+    if (!(at - times[i - 1]! >= RESTART_GAP_MS))
+      continue;
+    if (windows.some(w => w.start <= at && w.end > at - RESET_MATCH_MS))
+      continue;
+    if (hitTimes.some(hit => hit.at >= at && hit.resetsAt <= at))
+      continue;
+    // A NaN elsewhere can leave the array unsorted: walk from where a search would land.
+    if (boundOf(times, at) === i)
+      return at;
+  }
+  return -Infinity;
+}
+
 /** The window a hit belongs to: the one ending at its reset time, else the one holding its time. */
 function windowOfHit(windows: readonly Building[], hit: ApiEvent): Building | undefined {
   const resetsAt = hit.resetsAt ? Date.parse(hit.resetsAt) : undefined;
@@ -110,8 +156,10 @@ function windowOfHit(windows: readonly Building[], hit: ApiEvent): Building | un
  * Readings place their windows exactly (`fiveHourResetsAt` − 5 h); messages
  * outside them open estimated windows (the first message after the previous window), cut short where
  * a reading window starts. A window holds the messages from its start up to its end.
+ * With `from`, only the windows starting at or after `restartPoint` (at or before `from`) are built and listed,
+ * and they are the full build's: a caller that reads the windows from a time asks for it, and skips the older messages.
  */
-export function fiveHourSpans({ hits = [], index, k, limitThreshold, now, planHistory = [], records, snapshots }: FiveHourWindowsInput & Indexed): FiveHourSpan[] {
+export function fiveHourSpans({ from = -Infinity, hits = [], index, k, limitThreshold, now, planHistory = [], records, snapshots }: FiveHourWindowsInput & Indexed & { from?: number }): FiveHourSpan[] {
   const { costs, times } = index ?? createRecordIndex(records);
   const anchored = new Map<number, Building>();
   for (const snapshot of snapshots) {
@@ -132,18 +180,20 @@ export function fiveHourSpans({ hits = [], index, k, limitThreshold, now, planHi
       }
     }
   }
-  const readingWindows = [...anchored.values()].sort((a, b) => a.start - b.start);
+  const trimmed = [...anchored.values()].sort((a, b) => a.start - b.start);
   // An upgrade moves the 5-hour reset, so the new window can start before the old one ends: the old one ends there.
-  for (const [i, window] of readingWindows.entries()) {
-    const following = readingWindows[i + 1];
+  for (const [i, window] of trimmed.entries()) {
+    const following = trimmed[i + 1];
     if (following && following.start < window.end)
       window.end = Math.max(following.start, window.start);
   }
 
+  const restart = restartPoint(times, from, trimmed, hits);
+  const readingWindows = restart === -Infinity ? trimmed : trimmed.filter(w => w.start >= restart);
   const windows = [...readingWindows];
   let next = 0;
   let open: Building | undefined;
-  for (let i = 0; i < times.length; i++) {
+  for (let i = restart === -Infinity ? 0 : boundOf(times, restart); i < times.length; i++) {
     const ms = times[i]!;
     while (next < readingWindows.length && readingWindows[next]!.end <= ms)
       next++;

@@ -35,8 +35,8 @@ considering work done.
 
 - `src/core/` — pure logic, no Node or DOM APIs, one file per concern. `buildSummary`
   builds the dashboard's view and `range.ts`/`ranged.ts` a history range's, both through
-  `prepareSummary`; `recordIndex.ts` sorts and prices the records once per build, and keeps what the what-if
-  saves on each record across builds, per record object.
+  `prepareSummary`; `recordIndex.ts` sorts and prices the records once, keeps that index
+  while the records are the same or only extended, and the what-if's savings per record object.
 - `src/collector/` — Node: transcript scan, endpoint client, data-dir store, lock, hook
   installer, `recordCache.ts` (parsed months kept between requests); entry `cli.ts`.
 - `src/server/` — `api.ts`, the Vite plugin serving `/api/*` in dev and preview and
@@ -73,8 +73,8 @@ considering work done.
 - Console output and top-level `await` are only allowed in `cli.ts` files.
 - A step of the summary bounded to a time span reads `RecordIndex` slices (`between`,
   `sessionsTouching`), never every record; the costly per-record parts are computed for
-  the windows shown only. Check a refactor of these with `npm run bench -- --out` (the kept
-  mode's), two files compared byte for byte.
+  the windows shown only, the 5-hour windows from the oldest a view reads (`sessionWindowsFrom`).
+  Check a refactor with `npm run bench -- --out` (the kept mode's), two files compared byte for byte.
 - Tabs are `#/<id>` hash links (`dashboard/tabs.ts`); a new tab is one entry in `TABS` (its `group`: `limits` or
   `usage`) plus its branch in `App.tsx`; Summary is a phone page outside `TABS` (`ViewId`, `viewFromHash`). The
   history tabs (`HISTORY_TABS`) keep a range per group (Weeks its own, the rest shared), in the hash's query (`?range=<preset>[&back=<n>]`
@@ -181,9 +181,8 @@ considering work done.
   a network shared beyond Traefik; the users' file never publishes beyond `127.0.0.1`
   and keeps its hardening (`read_only`, `cap_drop: ALL`, `no-new-privileges`,
   `~/.claude` read-only), which `image:check` asserts.
-- `scanTranscripts` never changes a record it is given but replaces it by a copy: the
-  server's record cache holds those records, and the what-if's savings cache in
-  `recordIndex.ts` is keyed by them.
+- Never edit a record or a build's records array in place (`scanTranscripts` copies, arrays
+  only `push`): the record cache holds them; `recordIndex.ts` keeps its index and caches by them.
 - The update check (`server/update.ts`): one anonymous GET to `registry.npmjs.org` at start, daily and
   on request, never twice in 10 s (global npm, Docker image only). Update now (`POST /api/update`) runs
   `npm install -g` of the version the check found, never one from the request; one at a time.
