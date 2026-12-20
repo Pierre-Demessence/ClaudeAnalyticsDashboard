@@ -1,7 +1,6 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: approved; B84a in progress: the boards and both option rounds are on the canvas page "Tokens first
-(B84)", waiting for the user's choice. Next: record the choice, make the pictures, commit B84a.
+Status: approved; B84a done. Next: B84b.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
@@ -92,11 +91,20 @@ and Browse says how much and how steadily the user worked.
 - **Boards** (B84a). The B83 boards `tokens` and `activity` (desk, phone), `summary` and `browse`
   (phone) are redrawn on a new page of the canvas with what the data holds. Two pieces no board
   draws get a round of 3–4 options: the filter picker (desktop menu and phone sheet together) and
-  the Value for the price card. The empty state takes one answer. Pictures go to
-  `.design/tokens-first/`, made with the renderer of `.design/usage-layout/`.
-- **Cards today** (recommendations, shown at B84a's gate). API value, Subscription cost and Value
-  for the price become one Value for the price card under By model, keeping "$ a day" and the
-  per-plan detail; the "% of the weekly limit" foot goes (Overview shows it). Daily usage by model
+  the Value for the price card. The empty state takes one answer.
+- **Chosen boards** (B84a), on the page
+  <https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-tokens-first>: `TfDesk` (desktop),
+  `TfPhones` (phone), the filter picker's option A (`TfPickerA`), Value for the price's option C on
+  desktop (`TfValueC`) and D on the phone (`TfValueD`), and `TfStates`. The page's note lists the
+  agreed fixed answers. Across a plan change the plan line reads "N days" with an info button
+  holding one line per plan ("Pro: 10 days × $0.66 = $6.60"); with one plan, "N days of Max" and no
+  button. Pictures: `.design/tokens-first/boards/` (`desk-*` at 1920 px, `phone-*` at 390 px, light
+  and dark, each state the items need), from `node render.cjs render boards pics.json` in that
+  folder (needs `playwright-core`).
+- **Cards today** (agreed at B84a). API value, Subscription cost and Value for the price become one
+  Value for the price card under By model, keeping "$ a day" and the per-plan detail; the "% of the
+  weekly limit" foot goes (Overview shows it). The Conversations tile's "N messages" foot goes: the
+  Prompts tile takes its place. Daily usage by model
   becomes Tokens per day: the page's switch replaces its Dollars | Tokens toggle, the range sets
   its grain (replacing Day | Week), and it keeps the upgrade ticks. Its bars stay stacked by model
   family (the board), not by token kind (the backlog line): cache reads would fill every bar.
@@ -132,7 +140,7 @@ and Browse says how much and how steadily the user worked.
 
 ## Checklist
 
-- [ ] **B84a** Boards and options as "Boards" says; ask the user to choose and to agree to "Cards
+- [x] **B84a** Boards and options as "Boards" says; ask the user to choose and to agree to "Cards
   today"; record the chosen boards and picture paths here. Check: the `claude-design` skill's
   board checks. Visible after: the canvas page only. Needs you: choose the boards and options and
   agree to the cards moved or dropped (stops the run).
