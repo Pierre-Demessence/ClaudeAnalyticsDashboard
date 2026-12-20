@@ -5,10 +5,12 @@ import { runInNewContext } from 'node:vm';
 
 import type { SummaryInput } from '../../core/summary.ts';
 import type { UsageRecord } from '../../core/types.ts';
+import type { UsageFilter } from '../../core/usageQuery.ts';
 import type { Mode } from './modes.ts';
 
 import { buildRanged } from '../../core/ranged.ts';
 import { buildSummary } from '../../core/summary.ts';
+import { textKey } from '../../core/usageQuery.ts';
 import { widgetView } from '../../core/widget.ts';
 import { dataDir, Store } from '../store.ts';
 import { afterWrite, copyRecords, differingBuilds, MODES } from './modes.ts';
@@ -146,9 +148,22 @@ const input: SummaryInput = {
   weekLimitThreshold: settings.weekLimitThreshold,
 };
 
+const range = { from: now - RANGE_DAYS * DAY_MS, to: now };
+
+/** The range's costliest project and that project's costliest model, as the filter a view picking them sends. */
+function costliestFilter(): UsageFilter {
+  const [project] = buildRanged(input, range).breakdown.projects.toSorted((a, b) => b.cost - a.cost);
+  if (!project)
+    return {};
+  const [model] = Object.entries(project.byModel).toSorted(([, a], [, b]) => b - a);
+  return { models: model ? [model[0]] : [], projects: [textKey(project.path)] };
+}
+const filter = costliestFilter();
+
 const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   // The widget route builds a whole summary before reading its two rows.
-  [`range ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, { from: now - RANGE_DAYS * DAY_MS, to: now }),
+  [`range ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, range),
+  [`range ${RANGE_DAYS}d filtered`]: rows => buildRanged({ ...input, records: rows }, range, filter),
   summary: rows => buildSummary({ ...input, records: rows }),
   widget: rows => widgetView(buildSummary({ ...input, records: rows }), now),
 };
@@ -158,10 +173,10 @@ for (const [name, build] of Object.entries(builds)) {
 }
 
 console.log(`${records.length} messages${extraMonths > 0 ? ` (${stored.size} stored, ${extraMonths} months added)` : ''}, median of ${RUNS} runs`);
-console.log(`load        ${loadMs.toFixed(0).padStart(6)} ms (once)`);
-console.log(`${''.padEnd(11)} ${MODES.map(mode => mode.padStart(15)).join('')}`);
-for (const name of ['summary', 'widget', `range ${RANGE_DAYS}d`])
-  console.log(`${name.padEnd(11)} ${MODES.map(mode => `${timed[name]![mode].ms.toFixed(0)} ms`.padStart(15)).join('')}`);
+console.log(`${'load'.padEnd(21)} ${loadMs.toFixed(0).padStart(6)} ms (once)`);
+console.log(`${''.padEnd(21)}${MODES.map(mode => mode.padStart(15)).join('')}`);
+for (const name of ['summary', 'widget', `range ${RANGE_DAYS}d`, `range ${RANGE_DAYS}d filtered`])
+  console.log(`${name.padEnd(21)} ${MODES.map(mode => `${timed[name]![mode].ms.toFixed(0)} ms`.padStart(15)).join('')}`);
 
 const differing = differingBuilds(Object.fromEntries(Object.entries(timed).map(([name, modes]) => [name, Object.fromEntries(MODES.map(mode => [mode, modes[mode].result])) as Record<Mode, unknown>])));
 if (differing.length > 0) {
@@ -172,5 +187,5 @@ if (differing.length > 0) {
 const out = stringArg('--out');
 if (out) {
   const kept = (name: string) => timed[name]!.kept.result;
-  writeFileSync(out, JSON.stringify({ ranged: kept(`range ${RANGE_DAYS}d`), summary: kept('summary'), widget: kept('widget') }));
+  writeFileSync(out, JSON.stringify({ ranged: kept(`range ${RANGE_DAYS}d`), rangedFiltered: kept(`range ${RANGE_DAYS}d filtered`), summary: kept('summary'), widget: kept('widget') }));
 }

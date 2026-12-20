@@ -2,7 +2,7 @@
 
 Step of `docs/plans/usage-views.md` (its Design, "One query"); answers its AC6 and AC7.
 
-Status: B90c done; next open item is B90d.
+Status: finished, waiting for the user's review.
 
 ## Goal
 
@@ -111,7 +111,7 @@ first, with the same bars as today.
 - [x] **B90c** Filters: `buildRanged`'s `filter` through `runQuery` (`unfiltered` honoured);
   `api.ts` params (AC4); `ranged` and `routes` tests; the `AGENTS.md` invariant. Verify: lint,
   test, build. Visible after: nothing: no view sends a filter yet. Needs you: nothing.
-- [ ] **B90d** Bench: `src/collector/bench/cli.ts` adds `range 28d filtered` (AC7) to `builds`,
+- [x] **B90d** Bench: `src/collector/bench/cli.ts` adds `range 28d filtered` (AC7) to `builds`,
   the printed table and `--out` (`rangedFiltered`); `CONTRIBUTING.md` bench row. Verify:
   `npm run bench` twice, AC7 bounds; lint, test. Visible after: nothing: a bench row. Needs
   you: nothing. Finishing the step (on "finish"): delete B90 from `docs/backlog.md` and
