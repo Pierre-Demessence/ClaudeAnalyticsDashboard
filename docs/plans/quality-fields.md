@@ -1,5 +1,7 @@
 # B87.1 Quality fields at scan time
 
+Status: B87.1a done; next is B87.1b (tool errors).
+
 Step of `docs/plans/usage-views.md` (its Design, "Scan fields first"); answers its AC4 and AC5.
 
 ## Goal
@@ -138,7 +140,7 @@ matching row, its first word's path and `.exe` dropped.
 
 ## Checklist
 
-- [ ] **B87.1a** Turns and coverage: the `RawEntry` fields `promptId`, `origin`; `types.ts`
+- [x] **B87.1a** Turns and coverage: the `RawEntry` fields `promptId`, `origin`; `types.ts`
   `format`, `promptId`, `auto`; `core/quality.ts` (`QUALITY_FORMAT`, `hasQualityFields`);
   `parsePromptLine`; `ScanState` gains `prompt`, `aliases`; `scan.ts` and `mergeRecord`; the
   decision. Tests: AC1, AC2 (script), AC9's turn part. Visible after: nothing: no view reads it

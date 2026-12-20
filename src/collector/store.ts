@@ -15,8 +15,18 @@ export interface OpenCall {
   key: string;
 }
 
-/** Per transcript: how far it was read, the skill or command active at that point, and the tool calls still waiting for their result. */
-export type ScanState = Record<string, { calls?: Record<string, OpenCall>; malformed?: number; mtimeMs: number; offset: number; skill?: string }>;
+/** The turn a transcript was at when read: the id of the line that started it, and whether Claude Code started it. */
+export interface PromptState {
+  id: string;
+  auto?: true;
+}
+
+/**
+ * Per transcript: how far it was read, the skill or command active at that point, the tool calls
+ * still waiting for their result, the turn it was in and, for a main transcript, the raw prompt ids
+ * that map to a turn other than their own (a subagent's lines carry the main thread's raw ids).
+ */
+export type ScanState = Record<string, { aliases?: Record<string, string>; calls?: Record<string, OpenCall>; malformed?: number; mtimeMs: number; offset: number; prompt?: PromptState; skill?: string }>;
 
 /**
  * Bumped when records gain fields, or a new kind of entry (events) is read,

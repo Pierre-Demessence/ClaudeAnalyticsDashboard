@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { UsageRecord } from './types.ts';
 
-import { mergeRecord, parsePromptTitle, parseSkillSignal, parseTitleLine, parseToolCalls, parseToolResults, parseTranscriptLine } from './transcript.ts';
+import { mergeRecord, parsePromptLine, parsePromptTitle, parseSkillSignal, parseTitleLine, parseToolCalls, parseToolResults, parseTranscriptLine } from './transcript.ts';
 
 function entry(overrides: { blocks?: unknown[]; model?: string; output?: number; requestId?: string; speed?: string; cacheCreation?: unknown } = {}) {
   return JSON.stringify({
@@ -441,6 +441,85 @@ describe('parseToolResults', () => {
     expect(parseToolResults(user([{ text: 'a "tool_result" mention', type: 'text' }]))).toEqual([]);
     expect(parseToolResults(entry({ blocks: [{ content: 'x', tool_use_id: 'toolu_1', type: 'tool_result' }] }))).toEqual([]);
     expect(parseToolResults('{"type":"user","tool_result" not json')).toEqual([]);
+  });
+});
+
+describe('parsePromptLine', () => {
+  const user = (content: unknown, extra: Record<string, unknown> = {}) => JSON.stringify({ message: { content, role: 'user' }, promptId: 'p1', type: 'user', ...extra });
+  const result = [{ content: 'ok', tool_use_id: 't', type: 'tool_result' }];
+
+  it('starts a turn on a typed prompt or a slash command, with or without an origin', () => {
+    expect(parsePromptLine(user('Fix the parser'))).toEqual({ id: 'p1', interruption: false, start: 'user' });
+    expect(parsePromptLine(user([{ text: 'Fix it', type: 'text' }], { origin: { kind: 'human' } }))).toEqual({ id: 'p1', interruption: false, start: 'user' });
+    expect(parsePromptLine(user('<command-name>/commit</command-name>\n<command-args></command-args>'))).toMatchObject({ start: 'user' });
+    expect(parsePromptLine(user('<command-name>/commit</command-name>', { origin: { kind: 'human' } }))).toMatchObject({ start: 'user' });
+  });
+
+  it('starts an auto turn on a task notification or any other origin, meta lines included', () => {
+    expect(parsePromptLine(user('<task-notification>\n<task-id>b1</task-id>\n</task-notification>'))).toMatchObject({ start: 'auto' });
+    expect(parsePromptLine(user('done', { origin: { kind: 'task-notification' } }))).toMatchObject({ start: 'auto' });
+    expect(parsePromptLine(user('hello from a peer', { isMeta: true, origin: { kind: 'peer' } }))).toMatchObject({ start: 'auto' });
+  });
+
+  it('starts nothing on tool results, meta lines, compaction, command output, shell notices or subagent lines, but reads their id', () => {
+    for (const line of [
+      user(result),
+      user('<system-reminder>', { isMeta: true }),
+      user('This session is being continued…', { isCompactSummary: true }),
+      user('<local-command-stdout>done</local-command-stdout>'),
+      user('<bash-input>ls</bash-input>'),
+      user('Explore the repo', { isSidechain: true }),
+      user('Explore the repo', { isSidechain: true, origin: { kind: 'coordinator' } }),
+      user(result, { origin: { kind: 'human' } }),
+    ]) {
+      expect(parsePromptLine(line)).toEqual({ id: 'p1', interruption: false });
+    }
+  });
+
+  it('flags an interruption of the main thread, which starts no turn', () => {
+    expect(parsePromptLine(user([{ text: '[Request interrupted by user]', type: 'text' }]))).toEqual({ id: 'p1', interruption: true });
+    expect(parsePromptLine(user([{ text: '[Request interrupted by user for tool use]', type: 'text' }], { promptId: undefined }))).toEqual({ interruption: true });
+    expect(parsePromptLine(user([{ text: '[Request interrupted by user]', type: 'text' }], { isSidechain: true }))).toEqual({ id: 'p1', interruption: false });
+  });
+
+  it('reads no id from a line without one, and ignores other lines', () => {
+    expect(parsePromptLine(user('A prompt', { promptId: undefined }))).toBeNull();
+    expect(parsePromptLine(user('A prompt', { promptId: '' }))).toBeNull();
+    expect(parsePromptLine(entry())).toBeNull();
+    expect(parsePromptLine('{not json "type":"user"')).toBeNull();
+  });
+
+  it('keeps no text of the line', () => {
+    expect(JSON.stringify(parsePromptLine(user('secret prompt text')))).not.toContain('secret');
+  });
+});
+
+describe('mergeRecord turns', () => {
+  const copy = (extra: Partial<UsageRecord>, output = 5) => ({ ...parseTranscriptLine(entry({ output }), 'p')!, ...extra });
+
+  it('gives a record read before the quality fields its turn and format, and tells the map changed', () => {
+    const records = new Map<string, UsageRecord>();
+    mergeRecord(records, copy({}));
+    expect(mergeRecord(records, copy({ auto: true, format: 10, promptId: 'p1' }))).toBe(true);
+    expect(records.get('msg_1|req_1')).toMatchObject({ auto: true, format: 10, promptId: 'p1' });
+    expect(mergeRecord(records, copy({ auto: true, format: 10, promptId: 'p1' }))).toBe(false);
+  });
+
+  it('keeps the stored turn, and the higher format, when a later copy replaces the record', () => {
+    const records = new Map<string, UsageRecord>();
+    mergeRecord(records, copy({ format: 11, promptId: 'p1' }, 3));
+    mergeRecord(records, copy({ auto: true, format: 10, promptId: 'p2' }, 9));
+    const merged = records.get('msg_1|req_1')!;
+    expect(merged).toMatchObject({ format: 11, output: 9, promptId: 'p1' });
+    expect(merged).not.toHaveProperty('auto');
+  });
+
+  it('adds nothing to a record whose copies hold no turn', () => {
+    const records = new Map<string, UsageRecord>();
+    mergeRecord(records, copy({}, 3));
+    expect(mergeRecord(records, copy({}, 9))).toBe(true);
+    expect(records.get('msg_1|req_1')).not.toHaveProperty('promptId');
+    expect(records.get('msg_1|req_1')).not.toHaveProperty('format');
   });
 });
 

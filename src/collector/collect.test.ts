@@ -421,7 +421,8 @@ describe('collect', () => {
       await collect({ claudeDir, dataDir, fetchImpl, now: NOW });
 
       const records = await store.loadRecords();
-      expect(records.get('m1|req_m1')).toMatchObject({ output: 600, sessionId: 's1' });
+      // The format is written back to the month file; a record whose transcript is gone keeps none.
+      expect(records.get('m1|req_m1')).toMatchObject({ format: SCAN_FORMAT, output: 600, sessionId: 's1' });
       expect(records.get('gone|req_gone')).toEqual(oldRecord('gone|req_gone', 50));
       expect(records.has('m2|req_m2')).toBe(true);
       expect((await store.loadScanState()).format).toBe(SCAN_FORMAT);

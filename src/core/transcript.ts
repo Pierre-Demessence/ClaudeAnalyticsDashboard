@@ -32,6 +32,8 @@ interface RawEntry {
   isMeta?: boolean;
   isSidechain?: boolean;
   message?: { content?: string | RawBlock[]; id?: string; model?: string; usage?: RawUsage };
+  origin?: { kind?: string } | null;
+  promptId?: string;
   requestId?: string;
   sessionId?: string;
   timestamp?: string;
@@ -315,6 +317,68 @@ export function parsePromptTitle(line: string): TitleLine | null {
   return { sessionId: entry.sessionId, source: 'prompt', title };
 }
 
+/** What a user line says about the turns of a conversation. */
+export interface PromptLine {
+  /** The raw `promptId` the line carries; absent on a line without one. */
+  id?: string;
+  /** A main-thread "[Request interrupted by user…]" line. */
+  interruption: boolean;
+  /** `user` for a typed prompt or slash command, `auto` for what Claude Code starts on its own (a task notification, a peer message); absent for any other line. */
+  start?: 'auto' | 'user';
+}
+
+const INTERRUPTION_START = /^\s*\[Request interrupted by user/;
+const TASK_NOTIFICATION_START = /^\s*<task-notification>/;
+
+/** How a main-thread user line that holds no tool result starts a turn, if it does. */
+function promptStart(entry: RawEntry, texts: readonly string[] | null, interruption: boolean): PromptLine['start'] {
+  if (interruption || entry.isSidechain === true || entry.isCompactSummary === true || blocksOf(entry).some(block => block.type === 'tool_result'))
+    return undefined;
+  const kind = entry.origin?.kind;
+  if (typeof kind === 'string' && kind && kind !== 'human')
+    return 'auto';
+  if (kind === 'human')
+    return 'user';
+  // Without an origin (older Claude Code), the text tells; meta lines, command output and the rest are none.
+  if (!texts)
+    return undefined;
+  if (texts.some(text => TASK_NOTIFICATION_START.test(text)))
+    return 'auto';
+  return texts.some(text => NOTICE_START.test(text)) ? undefined : 'user';
+}
+
+/**
+ * Reads what a user line says about the turns: its raw prompt id, whether it
+ * interrupts the model, and whether it starts a turn. Tool results carry an id and
+ * start nothing. Null for any other line, and for a user line with neither an id nor an interruption.
+ */
+export function parsePromptLine(line: string): PromptLine | null {
+  // Most lines are not user lines: skip parsing them a second time.
+  if (!line.includes('"type":"user"'))
+    return null;
+  let entry: RawEntry;
+  try {
+    entry = JSON.parse(line) as RawEntry;
+  }
+  catch {
+    return null;
+  }
+  if (entry.type !== 'user')
+    return null;
+  const texts = userTexts(entry);
+  const interruption = texts?.some(text => INTERRUPTION_START.test(text)) ?? false;
+  const id = typeof entry.promptId === 'string' && entry.promptId ? entry.promptId : undefined;
+  if (!id && !interruption)
+    return null;
+  const parsed: PromptLine = { interruption };
+  if (id)
+    parsed.id = id;
+  const start = promptStart(entry, texts, interruption);
+  if (start)
+    parsed.start = start;
+  return parsed;
+}
+
 function sameTools(a: Record<string, number> | undefined, b: Record<string, number> | undefined): boolean {
   if (!a || !b)
     return a === b;
@@ -343,7 +407,8 @@ function addTools(a: Record<string, number> | undefined, b: Record<string, numbe
  * message not met yet replaces the stored tools instead, so re-reading a
  * transcript does not count them twice. A skill, agent type or agent id, once
  * set, is kept, and a stored record without an agent type or id gets the one
- * given. The input sizes follow the same rules as the tool calls.
+ * given. The input sizes follow the same rules as the tool calls. The turn
+ * (`promptId`, `auto`) is the stored one, else the new copy's, and the format the higher.
  * Returns whether the map changed.
  */
 export function mergeRecord(records: Map<string, UsageRecord>, record: UsageRecord, seen = new Set<string>()): boolean {
@@ -361,7 +426,10 @@ export function mergeRecord(records: Map<string, UsageRecord>, record: UsageReco
   const base = record.output > existing.output || fills ? record : existing;
   const agentId = existing.agentId ?? record.agentId;
   const agentType = existing.agentType ?? record.agentType;
-  if (base === existing && sameTools(tools, existing.tools) && sameTools(toolInput, existing.toolInput) && skill === existing.skill && agentId === existing.agentId && agentType === existing.agentType)
+  // The turn is the stored one when there is one: a later copy of the message is the same call.
+  const turn = existing.promptId === undefined ? record : existing;
+  const format = Math.max(existing.format ?? 0, record.format ?? 0) || undefined;
+  if (base === existing && sameTools(tools, existing.tools) && sameTools(toolInput, existing.toolInput) && skill === existing.skill && agentId === existing.agentId && agentType === existing.agentType && turn.promptId === existing.promptId && turn.auto === existing.auto && format === existing.format)
     return false;
   const merged = { ...base };
   if (agentId)
@@ -382,6 +450,18 @@ export function mergeRecord(records: Map<string, UsageRecord>, record: UsageReco
     merged.skill = skill;
   else
     delete merged.skill;
+  if (format)
+    merged.format = format;
+  else
+    delete merged.format;
+  if (turn.promptId === undefined)
+    delete merged.promptId;
+  else
+    merged.promptId = turn.promptId;
+  if (turn.auto)
+    merged.auto = true;
+  else
+    delete merged.auto;
   records.set(record.key, merged);
   return true;
 }

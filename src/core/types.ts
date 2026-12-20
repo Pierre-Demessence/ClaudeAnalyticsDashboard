@@ -32,6 +32,8 @@ export interface UsageRecord {
   agentId?: string;
   /** The subagent's type (`Explore`, `general-purpose`, …); present only on a subagent's message, and not when its metadata file was missing. */
   agentType?: string;
+  /** Present only on a main-thread call of a turn Claude Code started (a task notification, a peer message), not one the user typed. */
+  auto?: true;
   cacheRead: number;
   cacheWrite1h: number;
   cacheWrite5m: number;
@@ -43,6 +45,8 @@ export interface UsageRecord {
   effort?: string;
   /** Claude Code client: `cli`, `claude-vscode`, … */
   entrypoint?: string;
+  /** The scan format the call was read with (`hasQualityFields` tells what it covers); absent on a call read before it was kept. */
+  format?: number;
   gitBranch?: string;
   input: number;
   /** `message.id|requestId`; unique per API response. */
@@ -51,6 +55,8 @@ export interface UsageRecord {
   output: number;
   /** Transcript folder name under `~/.claude/projects`. */
   project: string;
+  /** The turn the call belongs to: the id of the line that started it. A subagent's call carries the main thread's turn. Absent before a first turn or on a call read before it was kept. */
+  promptId?: string;
   sessionId?: string;
   /** Present only on a subagent's message. */
   sidechain?: true;

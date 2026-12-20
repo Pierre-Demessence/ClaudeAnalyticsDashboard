@@ -1035,6 +1035,14 @@ reads every transcript, and stores only a flag, a count or a label from a fixed 
 itself is never stored. Rejected: storing the text (the data dir must hold no message content) and
 leaving these views out (they are what tells a user what to change, not only how much they used).
 
+## A record carries the scan format it was read with
+
+`format` on each call is the `SCAN_FORMAT` it was read with, and `hasQualityFields` (`core/quality.ts`)
+tells from it whether the quality fields cover the call. A transcript can vanish per file, so a
+bump leaves old calls beside new ones, and an absent count reads 0 and unknown alike. Rejected:
+inferring coverage from the fields (a call with no failed tool and one never checked look the same)
+and a date cutoff (transcripts are deleted per file, not by date).
+
 ## One menu with Limits and Usage groups; the phone lands on Summary
 
 The desktop side menu lists every view under two headings, Limits (Overview, Weeks, 5-hour

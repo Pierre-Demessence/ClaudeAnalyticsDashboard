@@ -4,11 +4,12 @@ import { basename, dirname, join, relative, sep } from 'node:path';
 
 import type { TitleLine } from '../core/transcript.ts';
 import type { ApiEvent, SessionInfo, TitleSource, UsageRecord } from '../core/types.ts';
-import type { OpenCall, ScanState } from './store.ts';
+import type { OpenCall, PromptState, ScanState } from './store.ts';
 
 import { parseEventLine } from '../core/events.ts';
-import { mergeRecord, parsePromptTitle, parseSkillSignal, parseTitleLine, parseToolCalls, parseToolResults, parseTranscriptLine } from '../core/transcript.ts';
+import { mergeRecord, parsePromptLine, parsePromptTitle, parseSkillSignal, parseTitleLine, parseToolCalls, parseToolResults, parseTranscriptLine } from '../core/transcript.ts';
 import { compareVersions } from '../core/versions.ts';
+import { SCAN_FORMAT } from './store.ts';
 
 export interface ScanResult {
   /** Newest Claude Code version seen in the scanned files, if any. */
@@ -131,6 +132,29 @@ function ownRecord(records: Map<string, UsageRecord>, key: string, owned: Set<st
   return copy;
 }
 
+/**
+ * The turn after a user line that carries a raw prompt id. A start line whose id differs from the
+ * current turn opens a turn with that id; any other line with an id that is neither the turn's nor
+ * known maps it to the current turn in `aliases`, since Claude Code gives a compaction's lines and a
+ * reminder their own ids. A subagent's lines (`mainAliases` given) carry the main thread's ids, which
+ * resolve through the main transcript's aliases, else stay raw. Known edge: a late tool result that
+ * carries an older turn's id is aliased to the current turn, so a subagent line with that old id
+ * resolves to the wrong turn; late results are rare, and an id's alias is dropped when its start
+ * line comes (a reminder met before its start) so it is not kept as an alias of the turn before.
+ */
+function nextPrompt(prompt: PromptState | undefined, aliases: Record<string, string>, rawId: string, start: 'auto' | 'user' | undefined, mainAliases: Record<string, string> | undefined): PromptState | undefined {
+  if (mainAliases)
+    return { id: mainAliases[rawId] ?? rawId };
+  if (start && rawId !== prompt?.id) {
+    // A line met before its own start (a reminder) was aliased to the turn before: that id is a turn now.
+    delete aliases[rawId];
+    return { id: rawId, ...(start === 'auto' && { auto: true as const }) };
+  }
+  if (prompt && rawId !== prompt.id && !(rawId in aliases))
+    aliases[rawId] = prompt.id;
+  return prompt;
+}
+
 /** Precedence of the title sources: a title never gives way to one of a lower rank. */
 const TITLE_RANK: Record<TitleSource, number> = { ai: 1, custom: 2, prompt: 0 };
 
@@ -230,9 +254,17 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
     // Messages whose stored result sizes this read from the start has replaced.
     const fresh = new Set<string>();
     const agentType = await subagentType(file);
+    // A transcript in a session's subfolder is a subagent's: its user lines carry the main thread's raw prompt ids.
+    const [, session, ...nested] = id.split('/');
+    const mainAliases = nested.length > 0 ? state[`${project}/${session}.jsonl`]?.aliases ?? {} : undefined;
+    const aliases: Record<string, string> = { ...resume?.aliases };
+    let prompt: PromptState | undefined = resume?.prompt;
     for (const line of lines) {
       if (!line)
         continue;
+      const turn = parsePromptLine(line);
+      if (turn?.id)
+        prompt = nextPrompt(prompt, aliases, turn.id, turn.start, mainAliases);
       const sizes = parseToolResults(line);
       if (sizes.length > 0) {
         for (const size of sizes) {
@@ -262,6 +294,13 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
       if (signal)
         skill = signal.kind === 'start' ? signal.name : undefined;
       if (record) {
+        record.format = SCAN_FORMAT;
+        if (prompt) {
+          record.promptId = prompt.id;
+          // A subagent's call carries the turn, never its start: B84 counts prompts from main-thread calls.
+          if (prompt.auto && !record.sidechain)
+            record.auto = true;
+        }
         for (const call of parseToolCalls(line))
           calls[call.id] = { name: call.name, key: record.key };
         // Lines after the stored offset continue messages already stored: add their tools.
@@ -294,7 +333,15 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
     const open = Object.keys(calls);
     for (const callId of open.slice(0, Math.max(0, open.length - MAX_OPEN_CALLS)))
       delete calls[callId];
-    state[id] = { malformed, mtimeMs: info.mtimeMs, offset, ...(Object.keys(calls).length > 0 && { calls }), ...(skill && { skill }) };
+    state[id] = {
+      malformed,
+      mtimeMs: info.mtimeMs,
+      offset,
+      ...(Object.keys(aliases).length > 0 && { aliases }),
+      ...(Object.keys(calls).length > 0 && { calls }),
+      ...(prompt && { prompt }),
+      ...(skill && { skill }),
+    };
     result.filesRead++;
   }
   return result;

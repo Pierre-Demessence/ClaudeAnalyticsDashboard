@@ -8,6 +8,7 @@ import type { ApiEvent, SessionInfo, UsageRecord } from '../core/types.ts';
 import type { ScanState } from './store.ts';
 
 import { listTranscripts, malformedLineCount, scanTranscripts } from './scan.ts';
+import { SCAN_FORMAT } from './store.ts';
 
 const gone = vi.hoisted(() => ({ path: undefined as string | undefined }));
 
@@ -323,6 +324,160 @@ describe('scanTranscripts tools and skills', () => {
     await scanTranscripts(claudeDir, records, state);
     expect(records.get('c|req_c')?.skill).toBeUndefined();
     expect(Object.values(state)[0]!.skill).toBeUndefined();
+  });
+});
+
+describe('scanTranscripts turns', () => {
+  let claudeDir: string;
+  let file: string;
+  let subagent: string;
+
+  const assistant = (id: string, extra: Record<string, unknown> = {}) => `${JSON.stringify({
+    message: { id, content: [], model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 10 } },
+    requestId: `req_${id}`,
+    timestamp: '2026-10-02T08:00:00Z',
+    type: 'assistant',
+    ...extra,
+  })}\n`;
+  const sub = (id: string) => assistant(id, { isSidechain: true });
+  const user = (promptId: string | undefined, content: unknown, extra: Record<string, unknown> = {}) => `${JSON.stringify({ message: { content, role: 'user' }, promptId, type: 'user', ...extra })}\n`;
+  const typed = (promptId: string) => user(promptId, [{ text: 'secret prompt text', type: 'text' }], { origin: { kind: 'human' } });
+  const result = (promptId: string | undefined) => user(promptId, [{ content: 'ok', tool_use_id: 'tool_x', type: 'tool_result' }]);
+
+  beforeEach(async () => {
+    claudeDir = await mkdtemp(join(tmpdir(), 'cca-turns-'));
+    await mkdir(join(claudeDir, 'projects', 'proj', 'session', 'subagents'), { recursive: true });
+    file = join(claudeDir, 'projects', 'proj', 'session.jsonl');
+    subagent = join(claudeDir, 'projects', 'proj', 'session', 'subagents', 'agent-1.jsonl');
+  });
+  afterEach(async () => {
+    await rm(claudeDir, { force: true, recursive: true });
+  });
+
+  /** A conversation: a typed prompt, a slash command, a task notification and a peer message, a compaction mid-turn, then a subagent run. */
+  const conversation = [
+    assistant('before'),
+    typed('p1'),
+    assistant('a1'),
+    result('p1'),
+    assistant('a2'),
+    user('p2', '<command-name>/commit</command-name>\n<command-args></command-args>'),
+    assistant('a3'),
+    user('p3', '<task-notification>\n<task-id>b1</task-id>\n</task-notification>', { origin: { kind: 'task-notification' } }),
+    assistant('a4'),
+    user('p4', 'from a peer', { isMeta: true, origin: { kind: 'peer' } }),
+    assistant('a5'),
+    typed('p5'),
+    assistant('a6'),
+    user('p6', 'This session is being continued…', { isCompactSummary: true }),
+    user('p6', '<system-reminder>', { isMeta: true }),
+    assistant('a7'),
+    result('p6'),
+    assistant('a8'),
+    assistant('a9'),
+  ].join('');
+  const turnOf = (records: Map<string, UsageRecord>, id: string) => {
+    const { auto, promptId } = records.get(`${id}|req_${id}`)!;
+    return { auto, promptId };
+  };
+
+  it('stamps each call with the scan format and the turn it belongs to', async () => {
+    await writeFile(file, conversation);
+    const records = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, records, {});
+
+    expect([...records.values()].every(record => record.format === SCAN_FORMAT)).toBe(true);
+    // A line before any turn has none; a typed prompt and a slash command start a turn.
+    expect(turnOf(records, 'before')).toEqual({ auto: undefined, promptId: undefined });
+    expect(turnOf(records, 'a1').promptId).toBe('p1');
+    expect(turnOf(records, 'a2').promptId).toBe('p1');
+    expect(turnOf(records, 'a3')).toEqual({ auto: undefined, promptId: 'p2' });
+    // A task notification and a peer message start a turn Claude Code started.
+    expect(turnOf(records, 'a4')).toEqual({ auto: true, promptId: 'p3' });
+    expect(turnOf(records, 'a5')).toEqual({ auto: true, promptId: 'p4' });
+    expect(turnOf(records, 'a6')).toEqual({ auto: undefined, promptId: 'p5' });
+    // The compaction's lines carry an id of their own, but the turn goes on.
+    expect(turnOf(records, 'a7')).toEqual({ auto: undefined, promptId: 'p5' });
+    expect(turnOf(records, 'a9')).toEqual({ auto: undefined, promptId: 'p5' });
+  });
+
+  it('keeps the turn when a line carries no promptId', async () => {
+    await writeFile(file, typed('p1') + assistant('a1') + user(undefined, 'a prompt without an id') + assistant('a2'));
+    const records = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, records, {});
+    expect(turnOf(records, 'a2').promptId).toBe('p1');
+  });
+
+  it('puts a subagent\'s calls in the main thread\'s turn, mapped through the main transcript, and never marks them auto', async () => {
+    await writeFile(file, typed('p1') + assistant('a1') + user('p3', '<task-notification></task-notification>', { origin: { kind: 'task-notification' } }) + assistant('a2')
+    + user('p9', 'compaction', { isCompactSummary: true }) + assistant('a3'));
+    await writeFile(subagent, user('p3', 'Explore', { isSidechain: true }) + sub('s1') + user('p3', [{ content: 'x', tool_use_id: 't', type: 'tool_result' }], { isSidechain: true }) + sub('s2')
+    + user('p9', 'after the compaction', { isSidechain: true }) + sub('s3') + user('p0', 'unknown id', { isSidechain: true }) + sub('s4'));
+    const records = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, records, {});
+
+    expect(turnOf(records, 's1')).toEqual({ auto: undefined, promptId: 'p3' });
+    expect(turnOf(records, 's2')).toEqual({ auto: undefined, promptId: 'p3' });
+    // p9 is the compaction's id, an alias of the turn p3; an id the main thread never wrote stays raw.
+    expect(turnOf(records, 's3').promptId).toBe('p3');
+    expect(turnOf(records, 's4').promptId).toBe('p0');
+    expect(turnOf(records, 'a3')).toEqual({ auto: true, promptId: 'p3' });
+  });
+
+  it('keeps no text of the transcript in the records or the scan state', async () => {
+    await writeFile(file, conversation);
+    const records = new Map<string, UsageRecord>();
+    const state: ScanState = {};
+    await scanTranscripts(claudeDir, records, state);
+    expect(JSON.stringify([...records.values()]) + JSON.stringify(state)).not.toMatch(/secret prompt text|system-reminder|from a peer/);
+  });
+
+  it('gives the same fields read from the start and read in two parts, one line at a time', async () => {
+    const lines = conversation.split('\n').filter(Boolean).map(text => `${text}\n`);
+    await writeFile(file, conversation);
+    const whole = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, whole, {});
+
+    for (const cut of [1, 2, 5, 8, 11, 14, 15, 17]) {
+      await writeFile(file, lines.slice(0, cut).join(''));
+      const parts = new Map<string, UsageRecord>();
+      const state: ScanState = {};
+      await scanTranscripts(claudeDir, parts, state);
+      await appendFile(file, lines.slice(cut).join(''));
+      await scanTranscripts(claudeDir, parts, state);
+      expect(parts, `cut after line ${cut}`).toEqual(whole);
+    }
+  });
+
+  it('stores the turn per transcript, aliases only for ids of a turn it does not open', async () => {
+    await writeFile(file, typed('p1') + assistant('a1') + user('p6', 'compaction', { isCompactSummary: true }) + typed('p6x') + assistant('a2'));
+    const state: ScanState = {};
+    await scanTranscripts(claudeDir, new Map(), state);
+    expect(state['proj/session.jsonl']).toMatchObject({ aliases: { p6: 'p1' }, prompt: { id: 'p6x' } });
+    expect(state['proj/session.jsonl']!.prompt).not.toHaveProperty('auto');
+
+    // A start line met after a line that carried its id gives the id back.
+    await writeFile(file, typed('p1') + user('p2', '<system-reminder>', { isMeta: true }) + typed('p2') + assistant('a1'));
+    const next: ScanState = {};
+    await scanTranscripts(claudeDir, new Map(), next);
+    expect(next['proj/session.jsonl']).toMatchObject({ prompt: { id: 'p2' } });
+    expect(next['proj/session.jsonl']).not.toHaveProperty('aliases');
+  });
+
+  it('gives a record read before the formats its turn and format without counting its tools twice', async () => {
+    await writeFile(file, typed('p1') + assistant('a1', { message: { id: 'a1', content: [{ id: 't1', name: 'Read', input: {}, type: 'tool_use' }], model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 10 } } }));
+    const records = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, records, {});
+    const stored = { ...records.get('a1|req_a1')! };
+    delete stored.format;
+    delete stored.promptId;
+
+    const old = new Map([['a1|req_a1', stored]]);
+    const result = await scanTranscripts(claudeDir, old, {});
+    expect(old.get('a1|req_a1')).toEqual(records.get('a1|req_a1'));
+    expect(old.get('a1|req_a1')?.tools).toEqual({ Read: 1 });
+    // The record the scan changed is written back to its month file.
+    expect([...result.changedMonths]).toEqual(['2026-10']);
   });
 });
 
