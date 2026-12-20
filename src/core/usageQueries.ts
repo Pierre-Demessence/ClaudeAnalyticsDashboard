@@ -1,6 +1,6 @@
 import type { Range } from './range.ts';
 import type { RecordIndex } from './recordIndex.ts';
-import type { QueryContext, UsageQuery, UsageQueryRow } from './usageQuery.ts';
+import type { QueryContext, UsageFilter, UsageQuery, UsageQueryRow } from './usageQuery.ts';
 
 import { DAILY_RANGE_MAX_DAYS, rangeDays } from './range.ts';
 import { runQuery } from './usageQuery.ts';
@@ -8,6 +8,8 @@ import { runQuery } from './usageQuery.ts';
 /** A usage card's query: what it reads and when it applies. */
 interface NamedQuery {
   query: UsageQuery;
+  /** Answered over every call, whatever the filter: the options of a filter must not shrink as its values are picked. */
+  unfiltered?: boolean;
   /** Whether the query applies to the range; absent = always. */
   when?: (range: Range) => boolean;
 }
@@ -27,12 +29,15 @@ export type UsageQueryName = keyof typeof USAGE_QUERIES;
 /** One answer per named query that applies to the range. */
 export type UsageAnswers = Partial<Record<UsageQueryName, UsageQueryRow[]>>;
 
-/** The answers of every named query that applies to `range`. */
-export function runNamedQueries(index: RecordIndex, range: Range, ctx: QueryContext): UsageAnswers {
+/**
+ * The answers of every named query that applies to `range`, under `filter` except for the queries marked
+ * `unfiltered`. `queries` is the list asked, `USAGE_QUERIES` unless a test brings its own.
+ */
+export function runNamedQueries(index: RecordIndex, range: Range, ctx: QueryContext, filter?: UsageFilter, queries: Record<string, NamedQuery> = USAGE_QUERIES): UsageAnswers {
   const answers: UsageAnswers = {};
-  for (const [name, named] of Object.entries(USAGE_QUERIES) as [UsageQueryName, NamedQuery][]) {
+  for (const [name, named] of Object.entries(queries) as [UsageQueryName, NamedQuery][]) {
     if (!named.when || named.when(range))
-      answers[name] = runQuery(index, range, named.query, undefined, ctx);
+      answers[name] = runQuery(index, range, named.query, named.unfiltered ? undefined : filter, ctx);
   }
   return answers;
 }

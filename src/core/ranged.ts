@@ -6,6 +6,7 @@ import type { Range } from './range.ts';
 import type { Sessions } from './sessions.ts';
 import type { SummaryInput } from './summary.ts';
 import type { UsageAnswers } from './usageQueries.ts';
+import type { UsageFilter } from './usageQuery.ts';
 import type { WeekHistory } from './weekHistory.ts';
 
 import { buildActivity } from './activity.ts';
@@ -35,14 +36,16 @@ export interface RangedSummary {
   weekHistory: WeekHistory;
 }
 
-/** What the history tabs show for a range. */
-export function buildRanged(input: SummaryInput, range: Range): RangedSummary {
+/**
+ * What the history tabs show for a range. `filter` narrows `usage` only: every other section counts all calls.
+ */
+export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFilter): RangedSummary {
   const { now, records, timeZone } = input;
   const { calibration, costBetween, current, first, fiveHourCalibration, index, limitThreshold, plan, recordWeekStarts, resets, sessionHits, sessionWindowsFrom, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepareSummary(input);
   // The range's sessions need the oldest windows of the three readers (a window ends after the range starts: it starts within 5 h of it), asked first so the weeks and the plan fit reuse the build.
   const sessionWindows = sessionWindowsFrom(range.from - FIVE_HOURS_MS);
 
-  const usage = runNamedQueries(index, range, { resets, timeZone, titles: input.titles ?? {} });
+  const usage = runNamedQueries(index, range, { resets, timeZone, titles: input.titles ?? {} }, filter);
 
   const breakdown = buildBreakdown(records, input.titles ?? {}, range.from, range.to, index);
   const weekHistory = buildWeekHistory({

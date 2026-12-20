@@ -5,12 +5,13 @@ import type { Snapshot, UsageRecord } from './types.ts';
 
 import { buildActivity } from './activity.ts';
 import { aggregate, dayKey, startOfDay } from './aggregate.ts';
-import { buildBreakdown } from './breakdown.ts';
+import { buildBreakdown, projectOf } from './breakdown.ts';
 import { DAY_MS, WEEK_MS } from './calibration.ts';
 import { addDays, resolveRange } from './range.ts';
 import { buildRanged } from './ranged.ts';
 import { buildSessions } from './sessions.ts';
 import { buildSummary, prepareSummary } from './summary.ts';
+import { textKey } from './usageQuery.ts';
 
 const NOW = Date.parse('2026-10-20T12:00:00Z');
 const RESET = '2026-10-21T20:00:00.000Z';
@@ -124,6 +125,33 @@ describe('buildRanged over a past range', () => {
     const lastWeek = summary.weekHistory.weeks.find(w => !w.inProgress && w.percent !== undefined)!;
     const week = rangedOver(Date.parse(lastWeek.start), Date.parse(lastWeek.end)).weekHistory.weeks;
     expect(week).toEqual([lastWeek]);
+  });
+});
+
+describe('buildRanged with a filter', () => {
+  const range = { from: startOfDay('2026-09-01', 'UTC'), to: startOfDay('2026-10-01', 'UTC') };
+  const open = buildRanged(input, range);
+  const project = textKey(projectOf('S:\\Dev\\app', 'p').path);
+
+  it('narrows usage to the matching calls and leaves every other section as it is', () => {
+    expect(open.usage.chartByDay!.length).toBeGreaterThan(0);
+    const filtered = buildRanged(input, range, { models: ['claude-opus-5-5'], projects: [project] });
+    expect(filtered.usage).toEqual(open.usage);
+    expect({ ...filtered, usage: undefined }).toEqual({ ...open, usage: undefined });
+    const other = buildRanged(input, range, { models: ['claude-sonnet-5-5'] });
+    expect(other.usage.chartByDay).toEqual([]);
+    expect(other.breakdown).toEqual(open.breakdown);
+  });
+
+  it('matches any value of one kind and gives empty answers for one matching nothing', () => {
+    expect(buildRanged(input, range, { projects: ['nothing', project] }).usage).toEqual(open.usage);
+    expect(buildRanged(input, range, { projects: ['nothing'] }).usage).toEqual({ chartByDay: [], chartByWeek: [] });
+    expect(buildRanged(input, range, { branches: [project] }).usage.chartByWeek).toEqual([]);
+  });
+
+  it('combines the kinds with and: a call must match each kind that is given', () => {
+    expect(buildRanged(input, range, { models: ['claude-sonnet-5-5'], projects: [project] }).usage.chartByDay).toEqual([]);
+    expect(buildRanged(input, range, { models: ['claude-opus-5-5'], projects: ['nothing'] }).usage.chartByDay).toEqual([]);
   });
 });
 

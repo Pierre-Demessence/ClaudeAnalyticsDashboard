@@ -186,8 +186,8 @@ considering work done.
 - The update check (`server/update.ts`): one anonymous GET to `registry.npmjs.org` at start, daily and
   on request, never twice in 10 s (global npm, Docker image only). Update now (`POST /api/update`) runs
   `npm install -g` of the version the check found, never one from the request; one at a time.
-- `GET /api/range` reads the stored data only: it never runs the collector or calls the
-  endpoint, so any number of tabs can ask for ranges without touching the rate limit.
+- `GET /api/range` reads the stored data only: it never runs the collector or calls the endpoint, so any
+  number of tabs can ask without touching the rate limit; `project`, `model`, `branch` (keys, repeatable) filter `usage` alone.
 - `core`, `collector` and `server` have no runtime import outside Node (`api.ts`
   imports Vite's types only): the image holds no `node_modules`.
 - Keep the `@/*` alias in sync across `tsconfig.json`, `vite.config.ts` and

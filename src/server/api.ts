@@ -247,7 +247,27 @@ function boundOf(value: string | null, name: string): number {
   return bound;
 }
 
-/** The history tabs' numbers over `from`–`to` (ms, `to` excluded), from the stored data only. */
+const MAX_FILTER_VALUES = 100;
+const MAX_FILTER_VALUE_LENGTH = 200;
+
+/** The values of a repeatable filter parameter; an empty or oversized value, or too many of them, is a client error. */
+function filterValues(query: URLSearchParams, name: string): string[] | undefined {
+  const values = query.getAll(name);
+  if (values.length > MAX_FILTER_VALUES)
+    throw new HttpError(400, `${name} takes at most ${MAX_FILTER_VALUES} values`);
+  for (const value of values) {
+    if (value === '')
+      throw new HttpError(400, `${name} must not be empty`);
+    if (value.length > MAX_FILTER_VALUE_LENGTH)
+      throw new HttpError(400, `${name} values are at most ${MAX_FILTER_VALUE_LENGTH} characters`);
+  }
+  return values.length > 0 ? values : undefined;
+}
+
+/**
+ * The history tabs' numbers over `from`–`to` (ms, `to` excluded), from the stored data only. `project`, `model` and
+ * `branch` (keys, each repeatable) filter the `usage` section alone.
+ */
 async function ranged(store: Store, timeZone: string, query: URLSearchParams) {
   const from = boundOf(query.get('from'), 'from');
   const to = boundOf(query.get('to'), 'to');
@@ -255,7 +275,8 @@ async function ranged(store: Store, timeZone: string, query: URLSearchParams) {
     throw new HttpError(400, 'from must be before to');
   if (to - from > MAX_RANGE_MS)
     throw new HttpError(400, 'The range is too long');
-  return buildRanged((await loadInput(store, timeZone)).input, { from, to });
+  const filter = { branches: filterValues(query, 'branch'), models: filterValues(query, 'model'), projects: filterValues(query, 'project') };
+  return buildRanged((await loadInput(store, timeZone)).input, { from, to }, filter);
 }
 
 interface ApiOptions {

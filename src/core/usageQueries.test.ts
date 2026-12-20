@@ -27,6 +27,25 @@ describe('runNamedQueries', () => {
     expect(answers.chartByWeek!.reduce((sum, row) => sum + row.calls!, 0)).toBe(3);
   });
 
+  it('narrows the answers to the filter, and gives empty ones for a value matching nothing', () => {
+    const range = { from: START - DAY_MS, to: START + 5 * DAY_MS };
+    const opus = runNamedQueries(index, range, ctx, { models: ['claude-opus-5-5'] });
+    expect(opus.chartByDay!.map(row => [row.bucket, row.key, row.calls])).toEqual([['2026-10-01', 'claude-opus-5-5', 1], ['2026-10-03', 'claude-opus-5-5', 1]]);
+    expect(opus.chartByWeek!.reduce((sum, row) => sum + row.calls!, 0)).toBe(2);
+    const nothing = runNamedQueries(index, range, ctx, { projects: ['nothing'] });
+    expect(nothing).toEqual({ chartByDay: [], chartByWeek: [] });
+  });
+
+  it('answers a query marked unfiltered over every call', () => {
+    const queries = {
+      all: { query: { by: 'model', measures: ['calls'] }, unfiltered: true },
+      some: { query: { by: 'model', measures: ['calls'] } },
+    } as const;
+    const answers = runNamedQueries(index, { from: START - DAY_MS, to: START + 5 * DAY_MS }, ctx, { models: ['claude-sonnet-5-5'] }, queries) as Record<string, { calls: number; key: string }[]>;
+    expect(answers.all!.map(row => [row.key, row.calls])).toEqual([['claude-opus-5-5', 2], ['claude-sonnet-5-5', 1]]);
+    expect(answers.some!.map(row => [row.key, row.calls])).toEqual([['claude-sonnet-5-5', 1]]);
+  });
+
   it('leaves out the daily answer for a range too long for a bar per day', () => {
     const answers = runNamedQueries(index, { from: START - 100 * DAY_MS, to: START + DAY_MS }, ctx);
     expect(answers).not.toHaveProperty('chartByDay');

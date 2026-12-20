@@ -255,6 +255,34 @@ describe('api routes', () => {
         expect((await fetch(`${base}/range${query}`)).status, query).toBe(400);
     });
 
+    it('filters the usage section only, by repeatable project, model and branch', async () => {
+      const now = Date.now();
+      interface View { breakdown: unknown; planCost: unknown; usage: { chartByWeek: { calls: number; key: string }[] } }
+      const open = await (await range(now - day, now + day)).json() as View;
+      const callsOf = (view: View) => view.usage.chartByWeek.reduce((sum, row) => sum + row.calls, 0);
+      expect(callsOf(open)).toBeGreaterThan(0);
+
+      const models = await (await range(now - day, now + day, '&model=nothing&model=claude-opus-5-5')).json() as View;
+      expect(callsOf(models)).toBe(callsOf(open));
+      expect(models.breakdown).toEqual(open.breakdown);
+      expect(models.planCost).toEqual(open.planCost);
+
+      for (const extra of ['&model=nothing', '&project=nothing', '&branch=nothing', '&model=claude-opus-5-5&project=nothing']) {
+        const none = await (await range(now - day, now + day, extra)).json() as View;
+        expect(none.usage.chartByWeek, extra).toEqual([]);
+        expect(none.breakdown, extra).toEqual(open.breakdown);
+      }
+    });
+
+    it('answers 400 for an empty filter value, one over 200 characters or more than 100 values of a kind', async () => {
+      const tooMany = Array.from({ length: 101 }, (_, i) => `&project=p${i}`).join('');
+      const atLimit = Array.from({ length: 100 }, (_, i) => `&project=p${i}`).join('');
+      for (const extra of ['&project=', '&model=', '&branch=', `&model=${'x'.repeat(201)}`, tooMany])
+        expect((await range(0, day, extra)).status, extra.slice(0, 40)).toBe(400);
+      for (const extra of [`&branch=${'x'.repeat(200)}`, atLimit])
+        expect((await range(0, day, extra)).status, extra.slice(0, 40)).toBe(200);
+    });
+
     it('does not run the collector', async () => {
       const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
       await rm(statusFile, { force: true });

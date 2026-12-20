@@ -2,7 +2,7 @@
 
 Step of `docs/plans/usage-views.md` (its Design, "One query"); answers its AC6 and AC7.
 
-Status: B90b done; next open item is B90c.
+Status: B90c done; next open item is B90d.
 
 ## Goal
 
@@ -108,7 +108,7 @@ first, with the same bars as today.
   AC5 (then delete the copy), lint, test, build; the Tokens chart in the dev server at day and
   week, the same bars as at the parent commit. Visible after: nothing: the same chart from the
   query. Needs you: nothing.
-- [ ] **B90c** Filters: `buildRanged`'s `filter` through `runQuery` (`unfiltered` honoured);
+- [x] **B90c** Filters: `buildRanged`'s `filter` through `runQuery` (`unfiltered` honoured);
   `api.ts` params (AC4); `ranged` and `routes` tests; the `AGENTS.md` invariant. Verify: lint,
   test, build. Visible after: nothing: no view sends a filter yet. Needs you: nothing.
 - [ ] **B90d** Bench: `src/collector/bench/cli.ts` adds `range 28d filtered` (AC7) to `builds`,
