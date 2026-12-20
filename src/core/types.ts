@@ -24,6 +24,12 @@ export interface ApiEvent {
  */
 export type ErrorKind = 'blocked' | 'failed' | 'invalid' | 'missing' | 'other' | 'rejected' | 'timeout';
 
+/**
+ * What a shell command does, by the program it runs: git, tests, lint and type checks, builds,
+ * installs, web requests, system and process tools, reading or changing files, running a program.
+ */
+export type CommandKind = 'build' | 'check' | 'edit' | 'git' | 'install' | 'other' | 'read' | 'run' | 'system' | 'test' | 'web';
+
 /** What the results of one tool's calls sent back into the context. Sizes only. */
 export interface ToolContext {
   /** Text length of the results, in characters. */
@@ -43,6 +49,8 @@ export interface UsageRecord {
   cacheRead: number;
   cacheWrite1h: number;
   cacheWrite5m: number;
+  /** The kind of each shell command (Bash and PowerShell calls) of this message, counted per kind. Counts only; absent when it ran none, or when the call was read before they were kept (`hasQualityFields`). */
+  commands?: Partial<Record<CommandKind, number>>;
   /** Size of the results of this message's tool calls, by tool name. Absent until a result is read. */
   context?: Record<string, ToolContext>;
   /** Raw working directory; its drive letter's case can vary within a session. */

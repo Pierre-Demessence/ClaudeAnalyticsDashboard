@@ -122,6 +122,24 @@ describe('parseTranscriptLine', () => {
     expect(JSON.stringify(record)).not.toContain('secret');
   });
 
+  it('counts the kind of each Bash and PowerShell command of a message, never keeping the command', () => {
+    const blocks = [
+      { id: 't1', name: 'Bash', input: { command: 'git push secret-marker' }, type: 'tool_use' },
+      { id: 't2', name: 'PowerShell', input: { command: 'Get-Content secret-marker.txt' }, type: 'tool_use' },
+      { id: 't3', name: 'Bash', input: { command: 'git status' }, type: 'tool_use' },
+      { id: 't4', name: 'Bash', input: { command: 7 }, type: 'tool_use' },
+      { id: 't5', name: 'Read', input: { command: 'git status' }, type: 'tool_use' },
+    ];
+    const record = parseTranscriptLine(entry({ blocks }), 'proj');
+    expect(record?.commands).toEqual({ git: 2, read: 1 });
+    expect(JSON.stringify(record)).not.toContain('secret-marker');
+  });
+
+  it('records no command kinds for a message that ran no shell command', () => {
+    expect(parseTranscriptLine(entry({ blocks: [{ id: 't1', name: 'Read', input: {}, type: 'tool_use' }] }), 'proj')).not.toHaveProperty('commands');
+    expect(parseTranscriptLine(entry(), 'proj')).not.toHaveProperty('commands');
+  });
+
   it('records an empty tool count for a message without tool calls, unlike one imported before tools were kept', () => {
     expect(parseTranscriptLine(entry({ blocks: [] }), 'proj')?.tools).toEqual({});
     expect(parseTranscriptLine(entry(), 'proj')?.tools).toEqual({});
@@ -313,6 +331,20 @@ describe('mergeRecord tools and skill', () => {
     records.set(old.key, old);
     expect(mergeRecord(records, parseTranscriptLine(toolLine('Read'), 'p')!, new Set())).toBe(true);
     expect(toolsOf(records)).toEqual({ Read: 1 });
+  });
+
+  it('adds up the command kinds like the tool counts, and replaces them on a re-read', () => {
+    const line = (command: string) => entry({ blocks: [{ id: `id_${command}`, name: 'Bash', input: { command }, type: 'tool_use' }], output: 500 });
+    const kindsOf = (records: Map<string, UsageRecord>) => records.get('msg_1|req_1')?.commands;
+    const records = new Map<string, UsageRecord>();
+    const seen = new Set<string>();
+    mergeRecord(records, parseTranscriptLine(line('git status'), 'p')!, seen);
+    mergeRecord(records, parseTranscriptLine(line('ls'), 'p')!, seen);
+    mergeRecord(records, parseTranscriptLine(line('git log'), 'p')!, seen);
+    expect(kindsOf(records)).toEqual({ git: 2, read: 1 });
+    expect(mergeRecord(records, parseTranscriptLine(line('ls'), 'p')!, new Set())).toBe(true);
+    expect(kindsOf(records)).toEqual({ read: 1 });
+    expect(mergeRecord(records, parseTranscriptLine(line('ls'), 'p')!, new Set())).toBe(false);
   });
 
   it('adds up the input sizes like the tool counts, and replaces them on a re-read', () => {

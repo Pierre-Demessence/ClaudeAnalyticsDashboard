@@ -1,6 +1,6 @@
-import type { ErrorKind, TitleSource, UsageRecord } from './types.ts';
+import type { CommandKind, ErrorKind, TitleSource, UsageRecord } from './types.ts';
 
-import { errorKind } from './quality.ts';
+import { commandKind, errorKind } from './quality.ts';
 
 interface RawUsage {
   cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number } | null;
@@ -16,7 +16,7 @@ interface RawBlock {
   id?: string;
   name?: string;
   content?: string | RawBlock[];
-  input?: { skill?: unknown } | null;
+  input?: { command?: unknown; skill?: unknown } | null;
   is_error?: boolean;
   text?: string;
   tool_use_id?: string;
@@ -55,17 +55,29 @@ function blocksOf(entry: RawEntry): RawBlock[] {
   return Array.isArray(content) ? content : [];
 }
 
-/** Tool calls of a message by tool name, and the characters of their input (the content itself is dropped). */
-function measureTools(entry: RawEntry): { toolInput: Record<string, number>; tools: Record<string, number> } {
+/** The tools that run a shell command, whose kind is counted. */
+const SHELL_TOOLS: ReadonlySet<string> = new Set(['Bash', 'PowerShell']);
+
+/**
+ * Tool calls of a message by tool name, the characters of their input and the kind of each shell
+ * command (the content itself is dropped; no `commands` when it ran none).
+ */
+function measureTools(entry: RawEntry): { commands?: Partial<Record<CommandKind, number>>; toolInput: Record<string, number>; tools: Record<string, number> } {
   const tools: Record<string, number> = {};
   const toolInput: Record<string, number> = {};
+  const commands: Partial<Record<CommandKind, number>> = {};
   for (const block of blocksOf(entry)) {
     if (block.type === 'tool_use' && typeof block.name === 'string' && block.name) {
       tools[block.name] = (tools[block.name] ?? 0) + 1;
       toolInput[block.name] = (toolInput[block.name] ?? 0) + (JSON.stringify(block.input)?.length ?? 0);
+      const command = block.input?.command;
+      if (SHELL_TOOLS.has(block.name) && typeof command === 'string') {
+        const kind = commandKind(command);
+        commands[kind] = (commands[kind] ?? 0) + 1;
+      }
     }
   }
-  return { toolInput, tools };
+  return Object.keys(commands).length > 0 ? { commands, toolInput, tools } : { toolInput, tools };
 }
 
 /** A tool call of an assistant line: its id, which the result of a later line names, and the tool. */
@@ -437,20 +449,23 @@ export function parsePromptLine(line: string): PromptLine | null {
   return parsed;
 }
 
-function sameTools(a: Record<string, number> | undefined, b: Record<string, number> | undefined): boolean {
+/** Counts by name: tool names, or the kinds of shell commands. */
+type Counts = Partial<Record<string, number>>;
+
+function sameTools(a: Counts | undefined, b: Counts | undefined): boolean {
   if (!a || !b)
     return a === b;
   const names = Object.keys(a);
   return names.length === Object.keys(b).length && names.every(name => a[name] === b[name]);
 }
 
-function addTools(a: Record<string, number> | undefined, b: Record<string, number> | undefined): Record<string, number> | undefined {
+function addTools<T extends Counts>(a: T | undefined, b: T | undefined): T | undefined {
   if (!a || !b)
     return a ?? b;
-  const sum = { ...a };
+  const sum: Counts = { ...a };
   for (const [name, count] of Object.entries(b))
-    sum[name] = (sum[name] ?? 0) + count;
-  return sum;
+    sum[name] = (sum[name] ?? 0) + (count ?? 0);
+  return sum as T;
 }
 
 /**
@@ -465,7 +480,7 @@ function addTools(a: Record<string, number> | undefined, b: Record<string, numbe
  * message not met yet replaces the stored tools instead, so re-reading a
  * transcript does not count them twice. A skill, agent type or agent id, once
  * set, is kept, and a stored record without an agent type or id gets the one
- * given. The input sizes follow the same rules as the tool calls. The turn
+ * given. The input sizes and the command kinds follow the same rules as the tool calls. The turn
  * (`promptId`, `auto`) is the stored one, else the new copy's, and the format the higher.
  * The result sizes, failures and lines changed (`context`, `errors`, `linesAdded`,
  * `linesRemoved`) are always the stored ones.
@@ -481,6 +496,7 @@ export function mergeRecord(records: Map<string, UsageRecord>, record: UsageReco
   }
   const tools = again ? addTools(existing.tools, record.tools) : record.tools;
   const toolInput = again ? addTools(existing.toolInput, record.toolInput) : record.toolInput;
+  const commands = again ? addTools(existing.commands, record.commands) : record.commands;
   const skill = existing.skill ?? record.skill;
   const fills = !existing.sessionId && record.sessionId && record.output === existing.output;
   const base = record.output > existing.output || fills ? record : existing;
@@ -489,7 +505,7 @@ export function mergeRecord(records: Map<string, UsageRecord>, record: UsageReco
   // The turn is the stored one when there is one: a later copy of the message is the same call.
   const turn = existing.promptId === undefined ? record : existing;
   const format = Math.max(existing.format ?? 0, record.format ?? 0) || undefined;
-  if (base === existing && sameTools(tools, existing.tools) && sameTools(toolInput, existing.toolInput) && skill === existing.skill && agentId === existing.agentId && agentType === existing.agentType && turn.promptId === existing.promptId && turn.auto === existing.auto && format === existing.format)
+  if (base === existing && sameTools(tools, existing.tools) && sameTools(toolInput, existing.toolInput) && sameTools(commands, existing.commands) && skill === existing.skill && agentId === existing.agentId && agentType === existing.agentType && turn.promptId === existing.promptId && turn.auto === existing.auto && format === existing.format)
     return false;
   const merged = { ...base };
   if (agentId)
@@ -512,6 +528,10 @@ export function mergeRecord(records: Map<string, UsageRecord>, record: UsageReco
     merged.toolInput = toolInput;
   else
     delete merged.toolInput;
+  if (commands)
+    merged.commands = commands;
+  else
+    delete merged.commands;
   if (skill)
     merged.skill = skill;
   else

@@ -468,6 +468,64 @@ describe('scanTranscripts tools and skills', () => {
     expect(records.get('b|req_b')?.linesAdded).toBe(2);
   });
 
+  const shell = (name: string, command: unknown) => ({ id: `tool_${name}_${String(command).length}`, name, input: { command }, type: 'tool_use' });
+
+  it('counts the kind of each shell command of a message streamed as one line per block, and none for any other call', async () => {
+    await writeFile(file, [
+      assistant('a', [{ type: 'thinking' }]),
+      assistant('a', [shell('Bash', 'git status')]),
+      assistant('a', [shell('PowerShell', 'Get-Content a.txt | Select-Object -First 3')]),
+      assistant('a', [shell('Bash', 'git log -1'), tool('Read', { command: 'git status' })]),
+      assistant('b', [tool('Read')]),
+      assistant('c', [shell('Bash', undefined), shell('Bash', 42)]),
+      assistant('d', [shell('Bash', 'cd x && npm test')]),
+    ].join(''));
+    const records = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, records, {});
+    expect(records.get('a|req_a')?.commands).toEqual({ git: 2, read: 1 });
+    expect(records.get('b|req_b')?.commands).toBeUndefined();
+    expect(records.get('c|req_c')?.commands).toBeUndefined();
+    expect(records.get('d|req_d')?.commands).toEqual({ test: 1 });
+  });
+
+  it('gives the same command kinds read from the start, in two parts and read again over a record of an older format', async () => {
+    const text = assistant('a', [shell('Bash', 'git status')]) + assistant('a', [shell('Bash', 'ls -la')]) + assistant('b', [shell('PowerShell', 'npm run build')]) + assistant('c', [tool('Read')]);
+    const lines = text.split('\n').filter(Boolean).map(entry => `${entry}\n`);
+    await writeFile(file, text);
+    const whole = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, whole, {});
+    expect(whole.get('a|req_a')?.commands).toEqual({ git: 1, read: 1 });
+    expect(whole.get('b|req_b')?.commands).toEqual({ build: 1 });
+
+    for (const cut of [1, 2, 3, 4]) {
+      await writeFile(file, lines.slice(0, cut).join(''));
+      const parts = new Map<string, UsageRecord>();
+      const state: ScanState = {};
+      await scanTranscripts(claudeDir, parts, state);
+      await appendFile(file, lines.slice(cut).join(''));
+      await scanTranscripts(claudeDir, parts, state);
+      expect(parts, `cut after line ${cut}`).toEqual(whole);
+    }
+
+    // A record read before the kinds were kept gains them; one that holds them keeps the same counts.
+    const old = new Map([...whole].map(([key, record]) => [key, { ...record }]));
+    delete old.get('a|req_a')!.commands;
+    await scanTranscripts(claudeDir, old, {});
+    expect(old).toEqual(whole);
+    await scanTranscripts(claudeDir, old, {});
+    expect(old).toEqual(whole);
+  });
+
+  it('keeps no text of a command in the records or the scan state', async () => {
+    await writeFile(file, assistant('a', [shell('Bash', 'curl https://secret-marker.example/x?token=secret-marker')]) + assistant('b', [shell('PowerShell', 'Set-Content secret-marker.txt "secret-marker"')]));
+    const records = new Map<string, UsageRecord>();
+    const state: ScanState = {};
+    await scanTranscripts(claudeDir, records, state);
+    expect(JSON.stringify([...records.values()]) + JSON.stringify(state)).not.toContain('secret-marker');
+    expect(records.get('a|req_a')?.commands).toEqual({ web: 1 });
+    expect(records.get('b|req_b')?.commands).toEqual({ edit: 1 });
+  });
+
   it('attributes the messages after a slash command or a Skill call to it, until the next prompt', async () => {
     await writeFile(file, [
       assistant('before', []),
