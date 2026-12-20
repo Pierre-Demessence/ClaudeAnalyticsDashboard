@@ -109,7 +109,7 @@ flowchart LR
   B84 --> B88[B88 sharing]
 ```
 
-- [ ] **B90** One range query (`docs/plans/range-query.md`). AC6, AC7.
+- [x] **B90** One range query (`docs/plans/range-query.md`). AC6, AC7.
   Depends on: nothing. Visible after: nothing (the same numbers, from one query).
   Needs you: nothing.
 - [ ] **B87.1** Quality fields at scan time (`docs/plans/quality-fields.md`). AC4, AC5.

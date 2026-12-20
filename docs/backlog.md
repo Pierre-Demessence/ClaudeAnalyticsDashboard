@@ -31,7 +31,6 @@ New capabilities.
 - B87 `[usage]` Quality fields derived at scan time, stored as flags, counts or labels only (decisions: "The scan derives labels from text it does not keep"): tool errors per tool and their category, interruptions, the prompt each call belongs to (`promptId`: steps and tools per prompt), lines added and removed from edit diffs, the kind of a Bash command (build, test, git, install); then their views. Updates the README's Privacy table, `stored-data.md` and the data-dir invariant in `AGENTS.md`; `SCAN_FORMAT` bump last. Browse's Tools value (the share of failed tool calls).
 - B88 `[usage]` Sharing: a share image (heatmap, totals, top model, streak) that applies Hide names, a year in review, achievements.
 - B89 `[usage]` Small usage extras: terminal `today` / `week` commands, output tokens per second and time to first response per model, a glossary of the token kinds, a keyboard shortcut for Hide names.
-- B90 `[usage]` One range query, measures × dimensions × grain, behind `GET /api/range`, so each usage card of B84–B86 is a query instead of its own aggregation.
 
 ## Enhancements
 

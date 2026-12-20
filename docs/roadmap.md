@@ -11,10 +11,9 @@ tokens first. Ideas from other dashboards: `docs/design/references/other-dashboa
 
 Plan: `docs/plans/usage-views.md` (its steps, their order and what each depends on).
 
-1. B90 One range query
-2. B87.1 Quality fields at scan time
-3. B84 Tokens first, with B8, B10 and B93
-4. B85 Conversations, with B2
-5. B86 Insights, with B29 and B6
-6. B87.2 Quality views
-7. B88 Sharing
+1. B87.1 Quality fields at scan time
+2. B84 Tokens first, with B8, B10 and B93
+3. B85 Conversations, with B2
+4. B86 Insights, with B29 and B6
+5. B87.2 Quality views
+6. B88 Sharing
