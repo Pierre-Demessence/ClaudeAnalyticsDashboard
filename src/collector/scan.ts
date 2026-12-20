@@ -263,12 +263,22 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
     const mainAliases = nested.length > 0 ? state[`${project}/${session}.jsonl`]?.aliases ?? {} : undefined;
     const aliases: Record<string, string> = { ...resume?.aliases };
     let prompt: PromptState | undefined = resume?.prompt;
+    // The key of the last main-thread call: an interruption marks it, also when it is read in a later run.
+    let last = resume?.last;
     for (const line of lines) {
       if (!line)
         continue;
       const turn = parsePromptLine(line);
       if (turn?.id)
         prompt = nextPrompt(prompt, aliases, turn.id, turn.start, mainAliases);
+      if (turn?.interruption && !mainAliases && prompt && last) {
+        // Only a call of the interrupted turn: an interruption before the turn's first call marks none.
+        const interrupted = records.get(last);
+        if (interrupted && !interrupted.interrupted && interrupted.promptId === prompt.id) {
+          ownRecord(records, last, owned)!.interrupted = true;
+          result.changedMonths.add(interrupted.ts.slice(0, 7));
+        }
+      }
       const sizes = parseToolResults(line);
       if (sizes.length > 0) {
         for (const size of sizes) {
@@ -318,6 +328,8 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
           if (prompt.auto && !record.sidechain)
             record.auto = true;
         }
+        if (!record.sidechain)
+          last = record.key;
         for (const call of parseToolCalls(line))
           calls[call.id] = { name: call.name, key: record.key };
         // Lines after the stored offset continue messages already stored: add their tools.
@@ -356,6 +368,7 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
       offset,
       ...(Object.keys(aliases).length > 0 && { aliases }),
       ...(Object.keys(calls).length > 0 && { calls }),
+      ...(last && { last }),
       ...(prompt && { prompt }),
       ...(skill && { skill }),
     };

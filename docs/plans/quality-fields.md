@@ -1,6 +1,6 @@
 # B87.1 Quality fields at scan time
 
-Status: B87.1a, B87.1b, B87.1c and B87.1d done; next is B87.1e (interruptions).
+Status: B87.1a, B87.1b, B87.1c, B87.1d and B87.1e done; next is B87.1f (docs and bump).
 
 Step of `docs/plans/usage-views.md` (its Design, "Scan fields first"); answers its AC4 and AC5.
 
@@ -152,7 +152,7 @@ matching row, its first word's path and `.exe` dropped.
   nothing. Needs you: nothing.
 - [x] **B87.1d** Command kinds: `CommandKind`, `commandKind`, `commands`. Tests: AC5, AC6
   (script), AC8, AC9. Visible after: nothing. Needs you: nothing.
-- [ ] **B87.1e** Interruptions: `last`, `interrupted`. Tests: AC7, AC9. Visible after: nothing.
+- [x] **B87.1e** Interruptions: `last`, `interrupted`. Tests: AC7, AC9. Visible after: nothing.
   Needs you: nothing.
 - [ ] **B87.1f** Docs and bump: the docs above; on a scratchpad copy of the data dir with
   `endpointEnabled` false, `npm run collect` with the bump (AC10), then delete the copy;

@@ -482,8 +482,8 @@ function addTools<T extends Counts>(a: T | undefined, b: T | undefined): T | und
  * set, is kept, and a stored record without an agent type or id gets the one
  * given. The input sizes and the command kinds follow the same rules as the tool calls. The turn
  * (`promptId`, `auto`) is the stored one, else the new copy's, and the format the higher.
- * The result sizes, failures and lines changed (`context`, `errors`, `linesAdded`,
- * `linesRemoved`) are always the stored ones.
+ * The result sizes, failures, lines changed and interruption (`context`, `errors`, `linesAdded`,
+ * `linesRemoved`, `interrupted`) are always the stored ones.
  * Returns whether the map changed.
  */
 export function mergeRecord(records: Map<string, UsageRecord>, record: UsageRecord, seen = new Set<string>()): boolean {
@@ -520,6 +520,8 @@ export function mergeRecord(records: Map<string, UsageRecord>, record: UsageReco
     merged.linesAdded = existing.linesAdded;
   if (existing.linesRemoved)
     merged.linesRemoved = existing.linesRemoved;
+  if (existing.interrupted)
+    merged.interrupted = true;
   if (tools)
     merged.tools = tools;
   else

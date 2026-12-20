@@ -293,6 +293,14 @@ describe('mergeRecord', () => {
     expect(mergeRecord(records, parseTranscriptLine(entry({ output: 607 }), 'p')!)).toBe(true);
     expect(records.get('msg_1|req_1')).toMatchObject({ linesAdded: 4, linesRemoved: 2, output: 607 });
   });
+
+  it('keeps the interruption of the stored record when a later copy replaces it', () => {
+    const records = new Map<string, UsageRecord>();
+    mergeRecord(records, parseTranscriptLine(entry({ output: 3 }), 'p')!);
+    records.set('msg_1|req_1', { ...records.get('msg_1|req_1')!, interrupted: true });
+    expect(mergeRecord(records, parseTranscriptLine(entry({ output: 607 }), 'p')!)).toBe(true);
+    expect(records.get('msg_1|req_1')).toMatchObject({ interrupted: true, output: 607 });
+  });
 });
 
 describe('mergeRecord tools and skill', () => {

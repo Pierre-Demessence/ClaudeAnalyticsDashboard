@@ -65,6 +65,8 @@ export interface UsageRecord {
   format?: number;
   gitBranch?: string;
   input: number;
+  /** Present only when the user interrupted this call: the last main-thread call of its turn when the interruption was written. Absent on a call read before it was kept (`hasQualityFields`). */
+  interrupted?: true;
   /** Lines the message's Edit calls added to a file and its Write calls added or created. Counts only; absent when none, or when the call was read before they were kept (`hasQualityFields`). */
   linesAdded?: number;
   /** `message.id|requestId`; unique per API response. */

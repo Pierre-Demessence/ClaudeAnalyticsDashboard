@@ -24,9 +24,10 @@ export interface PromptState {
 /**
  * Per transcript: how far it was read, the skill or command active at that point, the tool calls
  * still waiting for their result, the turn it was in and, for a main transcript, the raw prompt ids
- * that map to a turn other than their own (a subagent's lines carry the main thread's raw ids).
+ * that map to a turn other than their own (a subagent's lines carry the main thread's raw ids) and the key
+ * of its last main-thread call, which an interruption read in a later run marks.
  */
-export type ScanState = Record<string, { aliases?: Record<string, string>; calls?: Record<string, OpenCall>; malformed?: number; mtimeMs: number; offset: number; prompt?: PromptState; skill?: string }>;
+export type ScanState = Record<string, { aliases?: Record<string, string>; calls?: Record<string, OpenCall>; last?: string; malformed?: number; mtimeMs: number; offset: number; prompt?: PromptState; skill?: string }>;
 
 /**
  * Bumped when records gain fields, or a new kind of entry (events) is read,

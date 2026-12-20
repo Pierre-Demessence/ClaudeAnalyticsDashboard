@@ -702,6 +702,100 @@ describe('scanTranscripts turns', () => {
     expect(next['proj/session.jsonl']).not.toHaveProperty('aliases');
   });
 
+  describe('interruptions', () => {
+    const stop = (promptId: string | undefined, extra: Record<string, unknown> = {}) => user(promptId, [{ text: '[Request interrupted by user]', type: 'text' }], extra);
+    const interruptedOf = (records: Map<string, UsageRecord>) => [...records.values()].filter(record => record.interrupted).map(record => record.key.split('|')[0]);
+    const text = typed('p1') + assistant('a1') + assistant('a2') + stop('p1') + typed('p2') + assistant('a3') + stop('p2x') + typed('p3') + stop('p3') + assistant('a4');
+    const lines = text.split('\n').filter(Boolean).map(entry => `${entry}\n`);
+
+    it('marks the last main-thread call of the turn, a line without promptId or with an unknown id included', async () => {
+      await writeFile(file, typed('p1') + assistant('a1') + sub('s1') + assistant('a2') + sub('s2') + stop(undefined) + typed('p2') + assistant('a3') + stop('p2x'));
+      const records = new Map<string, UsageRecord>();
+      const result = await scanTranscripts(claudeDir, records, {});
+      expect(interruptedOf(records).sort()).toEqual(['a2', 'a3']);
+      expect(records.get('a2|req_a2')?.interrupted).toBe(true);
+      expect([...result.changedMonths]).toEqual(['2026-10']);
+    });
+
+    it('marks nothing when the turn has no call yet, and never from a subagent\'s transcript', async () => {
+      await writeFile(file, typed('p1') + assistant('a1') + typed('p2') + stop('p2') + typed('p3') + stop('p3'));
+      // A call without isSidechain in the subagent's file would be marked, were it not for the transcript guard.
+      await writeFile(subagent, user('p1', 'Explore', { isSidechain: true }) + sub('s1') + assistant('s2') + stop('p1', { isSidechain: true }) + stop('p1'));
+      const records = new Map<string, UsageRecord>();
+      await scanTranscripts(claudeDir, records, {});
+      expect(interruptedOf(records)).toEqual([]);
+    });
+
+    it('gives the same result read from the start and in two parts, whatever the cut', async () => {
+      await writeFile(file, text);
+      const whole = new Map<string, UsageRecord>();
+      await scanTranscripts(claudeDir, whole, {});
+      expect(interruptedOf(whole)).toEqual(['a2', 'a3']);
+
+      for (let cut = 1; cut < lines.length; cut++) {
+        await writeFile(file, lines.slice(0, cut).join(''));
+        const parts = new Map<string, UsageRecord>();
+        const state: ScanState = {};
+        await scanTranscripts(claudeDir, parts, state);
+        await appendFile(file, lines.slice(cut).join(''));
+        await scanTranscripts(claudeDir, parts, state);
+        expect(parts, `cut after line ${cut}`).toEqual(whole);
+      }
+    });
+
+    it('marks a call an earlier run stored when the interruption is read in a later run, once', async () => {
+      await writeFile(file, typed('p1') + assistant('a1'));
+      const records = new Map<string, UsageRecord>();
+      const state: ScanState = {};
+      await scanTranscripts(claudeDir, records, state);
+      expect(state['proj/session.jsonl']?.last).toBe('a1|req_a1');
+      await appendFile(file, stop('p1'));
+      const result = await scanTranscripts(claudeDir, records, state);
+      expect(interruptedOf(records)).toEqual(['a1']);
+      expect([...result.changedMonths]).toEqual(['2026-10']);
+    });
+
+    it('does not change a record the server\'s cache holds', async () => {
+      await writeFile(file, typed('p1') + assistant('a1'));
+      const records = new Map<string, UsageRecord>();
+      const state: ScanState = {};
+      await scanTranscripts(claudeDir, records, state);
+      const cached = deepFreeze(records.get('a1|req_a1')!);
+      await appendFile(file, stop('p1'));
+      await scanTranscripts(claudeDir, records, state);
+      expect(cached.interrupted).toBeUndefined();
+      expect(records.get('a1|req_a1')?.interrupted).toBe(true);
+    });
+
+    it('keeps the mark when a later copy of the message raises its output, and marks a format-10 record read again once', async () => {
+      await writeFile(file, typed('p1') + assistant('a1') + stop('p1'));
+      const records = new Map<string, UsageRecord>();
+      await scanTranscripts(claudeDir, records, {});
+      const stored = { ...records.get('a1|req_a1')! };
+      delete stored.format;
+      delete stored.promptId;
+      delete stored.interrupted;
+
+      const old = new Map([['a1|req_a1', stored]]);
+      const result = await scanTranscripts(claudeDir, old, {});
+      expect(old.get('a1|req_a1')).toEqual(records.get('a1|req_a1'));
+      expect([...result.changedMonths]).toEqual(['2026-10']);
+
+      await writeFile(file, typed('p1') + assistant('a1') + stop('p1') + assistant('a1', { message: { id: 'a1', content: [], model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 20 } } }));
+      await scanTranscripts(claudeDir, records, {});
+      expect(records.get('a1|req_a1')).toMatchObject({ interrupted: true, output: 20 });
+    });
+
+    it('keeps no text of the interruption in the records or the scan state', async () => {
+      await writeFile(file, typed('p1') + assistant('a1') + user('p1', [{ text: '[Request interrupted by user] secret reason', type: 'text' }]));
+      const records = new Map<string, UsageRecord>();
+      const state: ScanState = {};
+      await scanTranscripts(claudeDir, records, state);
+      expect(interruptedOf(records)).toEqual(['a1']);
+      expect(JSON.stringify([...records.values()]) + JSON.stringify(state)).not.toMatch(/secret reason|Request interrupted/);
+    });
+  });
+
   it('gives a record read before the formats its turn and format without counting its tools twice', async () => {
     await writeFile(file, typed('p1') + assistant('a1', { message: { id: 'a1', content: [{ id: 't1', name: 'Read', input: {}, type: 'tool_use' }], model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 10 } } }));
     const records = new Map<string, UsageRecord>();
