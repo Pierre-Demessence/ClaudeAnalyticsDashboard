@@ -76,52 +76,6 @@ export function aggregate(records: readonly UsageRecord[], bucketOf: (ms: number
   return [...rows.values()].sort((a, b) => a.bucket.localeCompare(b.bucket) || a.model.localeCompare(b.model));
 }
 
-/**
- * `aggregate` over the records of an index with `from <= ts < to`, reading their costs from it. A bucket
- * known to hold every record until `validUntil(ms)` is looked up once for the run, not per record.
- */
-export function aggregateIndexed(index: RecordIndex, from: number, to: number, bucketOf: (ms: number) => string, validUntil: (ms: number) => number = ms => ms + 1): UsageRow[] {
-  const rows = new Map<string, UsageRow>();
-  let runEnd = -Infinity;
-  let runBucket = '';
-  let lastModel: string | undefined;
-  let lastRow: UsageRow | undefined;
-  let run = new Map<string, UsageRow>();
-  for (let i = index.lowerBound(from), end = to <= from ? 0 : index.lowerBound(to); i < end; i++) {
-    const ms = index.times[i]!;
-    if (ms >= runEnd) {
-      const bucket = bucketOf(ms);
-      runEnd = validUntil(ms);
-      if (bucket !== runBucket) {
-        runBucket = bucket;
-        run = new Map();
-        lastModel = undefined;
-      }
-    }
-    const record = index.records[i]!;
-    // Neighbours mostly share a model.
-    let row = record.model === lastModel ? lastRow : run.get(record.model);
-    if (!row) {
-      const id = `${runBucket}\u0000${record.model}`;
-      row = rows.get(id);
-      if (!row) {
-        row = { bucket: runBucket, cacheRead: 0, cacheWrite: 0, cost: 0, input: 0, messages: 0, model: record.model, output: 0 };
-        rows.set(id, row);
-      }
-      run.set(record.model, row);
-    }
-    lastModel = record.model;
-    lastRow = row;
-    row.cost += index.costs[i]!;
-    row.input += record.input;
-    row.output += record.output;
-    row.cacheWrite += record.cacheWrite5m + record.cacheWrite1h;
-    row.cacheRead += record.cacheRead;
-    row.messages++;
-  }
-  return [...rows.values()].sort((a, b) => a.bucket.localeCompare(b.bucket) || a.model.localeCompare(b.model));
-}
-
 /** Returns a function giving the total cost of records with `from <= ts < to`. */
 export function createCostIndex(records: readonly UsageRecord[]): (from: number, to: number) => number {
   return createRecordIndex(records).costBetween;

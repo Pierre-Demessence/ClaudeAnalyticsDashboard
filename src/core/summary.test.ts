@@ -138,13 +138,13 @@ describe('buildSummary', () => {
   it('buckets weekly usage on the reset anchor and daily usage by local day', () => {
     const usage = buildRanged({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots: [snap(NOW, 10, RESET)], timeZone: 'UTC' }, { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-21T00:00:00Z') }).usage;
     // The first record (29 Sep noon) falls in the window starting 23 Sep 20:00.
-    expect(usage.week.map(row => row.bucket)).toEqual([
+    expect(usage.chartByWeek!.map(row => row.bucket)).toEqual([
       '2026-09-23T20:00:00.000Z',
       '2026-09-30T20:00:00.000Z',
       '2026-10-07T20:00:00.000Z',
       '2026-10-14T20:00:00.000Z',
     ]);
-    expect(usage.day?.at(-1)).toMatchObject({ bucket: '2026-10-19', cost: 20 });
+    expect(usage.chartByDay?.at(-1)).toMatchObject({ bucket: '2026-10-19', cost: 20 });
   });
 
   it('flags unknown models and a detected plan that differs from a manual one', () => {
@@ -854,7 +854,7 @@ describe('buildSummary', () => {
     expect(summary.current).toBeUndefined();
     expect(prepareSummary(input).weeks).toEqual([]);
     const ranged = buildRanged(input, { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-21T00:00:00Z') });
-    expect(ranged.usage).toEqual({ day: [], week: [] });
+    expect(ranged.usage).toEqual({ chartByDay: [], chartByWeek: [] });
     expect(ranged.activity.cache.week).toBeUndefined();
     expect(ranged.activity.heatmap.cells.flat().every(v => v === 0)).toBe(true);
   });

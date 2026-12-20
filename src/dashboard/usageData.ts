@@ -1,6 +1,6 @@
 import type { Activity, Outlier } from '@/core/activity';
-import type { UsageRow } from '@/core/aggregate';
 import type { Family } from '@/core/family';
+import type { UsageQueryRow } from '@/core/usageQuery';
 
 import { familyOf } from '@/core/family';
 import { formatDay, formatDuration, formatTokens } from '@/dashboard/format';
@@ -10,7 +10,8 @@ const HEAT_STEPS = 5;
 export type Period = 'day' | 'week';
 export type Metric = 'cost' | 'tokens';
 
-const tokensOf = (row: UsageRow) => row.input + row.output + row.cacheWrite + row.cacheRead;
+/** The chart queries ask every token measure; a row of another query lacks some. */
+const tokensOf = (row: UsageQueryRow) => (row.input ?? 0) + (row.output ?? 0) + (row.cacheWrite ?? 0) + (row.cacheRead ?? 0);
 
 export interface Bucket {
   bucket: string;
@@ -21,22 +22,23 @@ export interface Bucket {
   values: Partial<Record<Family, number>>;
 }
 
-export function toBuckets(rows: readonly UsageRow[], metric: Metric, period: Period, upgrades: Activity['upgrades']): Bucket[] {
+export function toBuckets(rows: readonly UsageQueryRow[], metric: Metric, period: Period, upgrades: Activity['upgrades']): Bucket[] {
   const buckets = new Map<string, Bucket>();
   for (const row of rows) {
-    let bucket = buckets.get(row.bucket);
+    const start = row.bucket ?? '';
+    let bucket = buckets.get(start);
     if (!bucket) {
       bucket = {
-        bucket: row.bucket,
-        label: period === 'week' ? `from ${formatDay(row.bucket)}` : formatDay(row.bucket),
+        bucket: start,
+        label: period === 'week' ? `from ${formatDay(start)}` : formatDay(start),
         total: 0,
-        upgrade: period === 'day' ? upgrades.find(u => u.day === row.bucket)?.version : undefined,
+        upgrade: period === 'day' ? upgrades.find(u => u.day === start)?.version : undefined,
         values: {},
       };
-      buckets.set(row.bucket, bucket);
+      buckets.set(start, bucket);
     }
-    const value = metric === 'cost' ? row.cost : tokensOf(row);
-    const family = familyOf(row.model);
+    const value = metric === 'cost' ? row.cost ?? 0 : tokensOf(row);
+    const family = familyOf(row.key ?? '');
     bucket.values[family] = (bucket.values[family] ?? 0) + value;
     bucket.total += value;
   }

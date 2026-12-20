@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { UsageRow } from '@/core/aggregate';
+import type { UsageQueryRow } from '@/core/usageQuery';
 
 import { formatTokens } from '@/dashboard/format';
 import { causeText, heatStep, toBuckets } from '@/dashboard/usageData';
 
-function row(bucket: string, model: string, cost: number): UsageRow {
-  return { bucket, cacheRead: 0, cacheWrite: 0, cost, input: 0, messages: 1, model, output: 10 };
+function row(bucket: string, model: string, cost: number): UsageQueryRow {
+  return { bucket, cacheRead: 0, cacheWrite: 0, calls: 1, cost, input: 0, key: model, output: 10 };
 }
 
 describe('toBuckets', () => {

@@ -57,10 +57,10 @@ export function UsageChart({ view }: { view: LoadedView }) {
   const [chosen, setChosen] = useState<Period>('day');
   const [metric, setMetric] = useState<Metric>('cost');
   // A range too long for a bar per day leaves only the weekly windows.
-  const period = usage.day ? chosen : 'week';
-  const rows = (period === 'day' ? usage.day : usage.week) ?? [];
+  const period = usage.chartByDay ? chosen : 'week';
+  const rows = (period === 'day' ? usage.chartByDay : usage.chartByWeek) ?? [];
   const data = toBuckets(rows, metric, period, activity.upgrades);
-  const families = new Set<Family>(rows.map(row => familyOf(row.model)));
+  const families = new Set<Family>(rows.map(row => familyOf(row.key ?? '')));
   const series = SERIES.filter(s => families.has(s.family));
   const format = metric === 'cost' ? formatUsd : formatTokens;
   const unit = metric === 'cost' ? 'API-equivalent dollars' : 'tokens';
@@ -74,7 +74,7 @@ export function UsageChart({ view }: { view: LoadedView }) {
         <span className="card-head-spacer" />
         <div className="controls">
           <Toggle label="Unit" onChange={setMetric} options={[['cost', 'Dollars'], ['tokens', 'Tokens']]} value={metric} />
-          <Toggle label="Bucket" onChange={setChosen} options={usage.day ? [['day', 'Day'], ['week', 'Week']] : [['week', 'Week']]} value={period} />
+          <Toggle label="Bucket" onChange={setChosen} options={usage.chartByDay ? [['day', 'Day'], ['week', 'Week']] : [['week', 'Week']]} value={period} />
         </div>
       </div>
       {data.length === 0

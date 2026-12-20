@@ -1068,3 +1068,16 @@ index, which a new array has no key for), an index the server passes in (every c
 `prepareSummary` would carry it), and indexing per month file (the shared prefix gives the
 same for a write to the newest month; an older month changing, as in a `SCAN_FORMAT` bump,
 still indexes everything, which is rare).
+
+## The server answers named usage queries, the client composes none
+
+`usageQueries.ts` lists each usage card's query by name (`chartByDay`, `chartByWeek`), and `GET
+/api/range` answers every one that applies to the range in `usage`. The client reads an answer
+by name and sends, at most, a filter. One fetch serves a range, the server bounds the cost of
+what it computes, and there is no query language to validate or to keep from walking every
+record. Every fetch answers every named query; when they grow to a visible share of the range
+build, the endpoint takes the names a view reads. Rejected: the client sending a query
+(measures, dimension and grain) per card, which needs a validated query format, one request
+per card and a cost the server cannot predict; and each card summing the records its own way,
+as the cards did, which made every new card another pass and another rule for what a
+conversation or a project is.

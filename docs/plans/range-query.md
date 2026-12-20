@@ -2,7 +2,7 @@
 
 Step of `docs/plans/usage-views.md` (its Design, "One query"); answers its AC6 and AC7.
 
-Status: B90a done; next open item is B90b.
+Status: B90b done; next open item is B90c.
 
 ## Goal
 
@@ -98,7 +98,7 @@ first, with the same bars as today.
   tests (AC1–AC3, `ranged` part of AC2 later). `aggregateIndexed`'s three cases in
   `aggregate.test.ts` move here against `aggregate()`. Verify: `npm test -- usageQuery`, lint,
   build. Visible after: nothing: no view reads it yet. Needs you: nothing.
-- [ ] **B90b** The chart from named queries. First the AC5 baseline (copy the data dir to the
+- [x] **B90b** The chart from named queries. First the AC5 baseline (copy the data dir to the
   scratchpad, `before.json`). `src/core/usageQueries.ts`; `ranged.ts` returns `usage` from it;
   `UsageChart.tsx` and `usageData.ts` read `chartByDay`/`chartByWeek` (`key` for `model`,
   `calls` for `messages`); `anonymize.ts` masks `usage` (key between `sessions` and

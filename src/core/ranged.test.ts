@@ -4,7 +4,7 @@ import type { SummaryInput } from './summary.ts';
 import type { Snapshot, UsageRecord } from './types.ts';
 
 import { buildActivity } from './activity.ts';
-import { aggregateIndexed, dayKey, startOfDay } from './aggregate.ts';
+import { aggregate, dayKey, startOfDay } from './aggregate.ts';
 import { buildBreakdown } from './breakdown.ts';
 import { DAY_MS, WEEK_MS } from './calibration.ts';
 import { addDays, resolveRange } from './range.ts';
@@ -54,7 +54,7 @@ describe('buildRanged on the former default windows', () => {
   const former = {
     activity: buildActivity({ chartFrom, events: input.events, index, now: NOW, records: input.records, timeZone: 'UTC', weekStart }),
     breakdown: buildBreakdown(input.records, input.titles ?? {}, weekStart, Infinity, index),
-    daily: aggregateIndexed(index, startOfDay(chartFrom, 'UTC') - DAY_MS, Infinity, ms => dayKey(ms, 'UTC')).filter(row => row.bucket >= chartFrom),
+    daily: aggregate(index.between(startOfDay(chartFrom, 'UTC') - DAY_MS, Infinity), ms => dayKey(ms, 'UTC')).filter(row => row.bucket >= chartFrom),
     sessions: buildSessions({ hits: prepared.sessionHits, index, k: prepared.fiveHourCalibration?.k, limitThreshold: prepared.limitThreshold, now: NOW, planHistory: input.planHistory, records: input.records, snapshots: prepared.snapshots, spans: prepared.sessionWindowsFrom(-Infinity), timeZone: 'UTC' }),
   };
 
@@ -74,7 +74,7 @@ describe('buildRanged on the former default windows', () => {
 
   it('gives the 35 days of the daily chart', () => {
     const range = rangedOver(startOfDay('2026-09-16', 'UTC'), END_OF_TODAY);
-    expect(range.usage.day).toEqual(former.daily);
+    expect(range.usage.chartByDay).toEqual(former.daily.map(({ messages, model, ...row }) => ({ ...row, calls: messages, key: model })));
     expect(range.activity.upgrades).toEqual(former.activity.upgrades);
   });
 
@@ -93,7 +93,7 @@ describe('buildRanged over a past range', () => {
   it('counts only the range\'s messages everywhere', () => {
     expect(september.breakdown.total.messages).toBe(30);
     expect(september.breakdown.total.cost).toBeCloseTo(600, 1);
-    expect(september.usage.day!.reduce((sum, row) => sum + row.messages, 0)).toBe(30);
+    expect(september.usage.chartByDay!.reduce((sum, row) => sum + row.calls!, 0)).toBe(30);
     expect(september.weekHistory.weeks.every(w => Date.parse(w.start) >= Date.parse('2026-09-01T00:00:00Z'))).toBe(true);
     expect(september.sessions.windows.every(w => w.start >= '2026-09-01' && w.start < '2026-10-01')).toBe(true);
   });
@@ -104,8 +104,8 @@ describe('buildRanged over a past range', () => {
 
   it('buckets a long range by weekly window and leaves out the daily rows', () => {
     const long = rangedOver(startOfDay('2026-07-01', 'UTC'), END_OF_TODAY);
-    expect(long.usage.day).toBeUndefined();
-    expect(long.usage.week.length).toBeGreaterThan(10);
+    expect(long.usage.chartByDay).toBeUndefined();
+    expect(long.usage.chartByWeek!.length).toBeGreaterThan(10);
     expect(long.activity.cache.bucket).toBe('week');
     expect(september.activity.cache.bucket).toBe('day');
   });
@@ -114,7 +114,7 @@ describe('buildRanged over a past range', () => {
     const empty = rangedOver(startOfDay('2025-01-01', 'UTC'), startOfDay('2025-02-01', 'UTC'));
     expect(empty.breakdown.total).toEqual({ conversations: 0, cost: 0, messages: 0 });
     expect(empty.planCost).toEqual({ byPlan: [], cost: 0, days: 0 });
-    expect(empty.usage.day).toEqual([]);
+    expect(empty.usage.chartByDay).toEqual([]);
     expect(empty.sessions.windows).toEqual([]);
     expect(empty.weekHistory.weeks).toEqual([]);
     expect(empty.activity.messageCost.bins.every(n => n === 0)).toBe(true);
@@ -213,7 +213,7 @@ describe('buildRanged across a DST change', () => {
 
   it('counts each message once, on its local day', () => {
     const ranged = buildRanged(paris, { from: startOfDay('2026-03-27', 'Europe/Paris'), to: startOfDay('2026-03-31', 'Europe/Paris') });
-    expect(ranged.usage.day!.map(row => [row.bucket, row.messages])).toEqual([['2026-03-27', 1], ['2026-03-28', 1], ['2026-03-29', 1], ['2026-03-30', 1]]);
+    expect(ranged.usage.chartByDay!.map(row => [row.bucket, row.calls])).toEqual([['2026-03-27', 1], ['2026-03-28', 1], ['2026-03-29', 1], ['2026-03-30', 1]]);
     expect(ranged.breakdown.total.messages).toBe(4);
   });
 });

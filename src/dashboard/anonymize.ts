@@ -1,7 +1,11 @@
 import { useCallback, useState } from 'react';
 
 import type { RangedSummary } from '@/core/ranged';
+import type { UsageQueryName } from '@/core/usageQueries';
+import type { Dimension, UsageQueryRow } from '@/core/usageQuery';
 import type { Summary } from '@/dashboard/api';
+
+import { USAGE_QUERIES } from '@/core/usageQueries';
 
 const STORAGE_KEY = 'cca-anonymize';
 
@@ -19,7 +23,7 @@ function labeler(prefix: string) {
 }
 
 /** The masking of each kind of section, sharing one set of labels so the same project reads the same everywhere. */
-function masker() {
+function masker(queries: Record<string, { query: { by?: Dimension } }> = USAGE_QUERIES) {
   const project = labeler('Project');
   const conversation = labeler('Conversation');
   const branch = labeler('branch');
@@ -29,6 +33,33 @@ function masker() {
     return { ...item, name: label, path: label };
   };
   const maskAll = <T extends { name: string; path: string }>(items: T[]): T[] => items.map(mask);
+  // A row's names are those of its query's dimension; a row without a name stays without one.
+  const maskRow = (by: Dimension | undefined, row: UsageQueryRow): UsageQueryRow => {
+    const masked = { ...row };
+    if (by === 'project') {
+      const id = row.path ?? row.name;
+      if (id !== undefined) {
+        const label = project(id);
+        if (row.name !== undefined)
+          masked.name = label;
+        if (row.path !== undefined)
+          masked.path = label;
+      }
+    }
+    else if (by === 'branch' || by === 'conversation') {
+      const id = row.projectPath ?? row.projectName;
+      if (id !== undefined) {
+        const label = project(id);
+        if (row.projectName !== undefined)
+          masked.projectName = label;
+        if (row.projectPath !== undefined)
+          masked.projectPath = label;
+      }
+      if (row.name !== undefined)
+        masked.name = by === 'branch' ? branch(row.name) : conversation(row.key ?? row.name);
+    }
+    return masked;
+  };
 
   return {
     activity: (activity: RangedSummary['activity']): RangedSummary['activity'] => ({
@@ -48,6 +79,17 @@ function masker() {
       ...sessions,
       windows: sessions.windows.map(w => ({ ...w, projects: maskAll(w.projects) })),
     }),
+    usage: (usage: RangedSummary['usage']): RangedSummary['usage'] => {
+      const masked: RangedSummary['usage'] = {};
+      for (const [name, rows] of Object.entries(usage) as [UsageQueryName, UsageQueryRow[]][]) {
+        // A name this client does not know (a newer server) has an unknown dimension: dropped rather than shown unmasked.
+        const named = queries[name] as { query: { by?: Dimension } } | undefined;
+        if (named === undefined)
+          continue;
+        masked[name] = rows.map(row => maskRow(named.query.by, row));
+      }
+      return masked;
+    },
     weekHistory: (weekHistory: Summary['weekHistory']): Summary['weekHistory'] => ({
       ...weekHistory,
       weeks: weekHistory.weeks.map(w => ({ ...w, projects: maskAll(w.projects) })),
@@ -75,13 +117,14 @@ export function anonymizeSummary(summary: Summary): Summary {
  * appearance within what is masked, so a project can read differently here and
  * in the summary's own views.
  */
-export function anonymizeRanged(ranged: RangedSummary): RangedSummary {
-  const masks = masker();
+export function anonymizeRanged(ranged: RangedSummary, queries?: Record<string, { query: { by?: Dimension } }>): RangedSummary {
+  const masks = masker(queries);
   return {
     ...ranged,
     activity: masks.activity(ranged.activity),
     breakdown: masks.breakdown(ranged.breakdown),
     sessions: masks.sessions(ranged.sessions),
+    usage: masks.usage(ranged.usage),
     weekHistory: masks.weekHistory(ranged.weekHistory),
   };
 }
