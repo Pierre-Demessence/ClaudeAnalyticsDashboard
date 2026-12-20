@@ -1,6 +1,6 @@
 # B87.1 Quality fields at scan time
 
-Status: B87.1a, B87.1b, B87.1c, B87.1d and B87.1e done; next is B87.1f (docs and bump).
+Status: B87.1a, B87.1b, B87.1c, B87.1d, B87.1e and B87.1f done; finished, waiting for the user's review.
 
 Step of `docs/plans/usage-views.md` (its Design, "Scan fields first"); answers its AC4 and AC5.
 
@@ -154,7 +154,7 @@ matching row, its first word's path and `.exe` dropped.
   (script), AC8, AC9. Visible after: nothing. Needs you: nothing.
 - [x] **B87.1e** Interruptions: `last`, `interrupted`. Tests: AC7, AC9. Visible after: nothing.
   Needs you: nothing.
-- [ ] **B87.1f** Docs and bump: the docs above; on a scratchpad copy of the data dir with
+- [x] **B87.1f** Docs and bump: the docs above; on a scratchpad copy of the data dir with
   `endpointEnabled` false, `npm run collect` with the bump (AC10), then delete the copy;
   `SCAN_FORMAT = 11` as the last edit; the `QUALITY_FORMAT` test. Verify: lint, test, build.
   Visible after: nothing on screen; the next collector run re-reads every transcript once. Needs

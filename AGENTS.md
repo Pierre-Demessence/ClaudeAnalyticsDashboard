@@ -166,9 +166,9 @@ considering work done.
   history: never wipe it, and keep `deleted-readings.jsonl` and `backup-format-<n>/`.
   Tests and manual runs use a temp `CCA_DATA_DIR`. It stores counts, sizes and
   metadata, never message content (but a title cut from the first prompt), tool inputs
-  or results, a subagent's description, or the email and ids of `~/.claude.json`
-  (`subscriptionCreatedAt` is its one field read). `docs/technical/stored-data.md`
-  lists each file; a change storing a new field updates it.
+  or results, error texts, commands or diffs, a subagent's description, or the email
+  and ids of `~/.claude.json` (`subscriptionCreatedAt` is its one field read).
+  `docs/technical/stored-data.md` lists each file; a change storing a new field updates it.
 - Bump `SCAN_FORMAT` (`collector/store.ts`) only when records gain fields that old
   messages need: the next run re-reads every transcript once. Make the bump the last
   edit, after the tests pass, since `npm run dev` and `npm run collect` run it on the

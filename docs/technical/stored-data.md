@@ -10,7 +10,7 @@ collector reads.
 
 | File | Holds |
 | --- | --- |
-| `messages-YYYY-MM.jsonl` | One file per month. Per message: token counts and session metadata (`sessionId`, `cwd`, `gitBranch`, …); tool names with call counts and the character count of their inputs; the size of each tool's results (characters and screenshots); the skill or slash command name; the subagent's id and type (the type from its `.meta.json`). |
+| `messages-YYYY-MM.jsonl` | One file per month. Per message: token counts and session metadata (`sessionId`, `cwd`, `gitBranch`, …); tool names with call counts and the character count of their inputs; the size of each tool's results (characters and screenshots); the skill or slash command name; the subagent's id and type (the type from its `.meta.json`). The quality fields, counts and labels only: `format` (the scan format the call was read with; a call without it was read before these fields existed), `promptId` and `auto` (the turn the call belongs to, and whether Claude Code started it), `errors` (per tool, the failed results by kind: `rejected`, `blocked`, `failed`, `invalid`, `missing`, `timeout`, `other`), `linesAdded` and `linesRemoved` (from the edits' patches), `commands` (per kind of shell command: `git`, `test`, `check`, `build`, `install`, `web`, `system`, `read`, `edit`, `run`, `other`) and `interrupted`. |
 | `sessions.json` | Conversation titles, per session, with their source: `custom` (`claude --name` or `/rename`), `ai` (Claude Code's own; also any title stored without a source) or `prompt` (the first line of the first prompt, cut to 80 characters). |
 | `events.jsonl` | Rate-limit hits, overloads and compactions: their times and limit types. |
 | `snapshots.jsonl` | The plan-limit readings, from the usage endpoint or typed in by hand. |
@@ -25,6 +25,8 @@ collector reads.
 
 - Message content, tool inputs and tool results themselves; a prompt-sourced title in
   `sessions.json` is the one exception.
+- Error texts, shell commands and diffs: the scan reads each to derive a label or a count and
+  keeps only that.
 - A subagent's description, and the text of rate-limit and overload events.
 - The account's email or ids from `~/.claude.json`.
 - The OAuth token.

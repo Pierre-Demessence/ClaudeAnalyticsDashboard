@@ -15,6 +15,7 @@ Noteworthy changes for users. The format follows
 
 ### Changed
 
+- The collector also records which tool calls fail and why, interruptions, lines changed and the kind of shell commands, as counts and labels only; its next run reads every transcript once more.
 - The side menu has two groups, Limits and Usage, and the usage views are Tokens, Activity, Projects, Conversations, Tools and Insights. The Costs tab is gone: its figures join Tokens, its tables move to Projects, Conversations and Tools, and a `#/costs` bookmark opens Tokens.
 - Tokens holds the daily chart by model, Activity keeps When you work, and the new Insights view holds Where context grows, Cost per message and Cache efficiency.
 - The 5-hour sessions are a view of their own in the Limits group, no longer on Activity. They show 7 days at a time, opening on the 7 days ending today, with arrows to step back; the date range does not apply to them.

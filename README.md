@@ -192,7 +192,7 @@ turn it on, and a daily check for a newer version.
 
 | Path | What is used | When |
 | --- | --- | --- |
-| `~/.claude/projects/**/*.jsonl` | Token counts, model, session and subagent ids, working directory, branch, tool names and sizes, skill and slash command names, conversation titles (the name set with `claude --name` or `/rename`, Claude Code's own title, or else the first 80 characters of the conversation's first prompt), and the times of rate-limit hits, overloads and compactions. Never message content beyond that title, nor tool inputs. | Every collector run |
+| `~/.claude/projects/**/*.jsonl` | Token counts, model, session and subagent ids, working directory, branch, tool names and sizes, skill and slash command names, conversation titles (the name set with `claude --name` or `/rename`, Claude Code's own title, or else the first 80 characters of the conversation's first prompt), and the times of rate-limit hits, overloads and compactions; which tool calls failed and the kind of failure, interruptions, lines added and removed by edits, the kind of each shell command (test, build, git, …) and the id of the prompt each call belongs to. Never message content beyond that title, nor tool inputs; error texts, commands and diffs are read but never kept. | Every collector run |
 | `~/.claude/projects/**/*.meta.json` | A subagent's type, never its description. | Every collector run |
 | `~/.claude.json` (or `~/.claude/.claude.json`) | `subscriptionCreatedAt` only (the day your subscription started, unless the plan history sets it), never the email or account ids. | Every collector run |
 | `~/.claude/.credentials.json` | The OAuth access token, its expiry, the plan type and rate-limit tier. | Only with the usage endpoint on |

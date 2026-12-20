@@ -34,7 +34,7 @@ export type ScanState = Record<string, { aliases?: Record<string, string>; calls
  * that only a full re-read of the transcripts can fill in for what was already
  * imported (see `collect`).
  */
-export const SCAN_FORMAT = 10;
+export const SCAN_FORMAT = 11;
 
 /** Contents of `scan-state.json`. */
 export interface StoredScanState {

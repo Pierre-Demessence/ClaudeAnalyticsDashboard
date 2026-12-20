@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiEvent, SessionInfo, UsageRecord } from '../core/types.ts';
 import type { ScanState } from './store.ts';
 
+import { QUALITY_FORMAT } from '../core/quality.ts';
 import { listTranscripts, malformedLineCount, scanTranscripts } from './scan.ts';
 import { SCAN_FORMAT } from './store.ts';
 
@@ -618,6 +619,10 @@ describe('scanTranscripts turns', () => {
     const { auto, promptId } = records.get(`${id}|req_${id}`)!;
     return { auto, promptId };
   };
+
+  it('stamps a format that has the quality fields', () => {
+    expect(SCAN_FORMAT).toBeGreaterThanOrEqual(QUALITY_FORMAT);
+  });
 
   it('stamps each call with the scan format and the turn it belongs to', async () => {
     await writeFile(file, conversation);
