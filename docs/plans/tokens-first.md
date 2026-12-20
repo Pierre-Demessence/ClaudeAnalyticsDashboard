@@ -1,0 +1,162 @@
+# B84 Tokens first, with B8, B10 and B93
+
+Status: written, waiting for the user's approval. Next: B84a.
+
+Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
+calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
+Summary and Browse.
+
+## Goal
+
+Tokens and Activity count usage in tokens, with a switch to API dollars and a Project, Model and
+Branch filter kept in the address. Tokens gets headline tiles with their change against the
+previous period, a CSV download and rankings by project, model, branch, client and version.
+Activity gets a year calendar, streaks and records. The phone's Summary shows this week in tokens,
+and Browse says how much and how steadily the user worked.
+
+## Changes to the parent (approved with this plan)
+
+- B84 puts the filter row and the unit on Tokens and Activity only; B85 adds them to Projects and
+  Conversations, B86 to Insights, B87.2 to Tools (its line gains AC1). Until then the filters are
+  carried between the views that read them, and the others have none in their hash.
+- B84 answers parent AC6 and AC7 too (its line gains them).
+- Decision "The server answers named usage queries" is updated (the endpoint takes the view); a
+  decision "A change compares the same elapsed span" is added.
+
+## Acceptance criteria
+
+- AC1 Tokens and Activity match the boards chosen in B84a, side by side with their pictures, light
+  and dark, at 1920 and 390 px, fit 1280 × 720 without a clipped control and leave the board's
+  Share slot empty; Summary's This week and Browse's rows match theirs at 390 px (parent AC11).
+  Check: screenshots beside the pictures, per item.
+- AC2 Each Tokens tile (Input, Output, Cache read, Cache write, Conversations, Prompts) shows the
+  range's sum, its change against the previous period (a Lucide arrow and a %) and a sparkline per
+  day (per weekly window past 62 days), zero-filled to the range's end or today. No change shows
+  for All time or when the previous period starts before the first stored call or has none. Check:
+  `tokensData` tests on fixed rows.
+- AC3 The previous period of a preset is the same preset one step back; of a custom range, the same
+  number of days just before it. When the range includes now, both are cut to the time elapsed in
+  the range: "This week" on its third day compares with the first three days of last week. Check:
+  `range` tests.
+- AC4 Prompts counts the distinct `promptId` of main-thread calls without `auto`; under a filter, a
+  prompt counts when one of those calls matches. When any call of the range (or of the previous
+  period) lacks the quality fields, Prompts shows "—" (or no change) (parent AC5). Check:
+  `usageQuery` tests with typed, auto, subagent and uncovered calls.
+- AC5 Tokens are input + output + cache read + cache write. With no unit in the hash, every tile,
+  chart, ranking, the calendar and the hour grid are in tokens; API $ shows them at API prices,
+  Conversations and Prompts stay counts, and Value for the price is in dollars either way (parent
+  AC2). Summary and Browse are always in tokens. Check: a `Tokens` and an `Activity` test per unit.
+- AC6 On Tokens and Activity: a desktop filter row (Project, Model, Branch) and the Tokens | API $
+  switch, or on the phone a Filters button (with the count picked) opening a sheet. A filter
+  changes every figure of both views; Value for the price is hidden while one is set (its figures
+  are about the whole plan) (parent AC1). Check: a test per view that a filter changes its numbers.
+- AC7 The filters and the unit live in the hash (`project=<key>`, `branch=<key>`, `model=<id>`,
+  repeatable, at most 100 each; `unit=usd`), are restored by back, reload and a bookmark, and are
+  carried by every link to Tokens and Activity (menu, Browse, phone bar). Choosing a range keeps
+  them, and changing them keeps the range. Check: `tabs` and `history` tests.
+- AC8 A filter's options are the range's values, unfiltered, by tokens; a branch shows its
+  project's name beside it; calls without a branch have no option. A picked value absent from the
+  range stays picked, under the name seen earlier in the session with Hide names off, else "Not in
+  this range" (parent AC9). Filters matching nothing show "No usage matches these filters." with a
+  link that clears them. Check: tests each.
+- AC9 With Hide names on, no project name, path or branch shows in a filter option, a ranking or
+  the hash (parent AC3). Check: `anonymize` tests of the new answers; a test that the hash holds
+  keys only.
+- AC10 Activity's tiles: active days of the range's days up to today, the current streak (days in a
+  row with a call, ending today, or yesterday while today has none), the longest streak of all the
+  stored days with its dates, the busiest day and the busiest weekday hour. The calendar covers the
+  12 months to today; the hour grid shows each weekday hour's sum divided by the number of that
+  weekday in the range up to today. All follow the filters and the unit. Check: `usageQuery` and
+  `Activity` tests.
+- AC11 The download on Tokens per day saves `claude-usage-<from>-<to>.csv`: one line per day (or
+  weekly window) and model, with input, output, cache read, cache write and API cost, under the
+  filters (B10). Check: a test of the text.
+- AC12 Summary's This week shows its board's tiles for the current weekly window, with the change
+  against the same span of the previous window, or "No calls this week yet."; its link opens
+  Tokens on This week without filters. Browse shows the token total of the Last 4 weeks preset and
+  Activity's current streak. Check: `Summary` and `browseData` tests.
+- AC13 `GET /api/range` takes `view` (absent: only the queries no view claims, as Weeks asks) and
+  `prevFrom`/`prevTo` (both or neither, checked like `from`/`to`), answers 400 to an invalid one,
+  reads the stored data only and keeps the loopback rules (parent AC6). Check: `api` tests.
+- AC14 `npm run bench` times each view: its filtered 28-day range takes at most 10 % longer than
+  its unfiltered one (parent AC7), Activity's at most 10 % longer than Tokens', and `summary` at
+  most 10 % longer than before B84b. Check: the bench output, in the item's commit message.
+- AC15 Every card of today's Tokens and Activity is on a view as "Cards today" says, or dropped with
+  the user's agreement in B84a (parent AC10). Check: the `App` test listing each view's headings.
+- AC16 Each item adds its CHANGELOG lines and passes `npm run lint`, `npm test` and `npm run build`
+  with no new warning (parent AC12). Check: the commands.
+
+## Design
+
+- **Boards** (B84a). The B83 boards `tokens` and `activity` (desk, phone), `summary` and `browse`
+  (phone) are redrawn on a new page of the canvas with what the data holds. Two pieces no board
+  draws get a round of 3–4 options: the filter picker (desktop menu and phone sheet together) and
+  the Value for the price card. The empty state takes one answer. Pictures go to
+  `.design/tokens-first/`, made with the renderer of `.design/usage-layout/`.
+- **Cards today** (recommendations, shown at B84a's gate). API value, Subscription cost and Value
+  for the price become one Value for the price card under By model, keeping "$ a day" and the
+  per-plan detail; the "% of the weekly limit" foot goes (Overview shows it). Daily usage by model
+  becomes Tokens per day: the page's switch replaces its Dollars | Tokens toggle, the range sets
+  its grain (replacing Day | Week), and it keeps the upgrade ticks. Its bars stay stacked by model
+  family (the board), not by token kind (the backlog line): cache reads would fill every bar.
+  Where output goes moves to Tools, Who spends it to Insights: neither view has filters before its
+  step, so no Tokens card ignores a filter; its client split lives on in By branch's Entrypoint
+  tab. Activity's heatmap becomes When you work. Summary's This week card becomes the token tiles;
+  Overview keeps today's card. B8's side-by-side comparison stays in the backlog.
+- **Queries** (`usageQuery.ts`, `usageQueries.ts`). New measures: `prompts` (AC4), `uncovered`
+  (calls without `hasQualityFields`) and the API cost per token kind (`costParts`). A second
+  dimension `split` adds `splitKey` to a row; the names stay those of the first dimension, so
+  `maskRow` is unchanged. A grain `hour` buckets by local weekday and hour. A named query names
+  its span: the range, or `previous`. Totals come from a query without grain (a prompt spanning
+  midnight counts once). Filter options are `unfiltered` queries by project, model and branch.
+- **Days cube.** The calendar and the streaks read a table kept with the record index (built once
+  per index, its last days redone when the index is extended): per local day, project key, branch
+  key and model, the tokens, cost per kind and calls. Any filter reads it without a pass over the
+  records, which keeps the all-time span off them (AGENTS: never every record).
+- **The endpoint answers a view.** A named query lists the views reading it; `/api/range` answers
+  those of `view`. `loadRange` and `useRangeData` send the view, the filters and the previous
+  period, and key their fetch by all of them.
+- **Previous period** (AC3) is one function of `core/range.ts`: the client sends its result, and
+  `buildSummary` uses it for the weekly window.
+- **Hash** (`dashboard/tabs.ts`). `FILTER_TABS` (`tokens`, `activity`; later steps add theirs)
+  carry the filters and unit as `HISTORY_TABS` carry the range: `tabHref(id, picked, filters)` for
+  every caller, and one writer keeps both when either changes.
+- **Pieces.** The picker is Base UI's Combobox (`multiple`, a search field, check marks), already a
+  dependency; the phone sheet is `Sheet.tsx`, opened like the range sheet. Names remembered for
+  AC8 are the unmasked ones, keyed by key; with Hide names on, an absent value reads "Not in this
+  range".
+- **Summary side.** `buildSummary` gains `usage` through `runQuery` and named queries, unfiltered:
+  this weekly window's tiles by day, the previous window's same span, the streaks (days cube) and
+  the Last 4 weeks token total.
+
+## Checklist
+
+- [ ] **B84a** Boards and options as "Boards" says; ask the user to choose and to agree to "Cards
+  today"; record the chosen boards and picture paths here. Check: the `claude-design` skill's
+  board checks. Visible after: the canvas page only. Needs you: choose the boards and options and
+  agree to the cards moved or dropped (stops the run).
+- [ ] **B84b** Queries, days cube, endpoint, previous period, `loadRange`/`useRangeData`, bench per
+  view, both decision edits (AC3, AC4, AC13, AC14). Check: `usageQuery`, `usageQueries`, `range`,
+  `ranged`, `recordIndex`, `api`, `history`, `anonymize` tests; the bench. Visible after: nothing
+  (no view reads them yet). Needs you: nothing.
+- [ ] **B84c** Tokens' tiles and Tokens per day with the CSV, in tokens; the old tiles and Daily
+  usage go (AC1, AC2, AC4, AC11). Visible after: the new head of Tokens, in tokens only until
+  B84e. Needs you: nothing.
+- [ ] **B84d** Tokens' By model, Value for the price, By project (top 5, a link to Projects), By
+  branch | Entrypoint | Version (top 4 and the rest); Where output goes to Tools, Who spends it to
+  Insights (AC1, AC15). Visible after: Tokens as its board draws it. Needs you: nothing.
+- [ ] **B84e** Activity's tiles, calendar and When you work, in tokens; `Heatmap.tsx`,
+  `Activity['heatmap']` and `heatmapOf` deleted (AC1, AC10, AC15). Visible after: the new
+  Activity. Needs you: nothing.
+- [ ] **B84f** Filters and unit in the hash and state, links and range writer (AC7). Visible after:
+  nothing (no control yet). Needs you: nothing.
+- [ ] **B84g** The desktop filter row, the phone Filters sheet and the unit switch on Tokens and
+  Activity; options, empty state, Value for the price hidden under a filter, Hide names (AC5, AC6,
+  AC8, AC9). Visible after: filters and API $ on both views. Needs you: nothing.
+- [ ] **B84h** Summary's This week and Browse's Tokens and Activity values (AC1, AC12). Visible
+  after: the phone's Summary and Browse. Needs you: nothing.
+- [ ] **B84i** README pictures `tokens-*` and `activity-*` retaken from a copy of the maintainer's
+  data dir in a temp `CCA_DATA_DIR`, Hide names on (B93); README text, `AGENTS.md`'s tabs and Hide
+  names lines; B84, B10 and B93 deleted and B8 cut to its side-by-side half in the backlog, the
+  roadmap entry deleted, the parent's line ticked, this plan deleted. Visible after: the README.
+  Needs you: look at Tokens, Activity, Summary and Browse on your data (at the end).

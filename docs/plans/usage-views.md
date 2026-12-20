@@ -116,8 +116,9 @@ flowchart LR
   Depends on: nothing. Visible after: nothing on screen; the next collector run re-reads every
   transcript once. Needs you: approve the error categories and Bash kinds (stops the run).
 - [ ] **B84** Tokens first, with B8, B10 and B93 (`docs/plans/tokens-first.md`). AC1–AC3,
-  AC5, AC9–AC12: the filter row and unit switch, headline tiles with a change against the
-  previous period and a sparkline (B8), tokens per day and by model, project, branch,
+  AC5–AC7, AC9–AC12: the filter row and unit switch on Tokens and Activity (each later step
+  adds them to its views), headline tiles with a change against the previous period and a
+  sparkline (B8), tokens per day and by model, project, branch,
   entrypoint and version, Activity's calendar, streaks and records, CSV (B10), Summary's This
   week in tokens, Browse's Tokens and Activity values, the README's `tokens-*` and
   `activity-*` pictures (B93); room for B88's Share button. Depends on: B90; B87.1 for the
@@ -136,7 +137,7 @@ flowchart LR
   server overloads, carrying cost per tool, Summary's Biggest lever, Browse's Insights value.
   Depends on: B85. Visible after: Insights. Needs you: choose the boards and agree to any card
   dropped (stops the run); look at it (at the end).
-- [ ] **B87.2** Quality views (`docs/plans/quality-views.md`). AC2, AC3, AC5, AC9–AC12:
+- [ ] **B87.2** Quality views (`docs/plans/quality-views.md`). AC1–AC3, AC5, AC9–AC12:
   tool errors, interruptions, steps per prompt, lines changed, Bash kinds, failures on the
   conversation page, Browse's Tools value. Depends on: B87.1, B85. Visible after: Tools and
   the conversation page show failures. Needs you: choose the boards and agree to any card
