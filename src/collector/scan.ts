@@ -101,6 +101,8 @@ async function subagentType(file: string): Promise<string | undefined> {
 
 /** Calls kept per transcript while their result is awaited; calls never answered (an interrupted turn) would pile up. */
 const MAX_OPEN_CALLS = 500;
+/** The tools whose results count as lines changed: no other tool adds lines. */
+const LINE_TOOLS: ReadonlySet<string> = new Set(['Edit', 'Write']);
 const VERSION_PATTERN = /"version":"(\d+(?:\.\d+)*)"/;
 const NEWLINE = 0x0A;
 /**
@@ -281,6 +283,8 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
           if (!resume && !fresh.has(call.key)) {
             answered.context = {};
             delete answered.errors;
+            delete answered.linesAdded;
+            delete answered.linesRemoved;
             fresh.add(call.key);
           }
           const tool = ((answered.context ??= {})[call.name] ??= { chars: 0, images: 0, results: 0 });
@@ -290,6 +294,12 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
           if (size.error) {
             const kinds = ((answered.errors ??= {})[call.name] ??= {});
             kinds[size.error] = (kinds[size.error] ?? 0) + 1;
+          }
+          if (LINE_TOOLS.has(call.name)) {
+            if (size.linesAdded)
+              answered.linesAdded = (answered.linesAdded ?? 0) + size.linesAdded;
+            if (size.linesRemoved)
+              answered.linesRemoved = (answered.linesRemoved ?? 0) + size.linesRemoved;
           }
           result.changedMonths.add(answered.ts.slice(0, 7));
         }

@@ -42,6 +42,7 @@ interface RawEntry {
   sessionId?: string;
   timestamp?: string;
   toolDenialKind?: string;
+  toolUseResult?: unknown;
   type?: string;
   version?: string;
 }
@@ -80,6 +81,42 @@ export interface ToolResultSize {
   /** Why the call failed; absent on a result that is not an error. */
   error?: ErrorKind;
   images: number;
+  /** Lines the call's patch added or its new file holds; only on a line with one result, and absent when there are none. */
+  linesAdded?: number;
+  /** Lines the call's patch removed. */
+  linesRemoved?: number;
+}
+
+/** The lines an edit's patch added and removed, or a new file's line count; undefined for any other result. Never the text. */
+function linesChanged(result: unknown): { added: number; removed: number } | undefined {
+  if (typeof result !== 'object' || result === null)
+    return undefined;
+  const { content, structuredPatch, type } = result as { content?: unknown; structuredPatch?: unknown; type?: unknown };
+  // A created file's result also carries an empty patch: its content is what counts.
+  if (type === 'create') {
+    if (typeof content !== 'string')
+      return undefined;
+    const lines = content === '' ? 0 : content.split('\n').length - (content.endsWith('\n') ? 1 : 0);
+    return { added: lines, removed: 0 };
+  }
+  if (Array.isArray(structuredPatch)) {
+    let added = 0;
+    let removed = 0;
+    for (const hunk of structuredPatch as Array<{ lines?: unknown } | null>) {
+      if (!Array.isArray(hunk?.lines))
+        continue;
+      for (const line of hunk.lines) {
+        if (typeof line !== 'string')
+          continue;
+        if (line.startsWith('+'))
+          added++;
+        else if (line.startsWith('-'))
+          removed++;
+      }
+    }
+    return { added, removed };
+  }
+  return undefined;
 }
 
 /** The tool calls of an assistant line, none for any other line. */
@@ -121,8 +158,14 @@ export function parseToolResults(line: string): ToolResultSize[] {
   const blocks = blocksOf(entry).filter(block => block.type === 'tool_result' && typeof block.tool_use_id === 'string' && block.tool_use_id);
   // The line's refusal fields say which of its results they belong to only when it holds one.
   const hints = blocks.length === 1 ? { decision: entry.permissionDecision, denial: typeof entry.toolDenialKind === 'string' ? entry.toolDenialKind : undefined } : {};
+  // The same holds for `toolUseResult`: it is the one result's.
+  const changed = blocks.length === 1 ? linesChanged(entry.toolUseResult) : undefined;
   for (const block of blocks) {
     const size: ToolResultSize = { id: block.tool_use_id!, chars: 0, images: 0 };
+    if (changed?.added)
+      size.linesAdded = changed.added;
+    if (changed?.removed)
+      size.linesRemoved = changed.removed;
     const texts: string[] = [];
     if (typeof block.content === 'string') {
       size.chars = block.content.length;
@@ -424,7 +467,8 @@ function addTools(a: Record<string, number> | undefined, b: Record<string, numbe
  * set, is kept, and a stored record without an agent type or id gets the one
  * given. The input sizes follow the same rules as the tool calls. The turn
  * (`promptId`, `auto`) is the stored one, else the new copy's, and the format the higher.
- * The result sizes and failures (`context`, `errors`) are always the stored ones.
+ * The result sizes, failures and lines changed (`context`, `errors`, `linesAdded`,
+ * `linesRemoved`) are always the stored ones.
  * Returns whether the map changed.
  */
 export function mergeRecord(records: Map<string, UsageRecord>, record: UsageRecord, seen = new Set<string>()): boolean {
@@ -456,6 +500,10 @@ export function mergeRecord(records: Map<string, UsageRecord>, record: UsageReco
     merged.context = existing.context;
   if (existing.errors)
     merged.errors = existing.errors;
+  if (existing.linesAdded)
+    merged.linesAdded = existing.linesAdded;
+  if (existing.linesRemoved)
+    merged.linesRemoved = existing.linesRemoved;
   if (tools)
     merged.tools = tools;
   else

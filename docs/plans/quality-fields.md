@@ -1,6 +1,6 @@
 # B87.1 Quality fields at scan time
 
-Status: B87.1a and B87.1b done; next is B87.1c (lines changed).
+Status: B87.1a, B87.1b and B87.1c done; next is B87.1d (command kinds).
 
 Step of `docs/plans/usage-views.md` (its Design, "Scan fields first"); answers its AC4 and AC5.
 
@@ -148,7 +148,7 @@ matching row, its first word's path and `.exe` dropped.
 - [x] **B87.1b** Tool errors: `ErrorKind`, `errorKind`, `parseToolResults`'s `error` (`RawEntry`
   gains `permissionDecision`, `toolDenialKind`; `RawBlock` `is_error`), `errors`, `ownRecord`.
   Tests: AC3, AC6 (script), AC8, AC9. Visible after: nothing. Needs you: nothing.
-- [ ] **B87.1c** Lines changed from `toolUseResult`. Tests: AC4, AC8, AC9. Visible after:
+- [x] **B87.1c** Lines changed from `toolUseResult`. Tests: AC4, AC8, AC9. Visible after:
   nothing. Needs you: nothing.
 - [ ] **B87.1d** Command kinds: `CommandKind`, `commandKind`, `commands`. Tests: AC5, AC6
   (script), AC8, AC9. Visible after: nothing. Needs you: nothing.

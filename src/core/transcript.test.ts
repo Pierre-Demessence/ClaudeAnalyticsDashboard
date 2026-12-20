@@ -267,6 +267,14 @@ describe('mergeRecord', () => {
     mergeRecord(records, parseTranscriptLine(entryWithMetadata({ output: 3 }), 'p')!);
     expect(records.get('msg_1|req_1')?.output).toBe(607);
   });
+
+  it('keeps the lines changed of the stored record when a later copy replaces it', () => {
+    const records = new Map<string, UsageRecord>();
+    mergeRecord(records, parseTranscriptLine(entry({ output: 3 }), 'p')!);
+    records.set('msg_1|req_1', { ...records.get('msg_1|req_1')!, linesAdded: 4, linesRemoved: 2 });
+    expect(mergeRecord(records, parseTranscriptLine(entry({ output: 607 }), 'p')!)).toBe(true);
+    expect(records.get('msg_1|req_1')).toMatchObject({ linesAdded: 4, linesRemoved: 2, output: 607 });
+  });
 });
 
 describe('mergeRecord tools and skill', () => {
@@ -453,6 +461,23 @@ describe('parseToolResults', () => {
     expect(parseToolResults(denied)[0]!.error).toBe('blocked');
     const two = JSON.stringify({ message: { content: [{ content: 'plain', is_error: true, tool_use_id: 'toolu_1', type: 'tool_result' }, { content: 'plain', is_error: true, tool_use_id: 'toolu_2', type: 'tool_result' }] }, type: 'user', ...refused });
     expect(parseToolResults(two).map(size => size.error)).toEqual(['other', 'other']);
+  });
+
+  it('counts the lines of a patch and of a created file from the line\'s one result, never keeping their text', () => {
+    const one = (toolUseResult: unknown) => JSON.stringify({ message: { content: [{ content: 'ok', tool_use_id: 'toolu_1', type: 'tool_result' }] }, toolUseResult, type: 'user' });
+    const patch = { structuredPatch: [{ lines: [' keep', '-a', '+b', '+c', '\\ No newline at end of file'] }, { lines: ['-d'] }, null, { lines: 'x' }, { lines: [1, '+e'] }] };
+    expect(parseToolResults(one(patch))[0]).toEqual({ id: 'toolu_1', chars: 2, images: 0, linesAdded: 3, linesRemoved: 2 });
+    expect(parseToolResults(one({ content: 'a\nb\n', structuredPatch: [], type: 'create' }))[0]).toEqual({ id: 'toolu_1', chars: 2, images: 0, linesAdded: 2 });
+    expect(parseToolResults(one({ content: 'a\n\nb', type: 'create' }))[0]!.linesAdded).toBe(3);
+    expect(parseToolResults(one({ content: '', type: 'create' }))[0]).not.toHaveProperty('linesAdded');
+    for (const other of [undefined, null, 'Error: no', 7, { file: { content: 'a\nb' }, type: 'text' }, { content: 'a', type: 'update' }, { structuredPatch: [] }])
+      expect(parseToolResults(one(other))[0]).toEqual({ id: 'toolu_1', chars: 2, images: 0 });
+    expect(JSON.stringify(parseToolResults(one({ ...patch, oldString: 'secret' })))).not.toContain('secret');
+  });
+
+  it('ignores the patch of a line with several results', () => {
+    const two = JSON.stringify({ message: { content: [{ content: 'ok', tool_use_id: 'toolu_1', type: 'tool_result' }, { content: 'ok', tool_use_id: 'toolu_2', type: 'tool_result' }] }, toolUseResult: { structuredPatch: [{ lines: ['+a'] }] }, type: 'user' });
+    expect(parseToolResults(two).map(size => size.linesAdded)).toEqual([undefined, undefined]);
   });
 
   it('counts a result without content as empty', () => {

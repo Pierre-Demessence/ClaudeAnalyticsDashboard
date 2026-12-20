@@ -362,6 +362,112 @@ describe('scanTranscripts tools and skills', () => {
     expect(records.get('b|req_b')?.errors).toEqual({ Read: { missing: 1 } });
   });
 
+  const patched = (id: string, toolUseResult: unknown, extra: Record<string, unknown> = {}) => `${JSON.stringify({ message: { content: [{ content: 'ok', tool_use_id: `toolu_${id}`, type: 'tool_result' }], role: 'user' }, toolUseResult, type: 'user', ...extra })}\n`;
+  const patch = (...lines: string[]) => ({ structuredPatch: [{ lines }] });
+
+  it('counts the lines of an Edit and of a Write that updates a file from their patches, and the lines of a file a Write creates', async () => {
+    await writeFile(file, [
+      called('edit', 'Edit'),
+      patched('edit', { filePath: 'a.ts', ...patch(' keep', '-old one', '-old two', '+new one', '+new two', '+new three', '\\ No newline at end of file') }),
+      called('update', 'Write'),
+      patched('update', { type: 'update', ...patch('-gone', '+here') }),
+      called('create', 'Write'),
+      patched('create', { content: 'one\ntwo\nthree\n', structuredPatch: [], type: 'create' }),
+      called('bare', 'Write'),
+      patched('bare', { content: 'one\ntwo', type: 'create' }),
+    ].join(''));
+    const records = new Map<string, UsageRecord>();
+    const scanned = await scanTranscripts(claudeDir, records, {});
+    const lines = (id: string) => [records.get(`${id}|req_${id}`)?.linesAdded, records.get(`${id}|req_${id}`)?.linesRemoved];
+    expect(lines('edit')).toEqual([3, 2]);
+    expect(lines('update')).toEqual([1, 1]);
+    // A create holds no patch: its content is counted, the line the content ends with included only once.
+    expect(lines('create')).toEqual([3, undefined]);
+    expect(lines('bare')).toEqual([2, undefined]);
+    expect([...scanned.changedMonths]).toEqual(['2026-10']);
+  });
+
+  it('adds no lines for any other tool, a failed call, a line with several results or a result without a patch', async () => {
+    const both = assistant('multi', [{ id: 'toolu_m1', name: 'Edit', input: {}, type: 'tool_use' }, { id: 'toolu_m2', name: 'Edit', input: {}, type: 'tool_use' }]);
+    const twoResults = `${JSON.stringify({ message: { content: [{ content: 'ok', tool_use_id: 'toolu_m1', type: 'tool_result' }, { content: 'ok', tool_use_id: 'toolu_m2', type: 'tool_result' }], role: 'user' }, toolUseResult: patch('+x'), type: 'user' })}\n`;
+    await writeFile(file, [
+      called('read', 'Read'),
+      patched('read', { type: 'text', ...patch('+x') }),
+      called('bash', 'Bash'),
+      patched('bash', { stdout: 'text' }),
+      called('failed', 'Edit'),
+      failed('failed', 'String to replace not found', { toolUseResult: 'Error: String to replace not found' }),
+      called('plain', 'Edit'),
+      patched('plain', undefined),
+      called('empty', 'Edit'),
+      patched('empty', { structuredPatch: [] }),
+      both,
+      twoResults,
+    ].join(''));
+    const records = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, records, {});
+    for (const record of records.values()) {
+      expect(record.linesAdded).toBeUndefined();
+      expect(record.linesRemoved).toBeUndefined();
+    }
+    expect(records.get('read|req_read')?.context).toBeDefined();
+  });
+
+  it('gives the same lines read from the start, in two parts and read again over a record of an older format', async () => {
+    const text = called('a', 'Edit') + patched('a', patch('-x', '+y', '+z')) + called('b', 'Write') + patched('b', { content: 'one\ntwo\n', type: 'create' }) + called('c', 'Bash') + answered('c', 'ok');
+    const lines = text.split('\n').filter(Boolean).map(entry => `${entry}\n`);
+    await writeFile(file, text);
+    const whole = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, whole, {});
+    expect(whole.get('a|req_a')).toMatchObject({ linesAdded: 2, linesRemoved: 1 });
+    expect(whole.get('b|req_b')).toMatchObject({ linesAdded: 2 });
+
+    for (const cut of [1, 2, 3, 4, 5]) {
+      await writeFile(file, lines.slice(0, cut).join(''));
+      const parts = new Map<string, UsageRecord>();
+      const state: ScanState = {};
+      await scanTranscripts(claudeDir, parts, state);
+      await appendFile(file, lines.slice(cut).join(''));
+      await scanTranscripts(claudeDir, parts, state);
+      expect(parts, `cut after line ${cut}`).toEqual(whole);
+    }
+
+    // A record read before the lines were kept gains them; one that holds them keeps the same count.
+    const old = new Map([...whole].map(([key, record]) => [key, { ...record }]));
+    delete old.get('a|req_a')!.linesAdded;
+    delete old.get('a|req_a')!.linesRemoved;
+    old.get('b|req_b')!.linesAdded = 2;
+    await scanTranscripts(claudeDir, old, {});
+    expect(old).toEqual(whole);
+    await scanTranscripts(claudeDir, old, {});
+    expect(old).toEqual(whole);
+  });
+
+  it('keeps a result read in a later scan and not the record it was given', async () => {
+    await writeFile(file, called('a', 'Edit'));
+    const records = new Map<string, UsageRecord>();
+    const state: ScanState = {};
+    await scanTranscripts(claudeDir, records, state);
+    const given = [...records.values()].map(deepFreeze);
+    const before = structuredClone(given);
+
+    await appendFile(file, patched('a', patch('+x', '-y')));
+    const scanned = await scanTranscripts(claudeDir, records, state);
+    expect(given).toEqual(before);
+    expect(records.get('a|req_a')).toMatchObject({ linesAdded: 1, linesRemoved: 1 });
+    expect([...scanned.changedMonths]).toEqual(['2026-10']);
+  });
+
+  it('keeps no text of a patch or a file in the records or the scan state', async () => {
+    await writeFile(file, called('a', 'Edit') + patched('a', { oldString: 'secret-marker', ...patch(' secret-marker', '-secret-marker old', '+secret-marker new') }) + called('b', 'Write') + patched('b', { content: 'secret-marker\nmore', filePath: 'secret-marker.ts', type: 'create' }));
+    const records = new Map<string, UsageRecord>();
+    const state: ScanState = {};
+    await scanTranscripts(claudeDir, records, state);
+    expect(JSON.stringify([...records.values()]) + JSON.stringify(state)).not.toContain('secret-marker');
+    expect(records.get('a|req_a')).toMatchObject({ linesAdded: 1, linesRemoved: 1 });
+    expect(records.get('b|req_b')?.linesAdded).toBe(2);
+  });
+
   it('attributes the messages after a slash command or a Skill call to it, until the next prompt', async () => {
     await writeFile(file, [
       assistant('before', []),

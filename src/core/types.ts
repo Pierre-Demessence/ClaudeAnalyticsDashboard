@@ -57,8 +57,12 @@ export interface UsageRecord {
   format?: number;
   gitBranch?: string;
   input: number;
+  /** Lines the message's Edit calls added to a file and its Write calls added or created. Counts only; absent when none, or when the call was read before they were kept (`hasQualityFields`). */
+  linesAdded?: number;
   /** `message.id|requestId`; unique per API response. */
   key: string;
+  /** Lines the message's Edit and Write calls removed, by their patches. Counts only; absent when none, or when the call was read before they were kept (`hasQualityFields`). */
+  linesRemoved?: number;
   model: string;
   output: number;
   /** Transcript folder name under `~/.claude/projects`. */
