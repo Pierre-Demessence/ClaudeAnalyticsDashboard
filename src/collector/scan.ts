@@ -127,6 +127,8 @@ function ownRecord(records: Map<string, UsageRecord>, key: string, owned: Set<st
   const copy: UsageRecord = { ...record };
   if (record.context)
     copy.context = Object.fromEntries(Object.entries(record.context).map(([name, tool]) => [name, { ...tool }]));
+  if (record.errors)
+    copy.errors = Object.fromEntries(Object.entries(record.errors).map(([name, kinds]) => [name, { ...kinds }]));
   records.set(key, copy);
   owned.add(key);
   return copy;
@@ -278,12 +280,17 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
           // A transcript read from its start sizes its results again: drop what an earlier read stored.
           if (!resume && !fresh.has(call.key)) {
             answered.context = {};
+            delete answered.errors;
             fresh.add(call.key);
           }
           const tool = ((answered.context ??= {})[call.name] ??= { chars: 0, images: 0, results: 0 });
           tool.chars += size.chars;
           tool.images += size.images;
           tool.results++;
+          if (size.error) {
+            const kinds = ((answered.errors ??= {})[call.name] ??= {});
+            kinds[size.error] = (kinds[size.error] ?? 0) + 1;
+          }
           result.changedMonths.add(answered.ts.slice(0, 7));
         }
         continue;

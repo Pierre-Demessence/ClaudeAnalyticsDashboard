@@ -432,6 +432,29 @@ describe('parseToolResults', () => {
     expect(JSON.stringify(sizes)).not.toContain('twelve');
   });
 
+  it('reads the kind of a failed result, never keeping its text', () => {
+    const line = user([
+      { content: 'Exit code 1\nsecret failure text', is_error: true, tool_use_id: 'toolu_1', type: 'tool_result' },
+      { content: [{ text: 'File does not exist.', type: 'text' }], is_error: true, tool_use_id: 'toolu_2', type: 'tool_result' },
+      { content: 'Exit code 1', is_error: false, tool_use_id: 'toolu_3', type: 'tool_result' },
+      { content: 'Exit code 1', tool_use_id: 'toolu_4', type: 'tool_result' },
+    ]);
+    const sizes = parseToolResults(line);
+    expect(sizes.map(size => size.error)).toEqual(['failed', 'missing', undefined, undefined]);
+    expect(sizes[2]).not.toHaveProperty('error');
+    expect(JSON.stringify(sizes)).not.toContain('secret');
+  });
+
+  it('reads the refusal of a line with a single result, and ignores it on a line with several', () => {
+    const refused = { permissionDecision: { decision: 'reject', source: 'user_reject' }, toolDenialKind: 'permission-rule' };
+    const one = JSON.stringify({ message: { content: [{ content: 'Exit code 1', is_error: true, tool_use_id: 'toolu_1', type: 'tool_result' }] }, type: 'user', ...refused });
+    expect(parseToolResults(one)[0]!.error).toBe('rejected');
+    const denied = JSON.stringify({ message: { content: [{ content: 'plain', is_error: true, tool_use_id: 'toolu_1', type: 'tool_result' }] }, toolDenialKind: 'hook', type: 'user' });
+    expect(parseToolResults(denied)[0]!.error).toBe('blocked');
+    const two = JSON.stringify({ message: { content: [{ content: 'plain', is_error: true, tool_use_id: 'toolu_1', type: 'tool_result' }, { content: 'plain', is_error: true, tool_use_id: 'toolu_2', type: 'tool_result' }] }, type: 'user', ...refused });
+    expect(parseToolResults(two).map(size => size.error)).toEqual(['other', 'other']);
+  });
+
   it('counts a result without content as empty', () => {
     expect(parseToolResults(user([{ tool_use_id: 'toolu_1', type: 'tool_result' }]))).toEqual([{ id: 'toolu_1', chars: 0, images: 0 }]);
   });

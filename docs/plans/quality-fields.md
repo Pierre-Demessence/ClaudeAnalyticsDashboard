@@ -1,6 +1,6 @@
 # B87.1 Quality fields at scan time
 
-Status: B87.1a done; next is B87.1b (tool errors).
+Status: B87.1a and B87.1b done; next is B87.1c (lines changed).
 
 Step of `docs/plans/usage-views.md` (its Design, "Scan fields first"); answers its AC4 and AC5.
 
@@ -145,7 +145,7 @@ matching row, its first word's path and `.exe` dropped.
   `parsePromptLine`; `ScanState` gains `prompt`, `aliases`; `scan.ts` and `mergeRecord`; the
   decision. Tests: AC1, AC2 (script), AC9's turn part. Visible after: nothing: no view reads it
   yet. Needs you: nothing.
-- [ ] **B87.1b** Tool errors: `ErrorKind`, `errorKind`, `parseToolResults`'s `error` (`RawEntry`
+- [x] **B87.1b** Tool errors: `ErrorKind`, `errorKind`, `parseToolResults`'s `error` (`RawEntry`
   gains `permissionDecision`, `toolDenialKind`; `RawBlock` `is_error`), `errors`, `ownRecord`.
   Tests: AC3, AC6 (script), AC8, AC9. Visible after: nothing. Needs you: nothing.
 - [ ] **B87.1c** Lines changed from `toolUseResult`. Tests: AC4, AC8, AC9. Visible after:

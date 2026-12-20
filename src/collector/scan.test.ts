@@ -288,6 +288,80 @@ describe('scanTranscripts tools and skills', () => {
     expect(records.get('a|req_a')?.context).toBeUndefined();
   });
 
+  const failed = (id: string, content: unknown, extra: Record<string, unknown> = {}) => `${JSON.stringify({ message: { content: [{ content, is_error: true, tool_use_id: `toolu_${id}`, type: 'tool_result' }], role: 'user' }, type: 'user', ...extra })}\n`;
+
+  it('counts a failed result under the tool of the call it answers and the kind of its failure', async () => {
+    const both = assistant('a', [{ id: 'toolu_a1', name: 'Bash', input: {}, type: 'tool_use' }, { id: 'toolu_a2', name: 'Bash', input: {}, type: 'tool_use' }, { id: 'toolu_a3', name: 'Read', input: {}, type: 'tool_use' }]);
+    const results = failed('a1', 'Exit code 1\nboom') + failed('a2', 'Exit code 2') + failed('a3', 'File does not exist.') + called('b', 'Edit') + answered('b', 'fine');
+    await writeFile(file, both + results);
+    const records = new Map<string, UsageRecord>();
+    const scanned = await scanTranscripts(claudeDir, records, {});
+    expect(records.get('a|req_a')?.errors).toEqual({ Bash: { failed: 2 }, Read: { missing: 1 } });
+    expect(records.get('a|req_a')?.context).toEqual({ Bash: { chars: 27, images: 0, results: 2 }, Read: { chars: 20, images: 0, results: 1 } });
+    expect(records.get('b|req_b')?.errors).toBeUndefined();
+    expect([...scanned.changedMonths]).toEqual(['2026-10']);
+  });
+
+  it('reads the refusal fields of a line holding one result', async () => {
+    await writeFile(file, called('a', 'Bash') + failed('a', 'Permission to use Bash has been denied.', { permissionDecision: { decision: 'reject', source: 'user_reject' } }) + called('b', 'Bash') + failed('b', 'Exit code 1', { toolDenialKind: 'hook' }));
+    const records = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, records, {});
+    expect(records.get('a|req_a')?.errors).toEqual({ Bash: { rejected: 1 } });
+    expect(records.get('b|req_b')?.errors).toEqual({ Bash: { blocked: 1 } });
+  });
+
+  it('counts a failure whose result is read in a later scan, without changing the record it was given', async () => {
+    await writeFile(file, called('a', 'Bash') + failed('a', 'Exit code 1') + called('b', 'Read'));
+    const records = new Map<string, UsageRecord>();
+    const state: ScanState = {};
+    await scanTranscripts(claudeDir, records, state);
+    const given = [...records.values()].map(deepFreeze);
+    const before = structuredClone(given);
+
+    await appendFile(file, failed('b', 'File does not exist.') + assistant('a', [{ id: 'toolu_a9', name: 'Bash', input: {}, type: 'tool_use' }]) + failed('a9', 'Exit code 3'));
+    const scanned = await scanTranscripts(claudeDir, records, state);
+    expect(given).toEqual(before);
+    expect(records.get('b|req_b')?.errors).toEqual({ Read: { missing: 1 } });
+    expect(records.get('a|req_a')?.errors).toEqual({ Bash: { failed: 2 } });
+    expect([...scanned.changedMonths]).toEqual(['2026-10']);
+  });
+
+  it('gives the same errors read from the start, in two parts and read again over a record of an older format', async () => {
+    const text = called('a', 'Bash') + failed('a', 'Exit code 1') + called('b', 'Read') + failed('b', 'File does not exist.') + called('c', 'Edit') + answered('c', 'ok');
+    const lines = text.split('\n').filter(Boolean).map(entry => `${entry}\n`);
+    await writeFile(file, text);
+    const whole = new Map<string, UsageRecord>();
+    await scanTranscripts(claudeDir, whole, {});
+
+    for (const cut of [1, 2, 3, 4, 5]) {
+      await writeFile(file, lines.slice(0, cut).join(''));
+      const parts = new Map<string, UsageRecord>();
+      const state: ScanState = {};
+      await scanTranscripts(claudeDir, parts, state);
+      await appendFile(file, lines.slice(cut).join(''));
+      await scanTranscripts(claudeDir, parts, state);
+      expect(parts, `cut after line ${cut}`).toEqual(whole);
+    }
+
+    // A record read before the quality fields, or one that already holds them, gains or keeps the same counts.
+    const old = new Map([...whole].map(([key, record]) => [key, { ...record }]));
+    delete old.get('a|req_a')!.errors;
+    old.get('b|req_b')!.errors = { Read: { missing: 1 } };
+    await scanTranscripts(claudeDir, old, {});
+    expect(old).toEqual(whole);
+    await scanTranscripts(claudeDir, old, {});
+    expect(old).toEqual(whole);
+  });
+
+  it('keeps no text of an error in the records or the scan state', async () => {
+    await writeFile(file, called('a', 'Bash') + failed('a', 'Exit code 1\nsecret-marker in the output', { toolUseResult: 'Error: secret-marker' }) + called('b', 'Read') + failed('b', [{ text: 'secret-marker does not exist', type: 'text' }]));
+    const records = new Map<string, UsageRecord>();
+    const state: ScanState = {};
+    await scanTranscripts(claudeDir, records, state);
+    expect(JSON.stringify([...records.values()]) + JSON.stringify(state)).not.toContain('secret-marker');
+    expect(records.get('b|req_b')?.errors).toEqual({ Read: { missing: 1 } });
+  });
+
   it('attributes the messages after a slash command or a Skill call to it, until the next prompt', async () => {
     await writeFile(file, [
       assistant('before', []),

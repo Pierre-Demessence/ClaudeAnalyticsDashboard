@@ -18,6 +18,12 @@ export interface ApiEvent {
   ts: string;
 }
 
+/**
+ * Why a tool call failed: the user said no, a rule or hook stopped it, the command exited with
+ * an error, the call itself was wrong, something it needed does not exist, or it ran out of time.
+ */
+export type ErrorKind = 'blocked' | 'failed' | 'invalid' | 'missing' | 'other' | 'rejected' | 'timeout';
+
 /** What the results of one tool's calls sent back into the context. Sizes only. */
 export interface ToolContext {
   /** Text length of the results, in characters. */
@@ -45,6 +51,8 @@ export interface UsageRecord {
   effort?: string;
   /** Claude Code client: `cli`, `claude-vscode`, … */
   entrypoint?: string;
+  /** Failed tool calls of this message by tool name and kind. Counts only; absent when none failed or the call was read before they were kept (`hasQualityFields`). */
+  errors?: Record<string, Partial<Record<ErrorKind, number>>>;
   /** The scan format the call was read with (`hasQualityFields` tells what it covers); absent on a call read before it was kept. */
   format?: number;
   gitBranch?: string;

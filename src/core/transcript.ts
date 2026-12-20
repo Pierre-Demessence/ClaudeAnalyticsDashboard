@@ -1,4 +1,6 @@
-import type { TitleSource, UsageRecord } from './types.ts';
+import type { ErrorKind, TitleSource, UsageRecord } from './types.ts';
+
+import { errorKind } from './quality.ts';
 
 interface RawUsage {
   cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number } | null;
@@ -15,6 +17,7 @@ interface RawBlock {
   name?: string;
   content?: string | RawBlock[];
   input?: { skill?: unknown } | null;
+  is_error?: boolean;
   text?: string;
   tool_use_id?: string;
   type?: string;
@@ -33,10 +36,12 @@ interface RawEntry {
   isSidechain?: boolean;
   message?: { content?: string | RawBlock[]; id?: string; model?: string; usage?: RawUsage };
   origin?: { kind?: string } | null;
+  permissionDecision?: { decision?: string; source?: string } | null;
   promptId?: string;
   requestId?: string;
   sessionId?: string;
   timestamp?: string;
+  toolDenialKind?: string;
   type?: string;
   version?: string;
 }
@@ -68,10 +73,12 @@ export interface ToolCall {
   name: string;
 }
 
-/** The size of one tool result: its text length and its images. Never the content. */
+/** The size of one tool result: its text length and its images, and the kind of its failure. Never the content. */
 export interface ToolResultSize {
   id: string;
   chars: number;
+  /** Why the call failed; absent on a result that is not an error. */
+  error?: ErrorKind;
   images: number;
 }
 
@@ -97,7 +104,7 @@ export function parseToolCalls(line: string): ToolCall[] {
   return calls;
 }
 
-/** The size of each tool result of a user line, none for any other line. */
+/** The size and failure kind of each tool result of a user line, none for any other line. */
 export function parseToolResults(line: string): ToolResultSize[] {
   if (!line.includes('"tool_result"'))
     return [];
@@ -111,21 +118,29 @@ export function parseToolResults(line: string): ToolResultSize[] {
   if (entry.type !== 'user')
     return [];
   const results: ToolResultSize[] = [];
-  for (const block of blocksOf(entry)) {
-    if (block.type !== 'tool_result' || typeof block.tool_use_id !== 'string' || !block.tool_use_id)
-      continue;
-    const size: ToolResultSize = { id: block.tool_use_id, chars: 0, images: 0 };
+  const blocks = blocksOf(entry).filter(block => block.type === 'tool_result' && typeof block.tool_use_id === 'string' && block.tool_use_id);
+  // The line's refusal fields say which of its results they belong to only when it holds one.
+  const hints = blocks.length === 1 ? { decision: entry.permissionDecision, denial: typeof entry.toolDenialKind === 'string' ? entry.toolDenialKind : undefined } : {};
+  for (const block of blocks) {
+    const size: ToolResultSize = { id: block.tool_use_id!, chars: 0, images: 0 };
+    const texts: string[] = [];
     if (typeof block.content === 'string') {
       size.chars = block.content.length;
+      texts.push(block.content);
     }
     else if (Array.isArray(block.content)) {
       for (const part of block.content) {
-        if (part.type === 'image')
+        if (part.type === 'image') {
           size.images++;
-        else if (part.type === 'text' && typeof part.text === 'string')
+        }
+        else if (part.type === 'text' && typeof part.text === 'string') {
           size.chars += part.text.length;
+          texts.push(part.text);
+        }
       }
     }
+    if (block.is_error === true)
+      size.error = errorKind(texts.join('\n'), hints);
     results.push(size);
   }
   return results;
@@ -409,6 +424,7 @@ function addTools(a: Record<string, number> | undefined, b: Record<string, numbe
  * set, is kept, and a stored record without an agent type or id gets the one
  * given. The input sizes follow the same rules as the tool calls. The turn
  * (`promptId`, `auto`) is the stored one, else the new copy's, and the format the higher.
+ * The result sizes and failures (`context`, `errors`) are always the stored ones.
  * Returns whether the map changed.
  */
 export function mergeRecord(records: Map<string, UsageRecord>, record: UsageRecord, seen = new Set<string>()): boolean {
@@ -438,6 +454,8 @@ export function mergeRecord(records: Map<string, UsageRecord>, record: UsageReco
     merged.agentType = agentType;
   if (existing.context)
     merged.context = existing.context;
+  if (existing.errors)
+    merged.errors = existing.errors;
   if (tools)
     merged.tools = tools;
   else
