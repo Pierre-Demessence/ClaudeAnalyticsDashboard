@@ -112,7 +112,7 @@ flowchart LR
 - [x] **B90** One range query (`docs/plans/range-query.md`). AC6, AC7.
   Depends on: nothing. Visible after: nothing (the same numbers, from one query).
   Needs you: nothing.
-- [ ] **B87.1** Quality fields at scan time (`docs/plans/quality-fields.md`). AC4, AC5.
+- [x] **B87.1** Quality fields at scan time (`docs/plans/quality-fields.md`). AC4, AC5.
   Depends on: nothing. Visible after: nothing on screen; the next collector run re-reads every
   transcript once. Needs you: approve the error categories and Bash kinds (stops the run).
 - [ ] **B84** Tokens first, with B8, B10 and B93 (`docs/plans/tokens-first.md`). AC1–AC3,
