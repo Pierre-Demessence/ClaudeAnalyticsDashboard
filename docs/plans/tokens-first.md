@@ -1,6 +1,7 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: written, waiting for the user's approval. Next: B84a.
+Status: approved; B84a in progress: the boards and both option rounds are on the canvas page "Tokens first
+(B84)", waiting for the user's choice. Next: record the choice, make the pictures, commit B84a.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
