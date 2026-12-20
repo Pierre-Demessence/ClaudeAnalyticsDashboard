@@ -2,6 +2,8 @@
 
 Step of `docs/plans/usage-views.md` (its Design, "One query"); answers its AC6 and AC7.
 
+Status: B90a done; next open item is B90b.
+
 ## Goal
 
 The usage cards stop each adding up the records their own way: one query, measures × a
@@ -92,7 +94,7 @@ first, with the same bars as today.
 
 ## Checklist
 
-- [ ] **B90a** The query: `src/core/usageQuery.ts` (`runQuery`, `textKey`, types) and its
+- [x] **B90a** The query: `src/core/usageQuery.ts` (`runQuery`, `textKey`, types) and its
   tests (AC1–AC3, `ranged` part of AC2 later). `aggregateIndexed`'s three cases in
   `aggregate.test.ts` move here against `aggregate()`. Verify: `npm test -- usageQuery`, lint,
   build. Visible after: nothing: no view reads it yet. Needs you: nothing.
