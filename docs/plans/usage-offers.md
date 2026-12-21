@@ -1,6 +1,6 @@
 # B95 Limits stay right through a usage offer, and the 5.6 models are priced
 
-Status: waiting for approval. Next: B95.1.
+Status: approved, to be built in a worktree. Next: B95.1.
 
 ## Goal
 
@@ -47,6 +47,10 @@ offer and after it ends, and Opus 5.6 and Sonnet 5.6 cost what Anthropic charges
   the %. Check: `summary.test.ts`, the same records with `offers` given and empty.
 - AC9 The three texts of "On screen" show in the case each names and in no other: the "Offer" row is
   gone once the offer has ended. Check: `Calibration.test.tsx`, `Plans.test.tsx`, and screenshots.
+- AC10 WHEN a stored model takes its price from a shorter name in the price list, and the rest of its name
+  is not a date (`-20251001`), the Calibration card says which price it counts at ("No price for Opus 5.7
+  yet: counted as Opus 5."). An exact or dated name shows nothing, and a model nothing matches keeps
+  "counted as $0". Check: `pricing.test.ts`, `summary.test.ts`, `Calibration.test.tsx`.
 
 ## Design
 
@@ -119,8 +123,14 @@ stay on the rate the week had, since the Weeks and Sessions tabs compare them wi
 
 - [ ] **B95.1 Price the 5.6 models**
   - Add both models to `PRICES`, make them the Opus and Sonnet of `NEWEST_MODEL`, update the "checked"
-    date. Failing test first (AC1). `CHANGELOG.md`: Fixed.
-  - Visible after: costs that include Opus 5.6 or Sonnet 5.6 drop, past days included.
+    date. Failing test first (AC1).
+  - Report a price borrowed from an older model (AC10): the model keeps that price, since a rough cost beats
+    $0; the summary lists it with the model whose price it takes, beside `unknownModels`, and `FitCard`
+    shows it as it shows those, with the display names of `dashboard/models.ts`. Screenshots of the
+    Calibration card, light and dark, 1280 and 390 px.
+  - `CHANGELOG.md`: the prices under Fixed, the warning under Added.
+  - Visible after: costs that include Opus 5.6 or Sonnet 5.6 drop, past days included. The warning shows
+    only once a model newer than the price list is used.
   - Needs you: nothing.
 - [ ] **B95.2 Count past usage at the offer's rate**
   - `offers.ts` with its tests (edges, a span across both ends, no offer, the inverse), then every place
