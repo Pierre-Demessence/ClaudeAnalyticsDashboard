@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B95
+Next ID: B97
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -17,6 +17,7 @@ Something that exists and shows a wrong number or fails.
 - B23 `[widget]` The taskbar widget docks only into a bottom taskbar on the primary monitor (`dock`, `widget/src/dock.rs`: `x` comes from the tray's left edge, the height from the whole taskbar). A side or top taskbar would clip it; fall back to a floating window near the tray, and dock into each monitor's secondary taskbar.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`readSubscriptionStart`, `src/collector/account.ts`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
 - B94 `/api/range` on a large data dir can answer 500 ("number N is not iterable") or end the server with a V8 fatal error inside `splitOutput` (`src/core/outputSplit.ts`). Seen with `vite` on Node 24.21.0 and about 209,000 calls: the 500 once in normal use, the crash during some 25 rounds of concurrent range and refresh requests. A fault of V8's compiled code is the likely cause, not confirmed: try `node --no-maglev` and another Node version.
+- B95 `[forecast]` The % per dollar ignores Anthropic's usage offers (2× usage from 2026-12-21 to 2027-01-04), so forecasts, plan advice and the drift alert go wrong during and after one, and Opus 5.6 and Sonnet 5.6 are priced as Opus 5 and Sonnet 5 (`PRICES`, `src/core/pricing.ts`). Plan: `docs/plans/usage-offers.md`.
 
 ## Features
 
@@ -94,6 +95,7 @@ moves to its kind's section once the data it waits for exists.
 - B38 Price the 4.5-generation models (Opus 4.5, Sonnet 4.5), with their long-prompt prices (`LONG_PROMPT_PRICES`, `src/core/pricing.ts`), if they show up in transcripts; they are flagged as unknown today.
 - B39 Treat a `seven_day.resets_at` of null (if the endpoint ever returns it) as "no usage yet" rather than `bad-shape`.
 - B40 Check whether a downgrade restarts the weekly usage as the Pro to Max upgrade did on 2026-10-26 (100% to 0%, same reset time); only that upgrade has been seen.
+- B96 `[forecast]` Check whether Opus 5.6 and Sonnet 5.6 use more of the limit per API dollar than the 5.5 models. At list prices, two hours on them in the 2× offer used 5.3 % of the week per $100; half of the 8.8 % just before it would be 4.4 %. The offer started within hours of the switch, so only readings after it ends (2027-01-04) tell the two apart. The credit table (B30) may list the new models sooner.
 
 ## Technical debt
 
