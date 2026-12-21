@@ -991,7 +991,6 @@ details .table {
   gap: 4px;
 }
 
-/* Usage tab: the heatmap uses one hue in steps; flagged bars are hatched, not just recolored. */
 .chart-tooltip,
 .tip {
   padding: 8px 10px;
@@ -1054,6 +1053,7 @@ details .table {
   margin-bottom: 0;
 }
 
+/* Weeks' day cells and their key: one hue in steps. */
 .heat-0 {
   box-shadow: inset 0 0 0 1px var(--grid);
 }

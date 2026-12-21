@@ -1,0 +1,101 @@
+import type { CSSProperties } from 'react';
+
+import type { YearCalendar } from '@/dashboard/activityData';
+
+import { clock, hourSpan, WEEKDAYS } from '@/dashboard/activityData';
+import { formatDay, formatMonth, formatTokenCount, formatWeekdayDay } from '@/dashboard/format';
+import { heatStep } from '@/dashboard/usageData';
+import { useTip } from '@/dashboard/useTip';
+import '@/dashboard/activity.css';
+
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+
+/** A readout: the day or hour in bold, then what the shade does not say. */
+function readout(title: string, value: string) {
+  return (
+    <>
+      <strong>{title}</strong>
+      {`\n${value}`}
+    </>
+  );
+}
+
+/** The key of the four shades, under each grid. */
+function HeatKey() {
+  return (
+    <div className="activity-key">
+      Less
+      {[0, 1, 2, 3, 4].map(level => <span aria-hidden="true" className={`activity-cell activity-level-${level}`} key={level} />)}
+      More
+    </div>
+  );
+}
+
+/** The 12 months to today, a column a week; narrow screens open on the latest weeks and scroll back. */
+export function CalendarCard({ calendar }: { calendar: YearCalendar }) {
+  const tip = useTip();
+  const { cells, months, since, total, weeks } = calendar;
+  const max = Math.max(0, ...cells.map(cell => cell?.tokens ?? 0));
+  const totalText = `${formatTokenCount(total)} tokens${since === undefined ? '' : ` since ${formatDay(since)}`}`;
+  return (
+    <section className="card activity-card">
+      <div className="card-head">
+        <h2>Past 12 months</h2>
+        <span className="card-subtitle">{totalText}</span>
+      </div>
+      <div aria-label={`Tokens per day over the past 12 months: ${totalText}`} className="year" role="img" style={{ '--weeks': weeks } as CSSProperties}>
+        <div aria-hidden="true" className="year-weekdays">
+          {WEEKDAYS.map((weekday, i) => <span key={weekday}>{i === 0 || i === 2 || i === 4 ? weekday : ''}</span>)}
+        </div>
+        <div className="year-scroll">
+          <div className="year-inner">
+            <div className="year-grid">
+              {cells.map((cell, i) => (cell
+                ? <span className={`activity-cell activity-level-${heatStep(cell.tokens, max)}`} key={cell.day} {...tip(readout(formatWeekdayDay(cell.day), cell.tokens > 0 ? `${formatTokenCount(cell.tokens)} tokens` : 'No usage'), { focusable: false })} />
+                // eslint-disable-next-line react/no-array-index-key -- a blank is its place in the first week
+                : <span key={i} />))}
+            </div>
+            <div aria-hidden="true" className="year-months">
+              {months.map(({ column, day }) => (
+                // A label in the last weeks ends with the grid rather than past it.
+                <span key={day} style={column < weeks - 2 ? { gridColumn: column + 1 } : { gridColumn: `${weeks - 2} / -1`, justifySelf: 'end' }}>{formatMonth(day)}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      <HeatKey />
+    </section>
+  );
+}
+
+/** The average tokens of each weekday and hour of the range. */
+export function HoursCard({ busiest, grid }: { busiest?: string; grid: readonly (readonly number[])[] }) {
+  const tip = useTip();
+  const max = Math.max(0, ...grid.flat());
+  return (
+    <section className="card activity-card">
+      <div className="card-head">
+        <h2>When you work</h2>
+        <span className="card-subtitle">average tokens per hour</span>
+      </div>
+      <div aria-label={`Average tokens per weekday and hour${busiest ? `; busiest ${busiest}` : ''}`} className="hours" role="img">
+        {grid.map((row, weekday) => (
+          <div className="hours-row" key={WEEKDAYS[weekday]}>
+            <span className="hours-day">{WEEKDAYS[weekday]}</span>
+            <div className="hours-cells">
+              {HOURS.map(hour => <span className={`activity-cell activity-level-${heatStep(row[hour]!, max)}`} key={hour} {...tip(readout(`${WEEKDAYS[weekday]} ${hourSpan(hour)}`, `${formatTokenCount(row[hour]!)} tokens on average`), { focusable: false })} />)}
+            </div>
+          </div>
+        ))}
+        <div aria-hidden="true" className="hours-row">
+          <span className="hours-day" />
+          <div className="hours-axis">
+            {[0, 3, 6, 9, 12, 15, 18, 21].map(hour => <span key={hour} style={{ gridColumn: `${hour + 1} / span 3` }}>{clock(hour)}</span>)}
+          </div>
+        </div>
+      </div>
+      <HeatKey />
+    </section>
+  );
+}

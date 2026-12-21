@@ -1,6 +1,6 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: approved; B84a, B84b, B84c and B84d done. Next: B84e.
+Status: approved; B84a through B84e done. Next: B84f.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
@@ -189,9 +189,20 @@ and Browse says how much and how steadily the user worked.
   dollars, as the app showed them before, so a Pro day reads "≈ $1" for $0.66. Its lines per plan
   read "≈" where the board reads "=", because a day's price rounded to cents does not multiply out
   to the total. The alternative is the board's cents and "=" (`dashboard/ValueCard.tsx`).
-- [ ] **B84e** Activity's tiles, calendar and When you work, in tokens; `Heatmap.tsx`,
+- [x] **B84e** Activity's tiles, calendar and When you work, in tokens; `Heatmap.tsx`,
   `Activity['heatmap']` and `heatmapOf` deleted (AC1, AC10, AC15). Visible after: the new
   Activity. Needs you: nothing.
+  Decided during the run: when a range starts or ends mid-day, as the weekly ones do, Activity
+  counts that whole day in Active days, Busiest day and When you work, so they agree with the
+  calendar. The alternative is only the calls inside the range's hours (`span` of `hours` in
+  `core/usageQueries.ts`).
+  Decided during the run: in a narrow desktop window (the calendar's card under 720 px) the
+  calendar scrolls sideways from today, as on the phone, instead of shrinking to days too small to
+  point at. The alternative is every month in view at any width (`dashboard/activity.css`).
+  Decided during the run: a range without any usage, such as This week just after the reset, shows
+  only "No usage in this period." as Tokens does, so the calendar and the streaks, which do not
+  depend on the range, are hidden with the rest. The alternative is keeping the calendar and the two
+  streak tiles there (`dashboard/Activity.tsx`).
 - [ ] **B84f** Filters and unit in the hash and state, links and range writer (AC7). Visible after:
   nothing (no control yet). Needs you: nothing.
 - [ ] **B84g** The desktop filter row, the phone Filters sheet and the unit switch on Tokens and

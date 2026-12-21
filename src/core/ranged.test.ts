@@ -81,8 +81,7 @@ describe('buildRanged on the former default windows', () => {
     expect(range.activity.upgrades).toEqual(former.activity.upgrades);
   });
 
-  it('gives the heatmap, the cache chart and the message costs of the activity', () => {
-    expect(rangedOver(startOfDay('2026-09-23', 'UTC'), END_OF_TODAY).activity.heatmap).toEqual(former.activity.heatmap);
+  it('gives the cache chart and the message costs of the activity', () => {
     expect(rangedOver(startOfDay('2026-10-07', 'UTC'), END_OF_TODAY).activity.cache.daily).toEqual(former.activity.cache.daily);
     const week = rangedOver(WEEK_START, WEEK_START + WEEK_MS).activity;
     expect(week.messageCost).toEqual(former.activity.messageCost);

@@ -13,8 +13,6 @@ import { createRecordIndex } from './recordIndex.ts';
 import { compareVersions } from './versions.ts';
 import { weekStarter } from './weekWindows.ts';
 
-/** Days averaged in the weekday × hour heatmap. */
-const HEATMAP_DAYS = 28;
 /** Days in the daily cache-share chart. */
 const CACHE_DAYS = 14;
 /** Upper edges of the cost-per-message bins, in USD; the last bin is open. */
@@ -69,8 +67,6 @@ export interface Activity {
     /** The `messages` range (the current weekly window by default); absent without usage. */
     week?: CacheWeek;
   };
-  /** Average cost per day for each weekday (Monday first) and local hour, over `from`–`to` (local days). */
-  heatmap: { cells: number[][]; from: string; to: string };
   /** Costs of the `messages` range's messages (the current weekly window by default). */
   messageCost: {
     /** Message counts per bin of `COST_BIN_EDGES`. */
@@ -92,8 +88,6 @@ export interface ActivityInput {
   chartTo?: string;
   /** Compactions excuse a cache read drop; other events are ignored. */
   events?: readonly ApiEvent[];
-  /** Days averaged in the weekday × hour heatmap; the last 28 local days by default. */
-  heatmap?: Range;
   /** The records sorted and priced once, when the caller has them: `records` is then not read. */
   index?: RecordIndex;
   /** Messages behind the cache stats and the cost bins; those from `weekStart` on by default. */
@@ -148,29 +142,6 @@ function daysBetween(from: string, to: string): string[] {
 }
 
 const inputTokens = (r: UsageRecord) => r.input + r.cacheRead + r.cacheWrite5m + r.cacheWrite1h;
-
-function heatmapOf(index: RecordIndex, localTime: ReturnType<typeof localTimeOf>, range: Range, now: number): Activity['heatmap'] {
-  // Days after today have no usage yet and must not dilute the averages.
-  const to = localTime(Math.min(range.to - 1, now)).day;
-  const first = Math.min(now, index.times[0] ?? now);
-  const firstDay = localTime(first).day;
-  const earliest = localTime(range.from).day;
-  const from = firstDay > earliest ? firstDay : earliest;
-
-  const dayCounts = Array.from<number>({ length: 7 }).fill(0);
-  for (const day of daysBetween(from, to))
-    dayCounts[(new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7]!++;
-
-  const cells = Array.from({ length: 7 }, () => Array.from<number>({ length: 24 }).fill(0));
-  // Records more than a day outside the range are skipped before the costlier local-time lookup; the day is the time zone margin.
-  const near = index.lowerBound(range.from - DAY_MS);
-  for (let i = near, end = index.lowerBound(range.to + DAY_MS); i < end; i++) {
-    const local = localTime(index.times[i]!);
-    if (local.day >= from && local.day <= to)
-      cells[local.weekday]![local.hour]! += index.costs[i]!;
-  }
-  return { cells: cells.map((row, weekday) => row.map(total => (dayCounts[weekday] ? total / dayCounts[weekday] : 0))), from, to };
-}
 
 function cacheOf(week: readonly UsageRecord[], index: RecordIndex, flushes: readonly Flush[], localTime: ReturnType<typeof localTimeOf>, range: Range, now: number, weekStartOf: (ms: number) => number): Activity['cache'] {
   let read = 0;
@@ -320,13 +291,12 @@ function upgradesOf(index: RecordIndex, localTime: ReturnType<typeof localTimeOf
   return [...byDay].filter(([day]) => day >= chartFrom && day <= chartTo).map(([day, version]) => ({ day, version }));
 }
 
-/** Heatmap, cache use, message costs and Claude Code upgrades. */
-export function buildActivity({ cache, chartFrom, chartTo = '9999-12-31', events = [], heatmap, index: given, messages, now, records, timeZone, weekStart = -Infinity, weekStartOf }: ActivityInput): Activity {
+/** Cache use, message costs and Claude Code upgrades. */
+export function buildActivity({ cache, chartFrom, chartTo = '9999-12-31', events = [], index: given, messages, now, records, timeZone, weekStart = -Infinity, weekStartOf }: ActivityInput): Activity {
   const index = given ?? createRecordIndex(records);
   const localTime = localTimeOf(timeZone);
   const today = localTime(now).day;
   const endOfToday = startOfDay(addDays(today, 1), timeZone);
-  const heatmapRange = heatmap ?? { from: startOfDay(addDays(today, -(HEATMAP_DAYS - 1)), timeZone), to: endOfToday };
   const cacheRange = cache ?? { from: startOfDay(addDays(today, -(CACHE_DAYS - 1)), timeZone), to: endOfToday };
   const messagesRange = messages ?? { from: weekStart, to: Infinity };
   const week = index.between(messagesRange.from, messagesRange.to);
@@ -334,7 +304,6 @@ export function buildActivity({ cache, chartFrom, chartTo = '9999-12-31', events
   const flushes = detectFlushes(index.sessionsTouching(cacheRange.from, cacheRange.to), events);
   return {
     cache: cacheOf(week, index, flushes, localTime, cacheRange, now, weekStartOf ?? weekStarter([], timeZone)),
-    heatmap: heatmapOf(index, localTime, heatmapRange, now),
     messageCost: messageCostOf(week, index.lowerBound(messagesRange.from), index),
     upgrades: upgradesOf(index, localTime, chartFrom, chartTo),
   };

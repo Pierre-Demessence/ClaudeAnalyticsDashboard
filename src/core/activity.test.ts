@@ -20,29 +20,6 @@ const base: Omit<ActivityInput, 'records'> = {
 };
 const activity = (records: UsageRecord[], extra: Partial<ActivityInput> = {}) => buildActivity({ ...base, records, ...extra });
 
-describe('heatmap', () => {
-  it('averages cost per weekday and local hour over the last 28 days', () => {
-    const { heatmap } = activity([
-      rec('2026-09-01T10:00:00Z', { output: 1_000_000 }), // before the range
-      rec('2026-10-01T10:30:00Z', { output: 1_000_000 }), // Thu 12:30
-      rec('2026-09-28T22:30:00Z', { output: 200_000 }), // Tue 00:30 local, Mon in UTC
-    ]);
-    expect(heatmap.from).toBe('2026-09-06');
-    expect(heatmap.to).toBe('2026-10-03');
-    // 28 days hold 4 of each weekday.
-    expect(heatmap.cells[3]![12]).toBeCloseTo(5);
-    expect(heatmap.cells[1]![0]).toBeCloseTo(1);
-    expect(heatmap.cells[0]!.every(v => v === 0)).toBe(true);
-  });
-
-  it('starts at the first imported day, counting only the weekdays it holds', () => {
-    const { heatmap } = activity([rec('2026-10-01T10:30:00Z', { output: 1_000_000 })]);
-    expect(heatmap.from).toBe('2026-10-01');
-    expect(heatmap.cells[3]![12]).toBeCloseTo(20);
-    expect(heatmap.cells[0]![12]).toBe(0);
-  });
-});
-
 describe('cache', () => {
   it('measures the week\'s cache-read share, savings and write cost share', () => {
     const { cache } = activity([
@@ -189,18 +166,6 @@ describe('upgrades', () => {
 describe('over a past range', () => {
   const september = { from: Date.parse('2026-08-31T22:00:00Z'), to: Date.parse('2026-09-30T22:00:00Z') };
 
-  it('averages the heatmap over the days of the range only', () => {
-    const { heatmap } = activity([
-      rec('2026-09-01T10:00:00Z', { output: 0 }), // the first imported day
-      rec('2026-09-10T10:00:00Z', { output: 1_000_000 }), // Thu 10 Sep 12:00
-      rec('2026-10-01T10:00:00Z', { output: 1_000_000 }), // after
-    ], { heatmap: september });
-    expect(heatmap.from).toBe('2026-09-01');
-    expect(heatmap.to).toBe('2026-09-30');
-    // Thursdays in September 2026: 3, 10, 17, 24.
-    expect(heatmap.cells[3]![12]).toBeCloseTo(5);
-  });
-
   it('measures the cache stats and cost bins over the messages range', () => {
     const records = [
       rec('2026-09-10T10:00:00Z', { cacheRead: 900_000, input: 100_000 }),
@@ -238,18 +203,17 @@ describe('over a past range', () => {
     expect(cache.daily.find(d => d.day === '2026-09-01')!.flushes).toMatchObject({ idleGap: 1 });
   });
 
-  it('counts a message on the first instant of the range, not one on its end, in the heatmap, cache and costs', () => {
+  it('counts a message on the first instant of the range, not one on its end, in cache and costs', () => {
     const records = [
       rec('2026-08-31T21:59:59Z', { cacheRead: 100, input: 100, output: 1_000_000 }),
       rec('2026-08-31T22:00:00Z', { cacheRead: 300, input: 100, output: 1_000_000 }),
       rec('2026-09-30T22:00:00Z', { cacheRead: 900, input: 100, output: 1_000_000 }),
     ];
-    const { cache, heatmap, messageCost } = activity(records, { cache: september, heatmap: september, messages: september });
+    const { cache, messageCost } = activity(records, { cache: september, messages: september });
     expect(cache.week!.readShare).toBeCloseTo(300 / 400);
     expect(cache.daily[0]).toMatchObject({ day: '2026-09-01' });
     expect(cache.daily[0]!.readShare).toBeCloseTo(0.75);
     expect(messageCost.bins.reduce((a, b) => a + b)).toBe(1);
-    expect(heatmap.cells.flat().reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
   });
 
   it('ignores a version that does not compare with the highest', () => {

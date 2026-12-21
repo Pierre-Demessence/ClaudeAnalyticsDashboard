@@ -10,7 +10,7 @@ import { addDays } from '@/core/range';
 import { weekBucketer } from '@/core/weekWindows';
 import { formatDay, formatDuration, formatTokens } from '@/dashboard/format';
 
-const HEAT_STEPS = 5;
+const HEAT_STEPS = 4;
 
 export type Period = 'day' | 'week';
 export type Metric = 'cost' | 'tokens';
@@ -110,7 +110,7 @@ export function usageCsv(rows: readonly UsageQueryRow[], period: Period, timeZon
   return [head, ...lines].map(line => `${line.map(csvField).join(',')}\r\n`).join('');
 }
 
-/** 0 for no usage, else 1–5 by share of the busiest cell. */
+/** 0 for no usage, else 1–4 by share of the busiest cell. */
 export function heatStep(value: number, max: number): number {
   return value > 0 && max > 0 ? Math.max(1, Math.ceil(value / max * HEAT_STEPS)) : 0;
 }

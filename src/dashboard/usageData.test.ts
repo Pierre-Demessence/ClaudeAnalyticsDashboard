@@ -112,8 +112,8 @@ describe('usageCsv', () => {
 });
 
 describe('heatStep', () => {
-  it('maps a value to 1–5 by share of the busiest cell, 0 when empty', () => {
-    expect([0, 0.01, 2, 5, 10].map(v => heatStep(v, 10))).toEqual([0, 1, 1, 3, 5]);
+  it('maps a value to 1–4 by share of the busiest cell, 0 when empty', () => {
+    expect([0, 0.01, 2, 5, 10].map(v => heatStep(v, 10))).toEqual([0, 1, 1, 2, 4]);
     expect(heatStep(0, 0)).toBe(0);
   });
 });

@@ -47,14 +47,17 @@ function Change({ percent }: { percent: number }) {
   );
 }
 
-/** A tile with its change against the previous period and its sparkline; its change line keeps its height without one. */
-export function TrendTile({ change, className, label, spark, value }: { change?: number; className?: string; label: string; spark?: readonly number[]; value: ReactNode }) {
+/**
+ * A tile with its change against the previous period and its sparkline; its change line keeps its height without
+ * one, and holds `foot` for a figure that has no change.
+ */
+export function TrendTile({ change, className, foot, label, spark, value }: { change?: number; className?: string; foot?: string; label: string; spark?: readonly number[]; value: ReactNode }) {
   return (
     <Tile
       className={className ? `trend-tile ${className}` : 'trend-tile'}
       foot={(
         <>
-          <span className="trend-change">{change !== undefined && <Change percent={change} />}</span>
+          <span className="trend-change">{foot ?? (change !== undefined && <Change percent={change} />)}</span>
           {spark && spark.length > 0 && <Sparkline values={spark} />}
         </>
       )}

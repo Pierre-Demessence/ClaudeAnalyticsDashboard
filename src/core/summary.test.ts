@@ -856,7 +856,6 @@ describe('buildSummary', () => {
     const ranged = buildRanged(input, { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-21T00:00:00Z') }, undefined, { view: 'activity' });
     expect(ranged.usage).toEqual({ branchOptions: [], days: [], hours: [], modelOptions: [], projectOptions: [] });
     expect(ranged.activity.cache.week).toBeUndefined();
-    expect(ranged.activity.heatmap.cells.flat().every(v => v === 0)).toBe(true);
     const tokens = buildRanged(input, { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-21T00:00:00Z') }, undefined, { view: 'tokens' }).usage;
     expect(tokens).toMatchObject({ chartByDay: [], chartByWeek: [] });
     expect(Object.values(tokens).flat()).toEqual([]);

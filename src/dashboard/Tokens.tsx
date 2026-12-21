@@ -8,6 +8,7 @@ import { ModelRankCard, ProjectRankCard, SplitRankCard } from '@/dashboard/RankC
 import { tokensTiles } from '@/dashboard/tokensData';
 import { TrendTile } from '@/dashboard/TrendTile';
 import { UsageChart } from '@/dashboard/UsageChart';
+import { UsageEmpty } from '@/dashboard/UsageEmpty';
 import { ValueCard } from '@/dashboard/ValueCard';
 import '@/dashboard/tokens.css';
 
@@ -39,11 +40,7 @@ export function Tokens({ view }: { view: HistoryView }) {
       {(loaded) => {
         const { breakdown, usage } = loaded.history;
         return breakdown.total.messages === 0
-          ? (
-              <section className="card usage-empty">
-                <p className="empty">No usage in this period.</p>
-              </section>
-            )
+          ? <UsageEmpty />
           : (
               <>
                 <TokenTiles view={loaded} />

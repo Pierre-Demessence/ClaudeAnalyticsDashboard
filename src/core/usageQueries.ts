@@ -3,8 +3,9 @@ import type { Range } from './range.ts';
 import type { RecordIndex } from './recordIndex.ts';
 import type { Measure, QueryContext, UsageFilter, UsageQuery, UsageQueryRow } from './usageQuery.ts';
 
+import { dayKey, startOfDay } from './aggregate.ts';
 import { daysCube, runDaysQuery } from './daysCube.ts';
-import { DAILY_RANGE_MAX_DAYS, rangeDays } from './range.ts';
+import { addDays, DAILY_RANGE_MAX_DAYS, rangeDays } from './range.ts';
 import { matchingCalls, runQuery } from './usageQuery.ts';
 
 /** The views that read usage queries; `/api/range` answers one at a time. */
@@ -21,8 +22,11 @@ type NamedQuery = {
   /** Whether the query applies to the range; absent = always. */
   when?: (range: Range) => boolean;
 } & (
-  /** Over the range asked, or over the period it is compared with. */
-  | { query: UsageQuery; span?: 'previous' }
+  /**
+   * Over the range asked, over the whole local days it touches (`days`: a weekly window starts and ends within a
+   * day, and Activity counts days), or over the period it is compared with.
+   */
+  | { query: UsageQuery; span?: 'days' | 'previous' }
   /** One row per day over every stored day, from the days table (`daysCube.ts`). */
   | { query: { by?: never; measures: readonly DayMeasure[] }; span: 'stored' }
 );
@@ -36,6 +40,14 @@ const TOKENS_VIEW = ['tokens'] as const;
 const ACTIVITY_VIEW = ['activity'] as const;
 
 const byDay = (range: Range) => rangeDays(range) <= DAILY_RANGE_MAX_DAYS;
+
+/** The local days the range touches, from the start of the first to the end of the last. */
+function wholeDays({ from, to }: Range, timeZone: string): Range {
+  return {
+    from: startOfDay(dayKey(from, timeZone), timeZone),
+    to: startOfDay(addDays(dayKey(to - 1, timeZone), 1), timeZone),
+  };
+}
 
 /** Each usage card's query by name: a card reads its answer, never its own pass over the records. */
 export const USAGE_QUERIES = {
@@ -56,7 +68,7 @@ export const USAGE_QUERIES = {
   /** Activity's calendar, streaks and busiest day. */
   days: { query: { measures: [...TOKENS, 'calls', 'cost'] }, span: 'stored', views: ACTIVITY_VIEW },
   /** Activity's hour grid and busiest hour. */
-  hours: { query: { grain: 'hour', measures: TOKENS_AND_COST }, views: ACTIVITY_VIEW },
+  hours: { query: { grain: 'hour', measures: TOKENS_AND_COST }, span: 'days', views: ACTIVITY_VIEW },
   /** The values the filters offer. */
   branchOptions: { query: { by: 'branch', measures: TOKENS }, unfiltered: true, views: BOTH_VIEWS },
   modelOptions: { query: { by: 'model', measures: TOKENS }, unfiltered: true, views: BOTH_VIEWS },
@@ -97,7 +109,7 @@ export function runNamedQueries(index: RecordIndex, range: Range, ctx: QueryCont
       answers[name] = runDaysQuery(daysCube(index, ctx.timeZone), named.query.measures, named.unfiltered ? undefined : filter);
       continue;
     }
-    const span = named.span === 'previous' ? previous : range;
+    const span = named.span === 'previous' ? previous : named.span === 'days' ? wholeDays(range, ctx.timeZone) : range;
     if (!span)
       continue;
     answers[name] = named.unfiltered

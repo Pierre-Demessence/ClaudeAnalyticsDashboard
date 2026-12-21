@@ -22,7 +22,7 @@ import { buildWeekHistory } from './weekHistory.ts';
 
 /** The views of the history tabs over one range. */
 export interface RangedSummary {
-  /** Heatmap, cache and message costs over the range; upgrades within it. */
+  /** Cache and message costs over the range; upgrades within it. */
   activity: Activity;
   breakdown: Breakdown;
   /** What the plan cost for the days of the range, against its API value. */
@@ -88,7 +88,6 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
       chartFrom: dayKey(range.from, timeZone),
       chartTo: dayKey(range.to - 1, timeZone),
       events: input.events,
-      heatmap: range,
       index,
       messages: range,
       now,

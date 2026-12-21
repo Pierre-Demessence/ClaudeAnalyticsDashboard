@@ -1,0 +1,9 @@
+/* A period with nothing to show: one card saying so. */
+.card.usage-empty {
+  padding-block: 64px;
+  text-align: center;
+}
+
+.usage-empty p {
+  margin: 0;
+}

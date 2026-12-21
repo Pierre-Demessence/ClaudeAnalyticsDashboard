@@ -29,16 +29,6 @@
   height: 10px;
 }
 
-/* A period with nothing to show: one card saying so. */
-.card.usage-empty {
-  padding-block: 64px;
-  text-align: center;
-}
-
-.usage-empty p {
-  margin: 0;
-}
-
 /* The name keeps its whole text up to a limit, so the bar column, which takes the rest, cannot squeeze it. */
 @media (min-width: 768px) {
   .token-card .cost-table tbody th {

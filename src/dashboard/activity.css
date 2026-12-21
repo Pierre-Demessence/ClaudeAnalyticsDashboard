@@ -1,4 +1,4 @@
-/* The Activity tab's heatmap and the 5-hour sessions view's timeline and session list, plus the chart's upgrade legend mark. Tokens and tiles live in styles.css, the list's table rules in costs.css. */
+/* The Activity tab's tiles and grids and the 5-hour sessions view's timeline and session list, plus the chart's upgrade legend mark. Tokens and tiles live in styles.css, the list's table rules in costs.css. */
 
 .legend-upgrade {
   display: inline-block;
@@ -15,79 +15,203 @@
   stroke-width: 2;
 }
 
-.heatmap-card {
-  display: flex;
-  flex-direction: column;
+/* Five figures: two a row with the last across both, three with it across two, then one row. */
+.activity-tiles > :last-child {
+  grid-column: span 2;
 }
 
-/* The grid takes the card's height beside a taller chart: its seven rows share the room left, 24px at least. */
-.heatmap {
-  display: grid;
-  flex: 1;
-  grid-template-rows: auto repeat(7, minmax(24px, 1fr));
-  gap: 2px;
+@container (min-width: 900px) {
+  .trend-grid.activity-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .activity-tiles > :last-child {
+    grid-column: auto;
+  }
 }
 
-.heatmap-row {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  align-items: stretch;
+/* A day or an hour: the empty track, then one hue in four steps toward the series color. */
+.activity-cell {
+  display: block;
+  border-radius: 2px;
 }
 
-.heatmap-day {
+.activity-level-0 {
+  background: var(--track);
+}
+
+.activity-level-1 {
+  background: color-mix(in srgb, var(--series-1) 30%, var(--surface-2));
+}
+
+.activity-level-2 {
+  background: color-mix(in srgb, var(--series-1) 50%, var(--surface-2));
+}
+
+.activity-level-3 {
+  background: color-mix(in srgb, var(--series-1) 75%, var(--surface-2));
+}
+
+.activity-level-4 {
+  background: var(--series-1);
+}
+
+.activity-key {
   display: flex;
   align-items: center;
-  padding-right: 6px;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 10px;
   color: var(--text-secondary);
   font-size: 11.5px;
 }
 
-.heatmap-cells {
-  display: grid;
-  grid-template-columns: repeat(24, minmax(0, 1fr));
-  gap: 2px;
+.activity-key .activity-cell {
+  width: 11px;
+  height: 11px;
 }
 
-.heat-cell {
-  display: block;
-  min-height: 24px;
-  border-radius: 3px;
+/* The past year, a column a week: the weekdays at the left, the months under it. */
+.activity-card {
+  container-type: inline-size;
 }
 
-.heatmap-hours {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  color: var(--text-tertiary);
-  font-size: 10.5px;
-}
-
-/* The busiest hour at the left, the scale at the right, right under the grid. */
-.heatmap-foot {
+.year {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding-top: 12px;
+  gap: 6px;
+}
+
+/* Its height is the grid's, never its labels' own: the bottom padding is the months' line, so each label stays level with its row. */
+.year-weekdays {
+  contain: size;
+  display: grid;
+  flex: none;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  width: 28px;
+  padding-bottom: 23px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 11px;
+  line-height: 1;
 }
 
-.heatmap-busiest strong {
-  color: var(--text-primary);
-}
-
-.heatmap-scale {
-  display: inline-flex;
+.year-weekdays span {
+  display: flex;
   align-items: center;
-  gap: 4px;
+  min-height: 0;
+}
+
+.year-scroll {
+  flex: 1;
+  min-width: 0;
+}
+
+.year-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.year-grid,
+.year-months {
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  gap: 3px;
+}
+
+.year-grid {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+}
+
+.year-grid > * {
+  aspect-ratio: 1;
+}
+
+.year-months {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.year-months span {
+  grid-row: 1;
+}
+
+/*
+ * A card too narrow for readable weeks keeps 13px cells and scrolls: right to left, so it opens on the latest weeks,
+ * fading at the left. The labels take the cells' rows rather than the box's height, which a scroll bar adds to, and the
+ * fade's width of room before the first week lets the oldest one scroll clear of it.
+ */
+@container (max-width: 720px) {
+  .year-weekdays {
+    contain: none;
+    align-self: flex-start;
+    grid-template-rows: repeat(7, 13px);
+    padding-bottom: 0;
+  }
+
+  .year-scroll {
+    overflow-x: auto;
+    direction: rtl;
+    scrollbar-width: thin;
+    mask-image: linear-gradient(to right, transparent, #000 28px);
+  }
+
+  .year-inner {
+    direction: ltr;
+    width: max-content;
+    padding-left: 28px;
+  }
+
+  .year-grid,
+  .year-months {
+    grid-template-columns: repeat(var(--weeks), 13px);
+  }
+}
+
+/* The average hour of each weekday: seven rows of 24, then the clock. */
+.hours {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hours-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hours-day {
+  flex: none;
+  width: 34px;
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
-.heatmap-scale .heat-cell {
-  width: 12px;
-  min-height: 12px;
-  height: 12px;
+.hours-cells,
+.hours-axis {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 3px;
+  min-width: 0;
+}
+
+.hours-cells .activity-cell {
+  height: 22px;
+}
+
+.hours-axis {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.hours-axis span {
+  grid-row: 1;
 }
 
 .sessions-card {
@@ -387,16 +511,27 @@
 }
 
 @media (max-width: 767px) {
-  .heatmap {
-    grid-template-rows: auto repeat(7, minmax(11px, 1fr));
+  /* A finger scrolls the year: no bar. */
+  .year-scroll {
+    scrollbar-width: none;
   }
 
-  .heat-cell {
-    min-height: 11px;
+  .hours-day {
+    width: 28px;
   }
 
-  .heatmap-scale .heat-cell {
-    min-height: 12px;
+  .hours-cells,
+  .hours-axis {
+    gap: 2px;
+  }
+
+  .hours-cells .activity-cell {
+    height: 14px;
+  }
+
+  /* Every other hour: the eight labels touch at this width. */
+  .hours-axis span:nth-child(even) {
+    display: none;
   }
 
   .session-timeline {

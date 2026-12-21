@@ -179,7 +179,7 @@ describe('app', () => {
     await screen.findByRole('heading', { name: 'Weekly limit' });
     // Projects' By project is the full table; Tokens' is the ranking of its largest.
     const cards = {
-      activity: ['When you work'],
+      activity: ['Past 12 months', 'When you work'],
       conversations: ['Most expensive conversations'],
       insights: ['Where context grows', 'Cost per message', 'Cache efficiency', 'Who spends it'],
       projects: ['By project'],

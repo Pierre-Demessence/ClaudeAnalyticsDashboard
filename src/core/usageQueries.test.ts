@@ -90,6 +90,12 @@ describe('runNamedQueries', () => {
     expect(answers.hours!.map(row => [row.bucket, row.output])).toEqual([['5-12', 7]]);
   });
 
+  it('gives the hour grid the whole local days of the range, as the calendar counts them', () => {
+    // From the middle of 1 Oct to the middle of 3 Oct: the calls earlier and later on those days count.
+    const answers = runNamedQueries(index, { from: START + 3_600_000, to: START + 2 * DAY_MS - 3_600_000 }, ctx, undefined, { view: 'activity' });
+    expect(answers.hours!.map(row => [row.bucket, row.calls])).toEqual([['3-12', 2], ['5-12', 1]]);
+  });
+
   it('answers a query marked unfiltered over every call', () => {
     const queries = {
       all: { query: { by: 'model', measures: ['calls'] }, unfiltered: true },

@@ -16,10 +16,12 @@ Noteworthy changes for users. The format follows
 - A button on Tokens' daily chart downloads the range as a CSV file: tokens and API cost per day and model.
 - Tokens' chart marks Claude Code upgrades on its weekly bars too.
 - Tokens ranks the period's tokens by model, project, branch, entrypoint and Claude Code version.
+- Activity shows your active days, current and longest streak, busiest day and hour, and a calendar of the past 12 months.
 
 ### Changed
 
 - Tokens' daily chart counts tokens rather than dollars and shows every day up to today; the range sets days or weeks, with no switch.
+- When you work, on Activity, counts tokens rather than dollars.
 - The collector also records which tool calls fail and why, interruptions, lines changed and the kind of shell commands, as counts and labels only; its next run reads every transcript once more.
 - The side menu has two groups, Limits and Usage, and the usage views are Tokens, Activity, Projects, Conversations, Tools and Insights. The Costs tab is gone: its figures join Tokens, its tables move to Projects, Conversations and Tools, and a `#/costs` bookmark opens Tokens.
 - Tokens holds the daily chart by model, Activity keeps When you work, Where output goes is on Tools, and the new Insights view holds Where context grows, Cost per message, Cache efficiency and Who spends it.

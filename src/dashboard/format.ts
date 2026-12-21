@@ -16,6 +16,7 @@ const weekdayDate = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'sh
 const time = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
 const localDay = new Intl.DateTimeFormat('en-CA');
 const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
+const month = new Intl.DateTimeFormat(LOCALE, { month: 'short' });
 const relative = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
 
 export const formatPercent = (value: number) => `${percent.format(value)}%`;
@@ -53,6 +54,12 @@ export const formatWeekdayTime = (value: string | number) => `${weekday.format(n
 export function formatDay(value: string): string {
   return date.format(/^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00`) : new Date(value));
 }
+
+/** "Tue 17 Nov", of a local day. */
+export const formatWeekdayDay = (day: string) => weekdayDate.format(new Date(`${day}T12:00:00`));
+
+/** "Sept", of a local day. */
+export const formatMonth = (day: string) => month.format(new Date(`${day}T12:00:00`));
 
 /** "in 3 days", "5 minutes ago". */
 export function formatRelative(value: string | number, now = Date.now()): string {
