@@ -1,4 +1,47 @@
+import type { Range, RangeContext } from '@/core/range';
+import type { UsageAnswers } from '@/core/usageQueries';
+import type { UsageQueryRow } from '@/core/usageQuery';
+
 import { formatDay, formatWeekday } from '@/dashboard/format';
+import { bucketStarts } from '@/dashboard/usageData';
+
+/** The tiles of Tokens, in the order shown. */
+const TILES = [
+  ['input', 'Input'],
+  ['output', 'Output'],
+  ['cacheRead', 'Cache read'],
+  ['cacheWrite', 'Cache write'],
+  ['conversations', 'Conversations'],
+  ['prompts', 'Prompts'],
+] as const;
+
+export interface TokensTile {
+  id: typeof TILES[number][0];
+  /** In percent of the previous period's figure; absent when there is nothing to compare with. */
+  change?: number;
+  label: string;
+  /** One figure per day or weekly window of the range so far; absent with the value. */
+  spark?: number[];
+  /** Absent when unknown: Prompts over calls read without the fields it needs. */
+  value?: number;
+}
+
+export function tokensTiles({ ctx, previous, range, usage }: { ctx: RangeContext; previous?: Range; range: Range; usage: UsageAnswers }): TokensTile[] {
+  const rows = usage.tilesByDay ?? usage.tilesByWeek ?? [];
+  const byStart = new Map(rows.map(row => [row.bucket, row]));
+  const starts = bucketStarts(range, ctx, usage.tilesByDay ? 'day' : 'week', rows);
+  const total = usage.totals?.[0];
+  // A period reaching back before the first stored call would compare with usage nobody recorded.
+  const before = previous && ctx.firstMessage !== undefined && previous.from >= ctx.firstMessage ? usage.previousTotals?.[0] : undefined;
+  const unknown = (row: UsageQueryRow | undefined, id: TokensTile['id']) => id === 'prompts' && (row?.uncovered ?? 0) > 0;
+  return TILES.map(([id, label]) => {
+    if (unknown(total, id))
+      return { id, label };
+    const value = total?.[id] ?? 0;
+    const base = unknown(before, id) ? 0 : before?.[id] ?? 0;
+    return { id, change: base > 0 ? (value - base) / base * 100 : undefined, label, spark: starts.map(start => byStart.get(start)?.[id] ?? 0), value };
+  });
+}
 
 /** The cache share a good day sits near: the chart's dashed line, always inside its scale. */
 export const CACHE_REFERENCE = 0.9;

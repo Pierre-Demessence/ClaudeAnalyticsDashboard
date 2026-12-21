@@ -4,7 +4,7 @@ import type { UsageView } from '@/core/usageQueries';
 import type { Summary } from '@/dashboard/api';
 import type { HistoryView, LoadedView } from '@/dashboard/history';
 
-import { resolveRange } from '@/core/range';
+import { previousRange, resolveRange } from '@/core/range';
 import { buildRanged } from '@/core/ranged';
 import { buildSummary } from '@/core/summary';
 import { rangeContext } from '@/dashboard/history';
@@ -15,6 +15,8 @@ import { rangeContext } from '@/dashboard/history';
  */
 export function viewOver(input: SummaryInput, choice: RangeChoice, onChoose: HistoryView['onChoose'] = () => {}, asked?: UsageView): { summary: Summary; view: LoadedView } {
   const summary: Summary = { ...buildSummary(input), status: {} };
-  const range = resolveRange(choice, rangeContext(summary));
-  return { summary, view: { choice, ctx: rangeContext(summary), history: buildRanged(input, range, undefined, { view: asked }), loading: false, onChoose, range } };
+  const ctx = rangeContext(summary);
+  const range = resolveRange(choice, ctx);
+  const previous = asked ? previousRange(choice, ctx) : undefined;
+  return { summary, view: { choice, ctx, history: buildRanged(input, range, undefined, { previous, view: asked }), loading: false, onChoose, range } };
 }

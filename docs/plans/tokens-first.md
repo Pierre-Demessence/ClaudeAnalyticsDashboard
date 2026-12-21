@@ -1,6 +1,6 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: approved; B84a and B84b done. Next: B84c.
+Status: approved; B84a, B84b and B84c done. Next: B84d.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
@@ -158,9 +158,27 @@ and Browse says how much and how steadily the user worked.
   - Bench: Activity 28 days 714 / 630 / 443, filtered 677 / 575 / 436.
   - Plan fix: B84c's `Visible after:` line names B84g, the item with the unit switch.
   - (copy these into this item's commit message)
-- [ ] **B84c** Tokens' tiles and Tokens per day with the CSV, in tokens; the old tiles and Daily
+- [x] **B84c** Tokens' tiles and Tokens per day with the CSV, in tokens; the old tiles and Daily
   usage go (AC1, AC2, AC4, AC11). Visible after: the new head of Tokens, in tokens only until
   B84g. Needs you: nothing.
+  Decided during the run: the CSV's columns are `date` (`week_start` past 62 days), `model` (the
+  full model id), `input`, `output`, `cache_read`, `cache_write` and `api_cost_usd`, and a day or
+  model without calls has no line, so a spreadsheet gets raw counts and nothing to filter out. The
+  alternative is model family names or a line of zeros per empty day (`usageCsv` in
+  `dashboard/usageData.ts`).
+  Decided during the run: Tokens per day shows every day of the range up to today, with an empty
+  slot for a day without calls, so that it lines up with the tiles' sparklines. The alternative is
+  bars only for the days with calls (`UsageChart.tsx`).
+  Decided during the run: where the board and the app's look differ, the app's is kept: amounts
+  read k, m and bn rather than M and B, blocks stay 20 px apart, and the range and date controls
+  are unchanged, so Tokens reads like the other views. The alternative is the board's look, set in
+  `dashboard/format.ts` for the amounts and `styles.css` for the gap.
+  Decided during the run: Tokens per week ticks every week in which Claude Code was upgraded and its
+  tooltip names the latest version, so with frequent releases nearly every bar has a tick. The
+  alternative is naming every version of the week in the tooltip (`toBuckets` in
+  `dashboard/usageData.ts`).
+  Decided during the run: a tile's change that rounds to 0% shows a flat arrow, so that a small fall
+  does not read as a rise. The alternative is the figure without an arrow (`TrendTile.tsx`).
 - [ ] **B84d** Tokens' By model, Value for the price, By project (top 5, a link to Projects), By
   branch | Entrypoint | Version (top 4 and the rest); Where output goes to Tools, Who spends it to
   Insights (AC1, AC15). Visible after: Tokens as its board draws it. Needs you: nothing.

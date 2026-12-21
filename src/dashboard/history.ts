@@ -11,8 +11,8 @@ import { anonymizeRanged } from '@/dashboard/anonymize';
 import { loadRange } from '@/dashboard/api';
 import { defaultChoice, hasRange, rangeGroupOf, useRangeChoice } from '@/dashboard/tabs';
 
-/** The sections the history tabs read: the views of a range. */
-export type History = Omit<RangedSummary, 'range'>;
+/** The data of a range: the sections the history tabs read. */
+export type History = RangedSummary;
 
 /** A history tab's data and the range controls. */
 export interface HistoryView {
@@ -21,7 +21,10 @@ export interface HistoryView {
   ctx: RangeContext;
   /** Why the range could not be loaded. */
   error?: string;
-  /** The range's data; absent until the tab's first range has loaded, and on a tab without a range. */
+  /**
+   * The range's data; absent until the tab's first range has loaded, and on a tab without a range. Its own `range`
+   * and `previous` are those of the data, behind `range` while a new one loads.
+   */
   history?: History;
   /** The range's data has not arrived yet: `history`, when present, is the previous one. */
   loading: boolean;

@@ -10,6 +10,7 @@ import { DAY_MS } from '@/core/calibration';
 import { buildRanged } from '@/core/ranged';
 import { buildSummary } from '@/core/summary';
 import { App } from '@/dashboard/App';
+import { formatTokenCount } from '@/dashboard/format';
 
 import brand from '../../brand.json';
 
@@ -97,7 +98,7 @@ describe('app', () => {
     expect(await screen.findByRole('heading', { name: 'Weekly limit' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Past weeks' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Budget pacing this week' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Daily usage by model' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Tokens per day' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview');
     const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
     expect(links.map(link => link.textContent)).toEqual(['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration', 'Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights']);
@@ -182,7 +183,7 @@ describe('app', () => {
       insights: ['Where context grows', 'Cost per message', 'Cache efficiency'],
       projects: ['By project'],
       sessions: ['By day', 'Session list'],
-      tokens: ['Daily usage by model', 'Where output goes', 'Who spends it'],
+      tokens: ['Tokens per day', 'Where output goes', 'Who spends it'],
       tools: ['By skill or command'],
     };
     const seen: string[] = [];
@@ -203,12 +204,12 @@ describe('app', () => {
       }
     }
     expect(new Set(seen).size).toBe(seen.length);
-    // Tokens holds the Costs tiles.
+    // Tokens opens on its tiles.
     act(() => {
       location.hash = '#/tokens';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(await screen.findByLabelText('Costs summary')).toBeTruthy();
+    expect(await screen.findByLabelText('Period totals')).toBeTruthy();
   });
 
   it('opens 5-hour sessions without a range picker, asking for the 7 days ending today only', async () => {
@@ -264,7 +265,8 @@ describe('app', () => {
     render(<App />);
     await screen.findByRole('button', { name: 'Last 3 months' });
     expect(screen.getByRole('button', { name: 'Last 3 months' }).getAttribute('aria-pressed')).toBe('true');
-    await waitFor(() => expect(document.querySelector('.tile-value')?.textContent).toBe('$13'));
+    // The second tile is Output: the ten calls of 100,000 tokens.
+    await waitFor(() => expect(document.querySelectorAll('.tile-value')[1]?.textContent).toBe(formatTokenCount(1_000_000)));
     expect(fetch.mock.calls.filter(([url]) => url.startsWith('/api/range'))).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Tokens' }).getAttribute('href')).toBe('#/tokens?range=3months');
     expect(screen.getByRole('link', { name: 'Weeks' }).getAttribute('href')).toBe('#/weeks');

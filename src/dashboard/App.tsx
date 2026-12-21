@@ -137,7 +137,7 @@ export function App() {
                   summary={shown}
                 />
               )}
-              {tab === 'tokens' && <Tokens summary={shown} view={view} />}
+              {tab === 'tokens' && <Tokens view={view} />}
               {tab === 'activity' && <Activity view={view} />}
               {tab === 'projects' && <Projects view={view} />}
               {tab === 'conversations' && <Conversations view={view} />}

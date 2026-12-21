@@ -62,12 +62,12 @@ describe('activity tab', () => {
   it('holds the heatmap across the full width, and no chart', () => {
     renderTab([rec(HOUR_MS)]);
     expect(card('When you work').closest('.card-cell')!.classList.contains('span-12')).toBe(true);
-    expect(screen.queryByRole('heading', { name: 'Daily usage by model' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Tokens per day' })).toBeNull();
   });
 
   it('holds none of the cards of the other usage views', () => {
     renderTab([rec(HOUR_MS)]);
-    for (const name of ['Daily usage by model', 'Where output goes', 'Who spends it', 'By project', 'Most expensive conversations', 'By skill or command', 'Where context grows', 'Cost per message', 'Cache efficiency'])
+    for (const name of ['Tokens per day', 'Where output goes', 'Who spends it', 'By project', 'Most expensive conversations', 'By skill or command', 'Where context grows', 'Cost per message', 'Cache efficiency'])
       expect(screen.queryByRole('heading', { name }), name).toBeNull();
   });
 

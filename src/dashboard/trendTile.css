@@ -1,0 +1,72 @@
+/* A figure with its change and sparkline, read from the left. */
+.tile.trend-tile {
+  align-items: stretch;
+  text-align: left;
+}
+
+/* Standing alone, as a card of its own rather than on the inner color. */
+.tile.trend-tile.card {
+  padding: 12px 14px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.trend-tile .tile-value {
+  justify-content: flex-start;
+}
+
+.trend-tile .tile-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.trend-change {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 19px;
+}
+
+.sparkline {
+  display: block;
+  overflow: visible;
+}
+
+.sparkline path {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.sparkline-dot path {
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+
+/* Two tiles a row, three, then all six: by the room the page leaves them, not the window's. */
+.trend-row {
+  container-type: inline-size;
+}
+
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@container (min-width: 560px) {
+  .trend-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@container (min-width: 900px) {
+  .trend-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

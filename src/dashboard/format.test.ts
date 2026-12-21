@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { floorPercentPerDay, formatCountdown, formatDuration, formatLimitPercent, formatPercentPerDay, formatReadingPercent, formatResets, formatTokens, formatUsd, formatUsdShort } from '@/dashboard/format';
+import { floorPercentPerDay, formatCountdown, formatDuration, formatLimitPercent, formatPercentPerDay, formatReadingPercent, formatResets, formatTokenCount, formatTokens, formatUsd, formatUsdShort } from '@/dashboard/format';
 
 describe('formatCountdown', () => {
   const now = Date.parse('2026-10-02T12:00:00Z');
@@ -56,6 +56,18 @@ describe('formatTokens', () => {
     expect(formatTokens(1_540)).toMatch(/^1\.5k$/i);
     expect(formatTokens(554_000)).toMatch(/^554k$/i);
     expect(formatTokens(3_000_000)).toMatch(/^3m$/i);
+  });
+});
+
+describe('formatTokenCount', () => {
+  // The suffixes depend on the ICU data: "m" or "M", "bn" or "B".
+  it('writes three figures from a thousand up, and the number itself under it', () => {
+    expect(formatTokenCount(0)).toBe('0');
+    expect(formatTokenCount(999)).toBe('999');
+    expect(formatTokenCount(1000)).toMatch(/^1\.00k$/i);
+    expect(formatTokenCount(3_210_000)).toMatch(/^3\.21m$/i);
+    expect(formatTokenCount(24_800_000)).toMatch(/^24\.8m$/i);
+    expect(formatTokenCount(1_620_000_000)).toMatch(/^1\.62bn?$/i);
   });
 });
 

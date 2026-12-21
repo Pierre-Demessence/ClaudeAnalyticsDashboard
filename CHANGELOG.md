@@ -12,9 +12,13 @@ Noteworthy changes for users. The format follows
 - The By project table, now on the Projects view, shows each project's active time.
 - On a phone, a Summary view stacks the weekly and 5-hour use, with their bars and status, above the week in progress.
 - On a phone, a Browse view lists the Limits and Usage views, each Limits row with its current value ("62% · cap likely", "2 of 12 capped", "Max fits").
+- Tokens opens on input, output, cache read, cache write, conversations and prompts, each with its change against the previous period and a trend line.
+- A button on Tokens' daily chart downloads the range as a CSV file: tokens and API cost per day and model.
+- Tokens' chart marks Claude Code upgrades on its weekly bars too.
 
 ### Changed
 
+- Tokens' daily chart counts tokens rather than dollars and shows every day up to today; the range sets days or weeks, with no switch.
 - The collector also records which tool calls fail and why, interruptions, lines changed and the kind of shell commands, as counts and labels only; its next run reads every transcript once more.
 - The side menu has two groups, Limits and Usage, and the usage views are Tokens, Activity, Projects, Conversations, Tools and Insights. The Costs tab is gone: its figures join Tokens, its tables move to Projects, Conversations and Tools, and a `#/costs` bookmark opens Tokens.
 - Tokens holds the daily chart by model, Activity keeps When you work, and the new Insights view holds Where context grows, Cost per message and Cache efficiency.

@@ -29,6 +29,8 @@ export interface RangedSummary {
   planCost: PlanCost;
   /** The weeks of the range and their 5-hour sessions, for the plan comparison. */
   planFit: PlanFitInput;
+  /** The period asked for the range's changes to compare with. */
+  previous?: Range;
   range: Range;
   sessions: Sessions;
   /** The answer of each named usage query of the view asked that applies to the range (`usageQueries.ts`). */
@@ -76,6 +78,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
     breakdown,
     planCost: planCost({ apiCost: breakdown.total.cost, firstMessage: records.length > 0 ? first : undefined, now, planHistory: input.planHistory, range, subscriptionStart, timeZone }),
     planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, plan, planHistory: input.planHistory, sessionWindows: withShifts(sessionWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
+    previous: asked?.previous,
     range,
     sessions: buildSessions({ hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, planHistory: input.planHistory, range, records, snapshots, spans: sessionWindows, timeZone }),
     usage,

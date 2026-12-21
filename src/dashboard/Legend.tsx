@@ -4,7 +4,7 @@ import type { Series } from '@/dashboard/models';
 
 export function Swatch({ series }: { series: Series }) {
   return (
-    <svg aria-hidden="true" className="swatch" height="14" width="14">
+    <svg aria-hidden="true" className="swatch" height="14" viewBox="0 0 14 14" width="14">
       <rect height="14" rx="3" style={{ fill: series.color }} width="14" />
     </svg>
   );

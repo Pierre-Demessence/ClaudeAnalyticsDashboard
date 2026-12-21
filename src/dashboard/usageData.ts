@@ -1,8 +1,13 @@
 import type { Activity, Outlier } from '@/core/activity';
 import type { Family } from '@/core/family';
+import type { Range, RangeContext } from '@/core/range';
 import type { UsageQueryRow } from '@/core/usageQuery';
 
+import { dayKey } from '@/core/aggregate';
+import { DAY_MS } from '@/core/calibration';
 import { familyOf } from '@/core/family';
+import { addDays } from '@/core/range';
+import { weekBucketer } from '@/core/weekWindows';
 import { formatDay, formatDuration, formatTokens } from '@/dashboard/format';
 
 const HEAT_STEPS = 5;
@@ -17,32 +22,92 @@ export interface Bucket {
   bucket: string;
   label: string;
   total: number;
-  /** Claude Code version reached on this day, when it rose. */
+  /** Claude Code version reached on this day or in this week, when it rose. */
   upgrade?: string;
   values: Partial<Record<Family, number>>;
 }
 
-export function toBuckets(rows: readonly UsageQueryRow[], metric: Metric, period: Period, upgrades: Activity['upgrades']): Bucket[] {
+/**
+ * The days or weekly windows of `range` up to today, keyed as the queries key their buckets, so that one without a
+ * call still has its place; a bucket only the rows hold (newer than `ctx.now`) is kept too. In time order.
+ */
+export function bucketStarts(range: Range, ctx: Pick<RangeContext, 'now' | 'resets' | 'timeZone'>, period: Period, rows: readonly UsageQueryRow[]): string[] {
+  const starts = new Set(rows.map(row => row.bucket ?? ''));
+  const end = Math.min(range.to - 1, ctx.now);
+  if (end >= range.from) {
+    if (period === 'day') {
+      const last = dayKey(end, ctx.timeZone);
+      for (let day = dayKey(range.from, ctx.timeZone); day <= last; day = addDays(day, 1))
+        starts.add(day);
+    }
+    else {
+      const startOf = weekBucketer(ctx.resets, ctx.timeZone);
+      // A day at a time: a moved reset makes a window shorter than a week.
+      for (let ms = range.from; ms < end; ms += DAY_MS)
+        starts.add(startOf(ms));
+      starts.add(startOf(end));
+    }
+  }
+  return [...starts].sort();
+}
+
+/** Most bars whose dates all fit under the chart. */
+const MAX_LABELLED_BARS = 10;
+
+/** The buckets the chart's axis dates: all of a few, else one a week of days or about four weekly windows, and the last. */
+export function labelledStarts(starts: readonly string[], period: Period): string[] {
+  let step = 1;
+  if (starts.length > MAX_LABELLED_BARS)
+    step = period === 'day' ? 7 : Math.ceil(starts.length / 4);
+  return starts.filter((_, i) => i % step === 0 || i === starts.length - 1);
+}
+
+/** The local day a bucket starts on: a weekly window is keyed by its start's instant once readings give reset times. */
+const startDay = (start: string, timeZone: string) => (start.includes('T') ? dayKey(Date.parse(start), timeZone) : start);
+
+/** One bar per bucket of `rows`, and an empty one for each of `starts` without a row. */
+export function toBuckets(rows: readonly UsageQueryRow[], metric: Metric, period: Period, upgrades: Activity['upgrades'], timeZone: string, starts: readonly string[] = []): Bucket[] {
   const buckets = new Map<string, Bucket>();
-  for (const row of rows) {
-    const start = row.bucket ?? '';
+  const bucketAt = (start: string) => {
     let bucket = buckets.get(start);
     if (!bucket) {
       bucket = {
         bucket: start,
         label: period === 'week' ? `from ${formatDay(start)}` : formatDay(start),
         total: 0,
-        upgrade: period === 'day' ? upgrades.find(u => u.day === start)?.version : undefined,
         values: {},
       };
       buckets.set(start, bucket);
     }
+    return bucket;
+  };
+  starts.forEach(bucketAt);
+  for (const row of rows) {
+    const bucket = bucketAt(row.bucket ?? '');
     const value = metric === 'cost' ? row.cost ?? 0 : tokensOf(row);
     const family = familyOf(row.key ?? '');
     bucket.values[family] = (bucket.values[family] ?? 0) + value;
     bucket.total += value;
   }
+  // A weekly window holds the days from its start to the next one's. Upgrades come oldest first: the latest stays.
+  const inOrder = [...buckets.keys()].sort();
+  for (const { day, version } of upgrades) {
+    const holding = period === 'day' ? day : inOrder.findLast(start => startDay(start, timeZone) <= day);
+    const bucket = buckets.get(holding ?? '');
+    if (bucket)
+      bucket.upgrade = version;
+  }
   return [...buckets.values()];
+}
+
+/** A CSV field, quoted when it holds a separator, a quote or a line break (RFC 4180). */
+const csvField = (value: number | string) => (/[",\r\n]/.test(String(value)) ? `"${String(value).replaceAll('"', '""')}"` : String(value));
+
+/** The chart's rows as CSV: a line per day or weekly window and model, with its tokens by kind and its API cost. */
+export function usageCsv(rows: readonly UsageQueryRow[], period: Period, timeZone: string): string {
+  const head = [period === 'day' ? 'date' : 'week_start', 'model', 'input', 'output', 'cache_read', 'cache_write', 'api_cost_usd'];
+  const lines = rows.map(row => [startDay(row.bucket ?? '', timeZone), row.key ?? '', row.input ?? 0, row.output ?? 0, row.cacheRead ?? 0, row.cacheWrite ?? 0, (row.cost ?? 0).toFixed(4)]);
+  return [head, ...lines].map(line => `${line.map(csvField).join(',')}\r\n`).join('');
 }
 
 /** 0 for no usage, else 1–5 by share of the busiest cell. */

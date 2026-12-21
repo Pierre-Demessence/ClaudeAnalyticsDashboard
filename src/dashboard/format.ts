@@ -9,6 +9,7 @@ const integer = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
 const usd = new Intl.NumberFormat(LOCALE, { currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2, style: 'currency' });
 const usdShort = new Intl.NumberFormat(LOCALE, { currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0, style: 'currency' });
 const compact = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1, notation: 'compact' });
+const compactFigures = new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 3, minimumSignificantDigits: 3, notation: 'compact' });
 const dateTime = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', hour: '2-digit', minute: '2-digit', month: 'short', weekday: 'short' });
 const date = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
 const weekdayDate = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', weekday: 'short' });
@@ -39,6 +40,8 @@ export const formatDollars = (value: number) => `$${Math.round(value)}`;
 /** Whole dollars, for axis ticks. */
 export const formatUsdShort = (value: number) => usdShort.format(value);
 export const formatTokens = (value: number) => compact.format(value);
+/** A headline token count, to three figures ("3.21m", "24.8m"); under a thousand, the number itself. */
+export const formatTokenCount = (value: number) => (value < 1000 ? integer.format(value) : compactFigures.format(value));
 export const formatDateTime = (value: string | number) => dateTime.format(new Date(value));
 /** "Fri". */
 export const formatWeekday = (value: string | number) => weekday.format(new Date(value));

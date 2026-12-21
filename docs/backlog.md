@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B94
+Next ID: B95
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -16,6 +16,7 @@ Something that exists and shows a wrong number or fails.
 
 - B23 `[widget]` The taskbar widget docks only into a bottom taskbar on the primary monitor (`dock`, `widget/src/dock.rs`: `x` comes from the tray's left edge, the height from the whole taskbar). A side or top taskbar would clip it; fall back to a floating window near the tray, and dock into each monitor's secondary taskbar.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`readSubscriptionStart`, `src/collector/account.ts`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
+- B94 `/api/range` on a large data dir can answer 500 ("number N is not iterable") or end the server with a V8 fatal error inside `splitOutput` (`src/core/outputSplit.ts`). Seen with `vite` on Node 24.21.0 and about 209,000 calls: the 500 once in normal use, the crash during some 25 rounds of concurrent range and refresh requests. A fault of V8's compiled code is the likely cause, not confirmed: try `node --no-maglev` and another Node version.
 
 ## Features
 
@@ -38,7 +39,7 @@ Improvements to something that exists.
 
 ### Costs and Tokens
 
-- B91 Show stored records as "Calls", never "Messages" (decisions: "A stored record is shown as a call, not a message"): the This week tile (`ThisWeekCard.tsx:38`), the Conversations tile foot (`Tokens.tsx`, `CostTiles`), the Messages columns (`CostCards.tsx:183`, `Sessions.tsx:265`) and their tips, "Cost per message" (`MessageCostCard.tsx:23`), "No messages this week yet" and "Messages imported" (`CollectionFacts.tsx:36`).
+- B91 Show stored records as "Calls", never "Messages" (decisions: "A stored record is shown as a call, not a message"): the This week tile (`ThisWeekCard.tsx:38`), the Messages columns (`CostCards.tsx:183`, `Sessions.tsx:265`) and their tips, "Cost per message" (`MessageCostCard.tsx:23`), "No messages this week yet" and "Messages imported" (`CollectionFacts.tsx:36`).
 - B93 Retake the README's `tokens-*` and `activity-*` pictures from the maintainer's own data (they show a generated sample), once B84 has changed Tokens and Activity.
 - B6 `[forensics]` Carrying cost per tool ("where input goes"). Every API call is billed for the whole context, so a tool's input cost is an attribution, not a measurement: assume each result stays in the context for the rest of the conversation, so cost = tokens added × later turns × cache-read price, cut short by compaction. A dollar figure per tool, but a model, not an observation. The sizes per result are stored (`UsageRecord.context`, shown in "Where context grows"); the later turns and compactions are not tied to a result yet.
 

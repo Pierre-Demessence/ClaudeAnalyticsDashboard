@@ -1,5 +1,32 @@
 /* The Tokens and Insights tabs: the output and context tables (the cost-table rules of costs.css), the cache dots, the cost histogram and the spend split. Tokens and tiles live in styles.css. */
 
+/* The download button sits level with the chart's title. */
+.usage-chart-card .card-head {
+  align-items: center;
+}
+
+/* A quiet legend under the bars, with small swatches. */
+.usage-chart-card .legend {
+  margin-bottom: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.usage-chart-card .legend .swatch {
+  width: 10px;
+  height: 10px;
+}
+
+/* A period with nothing to show: one card saying so. */
+.card.usage-empty {
+  padding-block: 64px;
+  text-align: center;
+}
+
+.usage-empty p {
+  margin: 0;
+}
+
 /* The name keeps its whole text up to a limit, so the bar column, which takes the rest, cannot squeeze it. */
 @media (min-width: 768px) {
   .token-card .cost-table tbody th {
