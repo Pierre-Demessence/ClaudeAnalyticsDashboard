@@ -107,12 +107,20 @@ export interface ActivityInput {
   weekStartOf?: (ms: number) => number;
 }
 
-/** Local day, weekday (Monday = 0) and hour of an instant, memoized per 15-minute slot. */
-function localTimeOf(timeZone: string): (ms: number) => { day: string; hour: number; weekday: number } {
+const localTimes = new Map<string, (ms: number) => { day: string; hour: number; weekday: number }>();
+
+/**
+ * Local day, weekday (Monday = 0) and hour of an instant, memoized per 15-minute slot and time zone: a range's
+ * queries and its activity read the same slots.
+ */
+export function localTimeOf(timeZone: string): (ms: number) => { day: string; hour: number; weekday: number } {
+  let lookup = localTimes.get(timeZone);
+  if (lookup)
+    return lookup;
   const format = new Intl.DateTimeFormat('en-US', { day: '2-digit', hour: '2-digit', hourCycle: 'h23', month: '2-digit', timeZone, weekday: 'short', year: 'numeric' });
   // Every time zone offset is a multiple of 15 minutes, so a slot never straddles a local hour.
   const slots = new Map<number, { day: string; hour: number; weekday: number }>();
-  return (ms) => {
+  lookup = (ms) => {
     const slot = Math.floor(ms / 900_000);
     let local = slots.get(slot);
     if (!local) {
@@ -123,6 +131,8 @@ function localTimeOf(timeZone: string): (ms: number) => { day: string; hour: num
     }
     return local;
   };
+  localTimes.set(timeZone, lookup);
+  return lookup;
 }
 
 /** Local days from `from` to `to` inclusive. */

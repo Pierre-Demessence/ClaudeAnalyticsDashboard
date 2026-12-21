@@ -96,25 +96,25 @@ describe('anonymizeRanged', () => {
   });
 
   describe('usage rows', () => {
-    // Queries by project, branch and conversation, which no card asks yet.
+    // Queries by project, branch and conversation under names no card has.
     const queries = {
-      byBranch: { query: { by: 'branch' } },
-      byConversation: { query: { by: 'conversation' } },
-      byProject: { query: { by: 'project' } },
+      branchRows: { query: { by: 'branch' } },
+      conversationRows: { query: { by: 'conversation' } },
+      projectRows: { query: { by: 'project' } },
     } as const;
     const withRows = () => {
       const real = ranged();
       const [first, second] = real.breakdown.projects;
       const usage = {
-        byBranch: [
+        branchRows: [
           { name: 'feat/secret-branch', key: 'k1', projectName: first!.name, projectPath: first!.path },
           { name: 'main', key: 'k2', projectName: second!.name, projectPath: second!.path },
         ],
-        byConversation: [
+        conversationRows: [
           { name: 'Fix the secret parser', key: 's1', projectName: first!.name, projectPath: first!.path },
           { key: 's2', projectName: second!.name, projectPath: second!.path },
         ],
-        byProject: [
+        projectRows: [
           { name: first!.name, cost: 1, key: 'p1', path: first!.path },
           { name: second!.name, cost: 2, key: 'p2', path: second!.path },
         ],
@@ -127,16 +127,16 @@ describe('anonymizeRanged', () => {
       const masked = anonymizeRanged(real, queries);
       const usage = masked.usage as unknown as ReturnType<typeof withRows>['usage'];
       const projects = masked.breakdown.projects.map(p => p.name);
-      expect(usage.byProject.map(row => [row.name, row.path, row.cost])).toEqual([[projects[0], projects[0], 1], [projects[1], projects[1], 2]]);
-      expect(usage.byBranch.map(row => [row.name, row.projectName, row.projectPath])).toEqual([
+      expect(usage.projectRows.map(row => [row.name, row.path, row.cost])).toEqual([[projects[0], projects[0], 1], [projects[1], projects[1], 2]]);
+      expect(usage.branchRows.map(row => [row.name, row.projectName, row.projectPath])).toEqual([
         [expect.stringMatching(/^branch \d+$/), projects[0], projects[0]],
         [expect.stringMatching(/^branch \d+$/), projects[1], projects[1]],
       ]);
       const titles = masked.breakdown.conversations.map(c => c.title);
-      expect(usage.byConversation.map(row => row.name)).toEqual([titles[0] ?? 'Conversation 1', undefined]);
-      expect(usage.byConversation[1]).not.toHaveProperty('name');
-      expect(usage.byConversation.map(row => row.projectName)).toEqual(projects);
-      expect(usage.byProject.map(row => row.key)).toEqual(['p1', 'p2']);
+      expect(usage.conversationRows.map(row => row.name)).toEqual([titles[0] ?? 'Conversation 1', undefined]);
+      expect(usage.conversationRows[1]).not.toHaveProperty('name');
+      expect(usage.conversationRows.map(row => row.projectName)).toEqual(projects);
+      expect(usage.projectRows.map(row => row.key)).toEqual(['p1', 'p2']);
     });
 
     it('leaves none of them in the masked ranged views', () => {
@@ -148,9 +148,24 @@ describe('anonymizeRanged', () => {
     it('drops the rows of a query this client does not know instead of failing or showing them', () => {
       const { real } = withRows();
       const masked = anonymizeRanged(real);
-      expect(masked.usage).not.toHaveProperty('byProject');
+      expect(masked.usage).not.toHaveProperty('projectRows');
       expect(JSON.stringify(masked)).not.toContain('secret-app');
     });
+  });
+
+  it.each(['activity', 'tokens'] as const)('masks the names in the usage answers of %s as in the breakdown', (view) => {
+    const range = { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') };
+    const real = buildRanged(input, range, undefined, { previous: range, view });
+    expect(JSON.stringify(real.usage)).toContain('secret-branch');
+    const masked = anonymizeRanged(real);
+    expect(Object.keys(masked.usage)).toEqual(Object.keys(real.usage));
+    const json = JSON.stringify(masked);
+    for (const secret of ['secret-app', 'other-repo', 'secret-branch', 'secret parser', 'payroll', 'Dev'])
+      expect(json).not.toContain(secret);
+    // One project reads the same in the filter's options and in the breakdown; branches too.
+    expect(masked.usage.projectOptions!.map(row => row.name)).toEqual(expect.arrayContaining(masked.breakdown.projects.map(p => p.name)));
+    const branches = masked.breakdown.projects.flatMap(p => p.branches.map(b => `${p.name} ${b.branch}`));
+    expect(masked.usage.branchOptions!.map(row => `${row.projectName} ${row.name}`).sort()).toEqual(branches.sort());
   });
 
   it('keeps a missing title missing and the projects\' numbers', () => {

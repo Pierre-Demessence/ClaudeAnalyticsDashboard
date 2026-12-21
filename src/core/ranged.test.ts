@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SummaryInput } from './summary.ts';
 import type { Snapshot, UsageRecord } from './types.ts';
+import type { UsageFilter } from './usageQuery.ts';
 
 import { buildActivity } from './activity.ts';
 import { aggregate, dayKey, startOfDay } from './aggregate.ts';
@@ -44,7 +45,8 @@ const input: SummaryInput = {
   ],
 };
 const summary = buildSummary(input);
-const rangedOver = (from: number, to: number) => buildRanged(input, { from, to });
+const TOKENS = { view: 'tokens' } as const;
+const rangedOver = (from: number, to: number) => buildRanged(input, { from, to }, undefined, TOKENS);
 
 describe('buildRanged on the former default windows', () => {
   // The builders the summary called with its own windows before the history tabs read their ranges.
@@ -130,28 +132,55 @@ describe('buildRanged over a past range', () => {
 
 describe('buildRanged with a filter', () => {
   const range = { from: startOfDay('2026-09-01', 'UTC'), to: startOfDay('2026-10-01', 'UTC') };
-  const open = buildRanged(input, range);
+  const filteredBy = (filter: UsageFilter) => buildRanged(input, range, filter, TOKENS);
+  const open = buildRanged(input, range, undefined, TOKENS);
   const project = textKey(projectOf('S:\\Dev\\app', 'p').path);
 
   it('narrows usage to the matching calls and leaves every other section as it is', () => {
     expect(open.usage.chartByDay!.length).toBeGreaterThan(0);
-    const filtered = buildRanged(input, range, { models: ['claude-opus-5-5'], projects: [project] });
+    const filtered = filteredBy({ models: ['claude-opus-5-5'], projects: [project] });
     expect(filtered.usage).toEqual(open.usage);
     expect({ ...filtered, usage: undefined }).toEqual({ ...open, usage: undefined });
-    const other = buildRanged(input, range, { models: ['claude-sonnet-5-5'] });
+    const other = filteredBy({ models: ['claude-sonnet-5-5'] });
     expect(other.usage.chartByDay).toEqual([]);
     expect(other.breakdown).toEqual(open.breakdown);
   });
 
-  it('matches any value of one kind and gives empty answers for one matching nothing', () => {
-    expect(buildRanged(input, range, { projects: ['nothing', project] }).usage).toEqual(open.usage);
-    expect(buildRanged(input, range, { projects: ['nothing'] }).usage).toEqual({ chartByDay: [], chartByWeek: [] });
-    expect(buildRanged(input, range, { branches: [project] }).usage.chartByWeek).toEqual([]);
+  it('matches any value of one kind and gives empty answers for one matching nothing, the filter options apart', () => {
+    expect(filteredBy({ projects: ['nothing', project] }).usage).toEqual(open.usage);
+    const { branchOptions, modelOptions, projectOptions, ...filtered } = filteredBy({ projects: ['nothing'] }).usage;
+    expect(Object.values(filtered).flat()).toEqual([]);
+    expect({ branchOptions, modelOptions, projectOptions }).toEqual({ branchOptions: open.usage.branchOptions, modelOptions: open.usage.modelOptions, projectOptions: open.usage.projectOptions });
+    expect(filteredBy({ branches: [project] }).usage.chartByWeek).toEqual([]);
   });
 
   it('combines the kinds with and: a call must match each kind that is given', () => {
-    expect(buildRanged(input, range, { models: ['claude-sonnet-5-5'], projects: [project] }).usage.chartByDay).toEqual([]);
-    expect(buildRanged(input, range, { models: ['claude-opus-5-5'], projects: ['nothing'] }).usage.chartByDay).toEqual([]);
+    expect(filteredBy({ models: ['claude-sonnet-5-5'], projects: [project] }).usage.chartByDay).toEqual([]);
+    expect(filteredBy({ models: ['claude-opus-5-5'], projects: ['nothing'] }).usage.chartByDay).toEqual([]);
+  });
+});
+
+describe('buildRanged per view', () => {
+  const range = { from: startOfDay('2026-09-01', 'UTC'), to: startOfDay('2026-10-01', 'UTC') };
+  const previous = { from: startOfDay('2026-08-02', 'UTC'), to: range.from };
+
+  it('answers no usage query without a view', () => {
+    expect(buildRanged(input, range).usage).toEqual({});
+  });
+
+  it('answers the view asked, the period before it for Tokens only when given', () => {
+    const tokens = buildRanged(input, range, undefined, { previous, view: 'tokens' }).usage;
+    expect(tokens.totals![0]!.calls).toBe(30);
+    expect(tokens.previousTotals![0]!.calls).toBe(30);
+    expect(tokens).not.toHaveProperty('days');
+    expect(buildRanged(input, range, undefined, TOKENS).usage).not.toHaveProperty('previousTotals');
+
+    const activity = buildRanged(input, range, undefined, { previous, view: 'activity' }).usage;
+    // Every stored day, whatever the range.
+    expect(activity.days).toHaveLength(90);
+    expect(activity.hours!.reduce((sum, row) => sum + row.cost!, 0)).toBeCloseTo(600, 1);
+    expect(activity).not.toHaveProperty('totals');
+    expect(activity).not.toHaveProperty('chartByDay');
   });
 });
 
@@ -240,7 +269,7 @@ describe('buildRanged across a DST change', () => {
   };
 
   it('counts each message once, on its local day', () => {
-    const ranged = buildRanged(paris, { from: startOfDay('2026-03-27', 'Europe/Paris'), to: startOfDay('2026-03-31', 'Europe/Paris') });
+    const ranged = buildRanged(paris, { from: startOfDay('2026-03-27', 'Europe/Paris'), to: startOfDay('2026-03-31', 'Europe/Paris') }, undefined, TOKENS);
     expect(ranged.usage.chartByDay!.map(row => [row.bucket, row.calls])).toEqual([['2026-03-27', 1], ['2026-03-28', 1], ['2026-03-29', 1], ['2026-03-30', 1]]);
     expect(ranged.breakdown.total.messages).toBe(4);
   });

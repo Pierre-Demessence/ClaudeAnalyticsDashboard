@@ -118,6 +118,25 @@ export function resolveRange(choice: RangeChoice, ctx: RangeContext): Range {
   return { from: Math.min(firstDay, firstWeek), to: startOfDay(tomorrow, timeZone) };
 }
 
+/**
+ * The span the range's changes compare with: a preset one step back, a custom range the same number of days just
+ * before it. While the range includes now, it holds only as much time as has elapsed in the range. Undefined for
+ * All time, and when nothing has elapsed yet.
+ */
+export function previousRange(choice: RangeChoice, ctx: RangeContext): Range | undefined {
+  if (choice.kind === 'preset' && choice.preset === 'all')
+    return undefined;
+  const range = resolveRange(choice, ctx);
+  const previous = choice.kind === 'preset'
+    ? resolveRange({ ...choice, back: choice.back + 1 }, ctx)
+    : { from: startOfDay(addDays(choice.from, -rangeDays(range)), ctx.timeZone), to: range.from };
+  if (!includesNow(range, ctx.now))
+    return previous;
+  // A shorter previous period (fewer days in its months, a DST week) never runs into the range.
+  const to = Math.min(previous.to, previous.from + (ctx.now - range.from));
+  return to > previous.from ? { from: previous.from, to } : undefined;
+}
+
 /** A custom choice holding the days of `range`, up to today. */
 export function customFromRange(range: Range, ctx: Pick<RangeContext, 'now' | 'timeZone'>): RangeChoice {
   const last = dayKey(Math.min(range.to - 1, ctx.now), ctx.timeZone);

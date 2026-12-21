@@ -3,8 +3,10 @@ import type { Plugin } from 'vite';
 
 import { Buffer } from 'node:buffer';
 
+import type { Range } from '../core/range.ts';
 import type { SummaryInput } from '../core/summary.ts';
 import type { Plan, PlanPeriod, Settings, Snapshot } from '../core/types.ts';
+import type { UsageView } from '../core/usageQueries.ts';
 import type { VersionInfo } from './update.ts';
 
 import { collect } from '../collector/collect.ts';
@@ -15,6 +17,7 @@ import { PLANS } from '../core/plans.ts';
 import { MAX_RANGE_MS } from '../core/range.ts';
 import { buildRanged } from '../core/ranged.ts';
 import { buildSummary } from '../core/summary.ts';
+import { USAGE_VIEWS } from '../core/usageQueries.ts';
 import { widgetView } from '../core/widget.ts';
 import { UpdateError } from './update.ts';
 
@@ -264,19 +267,39 @@ function filterValues(query: URLSearchParams, name: string): string[] | undefine
   return values.length > 0 ? values : undefined;
 }
 
+/** The span of two bounds of the query string; a missing, reversed or too long one is a client error. */
+function spanOf(query: URLSearchParams, fromName: string, toName: string): Range {
+  const from = boundOf(query.get(fromName), fromName);
+  const to = boundOf(query.get(toName), toName);
+  if (from >= to)
+    throw new HttpError(400, `${fromName} must be before ${toName}`);
+  if (to - from > MAX_RANGE_MS)
+    throw new HttpError(400, 'The range is too long');
+  return { from, to };
+}
+
+/** The view whose usage queries are asked; none when the parameter is absent. */
+function viewOf(query: URLSearchParams): UsageView | undefined {
+  const value = query.get('view');
+  if (value === null)
+    return undefined;
+  const view = USAGE_VIEWS.find(known => known === value);
+  if (!view)
+    throw new HttpError(400, `view must be one of ${USAGE_VIEWS.join(', ')}`);
+  return view;
+}
+
 /**
- * The history tabs' numbers over `from`–`to` (ms, `to` excluded), from the stored data only. `project`, `model` and
+ * The history tabs' numbers over `from`–`to` (ms, `to` excluded), from the stored data only. `view` picks the usage
+ * queries answered and `prevFrom`–`prevTo` (both or neither) the period they compare with; `project`, `model` and
  * `branch` (keys, each repeatable) filter the `usage` section alone.
  */
 async function ranged(store: Store, timeZone: string, query: URLSearchParams) {
-  const from = boundOf(query.get('from'), 'from');
-  const to = boundOf(query.get('to'), 'to');
-  if (from >= to)
-    throw new HttpError(400, 'from must be before to');
-  if (to - from > MAX_RANGE_MS)
-    throw new HttpError(400, 'The range is too long');
+  const range = spanOf(query, 'from', 'to');
+  const previous = query.has('prevFrom') || query.has('prevTo') ? spanOf(query, 'prevFrom', 'prevTo') : undefined;
+  const view = viewOf(query);
   const filter = { branches: filterValues(query, 'branch'), models: filterValues(query, 'model'), projects: filterValues(query, 'project') };
-  return buildRanged((await loadInput(store, timeZone)).input, { from, to }, filter);
+  return buildRanged((await loadInput(store, timeZone)).input, range, filter, { previous, view });
 }
 
 interface ApiOptions {

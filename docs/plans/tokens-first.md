@@ -1,6 +1,6 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: approved; B84a done. Next: B84b.
+Status: approved; B84a and B84b done. Next: B84c.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
@@ -144,13 +144,23 @@ and Browse says how much and how steadily the user worked.
   today"; record the chosen boards and picture paths here. Check: the `claude-design` skill's
   board checks. Visible after: the canvas page only. Needs you: choose the boards and options and
   agree to the cards moved or dropped (stops the run).
-- [ ] **B84b** Queries, days cube, endpoint, previous period, `loadRange`/`useRangeData`, bench per
+- [x] **B84b** Queries, days cube, endpoint, previous period, `loadRange`/`useRangeData`, bench per
   view, both decision edits (AC3, AC4, AC13, AC14). Check: `usageQuery`, `usageQueries`, `range`,
   `ranged`, `recordIndex`, `api`, `history`, `anonymize` tests; the bench. Visible after: nothing
   (no view reads them yet). Needs you: nothing.
+  Decided during the run: opening Tokens or Activity after another history tab shows "Loading…" for
+  about half a second on a 4-week range instead of appearing at once, because the server answers one
+  view's figures at a time. The alternative is keeping each view's last answer in the page, so that
+  switching back is instant (`useRangeData` in `dashboard/history.ts`).
+  - Bench: about 208,000 messages, median of 5, in ms: new data / after a write / kept.
+  - Bench: `summary` 594 / 439 / 340 before B84b, 639 / 388 / 281 after.
+  - Bench: Tokens 28 days 732 / 704 / 561, filtered 663 / 624 / 497.
+  - Bench: Activity 28 days 714 / 630 / 443, filtered 677 / 575 / 436.
+  - Plan fix: B84c's `Visible after:` line names B84g, the item with the unit switch.
+  - (copy these into this item's commit message)
 - [ ] **B84c** Tokens' tiles and Tokens per day with the CSV, in tokens; the old tiles and Daily
   usage go (AC1, AC2, AC4, AC11). Visible after: the new head of Tokens, in tokens only until
-  B84e. Needs you: nothing.
+  B84g. Needs you: nothing.
 - [ ] **B84d** Tokens' By model, Value for the price, By project (top 5, a link to Projects), By
   branch | Entrypoint | Version (top 4 and the rest); Where output goes to Tools, Who spends it to
   Insights (AC1, AC15). Visible after: Tokens as its board draws it. Needs you: nothing.

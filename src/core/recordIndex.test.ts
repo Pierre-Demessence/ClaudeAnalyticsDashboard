@@ -217,6 +217,33 @@ describe('indexOf', () => {
   });
 
   describe('after a write', () => {
+    it('hands a derived value on with the time it still holds up to', () => {
+      const first = [rec('2026-10-01T10:00:00Z'), rec('2026-10-02T10:00:00Z'), rec('2026-10-03T10:00:00Z')];
+      const handed: ({ since: number; value: string } | undefined)[] = [];
+      const read = (records: readonly UsageRecord[], value: string) => indexOf(records).derived<string>('v', (previous) => {
+        handed.push(previous);
+        return value;
+      });
+      expect(read(first, 'a')).toBe('a');
+      expect(read(first, 'b')).toBe('a');
+      // Unread across a write that replaces the last record, then one that only adds: the first change counts.
+      const second = [first[0]!, first[1]!, { ...first[2]! }];
+      indexOf(second);
+      read([...second, rec('2026-10-04T10:00:00Z')], 'c');
+      // A write that shares every record, and an index built from scratch.
+      const third = [...second, rec('2026-10-04T10:00:00Z')];
+      read(third, 'd');
+      read([...third], 'e');
+      read([rec('2026-10-09T10:00:00Z')], 'f');
+      expect(handed).toEqual([
+        undefined,
+        { since: at('2026-10-03T10:00:00Z'), value: 'a' },
+        { since: at('2026-10-04T10:00:00Z'), value: 'c' },
+        { since: Infinity, value: 'd' },
+        undefined,
+      ]);
+    });
+
     const day = (d: number, hour = 10) => `2026-10-${String(d).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00Z`;
     const base = () => [
       rec(day(1), { sessionId: 'a' }),

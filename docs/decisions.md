@@ -1079,13 +1079,21 @@ still indexes everything, which is rare).
 
 ## The server answers named usage queries, the client composes none
 
-`usageQueries.ts` lists each usage card's query by name (`chartByDay`, `chartByWeek`), and `GET
-/api/range` answers every one that applies to the range in `usage`. The client reads an answer
-by name and sends, at most, a filter. One fetch serves a range, the server bounds the cost of
-what it computes, and there is no query language to validate or to keep from walking every
-record. Every fetch answers every named query; when they grow to a visible share of the range
-build, the endpoint takes the names a view reads. Rejected: the client sending a query
-(measures, dimension and grain) per card, which needs a validated query format, one request
-per card and a cost the server cannot predict; and each card summing the records its own way,
-as the cards did, which made every new card another pass and another rule for what a
-conversation or a project is.
+`usageQueries.ts` lists each usage card's query by name (`totals`, `byProject`, `days`) with the
+views that read it. `GET /api/range` takes the view and answers that view's queries that apply to
+the range in `usage`; without a view it answers only the queries no view claims. The client reads
+an answer by name and sends, at most, the view, a filter and the previous period. One fetch serves
+a view's range, the server bounds the cost of what it computes, and there is no query language to
+validate or to keep from walking every record. Rejected: the client sending a query (measures,
+dimension and grain) per card, which needs a validated query format, one request per card and a
+cost the server cannot predict; answering every query on every fetch, which makes each view pay
+for the other views' cards; and each card summing the records its own way, which makes every new
+card another pass and another rule for what a conversation or a project is.
+
+## A change compares the same elapsed span
+
+A range's change compares it with the period just before: the same preset one step back, or as
+many days before a custom range. While the range includes now, both are cut to the time elapsed
+in the range, so "This week" on its third day compares with the first three days of last week.
+Rejected: comparing with the whole previous period, which reads every running period as a drop;
+and projecting the running period to its end, which shows a change from usage nobody made.

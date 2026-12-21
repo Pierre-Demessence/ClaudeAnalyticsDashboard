@@ -2,6 +2,8 @@ import type { Range } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
 import type { DashboardSummary } from '@/core/summary';
 import type { PlanPeriod, Status, VersionAnswer } from '@/core/types';
+import type { UsageView } from '@/core/usageQueries';
+import type { UsageFilter } from '@/core/usageQuery';
 
 export type Summary = DashboardSummary & { status: Status };
 
@@ -15,8 +17,8 @@ export interface ManualReading {
 
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-async function request<T = Summary>(path: string, body?: unknown, params: Record<string, string> = {}, signal?: AbortSignal): Promise<T> {
-  const query = new URLSearchParams({ tz: timeZone, ...params });
+async function request<T = Summary>(path: string, body?: unknown, params: readonly (readonly [string, string])[] = [], signal?: AbortSignal): Promise<T> {
+  const query = new URLSearchParams([['tz', timeZone], ...params.map(([name, value]) => [name, value])]);
   const response = await fetch(`/api${path}?${query}`, body === undefined
     ? { signal }
     : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, method: 'POST', signal });
@@ -29,10 +31,30 @@ async function request<T = Summary>(path: string, body?: unknown, params: Record
 export const loadSummary = () => request('/summary');
 
 /** The summary of the data already stored, without importing transcripts first: fast, possibly a little behind. */
-export const loadStoredSummary = () => request('/summary', undefined, { collect: '0' });
+export const loadStoredSummary = () => request('/summary', undefined, [['collect', '0']]);
+
+/** What a range is asked besides its bounds. */
+export interface RangeAsk {
+  filter?: UsageFilter;
+  /** The period the range's changes compare with. */
+  previous?: Range;
+  /** Whose usage queries to answer. */
+  view?: UsageView;
+}
 
 /** The history views over `range`, from the data already stored; `signal` abandons the request. */
-export const loadRange = (range: Range, signal?: AbortSignal) => request<RangedSummary>('/range', undefined, { from: String(range.from), to: String(range.to) }, signal);
+export function loadRange(range: Range, signal?: AbortSignal, { filter, previous, view }: RangeAsk = {}) {
+  const params: [string, string][] = [['from', String(range.from)], ['to', String(range.to)]];
+  if (view)
+    params.push(['view', view]);
+  if (previous)
+    params.push(['prevFrom', String(previous.from)], ['prevTo', String(previous.to)]);
+  for (const [name, values] of [['project', filter?.projects], ['model', filter?.models], ['branch', filter?.branches]] as const) {
+    for (const value of values ?? [])
+      params.push([name, value]);
+  }
+  return request<RangedSummary>('/range', undefined, params, signal);
+}
 
 /** Imports transcripts and calls the endpoint now, ignoring the throttle. */
 export const refreshNow = () => request('/collect', {});

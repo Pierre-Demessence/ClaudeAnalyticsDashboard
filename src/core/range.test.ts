@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RangeChoice, RangeContext } from './range.ts';
 
 import { DAY_MS } from './calibration.ts';
-import { customFromRange, formatRangeQuery, includesNow, parseRangeQuery, rangeDays, rangeLabel, resolveRange, stepRange } from './range.ts';
+import { customFromRange, formatRangeQuery, includesNow, parseRangeQuery, previousRange, rangeDays, rangeLabel, resolveRange, stepRange } from './range.ts';
 
 const iso = (text: string) => Date.parse(text);
 
@@ -83,6 +83,35 @@ describe('resolveRange across a DST change', () => {
 
   it('counts a custom range by calendar days', () => {
     expect(resolveRange({ from: '2026-03-28', kind: 'custom', to: '2026-03-30' }, paris)).toEqual(span('2026-03-27T23:00:00Z', '2026-03-30T22:00:00Z'));
+  });
+});
+
+describe('previousRange', () => {
+  it('cuts both to the time elapsed while the range includes now', () => {
+    // Four days and five hours into the week.
+    expect(previousRange(preset('week'), ctx)).toEqual(span('2026-10-08T07:00:00Z', '2026-10-12T12:00:00Z'));
+    expect(previousRange(preset('4weeks'), ctx)).toEqual(span('2026-08-27T07:00:00Z', '2026-09-21T12:00:00Z'));
+  });
+
+  it('takes the whole preset one step before a past one', () => {
+    expect(previousRange(preset('week', 1), ctx)).toEqual(span('2026-10-01T07:00:00Z', '2026-10-08T07:00:00Z'));
+    expect(previousRange(preset('3months', 1), ctx)).toEqual(span('2026-01-20T00:00:00Z', '2026-04-20T00:00:00Z'));
+  });
+
+  it('takes as many days just before a custom range, cut the same way', () => {
+    expect(previousRange({ from: '2026-09-01', kind: 'custom', to: '2026-09-30' }, ctx)).toEqual(span('2026-08-02T00:00:00Z', '2026-09-01T00:00:00Z'));
+    expect(previousRange({ from: '2026-10-10', kind: 'custom', to: '2026-10-31' }, ctx)).toEqual(span('2026-09-18T00:00:00Z', '2026-09-27T12:00:00Z'));
+  });
+
+  it('never runs a shorter previous period into the range', () => {
+    // 91 and a half days elapsed, and the three months before hold 91.
+    expect(previousRange(preset('3months'), ctx)).toEqual(span('2026-04-20T00:00:00Z', '2026-07-20T00:00:00Z'));
+  });
+
+  it('has none for All time, nor before anything of the range has elapsed', () => {
+    expect(previousRange(preset('all'), ctx)).toBeUndefined();
+    expect(previousRange(preset('week'), { ...ctx, now: iso('2026-10-15T07:00:00Z') })).toBeUndefined();
+    expect(previousRange({ from: '2026-10-25', kind: 'custom', to: '2026-10-31' }, ctx)).toBeUndefined();
   });
 });
 

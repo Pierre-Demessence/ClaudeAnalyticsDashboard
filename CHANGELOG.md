@@ -23,6 +23,7 @@ Noteworthy changes for users. The format follows
 - On a phone, the dashboard opens on Summary, and the bottom bar holds Summary, Conversations and Browse in place of Overview, Tokens, Activity, Weeks and More. Every other view opens from Browse and has a Browse link above its title.
 - Weeks keeps its own date range: picking one on a usage view no longer changes it, nor the other way round. The usage views open on Last 4 weeks instead of This week.
 - With months of history stored, pages and the taskbar widget answer faster between collector runs.
+- Switching to Tokens or Activity from another view can show Loading… for a moment.
 
 ### Fixed
 

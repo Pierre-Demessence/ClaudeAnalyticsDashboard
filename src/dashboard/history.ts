@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { Range, RangeChoice, RangeContext } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
-import type { Summary } from '@/dashboard/api';
+import type { RangeAsk, Summary } from '@/dashboard/api';
 import type { PickedRanges, TabId } from '@/dashboard/tabs';
 
-import { includesNow, resolveRange } from '@/core/range';
+import { includesNow, previousRange, resolveRange } from '@/core/range';
+import { USAGE_VIEWS } from '@/core/usageQueries';
 import { anonymizeRanged } from '@/dashboard/anonymize';
 import { loadRange } from '@/dashboard/api';
 import { defaultChoice, hasRange, rangeGroupOf, useRangeChoice } from '@/dashboard/tabs';
@@ -54,54 +55,65 @@ export interface RangeData {
 }
 
 /**
- * The data of `range` from `/api/range`, masked the same way as the summary when
- * `anonymous`; the previous data stays until the answer arrives, and a range left
- * behind is aborted. `reloadKey` fetches the same range again when it changes: the
- * caller gives one only while new messages can still change the range. Nothing is
- * fetched without a range.
+ * What tells two answers apart. The end of the previous period is left out: while the range includes now it moves
+ * with it, and that answer replaces the one shown without dimming it.
  */
-export function useRangeData(range: Range | undefined, anonymous: boolean, reloadKey?: string): RangeData {
-  const [answer, setAnswer] = useState<{ data: RangedSummary; key: string }>();
-  const [failure, setFailure] = useState<{ key: string; message: string }>();
+const identityOf = (range: Range, { filter, previous, view }: RangeAsk) => JSON.stringify([range, view, filter, previous?.from]);
 
-  const from = range?.from;
-  const to = range?.to;
-  const key = range && `${range.from}-${range.to}`;
+/**
+ * The data of `range` from `/api/range`, masked the same way as the summary when
+ * `anonymous`; the previous data stays until the answer arrives, unless it holds
+ * another view's usage answers, and a range left behind is aborted. `asked` is
+ * what the request holds besides the range. `reloadKey` fetches the same range
+ * again when it changes: the caller gives one only while new messages can still
+ * change the range. Nothing is fetched without a range.
+ */
+export function useRangeData(range: Range | undefined, anonymous: boolean, reloadKey?: string, asked: RangeAsk = {}): RangeData {
+  const [answer, setAnswer] = useState<{ asked: RangeAsk; data: RangedSummary; range: Range }>();
+  const [failure, setFailure] = useState<{ identity: string; message: string }>();
+
+  const identity = range && identityOf(range, asked);
+  const request = range && JSON.stringify([range, asked]);
 
   useEffect(() => {
-    if (from === undefined || to === undefined)
+    if (request === undefined)
       return;
+    const [wanted, ask] = JSON.parse(request) as [Range, RangeAsk];
     let cancelled = false;
     const controller = new AbortController();
-    loadRange({ from, to }, controller.signal).then((data) => {
+    loadRange(wanted, controller.signal, ask).then((data) => {
       if (!cancelled) {
-        setAnswer({ data, key: `${from}-${to}` });
+        setAnswer({ asked: ask, data, range: wanted });
         setFailure(undefined);
       }
     }, (e: unknown) => {
       if (!cancelled)
-        setFailure({ key: `${from}-${to}`, message: e instanceof Error ? e.message : String(e) });
+        setFailure({ identity: identityOf(wanted, ask), message: e instanceof Error ? e.message : String(e) });
     });
     return () => {
       cancelled = true;
       // A range left behind (stepping quickly) need not be computed by the server.
       controller.abort();
     };
-  }, [from, to, reloadKey]);
+  }, [request, reloadKey]);
 
   const ranged = useMemo(() => answer && (anonymous ? anonymizeRanged(answer.data) : answer.data), [anonymous, answer]);
 
+  // A tab that reads no usage answers is served by the answer of any view.
+  const held = answer && identityOf(answer.range, asked.view ? answer.asked : { filter: answer.asked.filter });
+
   return {
-    error: failure?.key === key ? failure?.message : undefined,
-    history: range ? ranged : undefined,
-    loading: range !== undefined && answer?.key !== key && failure?.key !== key,
+    error: failure && failure.identity === identity ? failure.message : undefined,
+    history: range && (!asked.view || answer?.asked.view === asked.view) ? ranged : undefined,
+    loading: range !== undefined && held !== identity && failure?.identity !== identity,
   };
 }
 
 /**
  * The history tabs' data. A history tab reads the range its group picked in the
- * hash or, without one, the group's preset, and `/api/range` answers; the
- * previous data stays until then. A range that includes now is loaded again at
+ * hash or, without one, the group's preset, and `/api/range` answers, with the
+ * usage queries of the tab's view; the previous data stays until then, except
+ * another view's. A range that includes now is loaded again at
  * each summary reload. `summary` is the one shown, `anonymous` masks the ranged
  * data the same way, and `tab` is the open tab: nothing is fetched while it does
  * not read a range.
@@ -115,7 +127,9 @@ export function useHistoryView(summary: Summary | undefined, anonymous: boolean,
   const range = useMemo(() => (choice && ctx ? resolveRange(choice, ctx) : undefined), [choice, ctx]);
   // Reloads with the summary only while new messages can still change the range.
   const reloadKey = range && ctx && includesNow(range, ctx.now) ? summary?.generatedAt : undefined;
-  const { error, history, loading } = useRangeData(range, anonymous, reloadKey);
+  const view = USAGE_VIEWS.find(known => known === tab);
+  const previous = view && choice && ctx ? previousRange(choice, ctx) : undefined;
+  const { error, history, loading } = useRangeData(range, anonymous, reloadKey, { previous, view });
 
   if (!summary || !ctx)
     return undefined;

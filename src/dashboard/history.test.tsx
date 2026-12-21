@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SummaryInput } from '@/core/summary';
 import type { UsageRecord } from '@/core/types';
+import type { UsageView } from '@/core/usageQueries';
 import type { Summary } from '@/dashboard/api';
 import type { HistoryTabId } from '@/dashboard/tabs';
 
 import { DAY_MS } from '@/core/calibration';
-import { resolveRange } from '@/core/range';
+import { previousRange, resolveRange } from '@/core/range';
 import { buildRanged } from '@/core/ranged';
 import { buildSummary } from '@/core/summary';
 import { rangeContext, useHistoryView, useRangeData } from '@/dashboard/history';
@@ -35,7 +36,9 @@ const summary: Summary = { ...buildSummary(input), status: {} };
 function serve() {
   const fetch = vi.fn(async (url: string) => {
     const params = new URL(url, 'http://localhost').searchParams;
-    return Response.json(buildRanged(input, { from: Number(params.get('from')), to: Number(params.get('to')) }));
+    const span = (from: string, to: string) => ({ from: Number(params.get(from)), to: Number(params.get(to)) });
+    const asked = { previous: params.has('prevFrom') ? span('prevFrom', 'prevTo') : undefined, view: (params.get('view') as null | UsageView) ?? undefined };
+    return Response.json(buildRanged(input, span('from', 'to'), undefined, asked));
   });
   vi.stubGlobal('fetch', fetch);
   return fetch;
@@ -116,7 +119,35 @@ describe('useHistoryView', () => {
     expect(fetch).toHaveBeenCalledOnce();
     const url = new URL(fetch.mock.calls[0]![0], 'http://localhost');
     expect(url.pathname).toBe('/api/range');
-    expect(Object.fromEntries(url.searchParams)).toEqual({ from: String(range.from), to: String(range.to), tz: expect.any(String) });
+    const previous = previousRange({ back: 0, kind: 'preset', preset: '3months' }, rangeContext(summary))!;
+    expect(Object.fromEntries(url.searchParams)).toEqual({ from: String(range.from), prevFrom: String(previous.from), prevTo: String(previous.to), to: String(range.to), tz: expect.any(String), view: 'tokens' });
+  });
+
+  it('asks a tab without usage answers for no view and no previous period', async () => {
+    const fetch = serve();
+    const { result } = renderHook(() => useHistoryView(summary, false, 'projects'));
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect([...new URL(fetch.mock.calls[0]![0], 'http://localhost').searchParams.keys()].sort()).toEqual(['from', 'to', 'tz']);
+  });
+
+  it('fetches another view\'s answers, without showing those of the view left, and keeps them for a tab that reads none', async () => {
+    location.hash = '#/tokens?range=3months';
+    const fetch = serve();
+    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'activity' | 'projects' | 'tokens' } });
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect(result.current!.history!.usage).toHaveProperty('totals');
+
+    rerender({ tab: 'activity' });
+    expect(result.current!.history).toBeUndefined();
+    expect(result.current!.loading).toBe(true);
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect(result.current!.history!.usage).toHaveProperty('days');
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    rerender({ tab: 'projects' });
+    // The answer held serves a tab that reads no usage while its own is fetched.
+    expect(result.current!.history).toBeDefined();
+    expect(result.current!.loading).toBe(false);
   });
 
   it('keeps the previous range\'s data, loading, while another is fetched', async () => {
@@ -173,12 +204,16 @@ describe('useHistoryView', () => {
   });
 
   it('fetches again when the summary reloads and the range includes now, not for a past range', async () => {
-    location.hash = '#/tokens?range=3months';
+    location.hash = '#/tokens?range=4weeks';
     const fetch = serve();
     const { rerender, result } = renderHook(({ shown }) => useHistoryView(shown, false, 'tokens'), { initialProps: { shown: summary } });
     await waitFor(() => expect(result.current!.loading).toBe(false));
     rerender({ shown: { ...summary, generatedAt: new Date(NOW + 60_000).toISOString() } });
+    // The previous period has moved with now: its answer replaces the one shown without dimming it.
+    expect(result.current!.loading).toBe(false);
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    const previousEnd = (call: number) => new URL(fetch.mock.calls[call]![0], 'http://localhost').searchParams.get('prevTo');
+    expect(previousEnd(1)).not.toBe(previousEnd(0));
 
     act(() => result.current!.onChoose({ back: 1, kind: 'preset', preset: '3months' }));
     act(() => void dispatchEvent(new HashChangeEvent('hashchange')));

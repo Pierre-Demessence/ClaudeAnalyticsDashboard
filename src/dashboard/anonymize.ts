@@ -22,8 +22,11 @@ function labeler(prefix: string) {
   };
 }
 
+/** What the masking reads of the named queries: the dimension whose names a row carries. */
+type MaskedQueries = Record<string, { query: { by?: Dimension; measures?: readonly string[] } }>;
+
 /** The masking of each kind of section, sharing one set of labels so the same project reads the same everywhere. */
-function masker(queries: Record<string, { query: { by?: Dimension } }> = USAGE_QUERIES) {
+function masker(queries: MaskedQueries = USAGE_QUERIES) {
   const project = labeler('Project');
   const conversation = labeler('Conversation');
   const branch = labeler('branch');
@@ -83,7 +86,7 @@ function masker(queries: Record<string, { query: { by?: Dimension } }> = USAGE_Q
       const masked: RangedSummary['usage'] = {};
       for (const [name, rows] of Object.entries(usage) as [UsageQueryName, UsageQueryRow[]][]) {
         // A name this client does not know (a newer server) has an unknown dimension: dropped rather than shown unmasked.
-        const named = queries[name] as { query: { by?: Dimension } } | undefined;
+        const named = queries[name] as MaskedQueries[string] | undefined;
         if (named === undefined)
           continue;
         masked[name] = rows.map(row => maskRow(named.query.by, row));
@@ -117,7 +120,7 @@ export function anonymizeSummary(summary: Summary): Summary {
  * appearance within what is masked, so a project can read differently here and
  * in the summary's own views.
  */
-export function anonymizeRanged(ranged: RangedSummary, queries?: Record<string, { query: { by?: Dimension } }>): RangedSummary {
+export function anonymizeRanged(ranged: RangedSummary, queries?: MaskedQueries): RangedSummary {
   const masks = masker(queries);
   return {
     ...ranged,

@@ -6,8 +6,9 @@ import type { Measure, UsageQueryRow } from './usageQuery.ts';
 import { aggregate, dayKey } from './aggregate.ts';
 import { buildBreakdown } from './breakdown.ts';
 import { DAY_MS } from './calibration.ts';
+import { QUALITY_FORMAT } from './quality.ts';
 import { createRecordIndex } from './recordIndex.ts';
-import { runQuery, textKey } from './usageQuery.ts';
+import { matchingCalls, runQuery, textKey } from './usageQuery.ts';
 import { weekBucketer } from './weekWindows.ts';
 
 // A pass-through, so a test can count the lookups `runQuery` makes in the bucketer it builds itself.
@@ -353,6 +354,84 @@ describe('runQuery filter', () => {
       { bucket: '2026-10-01', calls: 1, conversations: 1, key: 'claude-haiku-4-5' },
       { bucket: '2026-10-01', calls: 1, conversations: 1, key: 'claude-opus-5-5' },
     ]);
+  });
+});
+
+describe('runQuery prompts', () => {
+  /** A call read with the quality fields. */
+  const read = (ts: string, extra: Partial<UsageRecord> = {}) => rec(ts, { format: QUALITY_FORMAT, ...extra });
+  const records = [
+    read('2026-10-01T10:00:00Z', { promptId: 'typed' }),
+    read('2026-10-01T10:01:00Z', { promptId: 'typed' }),
+    read('2026-10-01T10:02:00Z', { auto: true, promptId: 'notice' }),
+    read('2026-10-01T10:03:00Z', { promptId: 'agent-only', sidechain: true }),
+    read('2026-10-01T10:04:00Z', { model: 'claude-haiku-4-5', promptId: 'typed' }),
+    read('2026-10-02T10:00:00Z', { promptId: 'second' }),
+    rec('2026-10-02T11:00:00Z', { promptId: 'old' }),
+    rec('2026-10-02T12:00:00Z'),
+  ];
+  const index = createRecordIndex(records);
+  const measures: Measure[] = ['calls', 'prompts', 'uncovered'];
+
+  it('counts the distinct turns of main-thread calls without auto', () => {
+    expect(runQuery(index, range('2026-10-01T00:00:00Z', '2026-10-02T00:00:00Z'), { measures }, undefined, ctx)).toEqual([{ calls: 5, prompts: 1, uncovered: 0 }]);
+  });
+
+  it('counts the calls read without the quality fields, whose turns are unknown', () => {
+    expect(runQuery(index, EVERYTHING, { grain: 'day', measures }, undefined, ctx)).toEqual([
+      { bucket: '2026-10-01', calls: 5, prompts: 1, uncovered: 0 },
+      { bucket: '2026-10-02', calls: 3, prompts: 2, uncovered: 2 },
+    ]);
+  });
+
+  it('counts a turn under a filter when one of its main-thread calls matches', () => {
+    const rows = (model: string) => runQuery(index, EVERYTHING, { measures: ['prompts'] }, { models: [model] }, ctx);
+    expect(rows('claude-haiku-4-5')).toEqual([{ prompts: 1 }]);
+    expect(rows('claude-opus-5-5')).toEqual([{ prompts: 3 }]);
+  });
+});
+
+describe('runQuery cost kinds, split and weekday hours', () => {
+  const records = [
+    rec('2026-10-01T10:05:00Z', { cacheRead: 1_000_000, cacheWrite1h: 500_000, cacheWrite5m: 500_000, cwd: 'S:\\Dev\\app', input: 1_000_000 }),
+    rec('2026-10-01T10:45:00Z', { cwd: 'S:\\Dev\\app', model: 'claude-haiku-4-5' }),
+    rec('2026-10-08T10:30:00Z', { cwd: 'S:\\Dev\\app' }),
+    rec('2026-10-08T11:00:00Z', { cwd: 'S:\\Dev\\other', model: 'mystery-1' }),
+  ];
+  const index = createRecordIndex(records);
+
+  it('splits the cost by token kind, nothing for a model without a price', () => {
+    const measures: Measure[] = ['cost', 'costCacheRead', 'costCacheWrite', 'costInput', 'costOutput'];
+    const [row] = runQuery(index, EVERYTHING, { measures }, undefined, ctx);
+    expect(row!.costCacheRead).toBeGreaterThan(0);
+    expect(row!.costCacheWrite).toBeGreaterThan(0);
+    expect(row!.costInput).toBeGreaterThan(0);
+    expect(row!.costCacheRead! + row!.costCacheWrite! + row!.costInput! + row!.costOutput!).toBeCloseTo(row!.cost!, 10);
+  });
+
+  it('gives a row per pair of dimension and split, named by the dimension', () => {
+    const rows = runQuery(index, EVERYTHING, { by: 'project', measures: ['calls'], split: 'model' }, undefined, ctx);
+    expect(rows.map(row => [row.name, row.splitKey, row.calls])).toEqual(expect.arrayContaining([['app', 'claude-haiku-4-5', 1], ['app', 'claude-opus-5-5', 2], ['other', 'mystery-1', 1]]));
+    expect(rows).toHaveLength(3);
+    for (const row of rows)
+      expect(row.key).toBe(textKey(`s:\\Dev\\${row.name}`));
+  });
+
+  it('adds up one local weekday and hour over every week of the range', () => {
+    // Thursday is weekday 3.
+    expect(runQuery(index, EVERYTHING, { grain: 'hour', measures: ['calls'] }, undefined, ctx)).toEqual([
+      { bucket: '3-10', calls: 3 },
+      { bucket: '3-11', calls: 1 },
+    ]);
+    expect(runQuery(index, EVERYTHING, { grain: 'hour', measures: ['calls'] }, undefined, { ...ctx, timeZone: 'Asia/Kolkata' }).map(row => row.bucket)).toEqual(['3-15', '3-16']);
+  });
+
+  it('reads the calls already matched for the same span and filter', () => {
+    const filter = { models: ['claude-opus-5-5'] };
+    expect(matchingCalls(index, EVERYTHING, undefined)).toBeUndefined();
+    expect(matchingCalls(index, EVERYTHING, filter)).toEqual([0, 2]);
+    expect(matchingCalls(index, { from: 9, to: 3 }, filter)).toEqual([]);
+    expect(runQuery(index, EVERYTHING, { measures: ['calls'] }, filter, ctx, [0])).toEqual([{ calls: 1 }]);
   });
 });
 

@@ -6,6 +6,13 @@ import { messageCost, saving } from './pricing.ts';
 /** What a record saves, in USD, per target family; the one of its own family is unused. */
 type Savings = Readonly<Record<NamedFamily, number>>;
 
+/** A value worked out from the records of an index, for a later index to start from. */
+export interface Derived<T> {
+  /** Every record before this time (ms) is the same as in the index `value` was worked out from. */
+  since: number;
+  value: T;
+}
+
 /**
  * The stored messages sorted by time, with each one's time and cost worked out once.
  * Every step of the summary reads from it: a step bounded to a span takes a slice
@@ -18,6 +25,11 @@ export interface RecordIndex {
   costBetween: (from: number, to: number) => number;
   /** Records with `from <= ts < to`, in time order. */
   between: (from: number, to: number) => readonly UsageRecord[];
+  /**
+   * The value kept under `id`, built on its first use. An index that extends another gets the other's value as
+   * `previous`, so `build` can redo only what changed; an index built from scratch gets none.
+   */
+  derived: <T>(id: string, build: (previous?: Derived<T>) => T) => T;
   /** Distinct model ids. */
   readonly models: ReadonlySet<string>;
   /** Where the record at a position stood in the input the index was built from. */
@@ -67,6 +79,8 @@ interface Parts {
   readonly inOrder: boolean;
   /** The session map, once something has asked for it. */
   sessions: () => ReadonlyMap<string, readonly number[]> | undefined;
+  /** Every derived value this index holds or has been handed, with the time each still holds up to. */
+  carry: () => Map<string, Derived<unknown>>;
 }
 
 interface Built {
@@ -140,9 +154,10 @@ function carrySessions(previous: ReadonlyMap<string, readonly number[]>, p: numb
 
 /**
  * The index over `records` (sorted by `order` when the input was not in time order), given its times, costs, running
- * total and first position of each model; `sessions` is the session map when it is already known.
+ * total and first position of each model; `sessions` is the session map when it is already known, and `handed` the
+ * derived values of the index this one extends.
  */
-function assemble(records: readonly UsageRecord[], order: number[] | undefined, times: Float64Array, costs: Float64Array, cumulative: Float64Array, firstOf: ReadonlyMap<string, number>, sessions?: Map<string, number[]>): Built {
+function assemble(records: readonly UsageRecord[], order: number[] | undefined, times: Float64Array, costs: Float64Array, cumulative: Float64Array, firstOf: ReadonlyMap<string, number>, sessions?: Map<string, number[]>, handed: Map<string, Derived<unknown>> = new Map()): Built {
   const count = times.length;
   const lowerBound = (ms: number) => {
     let lo = 0;
@@ -164,8 +179,20 @@ function assemble(records: readonly UsageRecord[], order: number[] | undefined, 
     return bySession.get(sessionId) ?? [];
   };
 
+  const values = new Map<string, unknown>();
+  function derived<T>(id: string, build: (previous?: Derived<T>) => T): T {
+    let value = values.get(id) as T | undefined;
+    if (value === undefined) {
+      value = build(handed.get(id) as Derived<T> | undefined);
+      values.set(id, value);
+      handed.delete(id);
+    }
+    return value;
+  }
+
   const index: RecordIndex = {
     costs,
+    derived,
     lowerBound,
     models: new Set(firstOf.keys()),
     records,
@@ -186,7 +213,8 @@ function assemble(records: readonly UsageRecord[], order: number[] | undefined, 
       return Array.from(positions, i => records[i]!);
     },
   };
-  return { index, parts: { cumulative, firstOf, inOrder: !order, sessions: () => bySession } };
+  const carry = () => new Map([...handed, ...[...values].map(([id, value]) => [id, { since: Infinity, value }] as const)]);
+  return { index, parts: { carry, cumulative, firstOf, inOrder: !order, sessions: () => bySession } };
 }
 
 function build(input: readonly UsageRecord[]): Built {
@@ -254,7 +282,12 @@ function extend(previous: Built, input: readonly UsageRecord[], p: number): Buil
       firstOf.set(record.model, i);
   }
   const known = previous.parts.sessions();
-  return assemble(input, undefined, times, costs, cumulative, firstOf, known && carrySessions(known, p, input, count));
+  // The first record that differs, on either side: what was worked out from earlier times still holds.
+  const since = Math.min(previous.index.times[p] ?? Infinity, times[p] ?? Infinity);
+  const handed = previous.parts.carry();
+  for (const [id, kept] of handed)
+    handed.set(id, { since: Math.min(kept.since, since), value: kept.value });
+  return assemble(input, undefined, times, costs, cumulative, firstOf, known && carrySessions(known, p, input, count), handed);
 }
 
 /** Builds the index of `input`; the order of `input` only breaks ties between records of one time. */

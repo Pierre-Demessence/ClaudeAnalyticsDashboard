@@ -3,24 +3,34 @@ import type { RecordIndex } from './recordIndex.ts';
 import type { SessionInfo, UsageRecord } from './types.ts';
 
 import { IDLE_GAP_MS } from './activeTime.ts';
+import { localTimeOf } from './activity.ts';
 import { dayKey } from './aggregate.ts';
 import { sessionProjects } from './breakdown.ts';
+import { costParts } from './pricing.ts';
+import { hasQualityFields } from './quality.ts';
 import { weekBucketer, weekValidUntil } from './weekWindows.ts';
 
-/** What a row adds up. `conversations` and `activeMs` are the ones that are not a plain sum over calls. */
-export type Measure = 'activeMs' | 'cacheRead' | 'cacheWrite' | 'calls' | 'conversations' | 'cost' | 'input' | 'output';
+/**
+ * What a row adds up. `conversations`, `prompts` and `activeMs` are the ones that are not a plain sum over calls:
+ * `prompts` counts the distinct turns the user started (main-thread calls without `auto`), and `uncovered` the calls
+ * read without the quality fields, whose turns are unknown. The `cost…` kinds split `cost` by token kind.
+ */
+export type Measure = 'activeMs' | 'cacheRead' | 'cacheWrite' | 'calls' | 'conversations' | 'cost' | 'costCacheRead' | 'costCacheWrite' | 'costInput' | 'costOutput' | 'input' | 'output' | 'prompts' | 'uncovered';
 
 /** What a call is told apart by; each call has one value of each. */
 export type Dimension = 'branch' | 'conversation' | 'entrypoint' | 'model' | 'project' | 'version';
 
-export type Grain = 'day' | 'week';
+/** `hour` is a local weekday and hour (`<weekday, Monday 0>-<HH>`), summed over every week of the range. */
+export type Grain = 'day' | 'hour' | 'week';
 
 export interface UsageQuery {
   /** One row per value of this dimension; none gives one row per bucket. */
   by?: Dimension;
-  /** One row per day or weekly window; none puts the whole range in one row per value. */
+  /** One row per day, weekday hour or weekly window; none puts the whole range in one row per value. */
   grain?: Grain;
   measures: readonly Measure[];
+  /** A second dimension inside `by`: one row per pair of values, with the second in `splitKey`. Names stay those of `by`. */
+  split?: Dimension;
 }
 
 /**
@@ -46,7 +56,7 @@ export interface QueryContext {
  * The names are those the dimension shows, never part of the key.
  */
 export interface UsageQueryRow extends Partial<Record<Measure, number>> {
-  /** Day (`YYYY-MM-DD`) or the weekly window's start; absent without a grain. */
+  /** Day (`YYYY-MM-DD`), weekday hour or the weekly window's start; absent without a grain. */
   bucket?: string;
   /** The value of the dimension: a model, entrypoint or version as it is, or a key (`textKey`) of a project or branch, or a conversation's session id. */
   key?: string;
@@ -57,6 +67,8 @@ export interface UsageQueryRow extends Partial<Record<Measure, number>> {
   /** The project a branch or a conversation belongs to. */
   projectName?: string;
   projectPath?: string;
+  /** The value of the second dimension, as `key` gives that of the first. */
+  splitKey?: string;
 }
 
 /**
@@ -81,7 +93,8 @@ export function textKey(text: string): string {
 const projectKeys = new Map<string, string>();
 const branchKeys = new Map<string, Map<string, string>>();
 
-function projectKey(path: string): string {
+/** The key of a project, by its path. */
+export function projectKey(path: string): string {
   let key = projectKeys.get(path);
   if (key === undefined) {
     key = textKey(path);
@@ -90,7 +103,8 @@ function projectKey(path: string): string {
   return key;
 }
 
-function branchKey(path: string, branch: string): string {
+/** The key of a branch of one project. */
+export function branchKey(path: string, branch: string): string {
   let ofProject = branchKeys.get(path);
   if (!ofProject) {
     ofProject = new Map();
@@ -106,6 +120,7 @@ function branchKey(path: string, branch: string): string {
 
 /** A row being filled, with what its non-sum measures need. */
 interface Accumulator {
+  prompts?: Set<string>;
   row: UsageQueryRow;
   sessions?: Set<string>;
 }
@@ -113,24 +128,52 @@ interface Accumulator {
 const compare = (a: string | undefined, b: string | undefined) => (a ?? '').localeCompare(b ?? '');
 
 /**
- * The calls of the index with `from <= ts < to` that match the filter, summed per `query`: per value of its
- * dimension, per bucket of its grain, or both. Reads `times` and `costs` by position, and looks a bucket up once
- * for the span it is valid for, not per call. Rows come sorted by bucket, then key.
+ * Positions in the index, in time order, of the calls with `from <= ts < to` that match the filter; undefined when
+ * the filter keeps every call. Queries over one span and filter can share them.
  */
-export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, filter: UsageFilter | undefined, ctx: QueryContext): UsageQueryRow[] {
-  const { by, grain } = query;
+export function matchingCalls(index: RecordIndex, range: Range, filter: UsageFilter | undefined): number[] | undefined {
+  const models = filter?.models?.length ? new Set(filter.models) : undefined;
+  const projects = filter?.projects?.length ? new Set(filter.projects) : undefined;
+  const branches = filter?.branches?.length ? new Set(filter.branches) : undefined;
+  if (!models && !projects && !branches)
+    return undefined;
+  const projectFor = sessionProjects(index);
+  const calls: number[] = [];
+  for (let i = index.lowerBound(range.from), end = range.to <= range.from ? 0 : index.lowerBound(range.to); i < end; i++) {
+    const record = index.records[i]!;
+    if ((!models || models.has(record.model))
+      && (!projects || projects.has(projectKey(projectFor(record).path)))
+      && (!branches || branches.has(record.gitBranch ? branchKey(projectFor(record).path, record.gitBranch) : ''))) {
+      calls.push(i);
+    }
+  }
+  return calls;
+}
+
+/**
+ * The calls of the index with `from <= ts < to` that match the filter, summed per `query`: per value of its
+ * dimension (and of its split), per bucket of its grain, or both. Reads `times` and `costs` by position, and looks
+ * a bucket up once for the span it is valid for, not per call. `matched` is `matchingCalls` of the same span and
+ * filter, when the caller already has it. Rows come sorted by bucket, then key, then split key.
+ */
+export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, filter: UsageFilter | undefined, ctx: QueryContext, matched = matchingCalls(index, range, filter)): UsageQueryRow[] {
+  const { by, grain, split } = query;
   const asked = new Set(query.measures);
-  const [wantActive, wantCacheRead, wantCacheWrite, wantCalls, wantCost, wantInput, wantOutput] = (['activeMs', 'cacheRead', 'cacheWrite', 'calls', 'cost', 'input', 'output'] as const).map(measure => asked.has(measure));
+  const [wantActive, wantCacheRead, wantCacheWrite, wantCalls, wantCost, wantInput, wantOutput, wantUncovered] = (['activeMs', 'cacheRead', 'cacheWrite', 'calls', 'cost', 'input', 'output', 'uncovered'] as const).map(measure => asked.has(measure));
+  const [wantCostCacheRead, wantCostCacheWrite, wantCostInput, wantCostOutput] = (['costCacheRead', 'costCacheWrite', 'costInput', 'costOutput'] as const).map(measure => asked.has(measure));
+  const wantParts = wantCostCacheRead || wantCostCacheWrite || wantCostInput || wantCostOutput;
   const projectFor = sessionProjects(index);
 
-  const keyOf: ((record: UsageRecord) => string) | undefined = by && {
+  const valueOf = (dimension: Dimension): ((record: UsageRecord) => string) => ({
     branch: (record: UsageRecord) => (record.gitBranch ? branchKey(projectFor(record).path, record.gitBranch) : ''),
     conversation: (record: UsageRecord) => record.sessionId ?? '',
     entrypoint: (record: UsageRecord) => record.entrypoint ?? '',
     model: (record: UsageRecord) => record.model,
     project: (record: UsageRecord) => projectKey(projectFor(record).path),
     version: (record: UsageRecord) => record.version ?? '',
-  }[by];
+  })[dimension];
+  const keyOf = by && valueOf(by);
+  const splitOf = split && valueOf(split);
 
   const names = (record: UsageRecord, key: string): Partial<UsageQueryRow> => {
     if (by === 'project') {
@@ -146,17 +189,20 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
     return title === undefined ? { projectName, projectPath } : { name: title, projectName, projectPath };
   };
 
-  const models = filter?.models?.length ? new Set(filter.models) : undefined;
-  const projects = filter?.projects?.length ? new Set(filter.projects) : undefined;
-  const branches = filter?.branches?.length ? new Set(filter.branches) : undefined;
-  const matches = models || projects || branches
-    ? (record: UsageRecord) => (!models || models.has(record.model))
-      && (!projects || projects.has(projectKey(projectFor(record).path)))
-      && (!branches || branches.has(record.gitBranch ? branchKey(projectFor(record).path, record.gitBranch) : ''))
-    : undefined;
-
-  const bucketOf = grain === 'day' ? (ms: number) => dayKey(ms, ctx.timeZone) : grain === 'week' ? weekBucketer(ctx.resets, ctx.timeZone) : undefined;
-  const validUntil = grain === 'week' ? (ms: number) => weekValidUntil(ms, ctx.resets) : (ms: number) => ms + 1;
+  const hourBucket = () => {
+    const localTime = localTimeOf(ctx.timeZone);
+    return (ms: number) => {
+      const { hour, weekday } = localTime(ms);
+      return `${weekday}-${String(hour).padStart(2, '0')}`;
+    };
+  };
+  const bucketOf = grain === 'day'
+    ? (ms: number) => dayKey(ms, ctx.timeZone)
+    : grain === 'week' ? weekBucketer(ctx.resets, ctx.timeZone) : grain === 'hour' ? hourBucket() : undefined;
+  // Every time zone offset is a multiple of 15 minutes: no local hour changes inside one.
+  const validUntil = grain === 'week'
+    ? (ms: number) => weekValidUntil(ms, ctx.resets)
+    : grain === 'hour' ? (ms: number) => (Math.floor(ms / 900_000) + 1) * 900_000 : (ms: number) => ms + 1;
 
   const rows = new Map<string, Accumulator>();
   // The previous matching call of each value, for the gaps of `activeMs`.
@@ -165,11 +211,13 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
   let runBucket: string | undefined;
   let run = new Map<string, Accumulator>();
   let lastKey: string | undefined;
+  let lastSplitKey = '';
   let lastAccumulator: Accumulator | undefined;
-  for (let i = index.lowerBound(range.from), end = range.to <= range.from ? 0 : index.lowerBound(range.to); i < end; i++) {
+  const start = index.lowerBound(range.from);
+  const end = range.to <= range.from ? start : index.lowerBound(range.to);
+  for (let n = 0, count = matched ? matched.length : end - start; n < count; n++) {
+    const i = matched ? matched[n]! : start + n;
     const record = index.records[i]!;
-    if (matches && !matches(record))
-      continue;
     const ms = index.times[i]!;
     if (bucketOf && ms >= runEnd) {
       const bucket = bucketOf(ms);
@@ -181,21 +229,25 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
       }
     }
     const key = keyOf ? keyOf(record) : '';
+    const splitKey = splitOf ? splitOf(record) : '';
     // Neighbours mostly share a value.
-    let accumulator = key === lastKey ? lastAccumulator : run.get(key);
+    const same = key === lastKey && splitKey === lastSplitKey;
+    const value = same || !splitOf ? key : `${key}\u0000${splitKey}`;
+    let accumulator = same ? lastAccumulator : run.get(value);
     if (!accumulator) {
-      const id = `${runBucket ?? ''}\u0000${key}`;
+      const id = `${runBucket ?? ''}\u0000${value}`;
       accumulator = rows.get(id);
       if (!accumulator) {
-        const row: UsageQueryRow = { ...(runBucket === undefined ? {} : { bucket: runBucket }), ...(by ? { key, ...names(record, key) } : {}) };
+        const row: UsageQueryRow = { ...(runBucket === undefined ? {} : { bucket: runBucket }), ...(by ? { key, ...names(record, key) } : {}), ...(splitOf ? { splitKey } : {}) };
         for (const measure of asked)
           row[measure] = 0;
-        accumulator = { row, sessions: asked.has('conversations') ? new Set() : undefined };
+        accumulator = { prompts: asked.has('prompts') ? new Set() : undefined, row, sessions: asked.has('conversations') ? new Set() : undefined };
         rows.set(id, accumulator);
       }
-      run.set(key, accumulator);
+      run.set(value, accumulator);
     }
     lastKey = key;
+    lastSplitKey = splitKey;
     lastAccumulator = accumulator;
 
     const { row } = accumulator;
@@ -211,21 +263,39 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
       row.cacheRead! += record.cacheRead;
     if (wantCalls)
       row.calls!++;
+    if (wantUncovered && !hasQualityFields(record))
+      row.uncovered!++;
+    const parts = wantParts ? costParts(record) : undefined;
+    if (parts) {
+      if (wantCostInput)
+        row.costInput! += parts.input;
+      if (wantCostOutput)
+        row.costOutput! += parts.output;
+      if (wantCostCacheRead)
+        row.costCacheRead! += parts.cacheRead;
+      if (wantCostCacheWrite)
+        row.costCacheWrite! += parts.cacheWrite5m + parts.cacheWrite1h;
+    }
     if (record.sessionId)
       accumulator.sessions?.add(record.sessionId);
+    if (record.promptId && !record.sidechain && !record.auto)
+      accumulator.prompts?.add(record.promptId);
     if (wantActive) {
-      const previous = lastOf.get(key);
+      const pair = splitOf ? `${key}\u0000${splitKey}` : key;
+      const previous = lastOf.get(pair);
       if (previous !== undefined && ms - previous <= IDLE_GAP_MS)
         row.activeMs! += ms - previous;
-      lastOf.set(key, ms);
+      lastOf.set(pair, ms);
     }
   }
 
   return [...rows.values()]
-    .map(({ row, sessions }) => {
+    .map(({ prompts, row, sessions }) => {
       if (sessions)
         row.conversations = sessions.size;
+      if (prompts)
+        row.prompts = prompts.size;
       return row;
     })
-    .sort((a, b) => compare(a.bucket, b.bucket) || compare(a.key, b.key));
+    .sort((a, b) => compare(a.bucket, b.bucket) || compare(a.key, b.key) || compare(a.splitKey, b.splitKey));
 }

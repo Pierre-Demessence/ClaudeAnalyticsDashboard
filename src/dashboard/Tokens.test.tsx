@@ -46,7 +46,7 @@ function inputOf(records: UsageRecord[], weekly = 42): SummaryInput {
 
 /** The Tokens tab over `choice`, this week by default. */
 function tokensOf(records: UsageRecord[], choice: RangeChoice = WEEK, weekly = 42) {
-  const { summary, view } = viewOver(inputOf(records, weekly), choice);
+  const { summary, view } = viewOver(inputOf(records, weekly), choice, undefined, 'tokens');
   return <Tokens summary={summary} view={view} />;
 }
 

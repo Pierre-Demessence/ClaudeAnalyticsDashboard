@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PlanFitInput } from '@/core/planFit';
 import type { SummaryInput } from '@/core/summary';
+import type { UsageView } from '@/core/usageQueries';
 import type { Summary } from '@/dashboard/api';
 
 import { DAY_MS } from '@/core/calibration';
@@ -70,7 +71,7 @@ function serve(extra: (url: string) => Response | undefined = () => undefined) {
     if (!url.startsWith('/api/range'))
       return Response.json(summary());
     const params = new URL(url, 'http://localhost').searchParams;
-    return Response.json(buildRanged(input(), { from: Number(params.get('from')), to: Number(params.get('to')) }));
+    return Response.json(buildRanged(input(), { from: Number(params.get('from')), to: Number(params.get('to')) }, undefined, { view: (params.get('view') as null | UsageView) ?? undefined }));
   });
   vi.stubGlobal('fetch', fetch);
   return fetch;

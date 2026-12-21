@@ -234,7 +234,7 @@ describe('api routes', () => {
 
     it('serves the numbers of the history tabs over a range, from the stored data', async () => {
       const now = Date.now();
-      const response = await range(now - day, now + day, '&tz=Europe/Paris');
+      const response = await range(now - day, now + day, '&tz=Europe/Paris&view=tokens');
       expect(response.status).toBe(200);
       const view = await response.json() as { breakdown: { total: { messages: number } }; planCost: { days: number }; planFit: { weeks: unknown[] }; range: unknown; usage: { chartByWeek: unknown[] } };
       expect(view.range).toEqual({ from: now - day, to: now + day });
@@ -258,20 +258,44 @@ describe('api routes', () => {
     it('filters the usage section only, by repeatable project, model and branch', async () => {
       const now = Date.now();
       interface View { breakdown: unknown; planCost: unknown; usage: { chartByWeek: { calls: number; key: string }[] } }
-      const open = await (await range(now - day, now + day)).json() as View;
+      const tokens = async (extra = '') => await (await range(now - day, now + day, `&view=tokens${extra}`)).json() as View;
+      const open = await tokens();
       const callsOf = (view: View) => view.usage.chartByWeek.reduce((sum, row) => sum + row.calls, 0);
       expect(callsOf(open)).toBeGreaterThan(0);
 
-      const models = await (await range(now - day, now + day, '&model=nothing&model=claude-opus-5-5')).json() as View;
+      const models = await tokens('&model=nothing&model=claude-opus-5-5');
       expect(callsOf(models)).toBe(callsOf(open));
       expect(models.breakdown).toEqual(open.breakdown);
       expect(models.planCost).toEqual(open.planCost);
 
       for (const extra of ['&model=nothing', '&project=nothing', '&branch=nothing', '&model=claude-opus-5-5&project=nothing']) {
-        const none = await (await range(now - day, now + day, extra)).json() as View;
+        const none = await tokens(extra);
         expect(none.usage.chartByWeek, extra).toEqual([]);
         expect(none.breakdown, extra).toEqual(open.breakdown);
       }
+    });
+
+    it('answers the usage queries of the view asked, and none without one', async () => {
+      const now = Date.now();
+      const usageOf = async (extra: string) => (await (await range(now - day, now + day, extra)).json() as { usage: Record<string, unknown> }).usage;
+      expect(await usageOf('')).toEqual({});
+      expect(await usageOf('&view=tokens')).toHaveProperty('totals');
+      expect(await usageOf('&view=tokens')).not.toHaveProperty('days');
+      expect(await usageOf('&view=activity')).toHaveProperty('days');
+      expect(await usageOf('&view=activity')).not.toHaveProperty('totals');
+    });
+
+    it('compares with the period of prevFrom and prevTo', async () => {
+      const now = Date.now();
+      const previousCalls = async (extra: string) => (await (await range(now + 2 * day, now + 3 * day, `&view=tokens${extra}`)).json() as { usage: { previousTotals?: { calls: number }[] } }).usage.previousTotals?.[0]?.calls;
+      expect(await previousCalls(`&prevFrom=${now - day}&prevTo=${now + day}`)).toBe(1);
+      expect(await previousCalls('')).toBeUndefined();
+    });
+
+    it('answers 400 for an unknown view, or a previous period given by halves or invalid', async () => {
+      for (const extra of ['&view=', '&view=weeks', '&view=Tokens', '&prevFrom=1', '&prevTo=2', '&prevFrom=&prevTo=2', '&prevFrom=a&prevTo=2', '&prevFrom=1.5&prevTo=3', '&prevFrom=5&prevTo=5', '&prevFrom=9&prevTo=2', '&prevFrom=0&prevTo=99999999999999'])
+        expect((await range(0, day, extra)).status, extra).toBe(400);
+      expect((await range(0, day, '&view=activity&prevFrom=1&prevTo=2')).status).toBe(200);
     });
 
     it('answers 400 for an empty filter value, one over 200 characters or more than 100 values of a kind', async () => {

@@ -5,7 +5,7 @@ import type { PlanFitInput } from './planFit.ts';
 import type { Range } from './range.ts';
 import type { Sessions } from './sessions.ts';
 import type { SummaryInput } from './summary.ts';
-import type { UsageAnswers } from './usageQueries.ts';
+import type { NamedQueryOptions, UsageAnswers } from './usageQueries.ts';
 import type { UsageFilter } from './usageQuery.ts';
 import type { WeekHistory } from './weekHistory.ts';
 
@@ -31,21 +31,22 @@ export interface RangedSummary {
   planFit: PlanFitInput;
   range: Range;
   sessions: Sessions;
-  /** The answer of each named usage query that applies to the range (`usageQueries.ts`). */
+  /** The answer of each named usage query of the view asked that applies to the range (`usageQueries.ts`). */
   usage: UsageAnswers;
   weekHistory: WeekHistory;
 }
 
 /**
- * What the history tabs show for a range. `filter` narrows `usage` only: every other section counts all calls.
+ * What the history tabs show for a range. `asked` picks whose usage queries are answered and the period they compare
+ * with; `filter` narrows `usage` only: every other section counts all calls.
  */
-export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFilter): RangedSummary {
+export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFilter, asked?: Pick<NamedQueryOptions, 'previous' | 'view'>): RangedSummary {
   const { now, records, timeZone } = input;
   const { calibration, costBetween, current, first, fiveHourCalibration, index, limitThreshold, plan, recordWeekStarts, resets, sessionHits, sessionWindowsFrom, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepareSummary(input);
   // The range's sessions need the oldest windows of the three readers (a window ends after the range starts: it starts within 5 h of it), asked first so the weeks and the plan fit reuse the build.
   const sessionWindows = sessionWindowsFrom(range.from - FIVE_HOURS_MS);
 
-  const usage = runNamedQueries(index, range, { resets, timeZone, titles: input.titles ?? {} }, filter);
+  const usage = runNamedQueries(index, range, { resets, timeZone, titles: input.titles ?? {} }, filter, asked);
 
   const breakdown = buildBreakdown(records, input.titles ?? {}, range.from, range.to, index);
   const weekHistory = buildWeekHistory({
