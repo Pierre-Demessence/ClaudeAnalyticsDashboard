@@ -3,12 +3,12 @@ import type { TokensTile } from '@/dashboard/tokensData';
 
 import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { formatInteger, formatTokenCount } from '@/dashboard/format';
-import { OutputCard } from '@/dashboard/OutputCards';
 import { RangeFrame } from '@/dashboard/RangePicker';
-import { SpendCard } from '@/dashboard/SpendCard';
+import { ModelRankCard, ProjectRankCard, SplitRankCard } from '@/dashboard/RankCards';
 import { tokensTiles } from '@/dashboard/tokensData';
 import { TrendTile } from '@/dashboard/TrendTile';
 import { UsageChart } from '@/dashboard/UsageChart';
+import { ValueCard } from '@/dashboard/ValueCard';
 import '@/dashboard/tokens.css';
 
 /** Conversations and prompts are counts; the rest are tokens. */
@@ -32,12 +32,12 @@ function TokenTiles({ view }: { view: LoadedView }) {
   );
 }
 
-/** What the period used: the figures, the daily chart, where the output goes and who spends it. */
+/** What the period used: the figures, the daily chart, the models, the plan's worth and the rankings. */
 export function Tokens({ view }: { view: HistoryView }) {
   return (
     <RangeFrame view={view}>
       {(loaded) => {
-        const { breakdown } = loaded.history;
+        const { breakdown, usage } = loaded.history;
         return breakdown.total.messages === 0
           ? (
               <section className="card usage-empty">
@@ -47,17 +47,24 @@ export function Tokens({ view }: { view: HistoryView }) {
           : (
               <>
                 <TokenTiles view={loaded} />
-                <CardGrid>
-                  <Cell span={12}>
+                <CardGrid dense>
+                  <Cell span={8}>
                     <UsageChart view={loaded} />
+                  </Cell>
+                  <Cell span={4}>
+                    <div className="token-side">
+                      {/* The chart's rows are keyed by model: summed over the range, they are the ranking. */}
+                      <ModelRankCard rows={usage.chartByDay ?? usage.chartByWeek ?? []} />
+                      <ValueCard view={loaded} />
+                    </div>
                   </Cell>
                 </CardGrid>
                 <CardGrid>
                   <Cell span={6}>
-                    <OutputCard output={breakdown.output} thinkingShare={breakdown.thinkingShare} />
+                    <ProjectRankCard picked={loaded.picked} rows={usage.byProject ?? []} />
                   </Cell>
                   <Cell span={6}>
-                    <SpendCard breakdown={breakdown} />
+                    <SplitRankCard usage={usage} />
                   </Cell>
                 </CardGrid>
               </>

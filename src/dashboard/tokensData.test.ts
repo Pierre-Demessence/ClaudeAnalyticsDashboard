@@ -4,7 +4,69 @@ import type { RangeContext } from '@/core/range';
 import type { UsageQueryRow } from '@/core/usageQuery';
 
 import { DAY_MS } from '@/core/calibration';
-import { cacheDayLabel, cacheScale, cacheTop, effortShade, labelStep, logHeight, tokensTiles, usesDayLabels } from '@/dashboard/tokensData';
+import { branchRanking, cacheDayLabel, cacheScale, cacheTop, effortShade, entrypointRanking, labelStep, logHeight, modelRanking, projectRanking, surfaceName, tokensTiles, usesDayLabels, versionRanking } from '@/dashboard/tokensData';
+
+describe('rankings', () => {
+  /** A row of a ranking query: one value's tokens of one model. */
+  const row = (key: string, output: number, extra: Partial<UsageQueryRow> = {}): UsageQueryRow => ({ cacheRead: 0, cacheWrite: 0, input: 0, key, output, splitKey: 'claude-opus-5-5', ...extra });
+  const shown = (lines: { name: string; total: number }[]) => lines.map(line => [line.name, line.total]);
+
+  it('ranks the model families by all their tokens, with their share', () => {
+    const rows = [{ ...row('claude-haiku-4-5', 1), cacheRead: 3 }, row('claude-opus-5-5', 10), row('claude-opus-4-8', 2)];
+    expect(modelRanking(rows).map(f => [f.series.label, f.total, f.share])).toEqual([['Opus', 12, 75], ['Haiku', 4, 25]]);
+  });
+
+  it('adds up each value\'s rows, one per model, and leaves out a value without tokens', () => {
+    const lines = projectRanking([
+      row('a', 1, { name: 'app', path: 'S:/app' }),
+      row('a', 2, { name: 'app', path: 'S:/app', splitKey: 'claude-haiku-4-5' }),
+      row('b', 0, { name: 'idle', path: 'S:/idle' }),
+    ]);
+    expect(lines).toEqual([{ id: 'a', name: 'app', byModel: { 'claude-haiku-4-5': 2, 'claude-opus-5-5': 1 }, path: 'S:/app', total: 3 }]);
+  });
+
+  it('keeps the five largest projects, with nothing for the others', () => {
+    const rows = [1, 2, 3, 4, 5, 6].map(n => row(`p${n}`, n, { name: `p${n}` }));
+    expect(shown(projectRanking(rows))).toEqual([['p6', 6], ['p5', 5], ['p4', 4], ['p3', 3], ['p2', 2]]);
+  });
+
+  it('keeps the four largest branches, groups the others by name and model, then the calls on no branch', () => {
+    const rows = [
+      ...[6, 5, 4, 3, 2, 1].map(n => row(`b${n}`, n, { name: 'main', projectName: `p${n}` })),
+      row('b1', 1, { name: 'main', projectName: 'p1', splitKey: 'claude-haiku-4-5' }),
+      row('', 100),
+    ];
+    const lines = branchRanking(rows);
+    expect(shown(lines)).toEqual([['main', 6], ['main', 5], ['main', 4], ['main', 3], ['2 more branches', 4], ['No branch', 100]]);
+    expect(lines.map(line => line.project)).toEqual(['p6', 'p5', 'p4', 'p3', undefined, undefined]);
+    expect(lines[4]!.byModel).toEqual({ 'claude-haiku-4-5': 1, 'claude-opus-5-5': 3 });
+    expect(lines.map(line => line.muted ?? false)).toEqual([false, false, false, false, true, true]);
+  });
+
+  it('names a fifth value as one more', () => {
+    const rows = [1, 2, 3, 4, 5].map(n => row(`e${n}`, n));
+    expect(entrypointRanking(rows).at(-1)!.name).toBe('1 more entrypoint');
+  });
+
+  it('names the clients, and the calls of an unknown one', () => {
+    expect(shown(entrypointRanking([row('cli', 2), row('claude-vscode', 3), row('', 1), row('other-client', 4)]))).toEqual([['other-client', 4], ['VS Code', 3], ['Terminal', 2], ['Unknown', 1]]);
+    expect(surfaceName(undefined)).toBe('Unknown');
+  });
+
+  it('lists the versions newest first, as numbers, the calls without one last and out of the older ones\' count', () => {
+    const rows = [row('2.1.99', 9), row('', 8), row('2.1.300', 1), row('2.1.301', 1), row('2.2.0', 1), row('2.1.100', 5)];
+    const lines = versionRanking(rows);
+    expect(shown(lines)).toEqual([['2.2.0', 1], ['2.1.301', 1], ['2.1.300', 1], ['2.1.100', 5], ['1 older version', 9], ['Unknown', 8]]);
+    expect(lines.map(line => line.muted ?? false)).toEqual([false, false, false, false, true, true]);
+    // Four versions fill the lines: there is no older one to name.
+    expect(shown(versionRanking(rows.slice(1)))).toEqual([['2.2.0', 1], ['2.1.301', 1], ['2.1.300', 1], ['2.1.100', 5], ['Unknown', 8]]);
+  });
+
+  it('keeps the calls of an unknown client out of the count of the others', () => {
+    const rows = [...[6, 5, 4, 3, 2].map(n => row(`e${n}`, n)), row('', 1)];
+    expect(shown(entrypointRanking(rows)).slice(4)).toEqual([['1 more entrypoint', 2], ['Unknown', 1]]);
+  });
+});
 
 describe('tokensTiles', () => {
   const NOW = Date.parse('2026-10-08T12:00:00Z');

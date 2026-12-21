@@ -1,0 +1,93 @@
+/* Value for the price: three tiles side by side on a desktop, the lines of a receipt on a phone. */
+.value-card .card-head {
+  align-items: center;
+  gap: 4px;
+}
+
+.value-figures {
+  display: grid;
+  /* Never narrower than its figure, which does not wrap: a long one takes room from the other tiles. */
+  grid-auto-columns: minmax(min-content, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+
+.value-card .tile {
+  align-items: flex-start;
+  padding: 10px 12px 9px;
+  text-align: left;
+}
+
+.value-card .tile-value {
+  justify-content: flex-start;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.value-card .tile-foot {
+  font-size: 13px;
+}
+
+/* The info icon stays on the line of its day count: the tile takes the width from the others. */
+.value-days {
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .value-figures {
+    grid-auto-flow: row;
+    gap: 0;
+  }
+
+  .value-card .tile {
+    display: grid;
+    grid-template-areas:
+      'label value'
+      'foot value';
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 8px;
+    padding: 8px 0;
+    border-top: 1px solid var(--grid);
+    border-radius: 0;
+    background: none;
+  }
+
+  .value-card .tile-label {
+    grid-area: label;
+    color: var(--text-primary);
+    font-size: 13.5px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .value-card .tile-value {
+    grid-area: value;
+    font-size: 13.5px;
+  }
+
+  .value-card .tile-foot {
+    grid-area: foot;
+  }
+
+  /* The ratio closes the receipt; "at API prices" is what the lines above already say. */
+  .value-card .tile.value-total {
+    /* One row: with the foot hidden, two would leave the label above the ratio's middle. */
+    grid-template-areas: 'label value';
+    padding-bottom: 0;
+    border-top: 2px solid var(--border);
+  }
+
+  .value-card .value-total .tile-label {
+    font-weight: 600;
+  }
+
+  .value-card .value-total .tile-value {
+    font-size: 28px;
+  }
+
+  .value-card .value-total .tile-foot {
+    display: none;
+  }
+}

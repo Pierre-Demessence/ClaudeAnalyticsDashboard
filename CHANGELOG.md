@@ -15,13 +15,15 @@ Noteworthy changes for users. The format follows
 - Tokens opens on input, output, cache read, cache write, conversations and prompts, each with its change against the previous period and a trend line.
 - A button on Tokens' daily chart downloads the range as a CSV file: tokens and API cost per day and model.
 - Tokens' chart marks Claude Code upgrades on its weekly bars too.
+- Tokens ranks the period's tokens by model, project, branch, entrypoint and Claude Code version.
 
 ### Changed
 
 - Tokens' daily chart counts tokens rather than dollars and shows every day up to today; the range sets days or weeks, with no switch.
 - The collector also records which tool calls fail and why, interruptions, lines changed and the kind of shell commands, as counts and labels only; its next run reads every transcript once more.
 - The side menu has two groups, Limits and Usage, and the usage views are Tokens, Activity, Projects, Conversations, Tools and Insights. The Costs tab is gone: its figures join Tokens, its tables move to Projects, Conversations and Tools, and a `#/costs` bookmark opens Tokens.
-- Tokens holds the daily chart by model, Activity keeps When you work, and the new Insights view holds Where context grows, Cost per message and Cache efficiency.
+- Tokens holds the daily chart by model, Activity keeps When you work, Where output goes is on Tools, and the new Insights view holds Where context grows, Cost per message, Cache efficiency and Who spends it.
+- On Tokens, Value for the price is one card with the API value and what the plan cost for the same days; the % of the weekly limit stays on Overview.
 - The 5-hour sessions are a view of their own in the Limits group, no longer on Activity. They show 7 days at a time, opening on the 7 days ending today, with arrows to step back; the date range does not apply to them.
 - Most expensive conversations shows active time instead of the time from the first message to the last: pauses over 15 minutes no longer count.
 - On a phone, the dashboard opens on Summary, and the bottom bar holds Summary, Conversations and Browse in place of Overview, Tokens, Activity, Weeks and More. Every other view opens from Browse and has a Browse link above its title.

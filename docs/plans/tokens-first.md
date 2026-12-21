@@ -1,6 +1,6 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: approved; B84a, B84b and B84c done. Next: B84d.
+Status: approved; B84a, B84b, B84c and B84d done. Next: B84e.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
@@ -179,9 +179,16 @@ and Browse says how much and how steadily the user worked.
   `dashboard/usageData.ts`).
   Decided during the run: a tile's change that rounds to 0% shows a flat arrow, so that a small fall
   does not read as a rise. The alternative is the figure without an arrow (`TrendTile.tsx`).
-- [ ] **B84d** Tokens' By model, Value for the price, By project (top 5, a link to Projects), By
+- [x] **B84d** Tokens' By model, Value for the price, By project (top 5, a link to Projects), By
   branch | Entrypoint | Version (top 4 and the rest); Where output goes to Tools, Who spends it to
   Insights (AC1, AC15). Visible after: Tokens as its board draws it. Needs you: nothing.
+  Decided during the run: By version lists the four newest versions, newest first, then "N older
+  versions", as the board words it, so the version in use is always in view. The alternative is the
+  four with the most tokens (`versionRanking` in `dashboard/tokensData.ts`).
+  Decided during the run: Value for the price shows the plan's cost and the amount a day in whole
+  dollars, as the app showed them before, so a Pro day reads "≈ $1" for $0.66. Its lines per plan
+  read "≈" where the board reads "=", because a day's price rounded to cents does not multiply out
+  to the total. The alternative is the board's cents and "=" (`dashboard/ValueCard.tsx`).
 - [ ] **B84e** Activity's tiles, calendar and When you work, in tokens; `Heatmap.tsx`,
   `Activity['heatmap']` and `heatmapOf` deleted (AC1, AC10, AC15). Visible after: the new
   Activity. Needs you: nothing.

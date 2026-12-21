@@ -4,19 +4,11 @@ import { ShareBars } from '@/dashboard/CostBars';
 import { percentOf } from '@/dashboard/costSplit';
 import { formatDollars, formatPercent } from '@/dashboard/format';
 import { InfoTip } from '@/dashboard/Tip';
-import { effortShade } from '@/dashboard/tokensData';
+import { effortShade, surfaceName } from '@/dashboard/tokensData';
 import { useTip } from '@/dashboard/useTip';
 import '@/dashboard/tokens.css';
 
 const EFFORTS: Record<string, string> = { high: 'High', low: 'Low', max: 'Max', medium: 'Medium', xhigh: 'Extra high' };
-
-const SURFACES: Record<string, string> = {
-  'claude-desktop': 'Desktop',
-  'claude-vscode': 'VS Code',
-  'cli': 'Terminal',
-  'sdk-py': 'Python SDK',
-  'sdk-ts': 'TypeScript SDK',
-};
 
 interface SplitPart { name: string; cost: number; text: string }
 
@@ -58,7 +50,7 @@ export function SpendCard({ breakdown }: { breakdown: Breakdown }) {
   const shownTotal = shown.reduce((sum, e) => sum + e.cost, 0);
   const levels = shown.map(e => ({ name: EFFORTS[e.level] ?? e.level, cost: e.cost, shade: effortShade(e.level), text: `${EFFORTS[e.level] ?? e.level} ${formatPercent(percentOf(e.cost, effortTotal))}` }));
   const agentParts = splitParts([{ name: 'Main agent', cost: agents.main }, { name: 'Subagents', cost: agents.subagents }], total.cost);
-  const surfaceParts = splitParts(surfaces.map(s => ({ name: s.entrypoint ? SURFACES[s.entrypoint] ?? s.entrypoint : 'Unknown', cost: s.cost })), total.cost);
+  const surfaceParts = splitParts(surfaces.map(s => ({ name: surfaceName(s.entrypoint), cost: s.cost })), total.cost);
 
   return (
     <section className="card spend-card">

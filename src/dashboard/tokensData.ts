@@ -1,9 +1,11 @@
 import type { Range, RangeContext } from '@/core/range';
 import type { UsageAnswers } from '@/core/usageQueries';
 import type { UsageQueryRow } from '@/core/usageQuery';
+import type { Series } from '@/dashboard/models';
 
+import { familySplit, percentOf } from '@/dashboard/costSplit';
 import { formatDay, formatWeekday } from '@/dashboard/format';
-import { bucketStarts } from '@/dashboard/usageData';
+import { bucketStarts, tokensOf } from '@/dashboard/usageData';
 
 /** The tiles of Tokens, in the order shown. */
 const TILES = [
@@ -41,6 +43,114 @@ export function tokensTiles({ ctx, previous, range, usage }: { ctx: RangeContext
     const base = unknown(before, id) ? 0 : before?.[id] ?? 0;
     return { id, change: base > 0 ? (value - base) / base * 100 : undefined, label, spark: starts.map(start => byStart.get(start)?.[id] ?? 0), value };
   });
+}
+
+/** A family's part of the period's tokens. */
+export interface ModelShare {
+  series: Series;
+  /** In percent of all the tokens. */
+  share: number;
+  total: number;
+}
+
+/** Tokens per model family, largest first, from rows keyed by model. */
+export function modelRanking(rows: readonly UsageQueryRow[]): ModelShare[] {
+  const byModel: Record<string, number> = {};
+  let all = 0;
+  for (const row of rows) {
+    const tokens = tokensOf(row);
+    byModel[row.key ?? ''] = (byModel[row.key ?? ''] ?? 0) + tokens;
+    all += tokens;
+  }
+  return familySplit(byModel)
+    .map(({ cost: total, series }) => ({ series, share: percentOf(total, all), total }))
+    .sort((a, b) => b.total - a.total);
+}
+
+/** A line of a ranking: one value of its dimension, or several together. */
+export interface RankRow {
+  id: string;
+  name: string;
+  /** Tokens per model, for the bar. */
+  byModel: Record<string, number>;
+  /** The rest grouped and the calls without a value, in a lighter ink. */
+  muted?: boolean;
+  /** A project's path. */
+  path?: string;
+  /** The project a branch belongs to. */
+  project?: string;
+  total: number;
+}
+
+const PROJECTS_SHOWN = 5;
+/** Lines of By branch, By entrypoint and By version before the rest is grouped. */
+const SPLITS_SHOWN = 4;
+
+const SURFACES: Record<string, string> = {
+  'claude-desktop': 'Desktop',
+  'claude-vscode': 'VS Code',
+  'cli': 'Terminal',
+  'sdk-py': 'Python SDK',
+  'sdk-ts': 'TypeScript SDK',
+};
+
+/** The name of the client a call came from, as its `entrypoint` names it. */
+export const surfaceName = (entrypoint: string | undefined) => (entrypoint ? SURFACES[entrypoint] ?? entrypoint : 'Unknown');
+
+/** One line per value of the rows' dimension, largest first, from rows split by model; a value without tokens has none. */
+function rankRows(rows: readonly UsageQueryRow[], nameOf: (row: UsageQueryRow) => string): RankRow[] {
+  const lines = new Map<string, RankRow>();
+  for (const row of rows) {
+    const tokens = tokensOf(row);
+    if (tokens === 0)
+      continue;
+    const id = row.key ?? '';
+    let line = lines.get(id);
+    if (!line) {
+      line = { id, name: nameOf(row), byModel: {}, path: row.path, project: row.projectName, total: 0 };
+      lines.set(id, line);
+    }
+    line.byModel[row.splitKey ?? ''] = (line.byModel[row.splitKey ?? ''] ?? 0) + tokens;
+    line.total += tokens;
+  }
+  return [...lines.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+}
+
+/** The first lines as they are, then the others as one, named by their count. */
+function withRest(lines: RankRow[], one: string, many: string): RankRow[] {
+  const rest = lines.slice(SPLITS_SHOWN);
+  if (rest.length === 0)
+    return lines;
+  const byModel: Record<string, number> = {};
+  let total = 0;
+  for (const line of rest) {
+    for (const [model, tokens] of Object.entries(line.byModel))
+      byModel[model] = (byModel[model] ?? 0) + tokens;
+    total += line.total;
+  }
+  // No key, version or entrypoint holds a space, so the id is no line's.
+  return [...lines.slice(0, SPLITS_SHOWN), { id: 'the rest', name: `${rest.length} ${rest.length === 1 ? one : many}`, byModel, muted: true, total }];
+}
+
+/** `withRest` over the lines that have a value, then the calls without one, which its count leaves out. */
+function withNoneLast(lines: RankRow[], one: string, many: string): RankRow[] {
+  const none = lines.find(line => line.id === '');
+  const valued = withRest(lines.filter(line => line !== none), one, many);
+  return none ? [...valued, { ...none, muted: true }] : valued;
+}
+
+export const projectRanking = (rows: readonly UsageQueryRow[]) => rankRows(rows, row => row.name ?? '').slice(0, PROJECTS_SHOWN);
+
+export const branchRanking = (rows: readonly UsageQueryRow[]) => withNoneLast(rankRows(rows, row => row.name ?? 'No branch'), 'more branch', 'more branches');
+
+export const entrypointRanking = (rows: readonly UsageQueryRow[]) => withNoneLast(rankRows(rows, row => surfaceName(row.key)), 'more entrypoint', 'more entrypoints');
+
+/** The newest versions rather than the largest, so that the lines grouped are the older ones. */
+export function versionRanking(rows: readonly UsageQueryRow[]): RankRow[] {
+  const lines = rankRows(rows, row => row.key || 'Unknown');
+  // As numbers part by part: "2.1.99" is older than "2.1.300".
+  lines.sort((a, b) => b.id.localeCompare(a.id, 'en', { numeric: true }));
+  return withNoneLast(lines, 'older version', 'older versions');
 }
 
 /** The cache share a good day sits near: the chart's dashed line, always inside its scale. */

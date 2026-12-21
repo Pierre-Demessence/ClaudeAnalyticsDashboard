@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { PlanCost } from '@/core/planCost';
 import type { RangeChoice } from '@/core/range';
 import type { SummaryInput } from '@/core/summary';
 import type { UsageRecord } from '@/core/types';
@@ -10,7 +11,8 @@ import { dayKey } from '@/core/aggregate';
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
 import { resolveRange } from '@/core/range';
 import { buildRanged } from '@/core/ranged';
-import { formatTokenCount, formatTokens, formatUsd } from '@/dashboard/format';
+import { anonymizeRanged } from '@/dashboard/anonymize';
+import { formatTokenCount, formatUsd } from '@/dashboard/format';
 import { viewOver } from '@/dashboard/rangeTesting';
 import { TipProvider } from '@/dashboard/Tip';
 import { Tokens } from '@/dashboard/Tokens';
@@ -59,6 +61,10 @@ const card = (name: string) => screen.getByRole('heading', { name }).closest('se
 const tiles = () => [...screen.getByLabelText('Period totals').querySelectorAll('.tile')];
 /** Each tile's label, value and change, as read. */
 const tileTexts = () => tiles().map(tile => ['.tile-label', '.tile-value', '.trend-change'].map(part => tile.querySelector(part)!.textContent));
+/** The text of each part of a ranking's lines, in the order shown. */
+const rankLines = (name: string) => within(card(name)).getAllByRole('listitem').map(line => [...line.children].filter(part => !part.classList.contains('rank-track')).map(part => part.textContent));
+/** The bar widths of a ranking's lines, in percent of the longest. */
+const rankWidths = (name: string) => [...card(name).querySelectorAll<HTMLElement>('.rank-track > *')].map(bar => Number.parseFloat(bar.style.width));
 
 /** The text of the CSV the download button saves, and the file's name. */
 async function downloaded(): Promise<{ name: string; text: string }> {
@@ -90,11 +96,11 @@ describe('tokens tab', () => {
     rec(10 * DAY_MS, { cwd: 'S:\\Dev\\old', sessionId: 's3' }),
   ];
 
-  it('holds the tiles, the daily chart, where the output goes and who spends it, and nothing of the other views', () => {
+  it('holds the tiles, the daily chart, the models, the plan\'s worth and the rankings, and nothing of the other views', () => {
     renderTokens(records);
     expect(screen.getByLabelText('Period totals')).toBeTruthy();
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Tokens per day', 'Where output goes', 'Who spends it']);
-    for (const name of ['By project', 'By skill or command', 'Most expensive conversations', 'Where context grows', 'Cost per message', 'Cache efficiency', 'When you work'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Tokens per day', 'By model', 'Value for the price', 'By project', 'By branch']);
+    for (const name of ['Where output goes', 'Who spends it', 'By skill or command', 'Most expensive conversations', 'Where context grows', 'Cost per message', 'Cache efficiency', 'When you work'])
       expect(screen.queryByRole('heading', { name })).toBeNull();
   });
 
@@ -231,152 +237,141 @@ describe('tokens tab', () => {
     });
   });
 
-  it('splits agents, effort and surfaces with labels', () => {
-    render(tokensOf(records), { wrapper: TipProvider });
-    const spend = card('Who spends it');
-    expect(spend.textContent).toContain('Subagents 44%');
-    expect(within(spend).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Explore100%']);
-    expect(within(spend).getByRole('heading', { name: 'By surface' })).toBeTruthy();
-    expect(within(spend).getByRole('img', { name: 'VS Code 89% · $40, Terminal 11% · $5' }).children).toHaveLength(2);
-    expect(screen.queryByRole('heading', { name: 'By effort level' })).toBeNull();
-    expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
-    expect(within(spend).getByRole('img', { name: 'High 80%, Extra high 20%' }).textContent).toBe('High 80%Extra high 20%');
-    expect(card('Where output goes').textContent).toContain('8% thinking');
-  });
-
-  it('shows a single effort level and a single surface as one whole part each', () => {
-    render(tokensOf([rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' }), rec(2 * HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' })]), { wrapper: TipProvider });
-    const spend = card('Who spends it');
-    expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
-    expect(within(spend).getByRole('img', { name: 'High 100%' }).children).toHaveLength(1);
-    expect(within(spend).getByRole('heading', { name: 'By surface' })).toBeTruthy();
-    expect(within(spend).getByRole('img', { name: 'VS Code 100% · $40' }).children).toHaveLength(1);
-    expect(screen.getByRole('heading', { name: 'Where output goes' })).toBeTruthy();
-  });
-
-  it('leaves out a part that rounds to 0%: no subagents, a surface barely used', () => {
-    const many = Array.from({ length: 300 }, (_, i) => rec(HOUR_MS + i * 60_000, { entrypoint: 'claude-vscode' }));
-    render(tokensOf([...many, rec(HOUR_MS / 2, { entrypoint: 'cli', output: 1000 })]), { wrapper: TipProvider });
-    const spend = card('Who spends it');
-    expect(within(spend).getAllByRole('img').map(img => [img.getAttribute('aria-label'), img.children.length])).toEqual([['Main agent 100% · $6000', 1], ['VS Code 100% · $6000', 1]]);
-  });
-
-  it('leaves out the effort bar and its heading when no effort level was recorded', () => {
-    render(tokensOf([rec(HOUR_MS), rec(2 * HOUR_MS, { entrypoint: 'cli' })]), { wrapper: TipProvider });
-    const spend = card('Who spends it');
-    expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
-    expect(within(spend).getAllByRole('img').map(img => img.getAttribute('aria-label'))).toEqual(['Main agent 100% · $40', 'Terminal 50% · $20, Unknown 50% · $20']);
-  });
-
-  it('hides a level that rounds to 0% and gives the others the shade of their level', () => {
-    const levels = [
-      rec(HOUR_MS, { effort: 'low', output: 100 }),
-      rec(2 * HOUR_MS, { effort: 'medium', output: 300_000 }),
-      rec(3 * HOUR_MS, { effort: 'high', output: 600_000 }),
-      rec(4 * HOUR_MS, { effort: 'max', output: 100_000 }),
-    ];
-    render(tokensOf(levels), { wrapper: TipProvider });
-    const bar = within(card('Who spends it')).getByRole('img', { name: 'Medium 30%, High 60%, Max 10%' });
-    expect([...bar.children].map(part => part.textContent)).toEqual(['Medium 30%', 'High 60%', 'Max 10%']);
-    expect([...bar.children].map(part => part.className)).toEqual(['spend-part spend-level-2', 'spend-part spend-level-3', 'spend-part spend-level-5']);
-  });
-
-  it('keeps a level at 0.5% of the effort cost, shown as 1%, and hides one just under', () => {
-    const effortBar = (lowTokens: number) => {
-      render(tokensOf([rec(HOUR_MS, { effort: 'low', output: lowTokens }), rec(2 * HOUR_MS, { effort: 'high', output: 200_000 - lowTokens })]), { wrapper: TipProvider });
-      const bar = within(card('Who spends it')).getByRole('img', { name: /^(Low|High)/ });
-      const text = [...bar.children].map(part => part.textContent);
-      cleanup();
-      return text;
-    };
-    expect(effortBar(1000)).toEqual(['Low 1%', 'High 100%']);
-    expect(effortBar(999)).toEqual(['High 100%']);
-  });
-
-  it('draws no effort bar and no heading when every level rounds to 0%', () => {
-    render(tokensOf([rec(HOUR_MS, { effort: 'high', output: 0 }), rec(2 * HOUR_MS, { entrypoint: 'cli' })]), { wrapper: TipProvider });
-    const spend = card('Who spends it');
-    expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
-    expect(within(spend).getAllByRole('img').map(img => img.getAttribute('aria-label'))).toEqual(['Main agent 100% · $20', 'Terminal 100% · $20']);
-  });
-
-  it('keeps a screen-reader head over the output names without showing it', () => {
-    render(tokensOf(records), { wrapper: TipProvider });
-    const head = within(card('Where output goes')).getByRole('columnheader', { name: 'Where it goes' });
-    expect(head.querySelector('.visually-hidden')?.textContent).toBe('Where it goes');
-  });
-
-  it('sizes the parts of the split bars by their share, so a period under $1 still fills them', () => {
-    // 1,000 output tokens each: well under $1 in all.
-    const cheap = [
-      rec(HOUR_MS, { effort: 'high', output: 1000 }),
-      rec(2 * HOUR_MS, { effort: 'xhigh', output: 3000 }),
-      rec(3 * HOUR_MS, { agentType: 'Explore', output: 1000, sidechain: true }),
-    ];
-    render(tokensOf(cheap), { wrapper: TipProvider });
-    const spend = card('Who spends it');
-    const growths = (bar: Element) => [...bar.children].map(part => Number((part as HTMLElement).style.flexGrow));
-    const [agents, effort] = within(spend).getAllByRole('img');
-    expect(growths(agents!).reduce((sum, n) => sum + n, 0)).toBeCloseTo(100);
-    expect(growths(effort!)).toHaveLength(2);
-    expect(growths(effort!)[0]).toBeCloseTo(25);
-    expect(growths(effort!)[1]).toBeCloseTo(75);
-  });
-
-  it('names the whole label of a share row in its tooltip', () => {
-    render(tokensOf(records), { wrapper: TipProvider });
-    const row = within(card('Who spends it')).getAllByRole('listitem')[0]!;
-    expect(tipOf(row)).toMatch(/^Explore: \$/);
-  });
-
-  describe('output card', () => {
-    const outputRecords = [
-      rec(HOUR_MS, { skill: '/commit', thinking: 400_000, tools: { Bash: 1, Read: 1 } }),
-      rec(2 * HOUR_MS, { tools: {} }),
-      rec(3 * HOUR_MS, { skill: 'superpowers:brainstorming', thinking: 100_000 }),
-    ];
-    const rowsOf = (name: string) => within(card(name)).getAllByRole('row').slice(1).map(row => row.textContent);
-
-    it('splits the output by thinking, reply text and tool, under a heading for each', () => {
-      render(tokensOf(outputRecords), { wrapper: TipProvider });
-      const output = card('Where output goes');
-      // Token counts as the formatter writes them: "3m" or "3M", depending on the ICU data.
-      expect(output.textContent).toContain(`${formatTokens(3_000_000)} output tokens, 17% thinking`);
-      expect(rowsOf('Where output goes')).toEqual([
-        'Text',
-        `Thinking${formatTokens(500_000)}17%`,
-        `Reply text${formatTokens(1_000_000)}33%`,
-        `Untracked${formatTokens(900_000)}30%`,
-        'Tool calls · 20%',
-        `Bash${formatTokens(300_000)}10%`,
-        `Read${formatTokens(300_000)}10%`,
+  describe('by model', () => {
+    it('ranks the families by tokens, each with its share and its bar against the largest', () => {
+      renderTokens([rec(HOUR_MS, { model: 'claude-haiku-4-5' }), rec(2 * HOUR_MS, { input: 2_000_000 })]);
+      expect(rankLines('By model')).toEqual([
+        ['Opus', formatTokenCount(3_000_000), '75%'],
+        ['Haiku', formatTokenCount(1_000_000), '25%'],
       ]);
-      expect(output.textContent).not.toContain('tool call');
+      expect(rankWidths('By model')).toEqual([100, expect.closeTo(100 / 3, 5)]);
     });
 
-    it('ends the tool calls with the tools beyond the largest ones, as one row', () => {
-      const names = Array.from({ length: 10 }, (_, i) => `Tool${i}`);
-      render(tokensOf([rec(HOUR_MS, { tools: Object.fromEntries(names.map(name => [name, 1])) })]), { wrapper: TipProvider });
-      const rows = rowsOf('Where output goes');
-      expect(rows.at(-1)).toMatch(/^Other tools \(2\)/);
-      const heading = rows.findIndex(row => row?.startsWith('Tool calls · '));
-      expect(rows.filter(row => row?.startsWith('Tool calls · '))).toHaveLength(1);
-      expect(heading).toBeLessThan(rows.length - 1);
+    it('sums the weekly windows of a long range', () => {
+      renderTokens([rec(5 * DAY_MS), rec(100 * DAY_MS)], { back: 0, kind: 'preset', preset: '12months' });
+      expect(rankLines('By model')).toEqual([['Opus', formatTokenCount(2_000_000), '100%']]);
+    });
+  });
+
+  describe('value for the price', () => {
+    /** This week's view with `planCost` in place of the computed one. */
+    function withPlanCost(planCost: PlanCost) {
+      const { view } = viewOver(inputOf(records), WEEK, undefined, 'tokens');
+      render(<Tokens view={{ ...view, history: { ...view.history, planCost } }} />, { wrapper: TipProvider });
+    }
+    const figures = () => [...card('Value for the price').querySelectorAll('.tile')].map(tile => [...tile.children].map(part => part.textContent));
+
+    it('sets the API value and its daily average against the plan\'s cost for the same days', () => {
+      withPlanCost({ byPlan: [{ cost: 92.4, days: 28, plan: 'max5' }], cost: 92.4, days: 28, plan: 'max5', ratio: 19.4 });
+      const [value, plan, ratio] = figures();
+      expect(value![0]).toBe('API value');
+      expect(value![1]).toBe('$45');
+      expect(value![2]).toMatch(/^\$\d+ a day$/);
+      expect(plan).toEqual(['Plan', '≈ $92', '28 days of Max']);
+      expect(ratio).toEqual(['Value', '19×', 'at API prices']);
+      expect(screen.queryByRole('button', { name: 'About the plan cost' })).toBeNull();
     });
 
-    it('explains the estimate and the untracked messages behind the info icon', () => {
-      render(tokensOf(outputRecords), { wrapper: TipProvider });
-      expect(card('Where output goes').textContent).not.toContain('estimates');
-      const text = tipOf(within(card('Where output goes')).getByRole('button', { name: 'About the output split' }));
-      expect(text).toContain('tool figures are estimates');
-      expect(text).toContain('Untracked: older messages without tool detail.');
+    it('breaks the cost down per plan behind the info icon, across a change of plan', () => {
+      withPlanCost({ byPlan: [{ cost: 19.12, days: 29, plan: 'pro' }, { cost: 145.05, days: 44, plan: 'max5' }], cost: 164.17, days: 73, ratio: 27 });
+      expect(figures()[1]).toEqual(['Plan', '≈ $164', '73 days']);
+      expect(tipOf(screen.getByRole('button', { name: 'About the plan cost' }))).toBe('Pro: 29 days × $0.66 ≈ $19.12\nMax: 44 days × $3.30 ≈ $145.05');
     });
 
-    it('leaves out the untracked row and its explanation when every message kept its tool calls', () => {
-      render(tokensOf([rec(HOUR_MS, { tools: {} })]), { wrapper: TipProvider });
-      const output = card('Where output goes');
-      expect(output.textContent).not.toContain('Untracked');
-      expect(tipOf(within(output).getByRole('button', { name: 'About the output split' }))).not.toContain('Untracked');
+    it('explains the figure behind an info icon', () => {
+      renderTokens(records);
+      expect(tipOf(screen.getByRole('button', { name: 'About value for the price' }))).toContain('what your plan cost for the same days');
+    });
+
+    it('keeps the API value alone when the plan cost nothing over the range', () => {
+      withPlanCost({ byPlan: [], cost: 0, days: 0 });
+      expect(figures().map(([label]) => label)).toEqual(['API value']);
+    });
+
+    it('takes its plan cost from the range\'s real days', () => {
+      // A fixed noon: an hour ago is never the day before.
+      const input = { ...inputOf([{ ...rec(0), ts: '2026-10-08T10:00:00Z' }]), now: Date.parse('2026-10-08T12:00:00Z') };
+      const { view } = viewOver(input, WEEK, undefined, 'tokens');
+      render(<Tokens view={view} />, { wrapper: TipProvider });
+      expect(figures()[1]).toEqual(['Plan', '≈ $1', '1 day of Pro']);
+    });
+  });
+
+  describe('by project', () => {
+    const projects = ['one', 'two', 'three', 'four', 'five', 'six'].map((name, i) => rec(HOUR_MS + i * 60_000, { cwd: `S:\\Dev\\${name}`, output: (6 - i) * 1_000_000, sessionId: name }));
+
+    it('lists the five largest projects, their bars split by model', () => {
+      renderTokens([...projects, rec(2 * HOUR_MS, { cwd: 'S:\\Dev\\one', model: 'claude-haiku-4-5', output: 2_000_000 })]);
+      expect(rankLines('By project')).toEqual([
+        ['one', formatTokenCount(8_000_000)],
+        ['two', formatTokenCount(5_000_000)],
+        ['three', formatTokenCount(4_000_000)],
+        ['four', formatTokenCount(3_000_000)],
+        ['five', formatTokenCount(2_000_000)],
+      ]);
+      expect(rankWidths('By project')[1]).toBe(62.5);
+      expect(within(card('By project')).getByRole('img', { name: `Opus ${formatTokenCount(6_000_000)}, Haiku ${formatTokenCount(2_000_000)}` }).children).toHaveLength(2);
+    });
+
+    it('links to Projects on the range picked', () => {
+      const { view } = viewOver(inputOf(projects), WEEK, undefined, 'tokens');
+      render(<Tokens view={{ ...view, picked: { usage: WEEK } }} />, { wrapper: TipProvider });
+      expect(within(card('By project')).getByRole('link', { name: 'All projects' }).getAttribute('href')).toBe('#/projects?range=week');
+    });
+
+    it('names the path of a project in its tooltip', () => {
+      renderTokens(projects);
+      expect(tipOf(within(card('By project')).getByText('one'))).toBe('s:\\Dev\\one');
+    });
+  });
+
+  describe('by branch, entrypoint and version', () => {
+    const calls = [
+      ...['main', 'b', 'c', 'd', 'e', 'f'].map((gitBranch, i) => rec(HOUR_MS + i * 60_000, { entrypoint: 'cli', gitBranch, output: (6 - i) * 1_000_000, version: `2.1.${296 + i}` })),
+      rec(2 * HOUR_MS, { entrypoint: 'claude-vscode', output: 500_000 }),
+    ];
+
+    it('lists the four largest branches with their project, the rest as one line and the calls on no branch last', () => {
+      renderTokens(calls);
+      expect(rankLines('By branch')).toEqual([
+        ['main app', formatTokenCount(6_000_000)],
+        ['b app', formatTokenCount(5_000_000)],
+        ['c app', formatTokenCount(4_000_000)],
+        ['d app', formatTokenCount(3_000_000)],
+        ['2 more branches', formatTokenCount(3_000_000)],
+        ['No branch', formatTokenCount(500_000)],
+      ]);
+      expect([...card('By branch').querySelectorAll('li.muted')].map(li => li.querySelector('.rank-name')!.textContent)).toEqual(['2 more branches', 'No branch']);
+    });
+
+    it('turns to the client used, then to the version, newest first', () => {
+      renderTokens(calls);
+      fireEvent.click(screen.getByRole('button', { name: 'Entrypoint' }));
+      expect(rankLines('By entrypoint')).toEqual([
+        ['Terminal', formatTokenCount(21_000_000)],
+        ['VS Code', formatTokenCount(500_000)],
+      ]);
+      fireEvent.click(screen.getByRole('button', { name: 'Version' }));
+      expect(rankLines('By version')).toEqual([
+        ['2.1.301', formatTokenCount(1_000_000)],
+        ['2.1.300', formatTokenCount(2_000_000)],
+        ['2.1.299', formatTokenCount(3_000_000)],
+        ['2.1.298', formatTokenCount(4_000_000)],
+        ['2 older versions', formatTokenCount(11_000_000)],
+        ['Unknown', formatTokenCount(500_000)],
+      ]);
+      // The bars are scaled to the longest line, which can be the one grouping the rest.
+      expect(rankWidths('By version').at(-2)).toBe(100);
+    });
+
+    it('shows no real project or branch name with Hide names on', () => {
+      const input = inputOf([rec(HOUR_MS, { cwd: 'S:\\Dev\\secret', gitBranch: 'hush' })]);
+      const { view } = viewOver(input, WEEK, undefined, 'tokens');
+      const { container } = render(<Tokens view={{ ...view, history: anonymizeRanged(view.history) }} />, { wrapper: TipProvider });
+      expect(rankLines('By branch')).toEqual([['branch 1 Project 1', formatTokenCount(1_000_000)]]);
+      expect(rankLines('By project')).toEqual([['Project 1', formatTokenCount(1_000_000)]]);
+      expect(container.innerHTML).not.toContain('secret');
+      expect(container.innerHTML).not.toContain('hush');
     });
   });
 });

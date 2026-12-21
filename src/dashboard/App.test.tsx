@@ -148,7 +148,7 @@ describe('app', () => {
     location.hash = '#/costs?range=12months';
     serve();
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Where output goes' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Tokens per week' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tokens');
     expect(screen.getByRole('link', { name: 'Tokens' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('button', { name: 'Last 12 months' }).getAttribute('aria-pressed')).toBe('true');
@@ -173,37 +173,27 @@ describe('app', () => {
     expect(document.querySelector('.status-bar')).toBeNull();
   });
 
-  it('shows each card of the former Activity, Costs and Tokens tabs on exactly one view', async () => {
+  it('lists each view\'s cards, every card of the former Activity, Costs and Tokens tabs among them', async () => {
     serve();
     render(<App />);
     await screen.findByRole('heading', { name: 'Weekly limit' });
+    // Projects' By project is the full table; Tokens' is the ranking of its largest.
     const cards = {
       activity: ['When you work'],
       conversations: ['Most expensive conversations'],
-      insights: ['Where context grows', 'Cost per message', 'Cache efficiency'],
+      insights: ['Where context grows', 'Cost per message', 'Cache efficiency', 'Who spends it'],
       projects: ['By project'],
       sessions: ['By day', 'Session list'],
-      tokens: ['Tokens per day', 'Where output goes', 'Who spends it'],
-      tools: ['By skill or command'],
+      tokens: ['Tokens per day', 'By model', 'Value for the price', 'By project', 'By branch'],
+      tools: ['By skill or command', 'Where output goes'],
     };
-    const seen: string[] = [];
     for (const [id, headings] of Object.entries(cards)) {
       act(() => {
         location.hash = `#/${id}`;
         dispatchEvent(new HashChangeEvent('hashchange'));
       });
-      for (const name of headings) {
-        expect(await screen.findByRole('heading', { name })).toBeTruthy();
-        seen.push(name);
-      }
-      for (const [other, names] of Object.entries(cards)) {
-        if (other !== id) {
-          for (const name of names)
-            expect(screen.queryByRole('heading', { name }), `${name} on ${id}`).toBeNull();
-        }
-      }
+      await waitFor(() => expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map(h => h.textContent), id).toEqual(headings));
     }
-    expect(new Set(seen).size).toBe(seen.length);
     // Tokens opens on its tiles.
     act(() => {
       location.hash = '#/tokens';
@@ -236,7 +226,7 @@ describe('app', () => {
     expect((await screen.findByRole('button', { name: 'Last 4 weeks' })).getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByRole('button', { name: 'Default' })).toBeNull();
     expect(document.querySelector('.status-bar')).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Where output goes' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Tokens per day' })).toBeTruthy();
     act(() => {
       location.hash = '#/weeks';
       dispatchEvent(new HashChangeEvent('hashchange'));
@@ -455,7 +445,7 @@ describe('app', () => {
       expect(links.map(link => link.hasAttribute('data-on'))).toEqual([false, false, true]);
       expect(document.querySelector('.phone-back')!.getAttribute('href')).toBe('#/browse');
       expect(screen.getByRole('button', { name: 'Last 4 weeks' })).toBeTruthy();
-      expect(await screen.findByRole('heading', { name: 'Where output goes' })).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: 'Tokens per day' })).toBeTruthy();
     });
 
     it('opens Summary for #/summary: the Limits card linking Overview, then This week, with the title and its bar item marked', async () => {

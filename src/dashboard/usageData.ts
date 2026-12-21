@@ -15,8 +15,8 @@ const HEAT_STEPS = 5;
 export type Period = 'day' | 'week';
 export type Metric = 'cost' | 'tokens';
 
-/** The chart queries ask every token measure; a row of another query lacks some. */
-const tokensOf = (row: UsageQueryRow) => (row.input ?? 0) + (row.output ?? 0) + (row.cacheWrite ?? 0) + (row.cacheRead ?? 0);
+/** A row's tokens of every kind. The chart and ranking queries ask them all; a row of another query lacks some. */
+export const tokensOf = (row: UsageQueryRow) => (row.input ?? 0) + (row.output ?? 0) + (row.cacheWrite ?? 0) + (row.cacheRead ?? 0);
 
 export interface Bucket {
   bucket: string;

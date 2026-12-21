@@ -1,0 +1,119 @@
+/* The rankings of Tokens: a name, a bar by model family and the figure, on one column template per card so the bars line up. */
+.rank-card {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The cards of a row keep their lines level, whether the head holds a title alone, a link or a toggle. */
+.rank-card .card-head {
+  align-items: center;
+  min-height: 30px;
+}
+
+/* At the right of the title, without a spacer: its gap alone is enough to wrap the toggle on a phone. */
+.rank-card .card-head > h2 + * {
+  margin-left: auto;
+}
+
+/* As wide as "By entrypoint", the longest title: the toggle then stays put, or wraps, in all three states alike. */
+.rank-splits .card-head h2 {
+  min-width: 6.2em;
+}
+
+@media (max-width: 767px) {
+  /* Tighter sides keep the toggle on the title's line down to a 360 px phone. */
+  .rank-splits .card-head .toggle button {
+    padding: 0 7px;
+  }
+}
+
+.rank-rows {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+/* The name's column follows the card, up to a width per ranking, so the bar keeps its room on a phone. */
+.rank-row {
+  display: grid;
+  grid-template-columns: minmax(72px, var(--rank-name)) minmax(40px, 1fr) 64px;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+
+.rank-models {
+  --rank-name: min(100px, 27%);
+}
+
+.rank-models .rank-row {
+  grid-template-columns: minmax(72px, var(--rank-name)) minmax(40px, 1fr) 64px 36px;
+}
+
+.rank-projects {
+  --rank-name: min(150px, 33%);
+}
+
+.rank-splits {
+  --rank-name: min(230px, 40%);
+}
+
+.rank-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-name .swatch {
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+}
+
+/* The project of a branch, after its name. */
+.rank-of {
+  margin-left: 2px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.rank-row.muted .rank-name {
+  color: var(--text-secondary);
+}
+
+.rank-track {
+  display: block;
+  min-width: 0;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+.rank-track .model-bar {
+  height: 100%;
+}
+
+.rank-fill {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.rank-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rank-share {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

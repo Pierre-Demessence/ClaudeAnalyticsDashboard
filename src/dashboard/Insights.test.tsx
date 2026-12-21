@@ -49,9 +49,9 @@ const card = (name: string) => screen.getByRole('heading', { name }).closest('se
 describe('insights tab', () => {
   afterEach(cleanup);
 
-  it('holds where the context grows, the cost per message and the cache, and nothing of the other views', () => {
+  it('holds where the context grows, the cost per message, the cache and who spends it, and nothing of the other views', () => {
     render(<Insights view={viewOf([rec(HOUR_MS)])} />, { wrapper: TipProvider });
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Where context grows', 'Cost per message', 'Cache efficiency']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Where context grows', 'Cost per message', 'Cache efficiency', 'Who spends it']);
   });
 
   it('shows the context each tool added, with its screenshots', () => {
@@ -182,7 +182,104 @@ describe('insights tab', () => {
     render(<Insights view={viewOf([rec(10 * DAY_MS)])} />, { wrapper: TipProvider });
     expect(screen.getByText('No usage in this period.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Where context grows' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Who spends it' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Cost per message' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Cache efficiency' })).toBeTruthy();
+  });
+
+  describe('who spends it', () => {
+    const records = [
+      rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode', gitBranch: 'main', thinking: 250_000 }),
+      rec(2 * HOUR_MS, { agentType: 'Explore', entrypoint: 'claude-vscode', gitBranch: 'main', sidechain: true }),
+      rec(3 * HOUR_MS, { cwd: 'S:\\Dev\\other', effort: 'xhigh', entrypoint: 'cli', model: 'claude-haiku-4-5', sessionId: 's2' }),
+      rec(10 * DAY_MS, { cwd: 'S:\\Dev\\old', sessionId: 's3' }),
+    ];
+    const renderInsights = (shown: UsageRecord[]) => render(<Insights view={viewOf(shown)} />, { wrapper: TipProvider });
+    const spendCard = () => card('Who spends it');
+
+    it('splits agents, effort and surfaces with labels', () => {
+      renderInsights(records);
+      const spend = spendCard();
+      expect(spend.textContent).toContain('Subagents 44%');
+      expect(within(spend).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Explore100%']);
+      expect(within(spend).getByRole('heading', { name: 'By surface' })).toBeTruthy();
+      expect(within(spend).getByRole('img', { name: 'VS Code 89% · $40, Terminal 11% · $5' }).children).toHaveLength(2);
+      expect(screen.queryByRole('heading', { name: 'By effort level' })).toBeNull();
+      expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
+      expect(within(spend).getByRole('img', { name: 'High 80%, Extra high 20%' }).textContent).toBe('High 80%Extra high 20%');
+    });
+
+    it('shows a single effort level and a single surface as one whole part each', () => {
+      renderInsights([rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' }), rec(2 * HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' })]);
+      const spend = spendCard();
+      expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
+      expect(within(spend).getByRole('img', { name: 'High 100%' }).children).toHaveLength(1);
+      expect(within(spend).getByRole('heading', { name: 'By surface' })).toBeTruthy();
+      expect(within(spend).getByRole('img', { name: 'VS Code 100% · $40' }).children).toHaveLength(1);
+    });
+
+    it('leaves out a part that rounds to 0%: no subagents, a surface barely used', () => {
+      const many = Array.from({ length: 300 }, (_, i) => rec(HOUR_MS + i * 60_000, { entrypoint: 'claude-vscode' }));
+      renderInsights([...many, rec(HOUR_MS / 2, { entrypoint: 'cli', output: 1000 })]);
+      expect(within(spendCard()).getAllByRole('img').map(img => [img.getAttribute('aria-label'), img.children.length])).toEqual([['Main agent 100% · $6000', 1], ['VS Code 100% · $6000', 1]]);
+    });
+
+    it('leaves out the effort bar and its heading when no effort level was recorded', () => {
+      renderInsights([rec(HOUR_MS), rec(2 * HOUR_MS, { entrypoint: 'cli' })]);
+      const spend = spendCard();
+      expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
+      expect(within(spend).getAllByRole('img').map(img => img.getAttribute('aria-label'))).toEqual(['Main agent 100% · $40', 'Terminal 50% · $20, Unknown 50% · $20']);
+    });
+
+    it('hides a level that rounds to 0% and gives the others the shade of their level', () => {
+      renderInsights([
+        rec(HOUR_MS, { effort: 'low', output: 100 }),
+        rec(2 * HOUR_MS, { effort: 'medium', output: 300_000 }),
+        rec(3 * HOUR_MS, { effort: 'high', output: 600_000 }),
+        rec(4 * HOUR_MS, { effort: 'max', output: 100_000 }),
+      ]);
+      const bar = within(spendCard()).getByRole('img', { name: 'Medium 30%, High 60%, Max 10%' });
+      expect([...bar.children].map(part => part.textContent)).toEqual(['Medium 30%', 'High 60%', 'Max 10%']);
+      expect([...bar.children].map(part => part.className)).toEqual(['spend-part spend-level-2', 'spend-part spend-level-3', 'spend-part spend-level-5']);
+    });
+
+    it('keeps a level at 0.5% of the effort cost, shown as 1%, and hides one just under', () => {
+      const effortBar = (lowTokens: number) => {
+        renderInsights([rec(HOUR_MS, { effort: 'low', output: lowTokens }), rec(2 * HOUR_MS, { effort: 'high', output: 200_000 - lowTokens })]);
+        const bar = within(spendCard()).getByRole('img', { name: /^(Low|High)/ });
+        const text = [...bar.children].map(part => part.textContent);
+        cleanup();
+        return text;
+      };
+      expect(effortBar(1000)).toEqual(['Low 1%', 'High 100%']);
+      expect(effortBar(999)).toEqual(['High 100%']);
+    });
+
+    it('draws no effort bar and no heading when every level rounds to 0%', () => {
+      renderInsights([rec(HOUR_MS, { effort: 'high', output: 0 }), rec(2 * HOUR_MS, { entrypoint: 'cli' })]);
+      const spend = spendCard();
+      expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
+      expect(within(spend).getAllByRole('img').map(img => img.getAttribute('aria-label'))).toEqual(['Main agent 100% · $20', 'Terminal 100% · $20']);
+    });
+
+    it('sizes the parts of the split bars by their share, so a period under $1 still fills them', () => {
+      // 1,000 output tokens each: well under $1 in all.
+      renderInsights([
+        rec(HOUR_MS, { effort: 'high', output: 1000 }),
+        rec(2 * HOUR_MS, { effort: 'xhigh', output: 3000 }),
+        rec(3 * HOUR_MS, { agentType: 'Explore', output: 1000, sidechain: true }),
+      ]);
+      const growths = (bar: Element) => [...bar.children].map(part => Number((part as HTMLElement).style.flexGrow));
+      const [agents, effort] = within(spendCard()).getAllByRole('img');
+      expect(growths(agents!).reduce((sum, n) => sum + n, 0)).toBeCloseTo(100);
+      expect(growths(effort!)).toHaveLength(2);
+      expect(growths(effort!)[0]).toBeCloseTo(25);
+      expect(growths(effort!)[1]).toBeCloseTo(75);
+    });
+
+    it('names the whole label of a share row in its tooltip', () => {
+      renderInsights(records);
+      expect(tipOf(within(spendCard()).getAllByRole('listitem')[0]!)).toMatch(/^Explore: \$/);
+    });
   });
 });

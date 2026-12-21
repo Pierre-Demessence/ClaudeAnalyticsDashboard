@@ -936,6 +936,16 @@ details .table {
   }
 }
 
+.card-grid-dense {
+  container: card-grid-dense / inline-size;
+}
+
+@container card-grid-dense (width < 900px) {
+  .card-grid-dense > .card-cell {
+    grid-column: 1 / -1;
+  }
+}
+
 .secondary {
   color: var(--text-secondary);
 }

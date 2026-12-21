@@ -3,18 +3,18 @@ import { formatDollars, formatPercent } from '@/dashboard/format';
 import { Swatch } from '@/dashboard/Legend';
 import { useTip } from '@/dashboard/useTip';
 
-/** A bar split by model family, each part in its family's color. */
-export function ModelBar({ byModel, width = 100 }: { byModel: Record<string, number>; width?: number }) {
+/** A bar split by model family, each part in its family's color; `byModel` is cost unless `format` writes another figure. */
+export function ModelBar({ byModel, format = formatDollars, width = 100 }: { byModel: Record<string, number>; format?: (value: number) => string; width?: number }) {
   const tip = useTip();
   const parts = familySplit(byModel);
-  const description = parts.map(p => `${p.series.label} ${formatDollars(p.cost)}`).join(', ');
+  const description = parts.map(p => `${p.series.label} ${format(p.cost)}`).join(', ');
   const details = (
     <ul>
       {parts.map(({ cost, series }) => (
         <li key={series.family}>
           <Swatch series={series} />
           {series.label}
-          <span>{formatDollars(cost)}</span>
+          <span>{format(cost)}</span>
         </li>
       ))}
     </ul>

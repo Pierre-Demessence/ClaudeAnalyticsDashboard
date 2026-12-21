@@ -60,15 +60,73 @@ describe('tools tab', () => {
     rec(10 * DAY_MS, { cwd: 'S:\\Dev\\old', sessionId: 's3' }),
   ];
 
-  it('holds its card alone', () => {
+  it('holds the skills and where the output goes, and nothing of the other views', () => {
     renderView(records);
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['By skill or command']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['By skill or command', 'Where output goes']);
+    expect(card('Where output goes').textContent).toContain('8% thinking');
   });
 
   it('shows an empty state for a period without usage', () => {
     renderView([rec(10 * DAY_MS)]);
     expect(screen.getByText('No usage in this period.')).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'By skill or command' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  });
+
+  describe('where output goes', () => {
+    const outputRecords = [
+      rec(HOUR_MS, { skill: '/commit', thinking: 400_000, tools: { Bash: 1, Read: 1 } }),
+      rec(2 * HOUR_MS, { tools: {} }),
+      rec(3 * HOUR_MS, { skill: 'superpowers:brainstorming', thinking: 100_000 }),
+    ];
+    const rowsOf = (name: string) => within(card(name)).getAllByRole('row').slice(1).map(row => row.textContent);
+
+    it('splits the output by thinking, reply text and tool, under a heading for each', () => {
+      renderView(outputRecords);
+      const output = card('Where output goes');
+      // Token counts as the formatter writes them: "3m" or "3M", depending on the ICU data.
+      expect(output.textContent).toContain(`${formatTokens(3_000_000)} output tokens, 17% thinking`);
+      expect(rowsOf('Where output goes')).toEqual([
+        'Text',
+        `Thinking${formatTokens(500_000)}17%`,
+        `Reply text${formatTokens(1_000_000)}33%`,
+        `Untracked${formatTokens(900_000)}30%`,
+        'Tool calls · 20%',
+        `Bash${formatTokens(300_000)}10%`,
+        `Read${formatTokens(300_000)}10%`,
+      ]);
+      expect(output.textContent).not.toContain('tool call');
+    });
+
+    it('ends the tool calls with the tools beyond the largest ones, as one row', () => {
+      const names = Array.from({ length: 10 }, (_, i) => `Tool${i}`);
+      renderView([rec(HOUR_MS, { tools: Object.fromEntries(names.map(name => [name, 1])) })]);
+      const rows = rowsOf('Where output goes');
+      expect(rows.at(-1)).toMatch(/^Other tools \(2\)/);
+      const heading = rows.findIndex(row => row?.startsWith('Tool calls · '));
+      expect(rows.filter(row => row?.startsWith('Tool calls · '))).toHaveLength(1);
+      expect(heading).toBeLessThan(rows.length - 1);
+    });
+
+    it('keeps a screen-reader head over the output names without showing it', () => {
+      renderView(records);
+      const head = within(card('Where output goes')).getByRole('columnheader', { name: 'Where it goes' });
+      expect(head.querySelector('.visually-hidden')?.textContent).toBe('Where it goes');
+    });
+
+    it('explains the estimate and the untracked messages behind the info icon', () => {
+      renderView(outputRecords);
+      expect(card('Where output goes').textContent).not.toContain('estimates');
+      const text = tipOf(within(card('Where output goes')).getByRole('button', { name: 'About the output split' }));
+      expect(text).toContain('tool figures are estimates');
+      expect(text).toContain('Untracked: older messages without tool detail.');
+    });
+
+    it('leaves out the untracked row and its explanation when every message kept its tool calls', () => {
+      renderView([rec(HOUR_MS, { tools: {} })]);
+      const output = card('Where output goes');
+      expect(output.textContent).not.toContain('Untracked');
+      expect(tipOf(within(output).getByRole('button', { name: 'About the output split' }))).not.toContain('Untracked');
+    });
   });
 
   describe('by skill or command', () => {
