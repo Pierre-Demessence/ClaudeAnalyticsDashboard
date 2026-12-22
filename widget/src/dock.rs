@@ -1,4 +1,5 @@
-//! Docks the widget window inside the Windows taskbar.
+//! Docks the widget window inside the Windows taskbar; `float.rs` places the other
+//! window it can be, the floating card.
 //!
 //! Windows has no API for this: the window becomes a child of `Shell_TrayWnd`
 //! and is placed left of the notification area (`TrayNotifyWnd`), the same way
@@ -15,7 +16,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_EX_TOPMOST, WS_POPUP,
 };
 
-const BASE_DPI: f32 = 96.0;
+/// The DPI of a 100 % scale.
+pub const BASE_DPI: f32 = 96.0;
 
 /// The primary monitor's taskbar, and the places of it and of its notification area.
 pub struct Taskbar {
@@ -24,7 +26,7 @@ pub struct Taskbar {
     pub tray: RECT,
 }
 
-fn rect_of(hwnd: HWND) -> Result<RECT, String> {
+pub fn rect_of(hwnd: HWND) -> Result<RECT, String> {
     let mut rect = RECT::default();
     unsafe { GetWindowRect(hwnd, &mut rect) }.map_err(|e| e.to_string())?;
     Ok(rect)

@@ -37,6 +37,23 @@ impl Size {
 /// Height of every template, in logical pixels.
 pub const LOGICAL_HEIGHT: f32 = 48.0;
 
+/// The floating card, in logical pixels: a body holding the Full template, in a window
+/// with room for the body's shadow. `widget-card.svg` draws them at these places.
+pub mod card {
+    /// The Full template, 8 pixels of padding at the sides and a border of 1.
+    pub const BODY_WIDTH: f32 = 218.0;
+    /// The Full template, 2 pixels of padding above and below and a border of 1.
+    pub const BODY_HEIGHT: f32 = 54.0;
+    /// From the window's edges to the body; the right one is `LEFT` too.
+    pub const LEFT: f32 = 14.0;
+    pub const TOP: f32 = 10.0;
+    /// The window; the shadow falls downwards, so there is more room below.
+    pub const WIDTH: f32 = LEFT + BODY_WIDTH + LEFT;
+    pub const HEIGHT: f32 = TOP + BODY_HEIGHT + 18.0;
+    /// Where the template starts: inside the border and the padding.
+    pub const ROWS: (f32, f32) = (LEFT + 9.0, TOP + 3.0);
+}
+
 /// Segoe UI Variable is the font of Windows 11; Segoe UI is older and always there.
 const FONT_FILES: [&str; 3] = ["SegUIVar.ttf", "segoeui.ttf", "segoeuib.ttf"];
 
@@ -99,6 +116,26 @@ fn draw(
     Ok(pixmap)
 }
 
+/// The card: `frame` with the Full template's `rows` over it, in a window `width` wide.
+fn draw_card(frame: &str, rows: &str, width: u32, height: u32) -> Result<tiny_skia::Pixmap, String> {
+    let (frame, rows) = (tree(frame)?, tree(rows)?);
+    let mut pixmap = tiny_skia::Pixmap::new(width, height).ok_or("empty window")?;
+    let scale = width as f32 / card::WIDTH;
+    let at = |(x, y): (f32, f32)| tiny_skia::Transform::from_scale(scale, scale).post_translate(x * scale, y * scale);
+    resvg::render(&frame, at((0.0, 0.0)), &mut pixmap.as_mut());
+    resvg::render(&rows, at(card::ROWS), &mut pixmap.as_mut());
+    Ok(pixmap)
+}
+
+fn to_frame(pixmap: tiny_skia::Pixmap) -> Frame {
+    let (width, height) = (pixmap.width(), pixmap.height());
+    let mut bgra = pixmap.take();
+    for pixel in bgra.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    Frame { bgra, height, width }
+}
+
 pub fn render(
     svg: &str,
     size: Size,
@@ -106,11 +143,11 @@ pub fn render(
     width: u32,
     height: u32,
 ) -> Result<Frame, String> {
-    let mut bgra = draw(svg, size, backdrop, width, height)?.take();
-    for pixel in bgra.as_chunks_mut::<4>().0 {
-        pixel.swap(0, 2);
-    }
-    Ok(Frame { bgra, height, width })
+    draw(svg, size, backdrop, width, height).map(to_frame)
+}
+
+pub fn render_card(frame: &str, rows: &str, width: u32, height: u32) -> Result<Frame, String> {
+    draw_card(frame, rows, width, height).map(to_frame)
 }
 
 #[cfg(test)]
@@ -375,6 +412,72 @@ mod tests {
     #[test]
     fn full_on_a_solid_background_dark() {
         check_solid("full-solid-dark", Size::Full, true);
+    }
+
+    fn card_of(state: &State, dark: bool, width: u32, height: u32) -> tiny_skia::Pixmap {
+        let frame = template::card(source::CARD, dark);
+        let rows = template::card_rows(source::embedded(Size::Full), &readout(state, NOW), dark);
+        draw_card(&frame, &rows, width, height).unwrap()
+    }
+
+    /// The card at 150 % scale, the scale of the chosen mock-up.
+    fn check_card(name: &str, state: &State, dark: bool) {
+        compare(name, &card_of(state, dark, 369, 123));
+    }
+
+    #[test]
+    fn card_light() {
+        check_card("card-light", &mock_up(), false);
+    }
+
+    #[test]
+    fn card_dark() {
+        check_card("card-dark", &mock_up(), true);
+    }
+
+    #[test]
+    fn card_at_the_limit_light() {
+        check_card("card-limit-light", &mock_up_at_limit(), false);
+    }
+
+    #[test]
+    fn card_at_the_limit_dark() {
+        check_card("card-limit-dark", &mock_up_at_limit(), true);
+    }
+
+    #[test]
+    fn card_offline_dark() {
+        check_card("card-offline-dark", &offline(), true);
+    }
+
+    #[test]
+    fn the_card_is_opaque_and_lets_clicks_through_beyond_its_shadow() {
+        let (width, height) = (card::WIDTH as u32, card::HEIGHT as u32);
+        for dark in [false, true] {
+            let pixmap = card_of(&normal(), dark, width, height);
+            let alpha = |x: u32, y: u32| pixmap.pixel(x, y).unwrap().alpha();
+            // The card's own color where nothing is written, not tinted by the template.
+            let empty = pixmap.pixel(card::LEFT as u32 + 4, card::TOP as u32 + 8).unwrap();
+            let color = [empty.red(), empty.green(), empty.blue()];
+            assert_eq!(color, if dark { [0x20, 0x23, 0x27] } else { [0xf9, 0xf9, 0xf9] });
+            let inside = pixmap.pixel(card::ROWS.0 as u32 + 120, card::ROWS.1 as u32 + 2).unwrap();
+            assert_eq!([inside.red(), inside.green(), inside.blue()], color);
+            // Inside the border, clear of the rounded corners.
+            let (left, top) = (card::LEFT as u32, card::TOP as u32);
+            for x in left + 8..left + card::BODY_WIDTH as u32 - 8 {
+                assert_eq!(alpha(x, top + 1), 255);
+                assert_eq!(alpha(x, top + card::BODY_HEIGHT as u32 - 2), 255);
+            }
+            assert_eq!((alpha(0, 0), alpha(width - 1, 0)), (0, 0));
+            assert_eq!((alpha(0, height - 1), alpha(width - 1, height - 1)), (0, 0));
+            // The window does not cut the shadow where it can still be seen.
+            let edges = (0..width)
+                .flat_map(|x| [(x, 0), (x, height - 1)])
+                .chain((0..height).flat_map(|y| [(0, y), (width - 1, y)]));
+            for (x, y) in edges {
+                assert!(alpha(x, y) <= 3, "({x}, {y}): {}", alpha(x, y));
+            }
+        }
     }
 
     /// The ink of every text, stroke included.

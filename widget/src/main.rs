@@ -4,9 +4,11 @@
 mod autostart;
 mod dock;
 mod fetch;
+mod float;
 mod log;
 mod measure;
 mod render;
+mod settings;
 mod source;
 mod template;
 mod theme;
@@ -18,7 +20,7 @@ use std::thread;
 use std::time::{Duration, SystemTime};
 
 use windows::core::w;
-use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::System::Threading::{CreateMutexW, GetCurrentThreadId};
 use windows::Win32::UI::WindowsAndMessaging::{
     DestroyWindow, DispatchMessageW, GetMessageW, PostThreadMessageW, SetTimer, TranslateMessage,
@@ -27,15 +29,22 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use measure::Look;
 use render::Size;
+use settings::Settings;
 use view::State;
+use window::Shape;
 
 /// Posted to the main thread when the state or the theme changed: redraw.
 pub const WM_REFRESH: u32 = WM_APP + 1;
-/// Posted to the main thread when the free space was read or the pointer changed: dock again.
+/// Posted to the main thread when the free space was read or the pointer changed: place again.
 pub const WM_PLACE: u32 = WM_APP + 2;
+/// Posted to the main thread to float the widget (`wparam` 1) or to dock it (0).
+pub const WM_FLOAT: u32 = WM_APP + 3;
+/// Posted to the main thread when the card was dragged: its middle, `wparam` x and `lparam` y.
+pub const WM_MOVED: u32 = WM_APP + 4;
 
 const FETCH_EVERY: Duration = Duration::from_secs(60);
-/// Follows the tray area, and brings the window back after Explorer restarts.
+/// Follows the tray area, brings the window back after Explorer restarts, and keeps the
+/// floating card on top, or hidden under a full screen window.
 const WATCH_EVERY_MS: u32 = 3_000;
 /// Redraws for the countdown of the resets.
 const TICK_EVERY_MS: u32 = 30_000;
@@ -48,18 +57,22 @@ static STATE: Mutex<State> = Mutex::new(State {
 });
 
 struct App {
-    /// Set once the window is docked: before that it has no place to draw in.
-    docked: bool,
+    /// Set once the window is placed: before that it has no place to draw in.
+    placed: bool,
+    /// The card is under a full screen window, and stays unshown.
+    hidden: bool,
     hwnd: Option<HWND>,
     /// What the window was last docked as: `redraw` draws that.
     look: Look,
+    settings: Settings,
 }
 
 impl App {
     fn redraw(&self) {
-        if let (Some(hwnd), true) = (self.hwnd, self.docked) {
+        if let (Some(hwnd), true, false) = (self.hwnd, self.placed, self.hidden) {
             let state = STATE.lock().unwrap().clone();
-            window::redraw(hwnd, &state, self.look);
+            let shape = if self.settings.floating { Shape::Card } else { Shape::Docked(self.look) };
+            window::redraw(hwnd, &state, shape);
         }
     }
 
@@ -71,8 +84,9 @@ impl App {
                 log::line("watch: the window is gone, recreating it");
                 let _ = unsafe { DestroyWindow(hwnd) };
             }
-            self.docked = false;
-            match window::create() {
+            self.placed = false;
+            self.hidden = false;
+            match window::create(self.settings.floating) {
                 Ok(hwnd) => self.hwnd = Some(hwnd),
                 Err(error) => {
                     log::line(&format!("watch: cannot create the window: {error}"));
@@ -83,9 +97,17 @@ impl App {
         self.place();
     }
 
-    /// Docks the window at the size that fits, and redraws when it moved or looks different.
     fn place(&mut self) {
         let Some(hwnd) = self.hwnd else { return };
+        if self.settings.floating {
+            self.float(hwnd);
+        } else {
+            self.dock(hwnd);
+        }
+    }
+
+    /// Docks the window at the size that fits, and redraws when it moved or looks different.
+    fn dock(&mut self, hwnd: HWND) {
         let room = measure::last();
         let docked = dock::scale().and_then(|scale| {
             let look = measure::choose(room.map(|room| room.free), scale, window::is_hovered());
@@ -95,8 +117,8 @@ impl App {
         });
         match docked {
             Ok((moved, look)) => {
-                let changed = moved || look != self.look;
-                self.docked = true;
+                let changed = moved || look != self.look || !self.placed;
+                self.placed = true;
                 self.look = look;
                 if changed {
                     self.redraw();
@@ -105,6 +127,69 @@ impl App {
             Err(error) => eprintln!("cannot dock yet: {error}"),
         }
     }
+
+    /// Puts the card where it was left, on top, or hides it under a full screen window.
+    fn float(&mut self, hwnd: HWND) {
+        if window::is_pressed() {
+            return;
+        }
+        let monitors = float::monitors();
+        let Some(center) = self.settings.card.or_else(above_widget) else { return };
+        let Some((rect, monitor)) = float::placed(center, &monitors) else { return };
+        if float::is_full_screen(&float::front_windows(), monitor) {
+            self.hidden = true;
+            window::hide(hwnd);
+            return;
+        }
+        match float::put(hwnd, rect) {
+            Ok(moved) => {
+                let changed = moved || self.hidden || !self.placed;
+                self.placed = true;
+                self.hidden = false;
+                if changed {
+                    self.redraw();
+                }
+            }
+            Err(error) => eprintln!("cannot place the card: {error}"),
+        }
+    }
+
+    fn move_card(&mut self, center: POINT) {
+        self.settings.card = Some(center);
+        if let Err(error) = settings::set_card(center) {
+            log::line(&format!("cannot save the card's place: {error}"));
+        }
+    }
+
+    /// Switches between the docked widget and the card, each its own kind of window.
+    fn set_floating(&mut self, floating: bool) {
+        if floating == self.settings.floating {
+            return;
+        }
+        self.settings.floating = floating;
+        if let Err(error) = settings::set_floating(floating) {
+            log::line(&format!("cannot save whether the widget floats: {error}"));
+        }
+        if floating {
+            match above_widget() {
+                Some(center) => self.move_card(center),
+                None => self.settings.card = None,
+            }
+        }
+        measure::pause(floating);
+        if let Some(hwnd) = self.hwnd.take() {
+            let _ = unsafe { DestroyWindow(hwnd) };
+        }
+        self.watch();
+    }
+}
+
+/// The middle of a card just above the docked widget's place; none without a taskbar.
+fn above_widget() -> Option<POINT> {
+    let taskbar = dock::taskbar().ok()?;
+    let scale = dock::scale().ok()?;
+    let inset = measure::last().map_or(0, |room| room.inset);
+    Some(float::above_taskbar(taskbar.tray.left - inset, taskbar.rect.top, scale))
 }
 
 /// Polls the dashboard; the result is shared through `STATE`.
@@ -150,10 +235,13 @@ fn main() {
     }
 
     let mut app = App {
-        docked: false,
+        placed: false,
+        hidden: false,
         hwnd: None,
         look: Look { size: Size::Full, solid: false },
+        settings: settings::load(),
     };
+    measure::pause(app.settings.floating);
     app.watch();
 
     // Thread timers have no window: the system picks their ids.
@@ -180,6 +268,14 @@ fn main() {
         if on_thread && message.message == WM_REFRESH {
             app.redraw();
         } else if on_thread && message.message == WM_PLACE {
+            app.place();
+        } else if on_thread && message.message == WM_FLOAT {
+            app.set_floating(message.wParam.0 != 0);
+        } else if on_thread && message.message == WM_MOVED {
+            app.move_card(POINT {
+                x: message.wParam.0 as isize as i32,
+                y: message.lParam.0 as i32,
+            });
             app.place();
         } else if on_thread && message.message == WM_TIMER {
             let id = message.wParam.0;

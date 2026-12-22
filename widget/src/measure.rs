@@ -2,6 +2,7 @@
 //! call for the places of the taskbar's buttons, so UI Automation reads them, on a
 //! thread of its own: it wants one that owns no window, in the multithreaded apartment.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
@@ -25,6 +26,7 @@ const EVERY: Duration = Duration::from_secs(3);
 const WIDGETS_ID: &str = "WidgetsButton";
 
 static ROOM: Mutex<Option<Room>> = Mutex::new(None);
+static PAUSED: AtomicBool = AtomicBool::new(false);
 
 /// What the taskbar leaves beside the tray, in screen pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -159,6 +161,11 @@ pub fn last() -> Option<Room> {
     *ROOM.lock().unwrap()
 }
 
+/// Stops the reads while nothing is docked: the floating card takes no room.
+pub fn pause(paused: bool) {
+    PAUSED.store(paused, Ordering::Relaxed);
+}
+
 /// Measures every few seconds, and posts `message` to the thread after each read.
 pub fn watch(thread_id: u32, message: u32) {
     thread::spawn(move || {
@@ -176,12 +183,14 @@ pub fn watch(thread_id: u32, message: u32) {
         };
         let mut failure = None;
         loop {
-            // Outside the lock: a read can take as long as UI Automation's time-outs.
-            let measured = read(&automation);
-            if let Some(line) = keep(&mut ROOM.lock().unwrap(), &mut failure, measured) {
-                crate::log::line(&line);
+            if !PAUSED.load(Ordering::Relaxed) {
+                // Outside the lock: a read can take as long as UI Automation's time-outs.
+                let measured = read(&automation);
+                if let Some(line) = keep(&mut ROOM.lock().unwrap(), &mut failure, measured) {
+                    crate::log::line(&line);
+                }
+                let _ = unsafe { PostThreadMessageW(thread_id, message, WPARAM(0), LPARAM(0)) };
             }
-            let _ = unsafe { PostThreadMessageW(thread_id, message, WPARAM(0), LPARAM(0)) };
             thread::sleep(EVERY);
         }
     });

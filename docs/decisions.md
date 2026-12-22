@@ -887,10 +887,11 @@ second source for the same fact.
 ## The taskbar widget is a native Rust process drawing an SVG
 
 The widget is one Win32 process: `resvg` renders `widget.svg` (the look, with
-placeholders) into a bitmap that a layered child window of the taskbar shows
-(`UpdateLayeredWindow`), about 10 MB. As a native child of the taskbar it gets real
-mouse messages, so no mouse hook is needed and its right click never reaches the
-taskbar's own menu. Rejected: WebView2 through Tauri (95 MB in 6 processes, and
+placeholders) into a bitmap that a layered window shows (`UpdateLayeredWindow`),
+about 10 MB: a child of the taskbar when docked, a topmost window of its own when
+floating as a card. As a native child of the taskbar it gets real mouse messages, so
+no mouse hook is needed and its right click never reaches the taskbar's own menu.
+Rejected: WebView2 through Tauri (95 MB in 6 processes, and
 Chromium never got real mouse input inside the taskbar, which forced a system-wide
 `WH_MOUSE_LL` hook); Blitz (HTML/CSS, but pre-alpha and drawn on the GPU); Slint (its
 winit-owned window is an unproven fit for reparenting into the taskbar); GDI text on a color key or alpha

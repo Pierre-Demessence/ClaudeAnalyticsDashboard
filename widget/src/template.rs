@@ -59,10 +59,29 @@ fn row_values(index: usize, row: &RowReadout, palette: &Palette) -> Vec<(String,
     ]
 }
 
+/// The floating card's frame, in the colors of the taskbar's theme.
+pub fn card(frame: &str, dark: bool) -> String {
+    let (card, border) = if dark { ("#202327", "#3f4245") } else { ("#f9f9f9", "#dadada") };
+    fill(
+        frame,
+        &[
+            ("card".to_string(), card.to_string()),
+            ("border".to_string(), border.to_string()),
+        ],
+    )
+}
+
+/// The Full template as drawn over the card's frame: without the nearly transparent
+/// backdrop that keeps a docked widget clickable.
+pub fn card_rows(template: &str, readout: &Readout, dark: bool) -> String {
+    svg(&template.replace("{{backdrop_opacity}}", "0"), readout, dark)
+}
+
 /// The SVG of the widget for a readout, in the colors of the taskbar's theme.
 pub fn svg(template: &str, readout: &Readout, dark: bool) -> String {
     let palette = if dark { &DARK } else { &LIGHT };
     let mut values = vec![
+        ("backdrop_opacity".to_string(), "0.01".to_string()),
         ("text".to_string(), palette.text.to_string()),
         ("accent".to_string(), palette.accent.to_string()),
         ("limit".to_string(), palette.limit.to_string()),
@@ -119,6 +138,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn colors_the_cards_frame_by_the_taskbar_theme() {
+        const FRAME: &str = include_str!("../widget-card.svg");
+        let (light, dark) = (card(FRAME, false), card(FRAME, true));
+        assert!(light.contains(r##"fill="#f9f9f9" stroke="#dadada""##));
+        assert!(dark.contains(r##"fill="#202327" stroke="#3f4245""##));
+        assert!(!light.contains("{{") && !dark.contains("{{"));
     }
 
     #[test]

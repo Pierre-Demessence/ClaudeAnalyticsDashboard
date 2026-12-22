@@ -1,4 +1,5 @@
-//! The widget's window: a layered window whose pixels come from `render`.
+//! The widget's window: a layered window whose pixels come from `render`, docked in
+//! the taskbar or floating as a card, which the pointer drags.
 //!
 //! As a child of the taskbar it gets real mouse messages, and being on top of
 //! the taskbar, its right click never reaches the taskbar's own menu.
@@ -17,36 +18,72 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::{WM_MOUSEHOVER, WM_MOUSELEAVE};
+use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    TrackMouseEvent, TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT,
+    ReleaseCapture, SetCapture, TrackMouseEvent, TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT,
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, GetCursorPos,
     GetWindowRect, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassW, SetCursor,
     SetForegroundWindow, SetWindowTextW, ShowWindow, TrackPopupMenu, UpdateLayeredWindow,
-    IDC_HAND, MA_NOACTIVATE, MF_CHECKED, MF_SEPARATOR, MF_STRING, SW_SHOWNOACTIVATE,
-    SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, ULW_ALPHA, WM_LBUTTONUP,
-    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NULL, WM_RBUTTONUP, WM_SETCURSOR, WNDCLASSW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+    IDC_ARROW, IDC_HAND, MA_NOACTIVATE, MF_CHECKED, MF_SEPARATOR, MF_STRING, SM_CXDRAG,
+    SM_CYDRAG, SW_HIDE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_RETURNCMD,
+    TPM_RIGHTBUTTON, ULW_ALPHA, WM_CAPTURECHANGED, WM_CLOSE, WM_DPICHANGED, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NULL, WM_RBUTTONUP, WM_SETCURSOR, WNDCLASSW,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 use crate::measure::Look;
-use crate::render::{self, Frame, Size};
+use crate::render::{self, card, Frame, Size};
 use crate::view::{self, State};
-use crate::{autostart, fetch, source, template, theme, WM_PLACE};
+use crate::{autostart, dock, fetch, float, source, template, theme};
+use crate::{WM_FLOAT, WM_MOVED, WM_PLACE, WM_REFRESH};
 
+/// `float` passes over this class when it looks for a full screen window.
 const CLASS: PCWSTR = w!("ClaudeCodeAnalyticsWidget");
 const TITLE: PCWSTR = w!("Claude Analytics Dashboard Widget");
 
 const MENU_OPEN: usize = 1;
 const MENU_AUTOSTART: usize = 2;
 const MENU_QUIT: usize = 3;
+const MENU_FLOAT: usize = 4;
 
 /// How long the pointer rests on the widget before it shows everything.
 const HOVER_AFTER_MS: u32 = 300;
 
 static HOVERED: AtomicBool = AtomicBool::new(false);
+/// What `create` last made: the floating card, else the docked widget.
+static FLOATING: AtomicBool = AtomicBool::new(false);
+/// The press on the card that has not been released yet.
+static PRESS: Mutex<Option<Press>> = Mutex::new(None);
+
+#[derive(Clone, Copy)]
+struct Press {
+    /// Where the pointer was.
+    at: POINT,
+    /// From the card's middle to the pointer, in logical pixels.
+    grab: (f32, f32),
+    /// The card's middle, where it is dragged to.
+    center: POINT,
+    dragging: bool,
+}
+
+/// How the window is drawn.
+#[derive(Clone, Copy)]
+pub enum Shape {
+    Docked(Look),
+    Card,
+}
+
+fn is_card() -> bool {
+    FLOATING.load(Ordering::Relaxed)
+}
+
+/// Whether the button is held on the card: it goes where the pointer drags it.
+pub fn is_pressed() -> bool {
+    PRESS.lock().unwrap().is_some()
+}
 
 /// Whether the pointer rested on the widget and has not left it since.
 pub fn is_hovered() -> bool {
@@ -69,16 +106,19 @@ pub fn register() -> Result<(), String> {
     Ok(())
 }
 
-/// Created hidden and unparented: `dock` places it in the taskbar and `redraw`
-/// shows it once it has pixels, so it never flashes on the desktop, and an Explorer
-/// that is not running just delays it.
-pub fn create() -> Result<HWND, String> {
+/// Created hidden and unparented: `dock` places it in the taskbar, or `float` on the
+/// screen, and `redraw` shows it once it has pixels, so it never flashes on the
+/// desktop, and an Explorer that is not running just delays the docked one.
+pub fn create(floating: bool) -> Result<HWND, String> {
     // A window that went with its taskbar never reports that the pointer left it.
     HOVERED.store(false, Ordering::Relaxed);
+    FLOATING.store(floating, Ordering::Relaxed);
+    *PRESS.lock().unwrap() = None;
+    let topmost = if floating { WS_EX_TOPMOST } else { Default::default() };
     unsafe {
         let instance = GetModuleHandleW(None).map_err(|e| e.to_string())?;
         CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | topmost,
             CLASS,
             TITLE,
             WS_POPUP,
@@ -95,10 +135,10 @@ pub fn create() -> Result<HWND, String> {
     }
 }
 
-/// Asks the main loop to size the window again.
-fn place_again() {
+/// Asks the main loop for what the window cannot do to itself.
+fn post(message: u32, wparam: isize, lparam: isize) {
     // No window: the message goes to this thread's queue.
-    let _ = unsafe { PostMessageW(None, WM_PLACE, WPARAM(0), LPARAM(0)) };
+    let _ = unsafe { PostMessageW(None, message, WPARAM(wparam as usize), LPARAM(lparam)) };
 }
 
 /// Asks for `WM_MOUSEHOVER` once the pointer rests, and for `WM_MOUSELEAVE`. Asked at
@@ -115,6 +155,73 @@ fn track_pointer(hwnd: HWND) {
     }
 }
 
+fn cursor() -> POINT {
+    let mut point = POINT::default();
+    let _ = unsafe { GetCursorPos(&mut point) };
+    point
+}
+
+/// Whether the pointer is on the card itself, not on the room of its shadow.
+fn on_body(hwnd: HWND) -> bool {
+    dock::rect_of(hwnd).is_ok_and(|window| float::contains(&float::body(&window), cursor()))
+}
+
+/// Starts a press on the card; one on its shadow is nobody's.
+fn press(hwnd: HWND) {
+    let Ok(window) = dock::rect_of(hwnd) else { return };
+    let body = float::body(&window);
+    let at = cursor();
+    if !float::contains(&body, at) {
+        return;
+    }
+    let scale = (window.right - window.left) as f32 / card::WIDTH;
+    let center = POINT {
+        x: (body.left + body.right) / 2,
+        y: (body.top + body.bottom) / 2,
+    };
+    let grab = ((at.x - center.x) as f32 / scale, (at.y - center.y) as f32 / scale);
+    *PRESS.lock().unwrap() = Some(Press { at, grab, center, dragging: false });
+    unsafe { SetCapture(hwnd) };
+}
+
+/// Moves the card with the pointer, once that has gone Windows' drag distance.
+fn drag(hwnd: HWND) {
+    // A copy, not the lock: moving the window sends messages back to this procedure.
+    let Some(mut press) = *PRESS.lock().unwrap() else { return };
+    let to = cursor();
+    if !press.dragging {
+        let distance = unsafe {
+            let dpi = GetDpiForWindow(hwnd);
+            (GetSystemMetricsForDpi(SM_CXDRAG, dpi), GetSystemMetricsForDpi(SM_CYDRAG, dpi))
+        };
+        if !float::is_drag(press.at, to, distance) {
+            return;
+        }
+        press.dragging = true;
+    }
+    let Some((center, scale)) = float::dragged(to, press.grab, &float::monitors()) else { return };
+    press.center = center;
+    *PRESS.lock().unwrap() = Some(press);
+
+    let target = float::window_at(center, scale);
+    let resized = dock::rect_of(hwnd).is_ok_and(|now| now.right - now.left != target.right - target.left);
+    match float::put(hwnd, target) {
+        // Another monitor's scale: drawn again at its size.
+        Ok(_) if resized => post(WM_REFRESH, 0, 0),
+        Ok(_) => {}
+        Err(error) => crate::log::line(&format!("cannot move the card: {error}")),
+    }
+}
+
+/// Ends the press, saving where a drag left the card; returns what it was.
+fn release() -> Option<Press> {
+    let press = PRESS.lock().unwrap().take()?;
+    if press.dragging {
+        post(WM_MOVED, press.center.x as isize, press.center.y as isize);
+    }
+    Some(press)
+}
+
 fn open_dashboard() {
     let wide: Vec<u16> = fetch::dashboard_url().encode_utf16().chain(Some(0)).collect();
     // A value over 32 means success; there is nothing to do about a failure here.
@@ -128,7 +235,14 @@ fn show_menu(hwnd: HWND) {
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
         let autostart = autostart::is_enabled();
+        let floating = is_card();
         let _ = AppendMenuW(menu, MF_STRING, MENU_OPEN, w!("Open the dashboard"));
+        let _ = AppendMenuW(
+            menu,
+            MF_STRING,
+            MENU_FLOAT,
+            if floating { w!("Back to the taskbar") } else { w!("Move out of the taskbar") },
+        );
         let _ = AppendMenuW(
             menu,
             MF_STRING | if autostart { MF_CHECKED } else { Default::default() },
@@ -138,8 +252,7 @@ fn show_menu(hwnd: HWND) {
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         let _ = AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Quit"));
 
-        let mut point = POINT::default();
-        let _ = GetCursorPos(&mut point);
+        let point = cursor();
         // A menu closes at once unless its owner is the foreground window, and a
         // click outside dismisses it only after the `WM_NULL` below.
         let _ = SetForegroundWindow(hwnd);
@@ -157,6 +270,7 @@ fn show_menu(hwnd: HWND) {
 
         match chosen.0 as usize {
             MENU_OPEN => open_dashboard(),
+            MENU_FLOAT => post(WM_FLOAT, isize::from(!floating), 0),
             MENU_AUTOSTART => {
                 if let Err(error) = autostart::set(!autostart) {
                     crate::log::line(&format!("cannot change the autostart: {error}"));
@@ -170,42 +284,75 @@ fn show_menu(hwnd: HWND) {
 
 unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match message {
-        WM_LBUTTONUP => {
-            open_dashboard();
+        WM_LBUTTONDOWN if is_card() => {
+            press(hwnd);
             LRESULT(0)
         }
-        WM_RBUTTONUP => {
+        WM_LBUTTONUP => {
+            if !is_card() {
+                open_dashboard();
+            } else if let Some(press) = release() {
+                // After the press is taken: this sends `WM_CAPTURECHANGED` at once.
+                let _ = unsafe { ReleaseCapture() };
+                if !press.dragging {
+                    open_dashboard();
+                }
+            }
+            LRESULT(0)
+        }
+        WM_CAPTURECHANGED => {
+            release();
+            LRESULT(0)
+        }
+        // Not on the card's shadow, and not while the card is held: the menu's loop would
+        // drop the message saving its place.
+        WM_RBUTTONUP if !is_pressed() && (!is_card() || on_body(hwnd)) => {
             show_menu(hwnd);
             // The menu's own loop drops the thread's messages, one asking to place included.
-            place_again();
+            post(WM_PLACE, 0, 0);
             LRESULT(0)
         }
         WM_MOUSEMOVE => {
-            if !is_hovered() {
+            if is_card() {
+                drag(hwnd);
+            } else if !is_hovered() {
                 track_pointer(hwnd);
             }
             LRESULT(0)
         }
         WM_MOUSEHOVER => {
             HOVERED.store(true, Ordering::Relaxed);
-            place_again();
+            post(WM_PLACE, 0, 0);
             LRESULT(0)
         }
         WM_MOUSELEAVE => {
             if HOVERED.swap(false, Ordering::Relaxed) {
-                place_again();
+                post(WM_PLACE, 0, 0);
             }
             LRESULT(0)
         }
         WM_SETCURSOR => {
-            if let Ok(hand) = unsafe { LoadCursorW(None, IDC_HAND) } {
-                unsafe { SetCursor(Some(hand)) };
+            // The arrow over the card's shadow, where a click does nothing.
+            let id = if is_card() && !on_body(hwnd) { IDC_ARROW } else { IDC_HAND };
+            if let Ok(shape) = unsafe { LoadCursorW(None, id) } {
+                unsafe { SetCursor(Some(shape)) };
             }
             LRESULT(1)
         }
+        // Closing the card (Alt+F4) docks it again: only "Quit" ends the widget.
+        WM_CLOSE if is_card() => {
+            post(WM_FLOAT, 0, 0);
+            LRESULT(0)
+        }
+        // The card is sized by `float`, for the monitor its middle is on.
+        WM_DPICHANGED => LRESULT(0),
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
         _ => unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
     }
+}
+
+pub fn hide(hwnd: HWND) {
+    let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
 }
 
 /// Shows `frame` as the window's content, with its own transparency.
@@ -273,11 +420,22 @@ fn now_ms() -> i64 {
 /// The last template of each size that rendered, kept for a debug build whose file is mid-edit.
 static LAST_GOOD: Mutex<[Option<String>; Size::ALL.len()]> = Mutex::new([None, None, None]);
 
-fn draw(readout: &view::Readout, dark: bool, look: Look, width: u32, height: u32) -> Result<Frame, String> {
-    let Look { size, solid } = look;
-    let backdrop = solid.then(|| template::background(dark));
+fn draw(readout: &view::Readout, dark: bool, shape: Shape, width: u32, height: u32) -> Result<Frame, String> {
+    let size = match shape {
+        Shape::Docked(look) => look.size,
+        Shape::Card => Size::Full,
+    };
     let template = source::current(size);
-    let render = |svg: &str| render::render(&template::svg(svg, readout, dark), size, backdrop, width, height);
+    let render = |svg: &str| match shape {
+        Shape::Docked(look) => {
+            let backdrop = look.solid.then(|| template::background(dark));
+            render::render(&template::svg(svg, readout, dark), size, backdrop, width, height)
+        }
+        Shape::Card => {
+            let frame = template::card(&source::current_card(), dark);
+            render::render_card(&frame, &template::card_rows(svg, readout, dark), width, height)
+        }
+    };
     match render(&template) {
         Ok(frame) => {
             LAST_GOOD.lock().unwrap()[size as usize] = Some(template);
@@ -300,15 +458,15 @@ fn draw(readout: &view::Readout, dark: bool, look: Look, width: u32, height: u32
     }
 }
 
-/// Draws the state as docked, at the window's current size, and shows the window.
-pub fn redraw(hwnd: HWND, state: &State, look: Look) {
+/// Draws the state in `shape`, at the window's current size, and shows the window.
+pub fn redraw(hwnd: HWND, state: &State, shape: Shape) {
     let mut rect = RECT::default();
     if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
         return;
     }
     let (width, height) = ((rect.right - rect.left) as u32, (rect.bottom - rect.top) as u32);
     let readout = view::readout(state, now_ms());
-    match draw(&readout, theme::is_dark(), look, width, height) {
+    match draw(&readout, theme::is_dark(), shape, width, height) {
         Ok(frame) => {
             if let Err(error) = present(hwnd, &frame) {
                 crate::log::line(&format!("cannot show the widget: {error}"));

@@ -1,25 +1,28 @@
 # Taskbar widget
 
 The widget is a small native Windows process (Rust, no webview) docked on the
-taskbar. It shows the plan's current usage, polled from a running dashboard, and
-opens that dashboard on a click. Its security rules (no token, one route, one file of
-the data dir) are in `AGENTS.md`.
+taskbar, or floating as a card. It shows the plan's current usage, polled from a
+running dashboard, and opens that dashboard on a click. Its security rules (no token,
+one route, one file of the data dir) are in `AGENTS.md`.
 
 ## Source
 
-Its look is one SVG per size in `widget/` (see "Look"); `widget/src/` is the logic:
+Its look is one SVG per size and one for the card's frame in `widget/` (see "Look");
+`widget/src/` is the logic:
 
 | File | Role |
 | --- | --- |
-| `main.rs` | Entry; the named mutex that makes a second launch exit |
+| `main.rs` | Entry; the named mutex that makes a second launch exit; places, hides and redraws the window on the messages of the other parts |
 | `fetch.rs` | Asks a dashboard for `GET /api/widget`; holds the dashboards' addresses and URLs, and reads the npm server's port |
 | `view.rs` | Turns the answer into the texts and flags the SVG shows |
-| `source.rs` | The SVG of each size: embedded in the exe, or read again at each redraw in a debug build |
+| `source.rs` | The SVGs: embedded in the exe, or read again at each redraw in a debug build |
 | `template.rs` | Fills the SVGs' `{{placeholders}}`; holds the theme's colors |
-| `render.rs` | Draws an SVG with resvg, at its size's width |
+| `render.rs` | Draws an SVG with resvg, at its size's width, or the card |
 | `measure.rs` | Reads the room the taskbar leaves and picks the size that fits it |
 | `dock.rs` | Places the window on the taskbar |
-| `window.rs` | The window, its pointer, its click and its menu |
+| `float.rs` | Places the card on the monitors, and tells whether a full screen window hides it |
+| `settings.rs` | Keeps whether the widget floats and where the card is |
+| `window.rs` | The window, its pointer, its click, drag and menu |
 | `theme.rs` | Follows the taskbar's light or dark theme |
 | `autostart.rs` | Start with Windows |
 | `log.rs` | Appends errors to `widget.log` in the install folder |
@@ -58,17 +61,43 @@ out without the widget, so its size never changes the room it measures.
   button.
 - When the pointer rests 300 ms on a smaller size, it shows Full on the taskbar's
   color, its right edge unmoved, until the pointer leaves.
-- `measure.rs` reads the buttons every 3 seconds with UI Automation, Start, Search and
-  the overflow button included, on a thread of its own that owns no window.
+- While docked, `measure.rs` reads the buttons every 3 seconds with UI Automation,
+  Start, Search and the overflow button included, on a thread of its own that owns no
+  window.
 - Windows' Widgets button, when it sits beside the tray, counts as part of it (its
   automation id is `WidgetsButton`), and the widget docks left of it.
 - When the buttons cannot be read, or the taskbar is not at the bottom, the widget
   keeps the last room measured, else shows Full, and `widget.log` gets each new error
   once.
 
+## Floating card
+
+"Move out of the taskbar", in the right-click menu, makes the widget a card just above
+its place in the taskbar; "Back to the taskbar", or closing the card (Alt+F4), docks it
+again. The docked widget is a child of the taskbar and the card a top-level window, so
+switching destroys one window and creates the other.
+
+- A press that moves less than Windows' drag distance is a click; a longer one drags the
+  card to any monitor, at that monitor's scale. The monitor holding the card's middle
+  gives the scale.
+- The card stays on top: the taskbar is topmost too, so the card is raised again every
+  3 seconds.
+- Every 3 seconds, the first application window in front on the card's monitor is read
+  (not the taskbar, the desktop, a tool window, a click-through overlay or a small
+  popup). When it covers the whole monitor, and is not a maximized window with a title
+  bar, the card hides until it is gone.
+- Whether the widget floats and where the card's middle is, in screen pixels, are values
+  (`Floating`, `CardX`, `CardY`) under `HKCU\Software\Claude Analytics Dashboard Widget`.
+  Without them it is docked. A card saved on a monitor that is gone shows inside the
+  nearest one, and returns with its monitor, since only a drag or "Move out" saves a
+  place.
+- The room around the card is its shadow's: a click there does nothing.
+
 ## Look
 
-There are three sizes, each 48 logical pixels high.
+There are three sizes, each 48 logical pixels high. The card is the Full size in a frame
+(`widget-card.svg`): a border, 8 logical pixels of padding at the sides and 2 above and
+below, rounded corners and a shadow, on the taskbar theme's color.
 
 | Size | Width | File | Shows |
 | --- | --- | --- | --- |
@@ -80,8 +109,9 @@ There are three sizes, each 48 logical pixels high.
   Offline dims the rows; there is no room for the icon.
 - `render.rs` can fill the whole window with the taskbar theme's color behind a
   size, to hide what is under it.
-- The background rect of each SVG is almost transparent on purpose: a fully
-  transparent pixel lets the click through to the taskbar.
+- The background rect of each size's SVG is almost transparent on purpose: a fully
+  transparent pixel lets the click through to the taskbar. The card leaves it out, its
+  frame being opaque.
 - Colors follow the taskbar's theme (the registry's `SystemUsesLightTheme`), not the
   apps' theme.
 - `npm run widget:dev` runs a debug build that redraws when an SVG is saved.

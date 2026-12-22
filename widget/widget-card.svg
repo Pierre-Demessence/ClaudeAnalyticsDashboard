@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="246" height="82" viewBox="0 0 246 82">
+  <!--
+    The floating card's frame, in logical pixels: a rounded body of 218 x 54 at (14, 10),
+    with room around it for its shadow. `widget.svg` is drawn over it, inside the border
+    and 8 pixels of padding at the sides, 2 above and below; the places are in `render::card`.
+  -->
+  <defs>
+    <!-- In sRGB: the default, linear light, shifts the body's dark color on its way back. -->
+    <filter id="shadow" filterUnits="userSpaceOnUse" x="0" y="0" width="246" height="82" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#000" flood-opacity="0.33"/>
+    </filter>
+  </defs>
+  <rect x="14.5" y="10.5" width="217" height="53" rx="7.5" fill="{{card}}" stroke="{{border}}" stroke-width="1" filter="url(#shadow)"/>
+</svg>

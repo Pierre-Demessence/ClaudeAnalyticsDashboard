@@ -19,8 +19,11 @@
     </mask>
   </defs>
 
-  <!-- Almost transparent, not transparent: a fully transparent pixel lets clicks through to the taskbar. -->
-  <rect width="200" height="48" fill="#000" fill-opacity="0.01"/>
+  <!--
+    Almost transparent, not transparent: a fully transparent pixel lets clicks through to the taskbar.
+    Gone on the floating card, whose frame is opaque: it would tint it.
+  -->
+  <rect width="200" height="48" fill="#000" fill-opacity="{{backdrop_opacity}}"/>
 
   <g font-family="Segoe UI Variable, Segoe UI" font-size="12.5" fill="{{text}}" stroke="{{text}}" stroke-width="0.3" stroke-linejoin="round" opacity="{{rows_opacity}}">
     <text x="4" y="19">5h</text>

@@ -1,6 +1,6 @@
 # B99 Taskbar widget: sizes that fit, and a floating card
 
-Status: B99b done. Next: B99c.
+Status: B99c done. Next: B99d.
 
 ## Goal
 
@@ -130,13 +130,14 @@ user's to quit, so the checks by hand wait for the user.
   - Needs you: install it, open and close windows until each size shows, and turn Windows' Widgets
     button on for a minute (at the end).
   - Decided during the run: the Widgets button is recognized by the automation id `WidgetsButton`, found in Windows' `Taskbar.View.dll` but not read on a live taskbar, since Widgets is off on this PC. If the widget sits on that button or far from it when it is on, read the real id and change `WIDGETS_ID` in `widget/src/measure.rs`.
-- [ ] **B99c The floating card, on top.** `float.rs` (placement, full screen), the frame in
+- [x] **B99c The floating card, on top.** `float.rs` (placement, full screen), the frame in
   `render.rs` and `template.rs` with its snapshots, the menu and dragging in `window.rs`, the
   settings (AC7–AC10, AC13; AC9 without "Always on top"). README's widget section names the card.
   Updates the decision "The taskbar widget is a native Rust process drawing an SVG" and B23, for
   which the card is a way out.
   - Visible after: "Move out of the taskbar" in the right-click menu.
   - Needs you: drag the card across both monitors, restart it, play a full-screen video (at the end).
+  - Decided during the run: a click on the card's shadow (up to 18 px around it) does nothing, neither opening the dashboard nor reaching the window behind, since Windows gives a window every pixel it draws, however faint. The alternative is a card without a shadow; drop the `filter` in `widget/widget-card.svg` and the room around the body in `render::card`.
 - [ ] **B99d "Always on top" can be turned off.** First the Alt+Tab trial, passed when a window is
   listed with its name and icon, is raised by choosing it and has no taskbar button. Then the menu
   item and its setting, the window's styles in `window.rs` and `float.rs`, the second start in
