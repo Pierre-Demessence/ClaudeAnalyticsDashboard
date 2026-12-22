@@ -2,6 +2,7 @@
   <!--
     The two percentages alone, the smallest readout (44 x 48). The limit is signalled
     by a bold percentage in the limit color, offline by dimmed rows.
+    The percentages end against the right edge: with any margin, a bold ~99.9% is cut on the left.
   -->
 
   <!-- Almost transparent, not transparent: a fully transparent pixel lets clicks through to the taskbar. -->

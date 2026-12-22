@@ -64,8 +64,6 @@ Improvements to something that exists.
 
 ### Taskbar widget
 
-- B99 The taskbar widget covers the last window buttons when the taskbar is full (`dock`, `widget/src/dock.rs`): shrink it to the free space, and let it float outside the taskbar. Plan: `docs/plans/widget-sizes.md`.
-
 ## Waiting for data
 
 Blocked until more history exists, so the result can be judged. Sub-sections are
