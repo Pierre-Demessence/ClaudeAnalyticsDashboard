@@ -18,6 +18,7 @@ Noteworthy changes for users. The format follows
 - Tokens ranks the period's tokens by model, project, branch, entrypoint and Claude Code version.
 - Activity shows your active days, current and longest streak, busiest day and hour, and a calendar of the past 12 months.
 - Calibration says when a model newer than the price list is counted at an older model's price.
+- Forecasts, time left, Calibration and Plans count Anthropic's 2× usage offer (21 December to 3 January), and its end.
 
 ### Changed
 

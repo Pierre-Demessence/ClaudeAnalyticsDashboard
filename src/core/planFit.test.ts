@@ -197,6 +197,37 @@ describe('evaluatePlans', () => {
     expect(byPlan(sample(), 0.5).max5.busiest).toBeCloseTo(118 * 0.85);
   });
 
+  describe('through a 2× usage offer', () => {
+    it('weighs a week and its minimum at the normal rate on every plan', () => {
+      const { max20, max5, pro } = byPlan(inputOf([week(0, 10), week(1, 10), week(2, 40, { rate: 2 })]));
+      expect(max5).toMatchObject({ busiest: 80, busiestFloor: 80 });
+      expect(pro).toMatchObject({ busiest: 400, busiestFloor: 400 });
+      expect(max20).toMatchObject({ busiest: 40, busiestFloor: 40 });
+    });
+
+    it('takes neither the reading nor the measured hours of a week as those of its plan\'s normal limit', () => {
+      const { max5 } = byPlan(inputOf([week(0, 120, { floor: 100, ownBlocked: 10, rate: 2 })]));
+      expect(max5).toMatchObject({ busiest: 240, busiestFloor: 200 });
+      expect(max5.blockedPerMonth).toBeCloseTo(perMonth(168 * (1 - 100 / 240), 1));
+    });
+
+    it('weighs a 5-hour window the same, stopped by the limit or not', () => {
+      const weeks = [week(0, 30), week(1, 30), week(2, 30)];
+      // 60 % read is 120 % at the normal rate; a window stopped at 100 % with an hour left is 200 %, half of its 5 h.
+      const open = byPlan(inputOf(weeks, [session(60, { rate: 2 })])).max5;
+      expect(open.sessionsCapped).toBe(1);
+      expect(open.blockedPerMonth).toBeCloseTo(perMonth(5 / 6, 3));
+      const stopped = byPlan(inputOf(weeks, [session(100, { hiddenHours: 1, ownBlocked: 1, rate: 2 })])).max5;
+      expect(stopped.blockedPerMonth).toBeCloseTo(perMonth(2.5, 3));
+    });
+
+    it('prices the hidden part of a week at the normal rate, never what was spent', () => {
+      // $100 spent, and 50 % hidden that would have been 100 %, at $4.80 per %.
+      const { max20 } = byPlan({ ...inputOf([week(0, 150, { floor: 100, rate: 2 })]), weeklyBudget: 480 });
+      expect(max20.apiValueRatio).toBeCloseTo(580 * 52 / 12 / PLAN_PRICES.max20);
+    });
+  });
+
   describe('verdicts', () => {
     // One block of `hours` among 13 weeks: a third of it a month. Its estimate (151 h) is above every block tried.
     const blocking = (hours: number) => byPlan(inputOf([week(0, 1000, { floor: 100, ownBlocked: hours }), ...Array.from({ length: 12 }, (_, i) => week(i + 1, 50))])).max5;
@@ -544,6 +575,60 @@ describe('buildPlanFitInput', () => {
     ];
     const input = buildPlanFitInput({ ...base, subscriptionStart: START + 3 * WEEK_MS, weekHistory: history([row(2), row(1), row(0, { parts, percent: 30 })]) });
     expect(input.weeks.find(w => w.parts)!.parts).toEqual([{ demand: 20 }, { demand: 10 }]);
+  });
+
+  describe('through a 2× usage offer', () => {
+    const weekFrom = (i: number) => START + i * WEEK_MS;
+    const offers = [{ from: weekFrom(2), multiplier: 2, to: weekFrom(3) }];
+    const build = (rows: WeekRow[], extra: Partial<Parameters<typeof buildPlanFitInput>[0]> = {}) => buildPlanFitInput({ ...base, offers, weekHistory: history(rows), ...extra });
+
+    it('keeps the % read of a week and gives the factor to the normal rate, on the weeks it touches only', () => {
+      const input = build([row(2, { percent: 40 }), row(1), row(0)]);
+      expect(input.offer).toBe(2);
+      expect(input.weeks[2]).toMatchObject({ demand: 40, estimated: false, floor: 40, rate: 2 });
+      expect(input.weeks.slice(0, 2).every(w => !('rate' in w))).toBe(true);
+      expect(byPlan(input).max5.busiest).toBe(80);
+      expect(byPlan(input).pro.busiest).toBe(400);
+      expect('offer' in build([row(1), row(0)])).toBe(false);
+    });
+
+    it('takes the factor of a week half in it from its dollars, else from its time', () => {
+      const half = [{ from: weekFrom(2) + WEEK_MS / 2, multiplier: 2, to: weekFrom(3) }];
+      expect(build([row(2)], { offers: half }).weeks[0]!.rate).toBeCloseTo(4 / 3);
+      // $30 before it and $10 in it, which weigh $35.
+      const costBetween = (from: number, to: number) => (from <= weekFrom(2) + DAY_MS && to > weekFrom(2) + DAY_MS ? 30 : 0) + (from <= weekFrom(3) - DAY_MS && to > weekFrom(3) - DAY_MS ? 10 : 0);
+      expect(build([row(2)], { costBetween, offers: half }).weeks[0]!.rate).toBeCloseTo(40 / 35);
+      // Nothing spent in it: the week is at the normal rate.
+      expect('rate' in build([row(2)], { offers: half, costBetween: (from, to) => (from <= weekFrom(2) && to > weekFrom(2) ? 30 : 0) }).weeks[0]!).toBe(false);
+    });
+
+    it('weighs the parts of a restarted week by their %', () => {
+      const restart = weekFrom(2) + 3 * DAY_MS;
+      const parts = [
+        { end: iso(restart), percent: 30, plan: 'max5' as const, planPercent: 30, start: iso(weekFrom(2)) },
+        { end: iso(weekFrom(3)), percent: 10, plan: 'max5' as const, planPercent: 10, start: iso(restart) },
+      ];
+      const [fit] = build([row(2, { parts, percent: 40 })], { offers: [{ ...offers[0]!, from: restart }] }).weeks;
+      expect(fit!.rate).toBeCloseTo((30 + 2 * 10) / 40);
+    });
+
+    it('pools the typical pace at the normal rate and fills the hidden time of a week at its own', () => {
+      const stopped = row(2, { percent: 100, pressureAt: iso(weekFrom(2) + 100 * HOUR), pressurePercent: 90 });
+      const { demand } = build([stopped, row(1, { percent: 84 }), row(0, { percent: 84 })]).weeks[2]!;
+      const pace = (84 + 84 + 2 * 90) / (168 + 168 + 100);
+      expect(demand).toBeCloseTo(90 + 68 * pace / 2);
+    });
+
+    it('does the same for the 5-hour windows', () => {
+      const calm = window(weekFrom(1) + DAY_MS);
+      const inOffer = window(weekFrom(2) + DAY_MS);
+      const stopped = window(weekFrom(2) + 2 * DAY_MS, { cappedAt: iso(weekFrom(2) + 2 * DAY_MS + 2 * HOUR), capPercent: 100, peak: 100 });
+      const { sessions } = build([row(2), row(1)], { sessionWindows: [calm, inOffer, stopped] });
+      expect(sessions.map(s => s.rate)).toEqual([undefined, 2, 2]);
+      expect(sessions.map(s => s.floor)).toEqual([40, 40, 100]);
+      expect(sessions[1]).toMatchObject({ demand: 40, estimated: false });
+      expect(sessions[2]!.demand).toBeCloseTo(100 + 3 * ((40 + 2 * 40 + 2 * 100) / 12) / 2);
+    });
   });
 
   it('budgets the weekly limit in dollars from the calibration', () => {

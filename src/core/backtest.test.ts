@@ -515,8 +515,8 @@ describe('runDemandBacktest', () => {
     return readings;
   }
 
-  function run(snapshots: Snapshot[], planHistory: PlanPeriod[] = maxFrom) {
-    return runDemandBacktest({ limitThreshold: 95, now: NOW, planHistory, records: [], snapshots, timeZone: 'UTC', weekLimitThreshold: 98 });
+  function run(snapshots: Snapshot[], planHistory: PlanPeriod[] = maxFrom, offers?: Offer[]) {
+    return runDemandBacktest({ limitThreshold: 95, now: NOW, offers, planHistory, records: [], snapshots, timeZone: 'UTC', weekLimitThreshold: 98 });
   }
 
   const steady = [1, 2, 3, 4].flatMap(n => week(T0 + n * WEEK_MS, 0.5, 100));
@@ -552,6 +552,18 @@ describe('runDemandBacktest', () => {
     expect(report.atLimit).toBe(1);
     expect(report.noTarget).toBe(1);
     expect(report.samples).toHaveLength(2);
+  });
+
+  it('sets a week in a usage offer beside the others at the normal rate, and checks it at its own', () => {
+    // The same use in all four weeks: it reads half in the last one.
+    const offers = [{ from: T0 + 3 * WEEK_MS, multiplier: 2, to: T0 + 4 * WEEK_MS }];
+    const report = run([...[1, 2, 3].flatMap(n => week(T0 + n * WEEK_MS, 0.5)), ...week(T0 + 4 * WEEK_MS, 0.25)], undefined, offers);
+    expect(report.byPlan.map(w => w.real)).toEqual([72, 72, 72, 72]);
+    expect(report.byPlan[3]!.demand).toBeCloseTo(report.byPlan[0]!.demand);
+    expect(report.samples[3]).toMatchObject({ real: 36, typicalEstimate: expect.closeTo(36, 6) });
+    expect(report.typicalPace).toBeCloseTo(0.5);
+    // 60 % read is under the limit, whatever it is at the normal rate.
+    expect(formatDemandReport({ ...report, byPlan: [{ ...report.byPlan[3]!, real: 120 }] })).toContain('0 at the limit');
   });
 
   it('leaves out a week whose plan changed without a restart: its readings are on two plans', () => {

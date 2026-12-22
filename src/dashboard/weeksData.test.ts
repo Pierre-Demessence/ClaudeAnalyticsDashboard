@@ -97,6 +97,13 @@ describe('estimate without the limit', () => {
     expect(uncappedMedian(input(weeks), undefined)).toBeUndefined();
   });
 
+  it('stays on the % read in a usage offer, which alone adds no estimate', () => {
+    const planFit = input([fitWeek({ demand: 99, floor: 99, rate: 2 })]);
+    expect(uncappedOf(planFit, stopped({ percent: 99 }))).toBeUndefined();
+    expect(uncappedMedian(planFit, 99)).toBeUndefined();
+    expect(uncappedOf(input([fitWeek({ rate: 2 })]), stopped({ percent: 99 }))).toMatchObject({ demand: 212, floor: 99 });
+  });
+
   it('shows the estimate of a week from another plan on that plan, like its peak', () => {
     // On Max, a Pro week at its limit reads 20% and is estimated at 42% without it: 210% of Pro.
     const planFit = { ...input([fitWeek({ demand: 42, floor: 20 })]), plan: 'max5' as const };

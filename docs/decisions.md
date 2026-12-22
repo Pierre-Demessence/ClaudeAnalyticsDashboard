@@ -1098,3 +1098,17 @@ many days before a custom range. While the range includes now, both are cut to t
 in the range, so "This week" on its third day compares with the first three days of last week.
 Rejected: comparing with the whole previous period, which reads every running period as a drop;
 and projecting the running period to its end, which shows a change from usage nobody made.
+
+## A usage offer weighs the usage, not the rate
+
+During an offer such as "2× usage", a dollar spent takes half its usual % of the limits. The % per
+dollar (`k`) keeps meaning the normal rate, and what is multiplied by it is weighed instead: past
+usage in limit dollars, the hours of a forecast in limit time, and on the Plans tab a week's % turned
+back to the normal rate (`rate`). One `k` then holds before, during and after an offer, and a reading
+from any of them can be fitted with the others. The multiplier is the published one, in `OFFERS`; an
+offer that starts or ends early is an edit there, and a past one stays, since its weeks are still read.
+An account Anthropic leaves out of an offer is not told apart: nothing the collector reads says so.
+Rejected: learning the multiplier from the readings (the Opus and Sonnet 5.6 models came out as the
+first offer began, and readings cannot separate the two, B96), and dropping an offer's weeks from the
+fits and the plan comparison (two or three weeks without a fit of their own, and Plans would lose
+them for 12 weeks).

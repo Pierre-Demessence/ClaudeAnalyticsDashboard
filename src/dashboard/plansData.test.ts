@@ -69,6 +69,13 @@ describe('heldBackText', () => {
     expect(heldBackText(fits.max20, mixed, 0)).toBeUndefined();
   });
 
+  it('judges the % a week in a usage offer read, not the one at the normal rate', () => {
+    // Read 60% then 100% of Pro, in % of Max; both are over Pro's normal limit.
+    const read = (percent: number) => ({ ...input, weeks: [week(0, percent / 5, { plans: ['pro'], rate: 2 }), week(1, 5), week(2, 5)] });
+    expect(heldBackText(fits.max5, read(60), 0)).toBeUndefined();
+    expect(heldBackText(fits.max5, read(100), 0)).toBe(note);
+  });
+
   it('follows the share of Opus work moved to Sonnet', () => {
     const shifted = { ...input, weeks: input.weeks.map(w => ({ ...w, plans: ['max5' as const], shifts: { 'opus>sonnet': 0.5 } })) };
     expect(heldBackText(fits.max20, shifted, 0)).toBe(note);
@@ -115,6 +122,13 @@ describe('chartBars', () => {
     expect(capped!.tip).toBe('≈ 190% of Pro, over the limit\nAt least 72% read · 5 days hidden');
     expect(plain!.floorHeight).toBeUndefined();
     expect(plain!.tip).not.toContain('hidden');
+  });
+
+  it('draws a week in a usage offer at the normal rate, and calls no % of it read', () => {
+    const weeks = [week(0, 40, { rate: 2 }), week(1, 60, { estimated: true, floor: 50, hiddenHours: 36, rate: 2 }), week(2, 60)];
+    const [plain, stopped] = chartBars({ plan: 'max5', sessions: [], thisWeekSessions: [], weeks }, 'max5', 0, 'UTC');
+    expect(plain).toMatchObject({ label: '80%', over: false, tip: '80% of Max' });
+    expect(stopped!.tip).toBe('≈ 120% of Max, over the limit\nAt least 100% · 1.5 days hidden');
   });
 
   it('converts the minimum with the estimate when the chart shows another plan', () => {
@@ -189,6 +203,8 @@ describe('what-if', () => {
     expect(usageChange(moved, 0.5, 'opus>sonnet')).toBeCloseTo(-(40 + 60) / 500 / 2);
     expect(usageChange(moved, 1, 'sonnet>opus')).toBeCloseTo(0);
     expect(usageChange({ ...input, weeks: [] }, 1, 'opus>sonnet')).toBe(0);
+    // A week in a usage offer has the size it has at the normal rate.
+    expect(usageChange({ ...input, weeks: [{ ...weeks[0]!, demand: 50, rate: 2 }, ...weeks.slice(1)] }, 1, 'opus>sonnet')).toBeCloseTo(-(40 + 60) / 500);
   });
 
   it('words the usage, empty with nothing moved, with a minus sign and a plus sign', () => {

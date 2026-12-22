@@ -1,13 +1,13 @@
 import type { NamedFamily } from '@/core/family';
 import type { MultiplierCheck } from '@/core/multipliers';
-import type { FitVerdict, PlanFit, PlanFitInput } from '@/core/planFit';
+import type { FitVerdict, FitWeek, PlanFit, PlanFitInput } from '@/core/planFit';
 import type { ShiftPair } from '@/core/shifts';
 import type { Plan } from '@/core/types';
 import type { BoxKind } from '@/dashboard/VerdictBox';
 
 import { dayKey } from '@/core/aggregate';
 import { NAMED_FAMILIES } from '@/core/family';
-import { MIN_FIT_WEEKS, weekFloors, weekPercents } from '@/core/planFit';
+import { MIN_FIT_WEEKS, weekFloors, weekPercents, weekReadings } from '@/core/planFit';
 import { PLAN_LABELS, PLAN_PRICES, PLANS } from '@/core/plans';
 import { formatDay, formatDollars, formatPercent } from '@/dashboard/format';
 
@@ -43,14 +43,15 @@ export function withFrom(state: WhatIfState, from: NamedFamily): WhatIfState {
 }
 
 /**
- * The change in usage the what-if makes, as a fraction: the weeks' demands weighted by their size, so a heavy week
- * counts for more. Positive when the target is dearer than the source.
+ * The change in usage the what-if makes, as a fraction: the weeks' demands, at the normal rate, weighted by their size,
+ * so a heavy week counts for more. Positive when the target is dearer than the source.
  */
 export function usageChange(input: PlanFitInput, share: number, pair: ShiftPair): number {
-  const total = input.weeks.reduce((sum, week) => sum + week.demand, 0);
+  const sizeOf = ({ demand, rate = 1 }: FitWeek) => demand * rate;
+  const total = input.weeks.reduce((sum, week) => sum + sizeOf(week), 0);
   if (total <= 0)
     return 0;
-  return -share * input.weeks.reduce((sum, week) => sum + week.demand * (week.shifts[pair] ?? 0), 0) / total;
+  return -share * input.weeks.reduce((sum, week) => sum + sizeOf(week) * (week.shifts[pair] ?? 0), 0) / total;
 }
 
 /** "Usage −30%", "Usage +140%"; empty with nothing moved. */
@@ -142,13 +143,14 @@ export function alternativeText(best: PlanFit, alternative: PlanFit): string {
 
 /**
  * A warning that the numbers are a minimum: a week used on a plan cheaper than `best` reached that plan's limit, so
- * the user may have held back to stay under it. Undefined when none did.
+ * the user may have held back to stay under it. Judged on the % it read, whatever a usage offer made of it. Undefined
+ * when none did.
  */
 export function heldBackText(best: PlanFit, input: PlanFitInput, share: number, pair?: ShiftPair): string | undefined {
   const ranInto = PLANS.some((plan) => {
     if (PLAN_PRICES[plan] >= best.price)
       return false;
-    const percents = weekPercents(input, plan, share, pair);
+    const percents = weekReadings(input, plan, share, pair);
     return input.weeks.some((week, i) => week.plans.includes(plan) && percents[i]! >= 100);
   });
   // Unnamed: the best plan's card names no other plan.
@@ -209,8 +211,10 @@ export function chartBars(input: PlanFitInput, plan: Plan, share: number, timeZo
     const hidden = differs(percent, floor);
     const day = formatDay(dayKey(Date.parse(week.start), timeZone));
     const { main } = estimateText(percent, floor);
+    // In a usage offer the reading was lower: the bar is at the normal rate.
+    const minimum = week.rate === undefined ? `${formatPercent(floor)} read` : formatPercent(floor);
     const note = hidden
-      ? `\nAt least ${formatPercent(floor)} read · ${daysText(week.hiddenHours)} hidden`
+      ? `\nAt least ${minimum} · ${daysText(week.hiddenHours)} hidden`
       : week.estimated ? '\nEstimated: not a final reading' : '';
     return {
       date: day,

@@ -6,9 +6,6 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-Before the usage views: B95 Limits stay right through a usage offer
-(`docs/plans/usage-offers.md`), needed by 2027-01-04, when the offer ends.
-
 The usage views: the dashboard grows from limits and cost into a general usage dashboard,
 tokens first. Ideas from other dashboards: `docs/design/references/other-dashboards.md`.
 

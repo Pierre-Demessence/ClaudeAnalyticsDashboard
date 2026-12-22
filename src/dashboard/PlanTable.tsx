@@ -33,12 +33,19 @@ function Bar({ floor, percent }: { floor: number; percent: number }) {
   );
 }
 
+interface WeekPercent {
+  floor: number;
+  /** The minimum is the % as it was read: not once a compared week is turned to the normal rate. */
+  asRead: boolean;
+  percent: number;
+}
+
 /** A week's % of a limit; an estimate says in its tooltip what the readings gave at least. */
-function Value({ floor, percent }: { floor: number; percent: number }) {
+function Value({ asRead, floor, percent }: WeekPercent) {
   const tip = useTip();
   const { main, minimum } = estimateText(percent, floor);
   return minimum
-    ? <strong {...tip(`At least ${formatPercent(floor)} read`)}>{main}</strong>
+    ? <strong {...tip(`At least ${formatPercent(floor)}${asRead ? ' read' : ''}`)}>{main}</strong>
     : <strong>{main}</strong>;
 }
 
@@ -60,10 +67,10 @@ function FitWord({ fit }: { fit: PlanFit }) {
   );
 }
 
-function Meter({ floor, percent }: { floor: number; percent: number }) {
+function Meter({ asRead, floor, percent }: WeekPercent) {
   return (
     <span className="fit-meter">
-      <Value floor={floor} percent={percent} />
+      <Value asRead={asRead} floor={floor} percent={percent} />
       <Bar floor={floor} percent={percent} />
     </span>
   );
@@ -118,8 +125,8 @@ function Table({ current, fits, input, recommended }: Omit<Props, 'phone'>) {
               </th>
               <td className="fit-price">{`${formatDollars(fit.price)} / mo`}</td>
               <td><FitWord fit={fit} /></td>
-              <td><Meter floor={fit.typicalFloor} percent={fit.typical} /></td>
-              <td><Meter floor={fit.busiestFloor} percent={fit.busiest} /></td>
+              <td><Meter asRead={!input.offer} floor={fit.typicalFloor} percent={fit.typical} /></td>
+              <td><Meter asRead={!input.offer} floor={fit.busiestFloor} percent={fit.busiest} /></td>
               <td className={`fit-blocked fit-blocked-${FIT_KIND[fit.verdict]}`}>{hoursText(fit.blockedPerMonth)}</td>
               <td>{cutText(fit, input.weeks.length)}</td>
               <td>{cappedText(fit, input.sessions.length)}</td>
@@ -149,7 +156,7 @@ function Rows({ current, fits, input, recommended }: Omit<Props, 'phone'>) {
           </p>
           <div className="fit-row-typical">
             <span>Typical week</span>
-            <Meter floor={fit.typicalFloor} percent={fit.typical} />
+            <Meter asRead={!input.offer} floor={fit.typicalFloor} percent={fit.typical} />
           </div>
           <p className="fit-row-meta">{metaText(fit, input.weeks.length)}</p>
         </li>
@@ -164,6 +171,7 @@ export function PlanTable({ current, fits, input, phone, recommended }: Props) {
     <section className="card">
       <div className="card-head">
         <h2>{`Each plan on your last ${input.weeks.length} weeks`}</h2>
+        {input.offer && <span className="card-subtitle">{`${input.offer}× usage weeks count at the normal rate`}</span>}
       </div>
       {phone
         ? <Rows current={current} fits={fits} input={input} recommended={recommended} />

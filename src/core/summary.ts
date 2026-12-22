@@ -570,7 +570,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     noFiveHourLimit,
     offer: offer && { multiplier: offer.multiplier, to: new Date(offer.to).toISOString() },
     plan,
-    planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, plan, planHistory, sessionWindows: withShifts(fitWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
+    planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, offers, plan, planHistory, sessionWindows: withShifts(fitWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
     planHistory,
     planSource: (planHistory.findLast(period => Date.parse(period.from) <= now) ?? planHistory[0])?.source,
     rangeBasis: { firstMessage: records.length > 0 ? first : undefined, resets },

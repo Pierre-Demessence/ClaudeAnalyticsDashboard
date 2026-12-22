@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Offer } from '@/core/offers';
 import type { PlanFitInput } from '@/core/planFit';
 import type { FiveHourWindow } from '@/core/sessions';
 import type { PlanPeriod } from '@/core/types';
@@ -131,7 +132,8 @@ describe('uncappedSessionOf', () => {
   const capped = window(at(1), { capped: true, cappedAt: iso(at(1) + 2 * HOUR_MS), capPercent: 100, peak: 100 });
   const calm = [window(at(4)), window(at(5))];
   const windows = [capped, ...calm];
-  const planFitOf = (plan: 'max5' | 'pro', sessionWindows = windows): PlanFitInput => buildPlanFitInput({
+  const planFitOf = (plan: 'max5' | 'pro', sessionWindows = windows, offers: Offer[] = []): PlanFitInput => buildPlanFitInput({
+    offers,
     plan,
     planHistory: plan === 'pro' ? [{ from: iso(START - WEEK_MS), plan: 'pro', source: 'manual' }] : planHistory,
     sessionWindows,
@@ -165,6 +167,14 @@ describe('uncappedSessionOf', () => {
     // A cap with nothing hidden.
     const flush = window(at(6), { cappedAt: iso(at(6) + 5 * HOUR_MS), capPercent: 100, peak: 100 });
     expect(uncappedSessionOf(planFitOf('max5', [...calm, flush]), flush)).toBeUndefined();
+  });
+
+  it('stays on the % read in a usage offer, which alone adds no estimate', () => {
+    const planFit = planFitOf('max5', windows, [{ from: START, multiplier: 2, to: START + WEEK_MS }]);
+    expect(planFit.sessions.map(s => s.rate)).toEqual([2, 2, 2]);
+    expect(uncappedSessionOf(planFit, calm[0]!)).toBeUndefined();
+    // The 3 hidden hours are filled at the pace of the offer, half the normal one: as without an offer.
+    expect(uncappedSessionOf(planFit, capped)!.demand).toBeCloseTo(175);
   });
 
   it('is empty for a window in progress, without a peak, or outside the compared sessions', () => {

@@ -1,9 +1,11 @@
+import type { CostBetween, Offer } from './offers.ts';
 import type { FiveHourSpan } from './sessions.ts';
 import type { ShiftPair, Shifts } from './shifts.ts';
 import type { Plan, PlanPeriod } from './types.ts';
 import type { WeekHistory, WeekRow } from './weekHistory.ts';
 
 import { HOUR_MS, WEEK_MS } from './calibration.ts';
+import { limitCost, limitMs, OFFERS, offerWithin } from './offers.ts';
 import { convertPercent, convertWeekly, PLAN_PRICES, planAt, PLANS } from './plans.ts';
 import { DEFAULT_PAIR } from './shifts.ts';
 import { median, quantile } from './stats.ts';
@@ -49,6 +51,11 @@ export interface FitWeek {
   parts?: { demand: number }[];
   /** The plans the week was used on, oldest first: more than one when its usage restarted on a plan change. */
   plans: Plan[];
+  /**
+   * From the % read to the % at the normal rate, when a usage offer counted part of the week at less: 2 when all of
+   * it was in a 2× offer. `demand` and `floor` stay on the rate the week had, the one its reading is on.
+   */
+  rate?: number;
   shifts: Shifts;
   /** ISO. */
   start: string;
@@ -70,6 +77,11 @@ export interface FitSession {
   pace: 'own' | 'typical';
   /** The plan the window ended on: its peak was read on it, before the conversion to the current plan. */
   plan: Plan;
+  /**
+   * From the % read to the % at the normal rate, when a usage offer counted part of the window at less: 2 when all of
+   * it was in a 2× offer. `demand` and `floor` stay on the rate the window had, the one its reading is on.
+   */
+  rate?: number;
   shifts: Shifts;
   /** ISO, the window's start. */
   start: string;
@@ -77,6 +89,8 @@ export interface FitSession {
 
 /** What the plan comparison is computed from: the last weeks and 5-hour sessions, on the current plan. */
 export interface PlanFitInput {
+  /** The multiplier of the usage offer a compared week touches, the latest one's when several do. */
+  offer?: number;
   /** The plan the demands are expressed on. */
   plan: Plan;
   /** Finished 5-hour windows of the compared weeks, oldest first. */
@@ -119,20 +133,31 @@ export interface PlanFit {
 /** A demand after moving `share` of the work of a pair's source family to its target: `shift` is the share of the cost that saves. */
 export const shifted = (demand: number, share: number, shift = 0): number => demand * (1 - share * shift);
 
+const rateOf = ({ rate = 1 }: { rate?: number }) => rate;
+
 /** Whether a week ran on `plan` alone: its readings are on that plan's own limit. */
-const ranOn = (week: FitWeek, plan: Plan) => week.plans.length === 1 && week.plans[0] === plan;
+const ranAlone = (week: FitWeek, plan: Plan) => week.plans.length === 1 && week.plans[0] === plan;
+
+/** Whether its readings also stand for that plan's normal limit: a usage offer makes the limit a larger one. */
+const ranOn = (week: FitWeek, plan: Plan) => ranAlone(week, plan) && rateOf(week) === 1;
 
 /**
- * Each week's % of `plan`'s limit, with `share` of the work of `pair`'s source moved to its target. On the one plan a
- * week ran on it is the reading; on any other plan, or for a week on several, the estimate without the limit.
+ * Each week's % of `plan`'s limit at the normal rate, with `share` of the work of `pair`'s source moved to its target.
+ * On the one plan a week ran on it is the reading; on any other plan, or for a week on several or in a usage offer, the
+ * estimate without the limit.
  */
 export function weekPercents(input: PlanFitInput, plan: Plan, share: number, pair: ShiftPair = DEFAULT_PAIR): number[] {
-  return input.weeks.map(week => convertWeekly(shifted(ranOn(week, plan) ? week.floor : week.demand, share, week.shifts[pair]), input.plan, plan));
+  return input.weeks.map(week => convertWeekly(shifted((ranOn(week, plan) ? week.floor : week.demand) * rateOf(week), share, week.shifts[pair]), input.plan, plan));
+}
+
+/** Each week's % as `weekPercents` has it, but at the rate the week had: how far its limit was used, a usage offer included. */
+export function weekReadings(input: PlanFitInput, plan: Plan, share: number, pair: ShiftPair = DEFAULT_PAIR): number[] {
+  return input.weeks.map(week => convertWeekly(shifted(ranAlone(week, plan) ? week.floor : week.demand, share, week.shifts[pair]), input.plan, plan));
 }
 
 /** Each week's minimum % of `plan`'s limit, as `weekPercents` has the estimates. */
 export function weekFloors(input: PlanFitInput, plan: Plan, share: number, pair: ShiftPair = DEFAULT_PAIR): number[] {
-  return input.weeks.map(week => convertWeekly(shifted(week.floor, share, week.shifts[pair]), input.plan, plan));
+  return input.weeks.map(week => convertWeekly(shifted(week.floor * rateOf(week), share, week.shifts[pair]), input.plan, plan));
 }
 
 /** Hours of a span of `hours` that an estimate of `percent` of a limit would have blocked: the share of the demand it could not take. */
@@ -150,15 +175,15 @@ function blockedHours(estimate: number, measured: number | undefined): number {
 
 /** How each plan would have held the weeks and sessions of `input`, Pro first. */
 export function evaluatePlans(input: PlanFitInput, share = 0, pair: ShiftPair = DEFAULT_PAIR): PlanFit[] {
-  // The hidden part of a week is the cost of its extra %, at the current plan's dollars per %.
+  // The hidden part of a week is the cost of its extra %, at the current plan's dollars per % (at the normal rate).
   const dollarsPerPercent = input.weeklyBudget === undefined ? 0 : input.weeklyBudget / LIMIT;
-  const weekCosts = input.weeks.map(week => shifted(week.cost + (week.demand - week.floor) * dollarsPerPercent, share, week.shifts[pair]));
+  const weekCosts = input.weeks.map(week => shifted(week.cost + (week.demand - week.floor) * rateOf(week) * dollarsPerPercent, share, week.shifts[pair]));
   const demandCost = median(weekCosts) ?? 0;
   const fits = PLANS.map((plan): PlanFit => {
     const percents = weekPercents(input, plan, share, pair);
     const floors = weekFloors(input, plan, share, pair);
     const weekBlocked = input.weeks.map(week => blockedHours(
-      blockedBy(convertWeekly(shifted(week.demand, share, week.shifts[pair]), input.plan, plan), week.hours),
+      blockedBy(convertWeekly(shifted(week.demand * rateOf(week), share, week.shifts[pair]), input.plan, plan), week.hours),
       ranOn(week, plan) ? week.ownBlocked : undefined,
     ));
     // A window blocked after its week ran out on this plan adds no time: the week's block already covers it.
@@ -166,10 +191,10 @@ export function evaluatePlans(input: PlanFitInput, share = 0, pair: ShiftPair = 
     let sessionHours = 0;
     let sessionsCapped = 0;
     for (const s of hasFiveHour ? input.sessions : []) {
-      const percent = convertPercent(shifted(s.demand, share, s.shifts[pair]), input.plan, plan, 'fiveHour');
+      const percent = convertPercent(shifted(s.demand * rateOf(s), share, s.shifts[pair]), input.plan, plan, 'fiveHour');
       if (percent === undefined)
         continue;
-      const blocked = blockedHours(blockedBy(percent, s.hours), s.plan === plan ? s.ownBlocked : undefined);
+      const blocked = blockedHours(blockedBy(percent, s.hours), s.plan === plan && rateOf(s) === 1 ? s.ownBlocked : undefined);
       if (blocked > 0)
         sessionsCapped++;
       const sessionEnd = Date.parse(s.start) + s.hours * HOUR_MS;
@@ -215,6 +240,8 @@ export function alternativeTo(fits: readonly PlanFit[], best: PlanFit): PlanFit 
 export interface PlanFitSource {
   /** % of the weekly limit per dollar, when calibrated. */
   calibrationK?: number;
+  /** The usage offers; every known one by default. */
+  offers?: readonly Offer[];
   plan: Plan;
   planHistory: readonly PlanPeriod[];
   /** The 5-hour windows, as `fiveHourSpans` builds them, with their shifts (`withShifts`). */
@@ -223,7 +250,21 @@ export interface PlanFitSource {
   subscriptionStart?: number;
   weekHistory: WeekHistory;
   /** API-equivalent dollars between two epoch ms. */
-  costBetween: (from: number, to: number) => number;
+  costBetween: CostBetween;
+}
+
+/** From the % read over a span to the % at the normal rate. */
+type RateIn = (from: number, to: number) => number;
+
+/** The dollars of a span over what they weighed on the limits, or its time the same way when it has no cost. */
+function rateIn(costBetween: CostBetween, offers: readonly Offer[]): RateIn {
+  const limitCostBetween = limitCost(costBetween, offers);
+  return (from, to) => {
+    if (!offerWithin(from, to, offers))
+      return 1;
+    const weighed = limitCostBetween(from, to);
+    return weighed > 0 ? costBetween(from, to) / weighed : (to - from) / limitMs(from, to, offers);
+  };
 }
 
 const hours = (ms: number) => Math.max(0, ms) / HOUR_MS;
@@ -256,10 +297,12 @@ interface WeekSpan {
   cutoffPercent: number;
   hiddenHours: number;
   observedHours: number;
-  /** The cutoff % of the parts with observed time: what the pace pools. */
+  /** The cutoff % of the parts with observed time, at the normal rate: what the pace pools. */
   pacePercent: number;
   /** Each part's own cutoff, hidden time and final %, on the current plan, for a week whose usage restarted. */
-  parts?: { cutoffPercent: number; final: number; hiddenHours: number }[];
+  parts?: { cutoffPercent: number; final: number; hiddenHours: number; rate: number }[];
+  /** From the week's % to its % at the normal rate; of a restarted week, its parts' weighed by their %. */
+  rate: number;
   week: WeekRow;
 }
 
@@ -282,7 +325,7 @@ interface SpanPart {
  * sessions after they were capped. A week whose usage restarted is split per
  * part, each with its own cutoff, and the spans are added up.
  */
-function weekSpan(week: WeekRow, sessionWindows: readonly FiveHourSpan[], subscriptionStart: number | undefined): WeekSpan {
+function weekSpan(week: WeekRow, sessionWindows: readonly FiveHourSpan[], subscriptionStart: number | undefined, rateBetween: RateIn): WeekSpan {
   const parts: SpanPart[] = week.parts
     ? week.parts.map(part => ({
         end: Date.parse(part.end),
@@ -299,7 +342,9 @@ function weekSpan(week: WeekRow, sessionWindows: readonly FiveHourSpan[], subscr
         seenFrom: week.transcriptsFrom === undefined ? undefined : Date.parse(week.transcriptsFrom),
         start: Date.parse(week.start),
       }];
-  const span: WeekSpan = { cutoffPercent: 0, hiddenHours: 0, observedHours: 0, pacePercent: 0, parts: week.parts && [], week };
+  const span: WeekSpan = { cutoffPercent: 0, hiddenHours: 0, observedHours: 0, pacePercent: 0, parts: week.parts && [], rate: 1, week };
+  let normalPercent = 0;
+  let percent = 0;
   for (const { end, percent: final, pressureAt = Infinity, pressurePercent, seenFrom, start } of parts) {
     const observedStart = Math.min(end, Math.max(start, subscriptionStart ?? start, seenFrom ?? start));
     const hitAt = Math.min(Infinity, ...(week.limitHits ?? []).map(ts => Date.parse(ts)).filter(at => at >= start && at < end));
@@ -314,14 +359,18 @@ function weekSpan(week: WeekRow, sessionWindows: readonly FiveHourSpan[], subscr
     }
     const observedHours = hours(cutoff - observedStart - blocked);
     const hiddenHours = hours(observedStart - start + end - cutoff + blocked);
-    span.parts?.push({ cutoffPercent, final, hiddenHours });
+    const rate = rateBetween(start, end);
+    normalPercent += final * rate;
+    percent += final;
+    span.parts?.push({ cutoffPercent, final, hiddenHours, rate });
     span.cutoffPercent += cutoffPercent;
     span.hiddenHours += hiddenHours;
     span.observedHours += observedHours;
     // A part without observed time has no usage the pace could come from.
     if (observedHours > 0)
-      span.pacePercent += cutoffPercent;
+      span.pacePercent += cutoffPercent * rate;
   }
+  span.rate = percent > 0 ? normalPercent / percent : rateBetween(Date.parse(week.start), Date.parse(week.end));
   return span;
 }
 
@@ -333,11 +382,13 @@ interface MeasuredWindow {
   hidden: number;
   observed: number;
   peak: number;
+  /** From the window's % to its % at the normal rate. */
+  rate: number;
   w: FiveHourSpan & { shifts?: Shifts };
 }
 
 /** Undefined when the window ran on a plan without a 5-hour limit, or `plan` has none: it has no % on the other. */
-function measureWindow(w: FiveHourSpan & { shifts?: Shifts }, plan: Plan, planHistory: readonly PlanPeriod[]): MeasuredWindow | undefined {
+function measureWindow(w: FiveHourSpan & { shifts?: Shifts }, plan: Plan, planHistory: readonly PlanPeriod[], rateBetween: RateIn): MeasuredWindow | undefined {
   // A window can start just before an upgrade, so its plan is the one it ended on.
   const from = planAt(planHistory, new Date(Date.parse(w.end) - 1).toISOString());
   const cappedAt = w.cappedAt === undefined ? undefined : Date.parse(w.cappedAt);
@@ -351,6 +402,7 @@ function measureWindow(w: FiveHourSpan & { shifts?: Shifts }, plan: Plan, planHi
     hidden: cappedAt === undefined ? 0 : hours(Date.parse(w.end) - cappedAt),
     observed: hours((cappedAt ?? Date.parse(w.end)) - Date.parse(w.start)),
     peak,
+    rate: rateBetween(Date.parse(w.start), Date.parse(w.end)),
     w,
   };
 }
@@ -386,23 +438,25 @@ function slowdownAfter(observedMs: number, pool: readonly MeasuredWindow[], cost
  * the limit hid. A week's hidden time is filled at the user's typical weekly
  * pace. A capped session's is filled at its own pace before the cap, slowed
  * as the busiest uncapped sessions slow down after the same hours; without
- * enough of those, at the typical pace of all sessions.
+ * enough of those, at the typical pace of all sessions. The typical paces are at
+ * the normal rate, and turned to the rate of the time they fill (`rate`).
  * The finished windows of the week in progress get the same estimate, apart.
  */
-export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory, sessionWindows, subscriptionStart, weekHistory }: PlanFitSource): PlanFitInput {
+export function buildPlanFitInput({ calibrationK, costBetween, offers = OFFERS, plan, planHistory, sessionWindows, subscriptionStart, weekHistory }: PlanFitSource): PlanFitInput {
+  const rateBetween = rateIn(costBetween, offers);
   const spans = weekHistory.weeks
     .filter(week => !week.inProgress && week.percent !== undefined)
     .reverse()
-    .map(week => weekSpan(week, sessionWindows, subscriptionStart));
+    .map(week => weekSpan(week, sessionWindows, subscriptionStart, rateBetween));
   const weekPace = pooledPace(
     spans.reduce((sum, span) => sum + span.pacePercent, 0),
     spans.reduce((sum, span) => sum + span.observedHours, 0),
     MIN_OBSERVED_WEEK_HOURS,
   );
-  const demandOf = (floor: number, cutoffPercent: number, hiddenHours: number) => (weekPace === undefined ? floor : Math.max(floor, cutoffPercent + hiddenHours * weekPace));
-  const weeks = spans.map(({ cutoffPercent, hiddenHours, parts, week }): FitWeek => {
+  const demandOf = (floor: number, cutoffPercent: number, hiddenHours: number, rate: number) => (weekPace === undefined ? floor : Math.max(floor, cutoffPercent + hiddenHours * weekPace / rate));
+  const weeks = spans.map(({ cutoffPercent, hiddenHours, parts, rate, week }): FitWeek => {
     const floor = week.percent!;
-    const demand = demandOf(floor, cutoffPercent, hiddenHours);
+    const demand = demandOf(floor, cutoffPercent, hiddenHours, rate);
     const plans = week.parts ? [...new Set(week.parts.map(part => part.plan))] : [week.plan ?? plan];
     return {
       cost: week.cost,
@@ -412,8 +466,9 @@ export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory
       hiddenHours,
       hours: hours(Date.parse(week.end) - Date.parse(week.start)),
       ownBlocked: plans.length === 1 ? ownBlockedOfWeek(week) : undefined,
-      ...parts && { parts: parts.map(part => ({ demand: demandOf(part.final, part.cutoffPercent, part.hiddenHours) })) },
+      ...parts && { parts: parts.map(part => ({ demand: demandOf(part.final, part.cutoffPercent, part.hiddenHours, part.rate) })) },
       plans,
+      ...rate !== 1 && { rate },
       shifts: week.shifts ?? {},
       start: week.start,
     };
@@ -424,16 +479,17 @@ export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory
     .filter(w => !w.inProgress && w.peak !== undefined)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
   // Only the windows that started inside a kept week set the pace and are compared: weeks without a percent have no say.
-  const kept = finished.filter(w => weeks.some(week => inWeek(w, week.start))).flatMap(w => measureWindow(w, plan, planHistory) ?? []);
+  const kept = finished.filter(w => weeks.some(week => inWeek(w, week.start))).flatMap(w => measureWindow(w, plan, planHistory, rateBetween) ?? []);
   const sessionPace = pooledPace(
-    kept.reduce((sum, s) => sum + s.capPercent, 0),
+    kept.reduce((sum, s) => sum + s.capPercent * s.rate, 0),
     kept.reduce((sum, s) => sum + s.observed, 0),
     MIN_OBSERVED_SESSION_HOURS,
   );
   const uncapped = kept.filter(({ w }) => w.cappedAt === undefined);
-  const toFit = ({ capPercent, from, hidden, observed, peak, w }: MeasuredWindow): FitSession => {
+  const toFit = ({ capPercent, from, hidden, observed, peak, rate, w }: MeasuredWindow): FitSession => {
     const slowdown = w.cappedAt === undefined || observed <= 0 ? undefined : slowdownAfter(observed * HOUR_MS, uncapped, costBetween);
-    const pace = slowdown === undefined ? sessionPace : (capPercent / observed) * slowdown;
+    const typicalPace = sessionPace === undefined ? undefined : sessionPace / rate;
+    const pace = slowdown === undefined ? typicalPace : (capPercent / observed) * slowdown;
     const demand = pace === undefined || w.cappedAt === undefined ? peak : Math.max(peak, capPercent + hidden * pace);
     return {
       demand,
@@ -444,16 +500,18 @@ export function buildPlanFitInput({ calibrationK, costBetween, plan, planHistory
       ownBlocked: ownBlockedOfWindow(w),
       pace: slowdown === undefined ? 'typical' : 'own',
       plan: from,
+      ...rate !== 1 && { rate },
       shifts: w.shifts ?? {},
       start: w.start,
     };
   };
   const thisWeek = weekHistory.weeks.find(week => week.inProgress);
   const thisWeekSessions = thisWeek
-    ? finished.filter(w => inWeek(w, thisWeek.start)).flatMap(w => measureWindow(w, plan, planHistory) ?? []).map(toFit)
+    ? finished.filter(w => inWeek(w, thisWeek.start)).flatMap(w => measureWindow(w, plan, planHistory, rateBetween) ?? []).map(toFit)
     : [];
   // The running part has no final % yet; the ones before it ended at their restart.
-  const thisWeekParts = thisWeek?.parts && weekSpan(thisWeek, sessionWindows, subscriptionStart).parts!.slice(0, -1).map(part => ({ demand: demandOf(part.final, part.cutoffPercent, part.hiddenHours) }));
+  const thisWeekParts = thisWeek?.parts && weekSpan(thisWeek, sessionWindows, subscriptionStart, rateBetween).parts!.slice(0, -1).map(part => ({ demand: demandOf(part.final, part.cutoffPercent, part.hiddenHours, part.rate) }));
+  const offer = spans.map(({ week }) => offerWithin(Date.parse(week.start), Date.parse(week.end), offers)).findLast(found => found !== undefined);
 
-  return { plan, sessions: kept.map(toFit), thisWeekSessions, ...thisWeekParts && { thisWeekParts }, weeklyBudget: calibrationK ? LIMIT / calibrationK : undefined, weeks };
+  return { ...offer && { offer: offer.multiplier }, plan, sessions: kept.map(toFit), thisWeekSessions, ...thisWeekParts && { thisWeekParts }, weeklyBudget: calibrationK ? LIMIT / calibrationK : undefined, weeks };
 }

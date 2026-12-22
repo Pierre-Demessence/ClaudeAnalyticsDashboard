@@ -204,6 +204,14 @@ describe('buildSummary', () => {
       expect(fiveHourSession!.forecast!.median - fiveHourSession!.estimatedNow!).toBeCloseTo(20 * K5 / 2, 1);
     });
 
+    it('gives the plan comparison the factor of the week it touches, in the summary and a range', () => {
+      // 4 days in full and 3 at half.
+      const expected = { offer: 2, rates: [undefined, undefined, expect.closeTo(7 / 5.5, 10)] };
+      const { history } = { history: buildRanged(input, { from: start, to: NOW }).planFit };
+      for (const planFit of [summary.planFit, history])
+        expect({ offer: planFit.offer, rates: planFit.weeks.map(w => w.rate) }).toEqual(expected);
+    });
+
     it('names the offer only while it runs', () => {
       expect(summary.offer).toBeUndefined();
       expect(buildSummary({ ...input, now: offer.to - 1 }).offer).toEqual({ multiplier: 2, to: new Date(offer.to).toISOString() });

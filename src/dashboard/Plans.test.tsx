@@ -341,6 +341,23 @@ describe('plans tab', () => {
     expect(tip.textContent).toContain('≈ 160% of Max, over the limit\nAt least 80% read · 3.5 days hidden');
   });
 
+  it('says that the weeks of a usage offer count at the normal rate, only with one compared', () => {
+    const text = '2× usage weeks count at the normal rate';
+    renderTab(full());
+    expect(screen.queryByText(text)).toBeNull();
+    cleanup();
+    // The last week read 40% of Max in the offer, and its 2 hidden days fill it to 60%: 120% at the normal rate.
+    const weeks = planFit.weeks.map((w, i) => (i === 11 ? { ...w, demand: 60, estimated: true, floor: 40, hiddenHours: 48, rate: 2 } : w));
+    renderTab(summary({ multipliers, plan: 'max5', planFit: { ...planFit, offer: 2, weeks } }));
+    expect(screen.getByText(text).closest('section')!.querySelector('h2')!.textContent).toBe('Each plan on your last 12 weeks');
+    fireEvent.focus(within(row('Max')).getByText('≈ 120%'));
+    expect(screen.getByRole('tooltip').textContent).toBe('At least 118%');
+    const chart = card('Each past week on');
+    fireEvent.click(within(chart).getByRole('button', { name: 'Max' }));
+    fireEvent.focus(chart.querySelectorAll('.wk-col')[11]!);
+    expect(screen.getByRole('tooltip').textContent).toContain('≈ 120% of Max, over the limit\nAt least 80% · 2 days hidden');
+  });
+
   it('marks the limit on each bar at half its length, and cuts the bars at twice the limit', () => {
     renderTab(held());
     for (const name of ['Pro', 'Max', 'Ultra'])

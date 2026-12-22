@@ -589,12 +589,14 @@ export interface DemandSample {
 export interface PlanWeekSample {
   /** API-equivalent dollars of the week: the work done, whatever the plan's limit. */
   cost: number;
-  /** The plan fit's demand, on the report's plan. */
+  /** The plan fit's demand, on the report's plan, at the normal rate. */
   demand: number;
   /** Hours the plan fit filled at the typical pace: after the cutoff, in capped sessions and before the subscription. */
   hiddenHours: number;
   plan: Plan;
-  /** The week's real % a day before the reset, on the report's plan; absent without a reading then. */
+  /** From the % read to the one at the normal rate, for a week in a usage offer (`FitWeek.rate`). */
+  rate?: number;
+  /** The week's real % a day before the reset, on the report's plan, at the normal rate; absent without a reading then. */
   real?: number;
   /** ISO, the week's start. */
   start: string;
@@ -612,7 +614,7 @@ export interface DemandReport {
   /** The plan the pace is expressed on: the current one. */
   plan: Plan;
   samples: DemandSample[];
-  /** The typical pace that filled the hidden time, % of `plan` an hour; absent when too little time was observed. */
+  /** The typical pace that filled the hidden time, % of `plan` an hour at the normal rate; absent when too little time was observed. */
   typicalPace?: number;
 }
 
@@ -641,12 +643,14 @@ export function runDemandBacktest(input: Omit<BacktestInput, 'stepMs' | 'summari
     if (!week)
       return [];
     const real = finalFor(targets, Date.parse(week.end));
+    const { rate = 1 } = fitWeek;
     return [{
       cost: fitWeek.cost,
-      demand: fitWeek.demand,
+      demand: fitWeek.demand * rate,
       hiddenHours: fitWeek.hiddenHours,
       plan: week.plan!,
-      ...real !== undefined && { real: convertWeekly(real, week.plan!, plan) },
+      ...rate !== 1 && { rate },
+      ...real !== undefined && { real: convertWeekly(real, week.plan!, plan) * rate },
       start: fitWeek.start,
     }];
   });
@@ -673,7 +677,7 @@ export function runDemandBacktest(input: Omit<BacktestInput, 'stepMs' | 'summari
     return { ...week, percent: atCut, pressureAt: cut.ts, pressurePercent: atCut };
   });
 
-  const fit = buildPlanFitInput({ costBetween, plan, planHistory: input.planHistory, sessionWindows, subscriptionStart, weekHistory: { ...weekHistory, weeks: simulated } });
+  const fit = buildPlanFitInput({ costBetween, offers: input.offers, plan, planHistory: input.planHistory, sessionWindows, subscriptionStart, weekHistory: { ...weekHistory, weeks: simulated } });
   for (const week of fit.weeks) {
     const cut = cuts.get(week.start);
     if (!cut)
@@ -685,7 +689,7 @@ export function runDemandBacktest(input: Omit<BacktestInput, 'stepMs' | 'summari
     const afterCut = (Date.parse(week.start) + week.hours * HOUR_MS - WEEKLY_TARGET_LEAD_MS - Date.parse(cut.at)) / HOUR_MS;
     const atTarget = (pace: number) => convertWeekly(week.floor + afterCut * pace, plan, ranOn);
     if (typicalPace > 0)
-      report.typicalPace = typicalPace;
+      report.typicalPace = typicalPace * (week.rate ?? 1);
     report.samples.push({
       cutAt: cut.at,
       cutPercent: cut.percent,
@@ -884,7 +888,8 @@ function formatByPlan(report: DemandReport): string[] {
     const reals = weeks.flatMap(w => w.real ?? []);
     const m = { demand: median(weeks.map(w => w.demand))!, real: median(reals) };
     medians.set(plan, m);
-    const atLimit = reals.filter(r => r >= convertWeekly(100, plan, report.plan)).length;
+    // The limit stopped a week at the % it read.
+    const atLimit = weeks.filter(w => w.real !== undefined && w.real / (w.rate ?? 1) >= convertWeekly(100, plan, report.plan)).length;
     lines.push(`${plan.padEnd(5)}  ${weeks.length} weeks: median plan fit ${m.demand.toFixed(1)}%; real a day before the reset ${m.real === undefined ? '-' : `${m.real.toFixed(1)}%`} (${reals.length} weeks, ${atLimit} at the limit); cost $${Math.round(median(weeks.map(w => w.cost))!)}`);
   }
   const own = medians.get(report.plan)?.real;
