@@ -1,4 +1,4 @@
-/* The project, skill and conversation tables (Projects, Tools, Conversations) and the tiles row of Tokens, which stack as a title, a bar and a meta line on a phone. Tokens and tiles live in styles.css. */
+/* The project, skill and conversation tables (Projects, Tools, Conversations) and the tiles row of Tokens. The project and skill tables and the tiles stack as a title, a bar and a meta line on a phone. Tokens and tiles live in styles.css. */
 
 .cost-card {
   display: flex;
@@ -145,22 +145,6 @@
   color: var(--text-tertiary);
 }
 
-.conversation-table {
-  min-width: 760px;
-}
-
-/* The title takes what the figures leave, and the models bar a fixed share, as on the board. */
-.conversation-table th:first-child {
-  width: 100%;
-  min-width: 240px;
-  max-width: 0;
-}
-
-.conversation-table .cost-bar {
-  width: clamp(150px, 16vw, 320px);
-  min-width: 150px;
-}
-
 .cost-place {
   display: block;
   overflow: hidden;
@@ -178,10 +162,6 @@
   .cost-table,
   .cost-table tbody {
     display: block;
-  }
-
-  .conversation-table {
-    min-width: 0;
   }
 
   .cost-table thead {
@@ -273,18 +253,10 @@
     background: var(--track);
   }
 
-  .cost-place {
-    order: 4;
-  }
-
-  .cost-meta,
-  .cost-place {
-    color: var(--text-secondary);
-    font-size: 12px;
-  }
-
   .cost-meta {
     order: 5;
+    color: var(--text-secondary);
+    font-size: 12px;
   }
 
   .cost-muted > * {
@@ -294,10 +266,6 @@
   /* The separator trails the item before it, so a wrapped line never starts with a dot. */
   .cost-meta::after {
     content: var(--unit, '') var(--dot, '');
-  }
-
-  .cost-place::after {
-    content: ' ·';
   }
 
   .cost-more {
@@ -318,10 +286,6 @@
 
   .cost-output {
     --unit: ' output tokens';
-  }
-
-  .cost-subagents {
-    --unit: ' subagents';
   }
 
   .cost-messages::after {

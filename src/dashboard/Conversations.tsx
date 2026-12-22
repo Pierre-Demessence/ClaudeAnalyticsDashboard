@@ -1,18 +1,315 @@
-import type { HistoryView } from '@/dashboard/history';
+import type { Dispatch, SetStateAction } from 'react';
 
-import { ConversationCard } from '@/dashboard/CostCards';
+import { Combobox } from '@base-ui/react/combobox';
+import { ArrowDown, ArrowUp, Search } from 'lucide-react';
+import { useState } from 'react';
+
+import type { Spread } from '@/core/spread';
+import type { ConversationListState, ConversationRow, Sort, SortId } from '@/dashboard/conversationsData';
+import type { HistoryView, LoadedView } from '@/dashboard/history';
+import type { Metric } from '@/dashboard/usageData';
+
+import { SIZE_EDGES, spreadOf } from '@/core/spread';
+import { cacheHitText, conversationRows, PHONE_SORTS, pickSort, shareText, SORT_LABELS, sortConversations, sortedFigure, sortWay } from '@/dashboard/conversationsData';
+import { clearFilters } from '@/dashboard/filtersData';
+import { formatClock, formatDuration, formatInteger, formatTokenCount, formatUsdAmount, formatWeekdayDate } from '@/dashboard/format';
+import { Pager } from '@/dashboard/Pager';
 import { RangeFrame } from '@/dashboard/RangePicker';
+import { Sheet } from '@/dashboard/Sheet';
+import { TrendTile } from '@/dashboard/TrendTile';
+import { formatAmount, metricOf } from '@/dashboard/usageData';
+import { UsageEmpty } from '@/dashboard/UsageEmpty';
+import { usePage } from '@/dashboard/usePage';
+import { useTip } from '@/dashboard/useTip';
+import '@/dashboard/costs.css';
+import '@/dashboard/filters.css';
+import '@/dashboard/conversations.css';
 
-/** The costliest conversations of the period. */
-export function Conversations({ view }: { view: HistoryView }) {
+const PER_PAGE = 20;
+
+const BAND_LABELS: Record<Metric, readonly string[]> = {
+  cost: ['< $0.50', '$0.50–2', '$2–5', '$5–20', '$20–50', '> $50'],
+  tokens: ['< 1m', '1–3m', '3–10m', '10–30m', '30–100m', '> 100m'],
+};
+
+const UNIT_WORDS: Record<Metric, string> = { cost: 'cost', tokens: 'tokens' };
+
+/** The median, the 90th percentile and the share of the largest tenth, as written. */
+function spreadTexts({ median, p90, topShare }: Spread, metric: Metric) {
+  const amount = (value: number | undefined) => (value === undefined ? '—' : formatAmount(metric)(value));
+  return { median: amount(median), p90: amount(p90), top: topShare === undefined ? '—' : shareText(topShare, '0%') };
+}
+
+/** The desktop's chart of how the conversations' sizes spread, its figures in the header. */
+function SpreadCard({ metric, spread }: { metric: Metric; spread: Spread }) {
+  const { median, p90, top } = spreadTexts(spread, metric);
+  const labels = BAND_LABELS[metric];
+  const unit = UNIT_WORDS[metric];
+  // Every bar shares one scale.
+  const most = Math.max(...spread.bands.flatMap(band => [band.count, band.sum]));
+  const bar = (share: number, kind: string) => (
+    <span aria-hidden="true" className={`spread-bar ${kind}`}>
+      <span>{shareText(share)}</span>
+      <span className="spread-fill" style={{ height: share > 0 ? Math.max(2, share / most * 96) : 0 }} />
+    </span>
+  );
+  return (
+    <section className="card spread-card">
+      <div className="card-head">
+        <h2>Conversations by size</h2>
+        <span className="card-head-spacer" />
+        <p className="spread-stats">
+          <span>
+            {'Median '}
+            <strong>{median}</strong>
+          </span>
+          <span>
+            {'90% under '}
+            <strong>{p90}</strong>
+          </span>
+          <span>
+            {'Top 10% '}
+            <strong>{spread.topShare === undefined ? top : `${top} of ${unit}`}</strong>
+          </span>
+        </p>
+      </div>
+      <div className="spread-body">
+        <ul className="spread-plot">
+          {spread.bands.map((band, i) => (
+            <li className="spread-band" key={labels[i]}>
+              {bar(band.count, 'count')}
+              {bar(band.sum, 'sum')}
+              <span className="visually-hidden">{`${labels[i]!.replace('<', 'Under').replace('>', 'Over')}: ${shareText(band.count, '0%')} of conversations, ${shareText(band.sum, '0%')} of ${unit}`}</span>
+            </li>
+          ))}
+        </ul>
+        <div aria-hidden="true" className="spread-axis">
+          {labels.map(label => <span key={label}>{label}</span>)}
+        </div>
+        <ul aria-hidden="true" className="legend">
+          <li>
+            <span className="spread-key count" />
+            % of conversations
+          </li>
+          <li>
+            <span className="spread-key sum" />
+            {`% of ${unit}`}
+          </li>
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** The phone's three figures. */
+function SpreadTiles({ metric, spread }: { metric: Metric; spread: Spread }) {
+  const { median, p90, top } = spreadTexts(spread, metric);
+  return (
+    <div className="spread-tiles">
+      <TrendTile className="card" label="Median" value={median} />
+      <TrendTile className="card" label="90% under" value={p90} />
+      <TrendTile className="card" foot={spread.topShare === undefined ? undefined : `of ${UNIT_WORDS[metric]}`} label="Top 10%" value={top} />
+    </div>
+  );
+}
+
+/** The table's columns, and the classes that size and align them. */
+const COLUMNS: readonly { id: SortId; className: string; label?: string }[] = [
+  { id: 'name', className: 'conversation-name conversation-left', label: 'Conversation' },
+  { id: 'models', className: 'conversation-models conversation-left' },
+  { id: 'started', className: 'conversation-started conversation-left' },
+  { id: 'active', className: 'conversation-active' },
+  { id: 'calls', className: 'conversation-calls' },
+  { id: 'tokens', className: 'conversation-tokens' },
+  { id: 'cost', className: 'conversation-cost' },
+  { id: 'cache', className: 'conversation-cache' },
+  { id: 'subagents', className: 'conversation-subagents' },
+];
+
+interface RowsProps {
+  metric: Metric;
+  rows: readonly ConversationRow[];
+  sort: Sort;
+}
+
+function ConversationTable({ metric, onSort, rows, sort }: RowsProps & { onSort: (by: SortId) => void }) {
+  const tip = useTip();
+  const Arrow = sort.up ? ArrowUp : ArrowDown;
+  return (
+    <div className="cost-scroll">
+      <table className="cost-table conversation-table">
+        <thead>
+          <tr>
+            {COLUMNS.map(({ id, className, label = SORT_LABELS[id] }) => (
+              <th aria-sort={sort.by === id ? (sort.up ? 'ascending' : 'descending') : undefined} className={className} key={id} scope="col">
+                <button onClick={() => onSort(id)} type="button">
+                  {label}
+                  {sort.by === id && <Arrow aria-hidden="true" size={12} />}
+                </button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(row => (
+            <tr key={row.id}>
+              <th className="conversation-left" scope="row">
+                <span className="cost-name" {...tip(row.path)}>{row.name}</span>
+                {row.place && <small className="cost-place" {...tip(row.place, { whenClipped: true })}>{row.place}</small>}
+              </th>
+              <td className="conversation-models conversation-left secondary" {...tip(row.models, { focusable: false, whenClipped: true })}>{row.models}</td>
+              <td className="conversation-left secondary">
+                {formatWeekdayDate(row.started)}
+                <span className="conversation-time">{`, ${formatClock(row.started)}`}</span>
+              </td>
+              <td>{formatDuration(row.activeMs)}</td>
+              <td>{formatInteger(row.calls)}</td>
+              <td className={metric === 'tokens' ? 'conversation-unit' : undefined}>{formatTokenCount(row.tokens)}</td>
+              <td className={metric === 'cost' ? 'conversation-unit' : undefined}>{formatUsdAmount(row.cost)}</td>
+              <td>{cacheHitText(row)}</td>
+              <td>{shareText(row.subagents, '—')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ConversationRows({ metric, rows, sort }: RowsProps) {
+  const tip = useTip();
+  return (
+    <ul className="conversation-list">
+      {rows.map(row => (
+        <li key={row.id}>
+          <span className="conversation-main">
+            <span className="conversation-title" {...tip(row.path)}>{row.name}</span>
+            {/* Without a title the name already says where it ran. */}
+            <span className="conversation-sub">{row.place ? `${row.project} · ${formatWeekdayDate(row.started)}` : formatWeekdayDate(row.started)}</span>
+          </span>
+          <span className="conversation-value">{sortedFigure(row, sort.by, metric)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The phone's "Sort by": a row per order, the picked one turning round when picked again. */
+function SortSheet({ onClose, onSort, open, sort }: { onClose: () => void; onSort: (by: SortId) => void; open: boolean; sort: Sort }) {
+  const Arrow = sort.up ? ArrowUp : ArrowDown;
+  return (
+    <Sheet heading={{}} label="Sort by" onClose={onClose} open={open} title="Sort by">
+      {PHONE_SORTS.map(id => (
+        <button aria-current={sort.by === id ? 'true' : undefined} className="sheet-item sort-item" key={id} onClick={() => onSort(id)} type="button">
+          {SORT_LABELS[id]}
+          {sort.by === id && (
+            <span className="sort-way">
+              {sortWay(sort)}
+              <Arrow aria-hidden="true" size={16} />
+            </span>
+          )}
+        </button>
+      ))}
+    </Sheet>
+  );
+}
+
+interface Props {
+  list: ConversationListState;
+  onList: Dispatch<SetStateAction<ConversationListState>>;
+  phone: boolean;
+}
+
+/** The spread of the period's conversations, then all of them: searched, sorted and paged here. */
+function ConversationList({ list, onList, phone, view }: Props & { view: LoadedView }) {
+  const { breakdown, usage } = view.history;
+  const metric = metricOf(view.filters?.unit);
+  const rows = conversationRows(usage.conversationList ?? [], metric);
+  // Base UI's filter, as the filter pickers search: case and accents ignored.
+  const { contains } = Combobox.useFilter();
+  const [sorting, setSorting] = useState(false);
+
+  const query = list.query.trim();
+  const found = query ? rows.filter(row => contains(row.name, query)) : rows;
+  const sort = list.sort ?? { by: metric, up: false };
+  const sorted = sortConversations(found, sort);
+  const resetKey = JSON.stringify([view.range.from, view.range.to, view.filters]);
+  const { end, page, pages, setPage, start } = usePage(sorted.length, PER_PAGE, resetKey, [list.page, next => onList(previous => ({ ...previous, page: next }))]);
+
+  if (breakdown.total.messages === 0)
+    return <UsageEmpty />;
+  // The unfiltered count, not the picked filters: once cleared, they are gone before the answer without them arrives.
+  if (rows.length === 0)
+    return <UsageEmpty onClear={breakdown.total.conversations > 0 ? () => clearFilters(view) : undefined} />;
+
+  // Another search or order starts at the first page.
+  const change = (changed: Partial<ConversationListState>) => onList(previous => ({ ...previous, ...changed, page: { key: resetKey, page: 0 } }));
+  const onSort = (by: SortId) => change({ sort: pickSort(sort, by) });
+  const spread = spreadOf(rows.map(row => (metric === 'cost' ? row.cost : row.tokens)), SIZE_EDGES[metric]);
+  const count = `${formatInteger(rows.length)} ${rows.length === 1 ? 'conversation' : 'conversations'}`;
+  const shown = sorted.slice(start, end);
+  const Arrow = sort.up ? ArrowUp : ArrowDown;
+
+  const search = (
+    <label className="filter-search">
+      <Search aria-hidden="true" size={phone ? 16 : 14} />
+      <input aria-label="Search conversations" onChange={e => change({ query: e.target.value })} placeholder="Search conversations" type="search" value={list.query} />
+    </label>
+  );
+  const card = (
+    <section className="card conversation-card">
+      <div className="card-head">
+        <h2>{query ? `${formatInteger(found.length)} of ${count}` : count}</h2>
+        {!phone && (
+          <>
+            <span className="card-head-spacer" />
+            {search}
+          </>
+        )}
+      </div>
+      {found.length === 0
+        ? <p className="empty conversation-none">No match</p>
+        : phone
+          ? <ConversationRows metric={metric} rows={shown} sort={sort} />
+          : <ConversationTable metric={metric} onSort={onSort} rows={shown} sort={sort} />}
+      {pages > 1 && (
+        <div className="card-foot">
+          <span>{`${formatInteger(start + 1)}–${formatInteger(end)} of ${formatInteger(sorted.length)}`}</span>
+          <Pager canNext={page < pages - 1} canPrevious={page > 0} label="Conversation pages" onNext={() => setPage(page + 1)} onPrevious={() => setPage(page - 1)} />
+        </div>
+      )}
+    </section>
+  );
+
+  if (!phone) {
+    return (
+      <>
+        <SpreadCard metric={metric} spread={spread} />
+        {card}
+      </>
+    );
+  }
+  return (
+    <div className="conversation-phone">
+      <SpreadTiles metric={metric} spread={spread} />
+      <div className="conversation-find">
+        {search}
+        <button aria-haspopup="dialog" aria-label={`Sort by: ${SORT_LABELS[sort.by]}, ${sortWay(sort).toLowerCase()}`} className="conversation-sort" onClick={() => setSorting(true)} type="button">
+          {SORT_LABELS[sort.by]}
+          <Arrow aria-hidden="true" size={14} />
+        </button>
+      </div>
+      {card}
+      <SortSheet onClose={() => setSorting(false)} onSort={onSort} open={sorting} sort={sort} />
+    </div>
+  );
+}
+
+/** Every conversation of the period. */
+export function Conversations({ view, ...props }: Props & { view: HistoryView }) {
   return (
     <RangeFrame view={view}>
-      {(loaded) => {
-        const { breakdown } = loaded.history;
-        return breakdown.total.messages === 0
-          ? <p className="empty">No usage in this period.</p>
-          : <ConversationCard breakdown={breakdown} view={loaded} />;
-      }}
+      {loaded => <ConversationList {...props} view={loaded} />}
     </RangeFrame>
   );
 }

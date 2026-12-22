@@ -39,7 +39,7 @@ Improvements to something that exists.
 
 ### Costs and Tokens
 
-- B91 Show stored records as "Calls", never "Messages" (decisions: "A stored record is shown as a call, not a message"): the This week tile (`ThisWeekCard.tsx:38`), the Messages columns (`CostCards.tsx:183`, `Sessions.tsx:265`) and their tips, "Cost per message" (`MessageCostCard.tsx:23`), "No messages this week yet" and "Messages imported" (`CollectionFacts.tsx:36`).
+- B91 Show stored records as "Calls", never "Messages" (decisions: "A stored record is shown as a call, not a message"): the This week tile (`ThisWeekCard.tsx:38`), the Sessions list's Messages column (`Sessions.tsx`, `List`) and its tip, "Cost per message" (`MessageCostCard.tsx:23`), "No messages this week yet" and "Messages imported" (`CollectionFacts.tsx:36`).
 - B6 `[forensics]` Carrying cost per tool ("where input goes"). Every API call is billed for the whole context, so a tool's input cost is an attribution, not a measurement: assume each result stays in the context for the rest of the conversation, so cost = tokens added × later turns × cache-read price, cut short by compaction. A dollar figure per tool, but a model, not an observation. The sizes per result are stored (`UsageRecord.context`, shown in "Where context grows"); the later turns and compactions are not tied to a result yet.
 
 ### History ranges

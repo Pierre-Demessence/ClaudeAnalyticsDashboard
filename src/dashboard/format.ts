@@ -49,6 +49,8 @@ export const formatTokens = (value: number) => compact.format(value);
 /** A headline token count, to three figures ("3.21m", "24.8m"); under a thousand, the number itself. */
 export const formatTokenCount = (value: number) => (value < 1000 ? integer.format(value) : compactFigures.format(value));
 export const formatDateTime = (value: string | number) => dateTime.format(new Date(value));
+/** "Fri 13 Nov", of an instant. */
+export const formatWeekdayDate = (value: string | number) => weekdayDate.format(new Date(value));
 /** "4 Jan, 01:00". */
 export const formatDayTime = (value: string | number) => dayTime.format(new Date(value));
 

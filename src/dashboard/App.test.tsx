@@ -27,6 +27,7 @@ function input(): SummaryInput {
     model: i % 2 ? 'claude-opus-5-5' : 'claude-haiku-4-5-20251001',
     output: 100_000,
     project: 'p',
+    sessionId: `s${i % 2}`,
     ts: new Date(NOW - (i + 1) * DAY_MS).toISOString(),
   }));
   return {
@@ -154,7 +155,7 @@ describe('app', () => {
     expect(screen.getByRole('button', { name: 'Last 12 months' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('carries the filters and the unit in the menu\'s links to Tokens and Activity, and in no other', async () => {
+  it('carries the filters and the unit in the menu\'s links to Tokens, Activity and Conversations, and in no other', async () => {
     location.hash = '#/tokens?range=3months&model=claude-opus-5-5&unit=usd';
     serve();
     render(<App />);
@@ -167,11 +168,12 @@ describe('app', () => {
     });
     expect(href('Tokens')).toBe('#/tokens?range=3months&model=claude-opus-5-5&unit=usd');
     expect(href('Activity')).toBe('#/activity?range=3months&model=claude-opus-5-5&unit=usd');
+    expect(href('Conversations')).toBe('#/conversations?range=3months&model=claude-opus-5-5&unit=usd');
     expect(href('Projects')).toBe('#/projects?range=3months');
     expect(href('Weeks')).toBe('#/weeks');
   });
 
-  it('has the filter row on Tokens and Activity only, writing what is picked into the hash and the request', async () => {
+  it('has the filter row on Tokens, Activity and Conversations only, writing what is picked into the hash and the request', async () => {
     location.hash = '#/tokens';
     const fetch = serve();
     render(<App />);
@@ -180,7 +182,7 @@ describe('app', () => {
     const asked = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/range')).map(([url]) => new URL(url, 'http://localhost').searchParams.get('model'));
     await waitFor(() => expect(asked().at(-1)).toBe('claude-haiku-4-5-20251001'));
     expect(location.hash).toBe('#/tokens?model=claude-haiku-4-5-20251001');
-    for (const [hash, buttons] of [['#/activity', 3], ['#/projects', 0]] as const) {
+    for (const [hash, buttons] of [['#/activity', 3], ['#/conversations', 3], ['#/projects', 0]] as const) {
       act(() => {
         location.hash = hash;
         dispatchEvent(new HashChangeEvent('hashchange'));
@@ -215,7 +217,7 @@ describe('app', () => {
     // Projects' By project is the full table; Tokens' is the ranking of its largest.
     const cards = {
       activity: ['Past 12 months', 'When you work'],
-      conversations: ['Most expensive conversations'],
+      conversations: ['Conversations by size', '2 conversations'],
       insights: ['Where context grows', 'Cost per message', 'Cache efficiency', 'Who spends it'],
       projects: ['By project'],
       sessions: ['By day', 'Session list'],

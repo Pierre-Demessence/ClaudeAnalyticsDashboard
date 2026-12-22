@@ -114,12 +114,13 @@ describe('filters in the hash', () => {
   const filters = { branches: ['b1'], models: ['claude-opus-5-5', 'claude-haiku-5-5'], projects: ['p1', 'p2'], unit: 'usd' } as const;
   const query = 'project=p1&project=p2&branch=b1&model=claude-opus-5-5&model=claude-haiku-5-5&unit=usd';
 
-  it('are carried by the links to Tokens and Activity only, after the range', () => {
+  it('are carried by the links to Tokens, Activity and Conversations only, after the range', () => {
     const picked = { usage: { back: 0, kind: 'preset', preset: 'week' } } as const;
     expect(TABS.filter(t => hasFilters(t.id)).map(t => t.id)).toEqual([...FILTER_TABS]);
-    expect(FILTER_TABS).toEqual(['tokens', 'activity']);
+    expect(FILTER_TABS).toEqual(['tokens', 'activity', 'conversations']);
     expect(tabHref('tokens', picked, filters)).toBe(`#/tokens?range=week&${query}`);
     expect(tabHref('activity', undefined, filters)).toBe(`#/activity?${query}`);
+    expect(tabHref('conversations', {}, filters)).toBe(`#/conversations?${query}`);
     expect(tabHref('projects', picked, filters)).toBe('#/projects?range=week');
     expect(tabHref('weeks', {}, filters)).toBe('#/weeks');
     expect(tabHref('overview', picked, filters)).toBe('#/overview');

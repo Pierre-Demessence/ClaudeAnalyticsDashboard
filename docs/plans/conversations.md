@@ -1,6 +1,6 @@
 # B85 Conversations, with B2
 
-Status: approved; B85a and B85b done. Next: B85c.
+Status: approved; B85a, B85b and B85c done. Next: B85d.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC12 for Projects, Conversations, their
@@ -178,9 +178,13 @@ flowchart LR
   `server/api.ts` (views, `page`), `dashboard/anonymize.ts` (registry), `collector/bench/cli.ts`
   (AC9's medians, AC12, AC15, AC16). Check: their tests; the bench. Visible after: nothing. Needs
   you: nothing.
-- [ ] **B85c** Conversations list: `Conversations.tsx`, `FILTER_TABS`, filters, unit, search, sort,
+- [x] **B85c** Conversations list: `Conversations.tsx`, `FILTER_TABS`, filters, unit, search, sort,
   spread; `ConversationCard` goes, and B91's pointer to it (AC2–AC4, AC12, AC13, AC17). Rows do
   not open yet. Visible after: the full list. Needs you: nothing.
+  Decided during the run: a conversation's subagent share follows the unit (its share of the tokens
+  in Tokens, of the cost in API $), so that it matches the unit of the figures and of the spread on
+  screen; the alternative, as on the old card, is always the share of the cost. To always give the
+  cost's, change `conversationRows` (`dashboard/conversationsData.ts`).
 - [ ] **B85d** `core/conversation.ts` and `GET /api/conversation` (AC7–AC9, AC15). Check: core and
   `api` tests. Visible after: nothing. Needs you: nothing.
 - [ ] **B85e** Conversation page: page keys in `tabs.ts`, both shells' back link and highlight,

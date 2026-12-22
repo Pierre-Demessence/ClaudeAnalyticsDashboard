@@ -1,0 +1,357 @@
+/* The Conversations tab: the spread of sizes, the list's table and the phone's rows and sort. Tokens live in styles.css. */
+
+.spread-card,
+.conversation-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spread-card .card-head,
+.conversation-card .card-head {
+  align-items: center;
+  min-height: 24px;
+  margin: 0;
+}
+
+.spread-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+
+.spread-stats strong {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.spread-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spread-plot,
+.spread-axis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.spread-plot {
+  align-items: end;
+  min-height: 118px;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  list-style: none;
+}
+
+/* A band's two bars: the share of the conversations, then the share of what they add up to. */
+.spread-band {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 10px;
+}
+
+.spread-bar {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 64px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.spread-bar.sum {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.spread-fill {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+}
+
+.spread-bar.count .spread-fill,
+.spread-key.count {
+  background: var(--text-tertiary);
+}
+
+.spread-bar.sum .spread-fill,
+.spread-key.sum {
+  background: var(--series-1);
+}
+
+.spread-axis {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.spread-card .legend {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.spread-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.conversation-card .filter-search {
+  width: 280px;
+  max-width: 100%;
+}
+
+/* The browser draws its clear button in blue, a color no control here has. */
+.filter-search input::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+
+/* The table's scroll box clips on both axes: room above it, the layout unmoved, for a column head's focus ring. */
+.conversation-card .cost-scroll {
+  margin-top: -4px;
+  padding-top: 4px;
+}
+
+.conversation-none {
+  margin: 0;
+  padding: 20px 0;
+  text-align: center;
+}
+
+/* Fixed widths for the figures; the name takes what they leave. */
+.conversation-table {
+  min-width: 840px;
+  table-layout: fixed;
+}
+
+/* The sort buttons give the head its height. */
+.cost-table.conversation-table thead th {
+  padding-block: 0;
+}
+
+.cost-table.conversation-table tbody th {
+  max-width: none;
+}
+
+.cost-table.conversation-table .conversation-left {
+  text-align: left;
+}
+
+.cost-table.conversation-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conversation-table .conversation-models,
+.conversation-table .conversation-started {
+  width: 146px;
+}
+
+.conversation-table .conversation-active {
+  width: 98px;
+}
+
+.conversation-table .conversation-calls {
+  width: 64px;
+}
+
+.conversation-table .conversation-tokens {
+  width: 78px;
+}
+
+.conversation-table .conversation-cost {
+  width: 70px;
+}
+
+.conversation-table .conversation-cache {
+  width: 88px;
+}
+
+.conversation-table .conversation-subagents {
+  width: 94px;
+}
+
+.conversation-table .cost-name {
+  font-weight: 600;
+}
+
+.conversation-table .conversation-unit {
+  font-weight: 600;
+}
+
+.conversation-table .cost-place {
+  line-height: 1.4;
+}
+
+/* A column head sorts by it: it reads as the head, not as a button. The arrow leads in a right-aligned column. */
+.conversation-table thead button {
+  flex-direction: row-reverse;
+  gap: 3px;
+  height: auto;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.conversation-table thead button:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.conversation-table thead button:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.conversation-table thead .conversation-left button {
+  flex-direction: row;
+}
+
+.conversation-table thead th[aria-sort] {
+  color: var(--text-primary);
+}
+
+/* Where the whole table would squeeze the titles: no Models, and the day without its time. */
+@container (max-width: 1099px) {
+  .conversation-table .conversation-models,
+  .conversation-table .conversation-time {
+    display: none;
+  }
+
+  .conversation-table .conversation-started {
+    width: 96px;
+  }
+}
+
+/* The phone: three figures, the search beside the sort, then a row per conversation. */
+.conversation-phone {
+  display: grid;
+  gap: 12px;
+}
+
+.spread-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.conversation-find {
+  display: flex;
+  gap: 8px;
+}
+
+.conversation-find .filter-search {
+  flex: 1 1 auto;
+  height: 42px;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+/* Under 16px a phone's browser zooms the page to the field. */
+.conversation-find label.filter-search input {
+  font-size: 16px;
+}
+
+.conversation-sort {
+  flex: none;
+  gap: 5px;
+  height: 42px;
+  border-radius: 12px;
+  font-size: 13.5px;
+}
+
+.conversation-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conversation-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 67px;
+  padding: 6px 2px;
+}
+
+.conversation-list li + li {
+  border-top: 1px solid var(--grid);
+}
+
+.conversation-main {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.conversation-title,
+.conversation-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-title {
+  font-weight: 600;
+}
+
+.conversation-sub {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.conversation-value {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-phone .pager button {
+  width: 40px;
+  height: 40px;
+}
+
+.sheet-item.sort-item {
+  flex: none;
+}
+
+.sheet-item.sort-item[aria-current] {
+  font-weight: 600;
+}
+
+.sort-way {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 400;
+}
