@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B100
+Next ID: B102
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -99,3 +99,4 @@ moves to its kind's section once the data it waits for exists.
 - B72 The dev server's memory climbed to 3.9 GB over 11 hours while it and the Docker container re-read every transcript at each run. Watch it for a few hours with both running; if it still climbs, find whether the record cache (`src/collector/recordCache.ts`) or kept summaries leak, or whether it is heap Node does not return.
 - B92 A build on new data (a server start, a `SCAN_FORMAT` re-scan) still grows with the whole history, about 37 % of the build per year stored (a history range's, about 46 %): `npm run bench -- --extra-months 24` takes 0.95 s on 2M messages against 0.54 s on 204k, since `createRecordIndex` (`src/core/recordIndex.ts`) prices and parses every record once and a changed older month re-indexes everything. Kept and after-a-write builds grow about 4-7 % a year, a range's kept build about 10 % (noisy). Index per month file (a month's times and costs kept while its file is unchanged) if a start or a re-scan of a long history becomes slow.
 - B98 Retake the README's `overview-*`, `weeks-*`, `plans-*` and `calibration-*` pictures (`docs/screenshots/`): their side menu has no Limits and Usage groups and lists a Costs tab the app does not have.
+- B101 The test "waits for a run that keeps its lock alive past the dead-lock delay" (`src/server/routes.test.ts`) fails now and then in a full `npm test`, with a 500 instead of a 200: it releases the lock on an 800 ms `setTimeout`.
