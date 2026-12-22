@@ -1083,13 +1083,23 @@ still indexes everything, which is rare).
 `usageQueries.ts` lists each usage card's query by name (`totals`, `byProject`, `days`) with the
 views that read it. `GET /api/range` takes the view and answers that view's queries that apply to
 the range in `usage`; without a view it answers only the queries no view claims. The client reads
-an answer by name and sends, at most, the view, a filter and the previous period. One fetch serves
+an answer by name and sends, at most, the view, a project page's key, a filter and the previous
+period. One fetch serves
 a view's range, the server bounds the cost of what it computes, and there is no query language to
 validate or to keep from walking every record. Rejected: the client sending a query (measures,
 dimension and grain) per card, which needs a validated query format, one request per card and a
 cost the server cannot predict; answering every query on every fetch, which makes each view pay
 for the other views' cards; and each card summing the records its own way, which makes every new
 card another pass and another rule for what a conversation or a project is.
+
+A conversation page and Browse's search have routes of their own (`/api/conversation`,
+`/api/search`): the page lists calls one by one, and the search names every project and
+conversation of all time, which as a named query would cost a range's full build. Searching,
+sorting and paging happen in the browser, over the whole answer: the Conversations and Projects
+lists get every row of the range, Browse's search every name of all time. A search answers as the
+user types, and even all time is small to hold (about 2,300 conversations for 217,000 calls on
+the maintainer's data). Rejected: searching, sorting and paging on the server, a request per
+keystroke or click that would also send what is typed.
 
 ## A change compares the same elapsed span
 
