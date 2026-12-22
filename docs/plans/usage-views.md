@@ -26,7 +26,7 @@ menu with Limits and Usage groups; the phone lands on Summary".
   `history` unit tests; a test per view that a filter changes its numbers.
 - AC2 With no unit picked, the charts, tiles and rankings of the usage views are in tokens;
   API $ shows them at API prices. Figures that are money by nature (a cost column, a saving,
-  a cache write's cost, the Biggest lever) are in dollars under either unit. The limit views
+  a cache write's cost, a tip, the feed of what was far above the usual, the Biggest lever) are in dollars under either unit. The limit views
   stay in % and dollars. Check: a test per view, in both units.
 - AC3 With Hide names on, no real project name, path, branch or conversation title shows on
   any new view, page, filter option, Summary card, Browse search result or share image, nor in
@@ -74,7 +74,9 @@ menu with Limits and Usage groups; the phone lands on Summary".
   entrypoint, version, tool…) × a grain, under the range and the filters, applied on the
   server. Cards read it instead of their own aggregation; `Breakdown`'s fixed top-N lists stay
   until their card moves. A conversation page (call by call) and Browse's search (names of all
-  time) have their own routes.
+  time) have their own routes. What Insights works out from single calls, whole conversations or
+  events (cache writes by cause, carrying cost, tips…) is one `insights` section of the range's
+  answer, for its view alone and under the same filters.
 - **Filters select calls.** A figure sums the calls that match; a conversation, a prompt or
   an active day counts when one of its calls matches. A project page is filtered by its
   project and follows the range; a conversation page shows the whole conversation, whatever
@@ -133,9 +135,9 @@ flowchart LR
   Recent conversations, Browse's search and Projects value. Depends on: B84. Visible after:
   Conversations and Projects open pages. Needs you: choose the boards and agree to any card
   dropped (stops the run); look at it (at the end).
-- [ ] **B86** Insights, with B29 and B6 (`docs/plans/insights.md`). AC1–AC3, AC9–AC12:
-  cache writes classified and graded, baseline weight trend, outlier feed, savings, tips,
-  server overloads, carrying cost per tool, Summary's Biggest lever, Browse's Insights value.
+- [ ] **B86** Insights, with B29 and B6 (`docs/plans/insights.md`). AC1–AC3, AC5–AC12:
+  cache writes classified and graded, baseline weight trend (a first call's whole prompt), outlier feed, savings, tips,
+  server overloads, carrying cost per tool, Summary's Biggest lever (the week's first tip), Browse's Insights value.
   Depends on: B85. Visible after: Insights. Needs you: choose the boards and agree to any card
   dropped (stops the run); look at it (at the end).
 - [ ] **B87.2** Quality views (`docs/plans/quality-views.md`). AC1–AC3, AC5, AC9–AC12:
