@@ -1,38 +1,4 @@
-/* One conversation's page: its head, the badge of its tiles, the chart of its calls and its tools and skills. */
-
-/* The way back above the name, then where it ran. It takes the row, the unit's toggle beside it. */
-.conversation-head {
-  flex: 1 1 320px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-}
-
-.conversation-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: -3px;
-  color: var(--link);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.conversation-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  max-width: 100%;
-}
-
-.conversation-heading h1 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
+/* One conversation's page: where it ran, the badge of its tiles, the chart of its calls and its tools and skills. */
 
 .conversation-place {
   min-width: 0;

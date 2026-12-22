@@ -12,6 +12,7 @@ import { cacheHitOf, cacheHitText, tokensOf } from '@/dashboard/usageData';
 export interface ConversationRow {
   id: string;
   activeMs: number;
+  branch?: string;
   /** Share (0–1) of the input read from the cache; absent without any input. */
   cacheHit?: number;
   calls: number;
@@ -44,6 +45,7 @@ export function conversationRows(rows: readonly UsageQueryRow[], metric: Metric)
       id: row.key!,
       name: row.name ?? place,
       activeMs: row.activeMs ?? 0,
+      branch: row.branch,
       cacheHit: cacheHitOf(row),
       calls: row.calls ?? 0,
       cost,

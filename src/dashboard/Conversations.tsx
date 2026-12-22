@@ -144,24 +144,28 @@ interface RowsProps {
 /** A conversation's page, the list's range and filters kept for the way back. */
 type PageHref = (row: ConversationRow) => string;
 
-/** A row opens its page wherever it is clicked: the name's link stretches over it. */
-function ConversationTable({ href, metric, onSort, rows, sort }: RowsProps & { onSort: (by: SortId) => void }) {
+/**
+ * A row opens its page wherever it is clicked: the name's link stretches over it. Without `onSort` the rows keep the
+ * order given. A row without a path, on its project's page, gives its name instead, once cut off.
+ */
+export function ConversationTable({ href, metric, onSort, rows, sort }: RowsProps & { onSort?: (by: SortId) => void }) {
   const tip = useTip();
-  // The keyboard reaches the link, not the name inside it: the link's focus shows the path too.
-  const pathOnFocus = (path: string | undefined) => {
-    const { onBlur, onFocus } = tip(path);
+  const nameTip = ({ name, path }: ConversationRow, focusable?: boolean) => tip(path ?? name, { focusable, whenClipped: path === undefined });
+  // The keyboard reaches the link, not the name inside it: the link's focus shows the tooltip too.
+  const tipOnFocus = (row: ConversationRow) => {
+    const { onBlur, onFocus } = nameTip(row);
     return { onBlur, onFocus };
   };
   return (
     <div className="cost-scroll">
       <table className="cost-table list-table conversation-table">
-        <SortHead columns={COLUMNS} end={<td aria-hidden="true" className="conversation-open" />} onSort={onSort} sort={sort} />
+        <SortHead columns={COLUMNS} end={<td aria-hidden="true" className="row-open" />} onSort={onSort} sort={sort} />
         <tbody>
           {rows.map(row => (
             <tr key={row.id}>
               <th className="list-left" scope="row">
-                <a className="conversation-link" href={href(row)} {...pathOnFocus(row.path)}>
-                  <span className="cost-name" {...tip(row.path, { focusable: false })}>{row.name}</span>
+                <a className="row-link" href={href(row)} {...tipOnFocus(row)}>
+                  <span className="cost-name" {...nameTip(row, false)}>{row.name}</span>
                   {row.place && <small className="cost-place" {...tip(row.place, { focusable: false, whenClipped: true })}>{row.place}</small>}
                 </a>
               </th>
@@ -180,7 +184,7 @@ function ConversationTable({ href, metric, onSort, rows, sort }: RowsProps & { o
               <td className={metric === 'cost' ? 'list-unit' : undefined}>{formatUsdAmount(row.cost)}</td>
               <td>{cacheHitText(row)}</td>
               <td>{shareText(row.subagents, '—')}</td>
-              <td aria-hidden="true" className="conversation-open"><ChevronRight size={16} /></td>
+              <td aria-hidden="true" className="row-open"><ChevronRight size={16} /></td>
             </tr>
           ))}
         </tbody>
@@ -189,8 +193,8 @@ function ConversationTable({ href, metric, onSort, rows, sort }: RowsProps & { o
   );
 }
 
-/** A tap on a row opens its page, which gives the project's path. */
-function ConversationRows({ href, metric, rows, sort }: RowsProps) {
+/** A tap on a row opens its page, which gives the project's path. `where` names where a titled one ran, before its day. */
+export function ConversationRows({ href, metric, rows, sort, where = row => row.project }: RowsProps & { where?: (row: ConversationRow) => string }) {
   return (
     <ul className="list-rows">
       {rows.map(row => (
@@ -199,7 +203,7 @@ function ConversationRows({ href, metric, rows, sort }: RowsProps) {
             <span className="list-main">
               <span className="list-title">{row.name}</span>
               {/* Without a title the name already says where it ran. */}
-              <span className="list-sub">{row.place ? `${row.project} · ${formatWeekdayDate(row.started)}` : formatWeekdayDate(row.started)}</span>
+              <span className="list-sub">{row.place ? `${where(row)} · ${formatWeekdayDate(row.started)}` : formatWeekdayDate(row.started)}</span>
             </span>
             <span className="list-value">{sortedFigure(row, sort.by, metric)}</span>
             <ChevronRight aria-hidden="true" size={16} />

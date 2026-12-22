@@ -1,7 +1,7 @@
 /* The Projects tab's columns. What it shares with Conversations is in list.css. */
 
 .project-table {
-  min-width: 780px;
+  min-width: 804px;
 }
 
 /* The chosen board's row height, under the body's line height. */

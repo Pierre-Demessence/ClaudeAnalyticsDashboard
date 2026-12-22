@@ -34,21 +34,46 @@ export function RankCard({ children, className, head, title }: { children: React
   );
 }
 
-/** Lines of a name, a bar split by model and the figure, the bars scaled to the longest. */
-function RankLines({ metric, rows }: { metric: Metric; rows: readonly RankRow[] }) {
+/**
+ * Lines of a name, a bar split by model and the figure, the bars scaled to the longest. With `href`, each line is one
+ * link to its page, ended by a chevron.
+ */
+function RankLines({ href, metric, rows }: { href?: (row: RankRow) => string; metric: Metric; rows: readonly RankRow[] }) {
   const tip = useTip();
   const format = formatAmount(metric);
   const largest = Math.max(0, ...rows.map(row => row.total));
-  return rows.map(row => (
-    <li className={row.muted ? 'rank-row muted' : 'rank-row'} key={row.id}>
-      <span className="rank-name" {...(row.path === undefined ? tip(row.project === undefined ? row.name : `${row.name} ${row.project}`, { whenClipped: true }) : tip(row.path))}>
-        {row.name}
-        {row.project !== undefined && <span className="rank-of">{` ${row.project}`}</span>}
-      </span>
-      <span className="rank-track"><ModelBar byModel={row.byModel} format={format} width={percentOf(row.total, largest)} /></span>
-      <span className="rank-value">{format(row.total)}</span>
-    </li>
-  ));
+  // A link is the line's one stop for the keyboard: its parts take the pointer alone.
+  const focusable = href ? false : undefined;
+  const nameTip = (row: RankRow, focused = focusable) => (row.path === undefined
+    ? tip(row.project === undefined ? row.name : `${row.name} ${row.project}`, { focusable: focused, whenClipped: true })
+    : tip(row.path, { focusable: focused }));
+  const tipOnFocus = (row: RankRow) => {
+    const { onBlur, onFocus } = nameTip(row);
+    return { onBlur, onFocus };
+  };
+  return rows.map((row) => {
+    const parts = (
+      <>
+        <span className="rank-name" {...nameTip(row)}>
+          {row.name}
+          {row.project !== undefined && <span className="rank-of">{` ${row.project}`}</span>}
+        </span>
+        <span className="rank-track"><ModelBar byModel={row.byModel} focusable={focusable} format={format} width={percentOf(row.total, largest)} /></span>
+        <span className="rank-value">{format(row.total)}</span>
+      </>
+    );
+    const className = row.muted ? 'rank-row muted' : 'rank-row';
+    if (!href)
+      return <li className={className} key={row.id}>{parts}</li>;
+    return (
+      <li key={row.id}>
+        <a className={`${className} rank-link`} href={href(row)} {...tipOnFocus(row)}>
+          {parts}
+          <ChevronRight aria-hidden="true" size={16} />
+        </a>
+      </li>
+    );
+  });
 }
 
 /** The period's usage by model family, from rows keyed by model. */
@@ -86,7 +111,19 @@ export function ProjectRankCard({ filters, metric = 'tokens', picked, rows }: { 
       )}
       title="By project"
     >
-      <RankLines metric={metric} rows={projectRanking(rows, metric)} />
+      <RankLines href={row => tabHref('projects', picked, filters, row.id)} metric={metric} rows={projectRanking(rows, metric)} />
+    </RankCard>
+  );
+}
+
+/** More branches than the Tokens card names: a project page has no other list of them. */
+const PAGE_BRANCHES_SHOWN = 6;
+
+/** A project page's usage by branch: its lines name no project, which would be the same on every one. */
+export function BranchRankCard({ metric, rows }: { metric: Metric; rows: readonly UsageQueryRow[] }) {
+  return (
+    <RankCard className="rank-branches" title="By branch">
+      <RankLines metric={metric} rows={branchRanking(rows, metric, PAGE_BRANCHES_SHOWN).map(row => ({ ...row, project: undefined }))} />
     </RankCard>
   );
 }

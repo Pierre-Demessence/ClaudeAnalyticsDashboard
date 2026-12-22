@@ -1,8 +1,10 @@
 import type { UsageQueryRow } from '@/core/usageQuery';
+import type { HistoryView } from '@/dashboard/history';
 import type { Sort } from '@/dashboard/listSort';
 import type { PageState } from '@/dashboard/usePage';
 
 import { dayKey } from '@/core/aggregate';
+import { MAX_FILTER_VALUE_LENGTH } from '@/core/usageQuery';
 import { csvText } from '@/dashboard/csv';
 import { cacheHitOf, tokensOf } from '@/dashboard/usageData';
 
@@ -34,6 +36,21 @@ export function projectRows(rows: readonly UsageQueryRow[]): ProjectRow[] {
     path: row.path ?? '',
     tokens: tokensOf(row),
   }));
+}
+
+/** When the project was last used and on which branch, from rows keyed by branch. */
+export function lastActive(rows: readonly UsageQueryRow[]): { at: number; branch?: string } | undefined {
+  let last: UsageQueryRow | undefined;
+  for (const row of rows) {
+    if (!last || (row.lastCall ?? 0) > (last.lastCall ?? 0))
+      last = row;
+  }
+  return last && { at: last.lastCall ?? 0, branch: last.name };
+}
+
+/** No project has this key: the server's answer names none, or the key is longer than any it takes. */
+export function isMissingProject(key: string, { history }: Pick<HistoryView, 'history'>): boolean {
+  return key.length > MAX_FILTER_VALUE_LENGTH || (history !== undefined && history.project === undefined);
 }
 
 export type ProjectSortId = 'cache' | 'conversations' | 'cost' | 'days' | 'last' | 'name' | 'tokens';

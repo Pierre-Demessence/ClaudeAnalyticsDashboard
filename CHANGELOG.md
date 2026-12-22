@@ -23,6 +23,7 @@ Noteworthy changes for users. The format follows
 - A Tokens | API $ switch shows Tokens, Activity, Projects and Conversations in dollars at API prices.
 - Conversations lists every conversation of the period, with search, sorting on every column and a view of how their sizes spread.
 - Picking a conversation opens its page: its figures, the size of each call for the main agent and each subagent, its compactions, tools and skills.
+- Picking a project, on Projects or on Tokens, opens its page: figures, daily use, branches and largest conversations.
 
 ### Changed
 

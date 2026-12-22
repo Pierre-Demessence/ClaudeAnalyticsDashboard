@@ -61,8 +61,12 @@ const card = (name: string) => screen.getByRole('heading', { name }).closest('se
 const tiles = () => [...screen.getByLabelText('Period totals').querySelectorAll('.tile')];
 /** Each tile's label, value and change, as read. */
 const tileTexts = () => tiles().map(tile => ['.tile-label', '.tile-value', '.trend-change'].map(part => tile.querySelector(part)!.textContent));
-/** The text of each part of a ranking's lines, in the order shown. */
-const rankLines = (name: string) => within(card(name)).getAllByRole('listitem').map(line => [...line.children].filter(part => !part.classList.contains('rank-track')).map(part => part.textContent));
+/** The text of each part of a ranking's lines, in the order shown; a line that opens a page holds its parts in its link. */
+function rankLines(name: string) {
+  return within(card(name)).getAllByRole('listitem').map(line => [...(line.querySelector(':scope > a') ?? line).children]
+    .filter(part => part instanceof HTMLElement && !part.classList.contains('rank-track'))
+    .map(part => part.textContent));
+}
 /** The bar widths of a ranking's lines, in percent of the longest. */
 const rankWidths = (name: string) => [...card(name).querySelectorAll<HTMLElement>('.rank-track > *')].map(bar => Number.parseFloat(bar.style.width));
 
@@ -336,9 +340,15 @@ describe('tokens tab', () => {
       expect(within(card('By project')).getByRole('link', { name: 'All projects' }).getAttribute('href')).toBe('#/projects?range=week');
     });
 
-    it('names the path of a project in its tooltip', () => {
+    it('names the path of a project in its row\'s tooltip', () => {
       renderTokens(projects);
-      expect(tipOf(within(card('By project')).getByText('one'))).toBe('s:\\Dev\\one');
+      expect(tipOf(within(card('By project')).getByRole('link', { name: /^one/ }))).toBe('s:\\Dev\\one');
+    });
+
+    it('opens a project\'s page from its row, on the range picked and under the same filters', () => {
+      const { view } = viewOver(inputOf(projects), WEEK, undefined, 'tokens');
+      render(<Tokens view={{ ...view, filters: { unit: 'usd' }, picked: { usage: WEEK } }} />, { wrapper: TipProvider });
+      expect(within(card('By project')).getByRole('link', { name: /^one/ }).getAttribute('href')).toMatch(/^#\/projects\/[0-9a-z]+\?range=week&unit=usd$/);
     });
   });
 

@@ -110,11 +110,16 @@ describe('projects tab', () => {
       renderTab(viewOf(records));
       expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['2 projects']);
       expect(within(screen.getByRole('table')).getAllByRole('columnheader').map(th => th.textContent)).toEqual(['Project', 'Conversations', 'Active days', 'Tokens', 'Cost', 'Cache hit', 'Last active']);
-      expect(bodyRows().map(row => [...row.children].map(cell => cell.textContent))).toEqual([
+      expect(bodyRows().map(row => [...row.querySelectorAll('th, td:not(.row-open)')].map(cell => cell.textContent))).toEqual([
         ['other', '1', '1', formatTokenCount(4_000_000), '$1.30', '75%', formatWeekdayDate(NOW - 2 * DAY_MS)],
         ['app', '2', '2', formatTokenCount(3_000_000), '$60.00', '—', 'Today'],
       ]);
-      expect(tipOf(bodyRows()[1]!.querySelector('.cost-name')!)).toBe('s:\\Dev\\app');
+      expect(tipOf(within(bodyRows()[1]!).getByRole('link'))).toBe('s:\\Dev\\app');
+    });
+
+    it('opens a project\'s page from its row, by its key and under the same filters', () => {
+      renderTab(viewOf(records, { models: ['claude-haiku-4-5'] }));
+      expect(within(bodyRows()[0]!).getByRole('link').getAttribute('href')).toMatch(/^#\/projects\/[0-9a-z]+\?model=claude-haiku-4-5$/);
     });
 
     it('follows the range picked', () => {
@@ -150,11 +155,14 @@ describe('projects tab', () => {
       // A label has no path behind it to show.
       expect(bodyRows()[0]!.querySelector('.cost-name')!.hasAttribute('tabindex')).toBe(false);
       expect(document.body.textContent).not.toMatch(/S:/i);
+      // The address names the project by its key alone.
+      for (const link of screen.getAllByRole('link'))
+        expect(link.getAttribute('href')).toMatch(/^#\/projects\/[0-9a-z]+$/);
     });
 
-    it.each([['table', false, '.cost-name'], ['phone rows', true, '.list-title']] as const)('says the name of a project without a directory once the %s cut it off', (_, phone, selector) => {
-      renderTab(viewOf([rec(HOUR_MS, { cwd: undefined, project: 'S--Dev-app' })]), phone);
-      const name = document.querySelector(selector)!;
+    it('says the name of a project without a directory once the table cuts it off', () => {
+      renderTab(viewOf([rec(HOUR_MS, { cwd: undefined, project: 'S--Dev-app' })]));
+      const name = document.querySelector('.cost-name')!;
       fireEvent.pointerEnter(name, { pointerType: 'mouse' });
       expect(screen.queryByRole('tooltip')).toBeNull();
       Object.defineProperties(name, { clientWidth: { value: 80 }, scrollWidth: { value: 120 } });
@@ -245,6 +253,13 @@ describe('projects tab', () => {
         ['app', '2 conversations · today', formatTokenCount(3_000_000)],
       ]);
       expect(screen.getByRole('button', { name: 'Download CSV' })).toBeTruthy();
+    });
+
+    it('opens a project\'s page on a tap of its row', () => {
+      renderTab(viewOf(records), true);
+      for (const link of screen.getAllByRole('link'))
+        expect(link.getAttribute('href')).toMatch(/^#\/projects\/[0-9a-z]+$/);
+      expect(screen.getAllByRole('link')).toHaveLength(2);
     });
 
     it('shows the cost in API $', () => {

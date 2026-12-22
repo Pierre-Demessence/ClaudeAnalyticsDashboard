@@ -58,7 +58,7 @@ const renderTab = (view: HistoryView, phone = false) => render(<Tab phone={phone
 const listCard = () => screen.getByRole('table').closest('section')!;
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);
 const names = () => bodyRows().map(row => row.querySelector('th span')!.textContent);
-const cells = (row: HTMLElement) => [...row.querySelectorAll('td:not(.conversation-open)')].map(cell => cell.textContent);
+const cells = (row: HTMLElement) => [...row.querySelectorAll('td:not(.row-open)')].map(cell => cell.textContent);
 const headings = () => screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
 const column = (name: string) => screen.getByRole('columnheader', { name });
 const search = (text: string) => fireEvent.change(screen.getByRole('searchbox', { name: 'Search conversations' }), { target: { value: text } });

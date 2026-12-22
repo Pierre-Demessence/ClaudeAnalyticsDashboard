@@ -79,6 +79,62 @@
   color: var(--text-primary);
 }
 
+/* A head that sorts nothing is as tall as one that does. */
+.list-head {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+
+/* A row that opens a page: the name's link stretches over the whole of it, and a chevron ends it. */
+.list-table tbody tr {
+  position: relative;
+}
+
+.list-table tbody tr:hover,
+.list-table tbody tr:focus-within {
+  background: var(--hover);
+}
+
+.row-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.row-link:focus-visible {
+  outline: 0;
+}
+
+.row-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Above the stretched link, for their tooltips: still inside it, so a click on them follows it. */
+.row-link .cost-name,
+.row-link .cost-place {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.list-table .row-open {
+  width: 24px;
+  padding-inline: 0;
+  color: var(--text-secondary);
+}
+
+.row-open svg {
+  vertical-align: middle;
+}
+
 /* The phone's rows: a name over a line of detail, then one figure. A row that opens a page is a link. */
 .list-rows {
   margin: 0;

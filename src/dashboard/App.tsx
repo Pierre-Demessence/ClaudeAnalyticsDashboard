@@ -21,8 +21,9 @@ import { Overview } from '@/dashboard/Overview';
 import { PhoneShell } from '@/dashboard/PhoneShell';
 import { Plans } from '@/dashboard/Plans';
 import { DEFAULT_WHAT_IF } from '@/dashboard/plansData';
+import { ProjectPage } from '@/dashboard/ProjectPage';
 import { Projects } from '@/dashboard/Projects';
-import { NEW_PROJECT_LIST } from '@/dashboard/projectsData';
+import { isMissingProject, NEW_PROJECT_LIST } from '@/dashboard/projectsData';
 import { Sessions } from '@/dashboard/Sessions';
 import { SettingsDialog } from '@/dashboard/SettingsDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
@@ -65,11 +66,13 @@ export function App() {
   const { choose: chooseTheme, theme } = useTheme();
   const { anonymous, toggle: toggleAnonymous } = useAnonymize();
   const shown = useMemo(() => summary && (anonymous ? anonymizeSummary(summary) : summary), [anonymous, summary]);
-  // One conversation's page, within the Conversations tab: no title row, no filters, no range.
+  // A page within a tab heads itself, without the tab's title row. A conversation's has no filters and no range; a
+  // project's follows both.
   const pageKey = usePageKey();
   const onPage = pageKey !== undefined;
-  const view = useHistoryView(shown, anonymous, tab, onPage);
-  const conversation = useConversation(pageKey, anonymous, summary?.generatedAt);
+  const projectKey = tab === 'projects' ? pageKey : undefined;
+  const view = useHistoryView(shown, anonymous, tab, pageKey);
+  const conversation = useConversation(tab === 'conversations' ? pageKey : undefined, anonymous, summary?.generatedAt);
   const { closeDialog: closeUpdate, dialogOpen: updateOpen, install, view: update } = useUpdate(summary);
 
   // Overlapping requests (auto-reload during a save) may finish out of order: only the latest one counts.
@@ -152,7 +155,9 @@ export function App() {
               )}
               {tab === 'tokens' && <Tokens view={view} />}
               {tab === 'activity' && <Activity view={view} />}
-              {tab === 'projects' && <Projects list={projectList} onList={setProjectList} phone={phone} view={view} />}
+              {tab === 'projects' && (projectKey === undefined
+                ? <Projects list={projectList} onList={setProjectList} phone={phone} view={view} />
+                : <ProjectPage key={projectKey} pageKey={projectKey} phone={phone} view={view} />)}
               {tab === 'conversations' && (pageKey === undefined
                 ? <Conversations list={conversationList} onList={setConversationList} phone={phone} view={view} />
                 : <ConversationPage key={pageKey} phone={phone} state={conversation} view={view} />)}
@@ -165,14 +170,26 @@ export function App() {
   );
 
   const { page } = conversation;
-  // What the phone's header says on a page: the way back to the list, as it was left, and the conversation's name.
-  const phonePage = onPage
-    ? {
-        back: tabHref('conversations', view?.picked, view?.filters),
-        path: page && !conversationPlace(page) ? page.project.path : undefined,
-        title: page ? conversationName(page) : 'Conversation',
-      }
-    : undefined;
+  const project = view?.history?.project;
+  // A project's page keeps the range and the filters; no project by that key, nothing for them to pick from.
+  const projectControls = view !== undefined && projectKey !== undefined && !isMissingProject(projectKey, view);
+  // What the phone's header says on a page: the way back to the list, as it was left, and what the page is about.
+  let phonePage;
+  if (projectKey !== undefined) {
+    phonePage = {
+      back: tabHref('projects', view?.picked, view?.filters),
+      path: project && project.path !== project.name ? project.path : undefined,
+      title: project?.name ?? 'Project',
+    };
+  }
+  else if (onPage) {
+    phonePage = {
+      back: tabHref('conversations', view?.picked, view?.filters),
+      path: page && !conversationPlace(page) ? page.project.path : undefined,
+      sentence: true,
+      title: page ? conversationName(page) : 'Conversation',
+    };
+  }
 
   return (
     <TipProvider>
@@ -193,7 +210,7 @@ export function App() {
                 tab={open}
                 theme={theme}
                 update={update}
-                view={hasRange(tab) && !onPage ? view : undefined}
+                view={hasRange(tab) && (!onPage || projectControls) ? view : undefined}
               >
                 {body}
               </PhoneShell>

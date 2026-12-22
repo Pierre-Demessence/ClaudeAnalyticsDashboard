@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { UsageAnswers } from '@/core/usageQueries';
 import type { SeenName } from '@/dashboard/filtersData';
 
-import { filterOptions, firstOf, pickedCount, pickedText, rememberNames } from '@/dashboard/filtersData';
+import { clearFilters, filterKinds, filterOptions, firstOf, pickedCount, pickedText, rememberNames } from '@/dashboard/filtersData';
 
 const counts = (output: number) => ({ cacheRead: 0, cacheWrite: 0, input: 0, output });
 
@@ -65,5 +65,20 @@ describe('what a filter holds', () => {
   it('counts the values picked over all the filters', () => {
     expect(pickedCount(undefined)).toBe(0);
     expect(pickedCount({ branches: ['b'], models: ['m', 'n'], unit: 'usd' })).toBe(3);
+  });
+});
+
+describe('the filters of a project page', () => {
+  it('are those but Project, a branch without the project it would repeat', () => {
+    expect(filterKinds(true).map(({ kind }) => kind)).toEqual(['models', 'branches']);
+    expect(filterOptions('branches', usage, [], undefined, true)!.map(o => [o.name, o.project])).toEqual([['fix', undefined], ['main', undefined]]);
+  });
+
+  it('neither count nor clear a project carried from another tab', () => {
+    const filters = { models: ['m'], projects: ['p'], unit: 'usd' as const };
+    expect(pickedCount(filters, true)).toBe(1);
+    const onFilter = vi.fn();
+    clearFilters({ filters, onFilter, projectPage: true });
+    expect(onFilter).toHaveBeenCalledWith({ projects: ['p'], unit: 'usd' });
   });
 });

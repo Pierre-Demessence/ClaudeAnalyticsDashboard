@@ -52,8 +52,11 @@ interface Props {
   filters?: PickedFilters;
   /** The open history tab's range; absent on a tab without one. */
   view?: HistoryView;
-  /** A page within the tab: its name, the way back to its list and, when the name says where it ran, that path. */
-  page?: { back: string; title: string; path?: string };
+  /**
+   * A page within the tab: its name, the way back to its list and, when the name says where it is, that path. A
+   * `sentence` of a name, a conversation's, is smaller than a short one.
+   */
+  page?: { back: string; title: string; path?: string; sentence?: boolean };
   onChooseTheme: (theme: Theme) => void;
   onOpenSettings: () => void;
   onRefresh: () => void;
@@ -144,7 +147,7 @@ function PhoneRange({ onFilters, onOpen, view }: { onFilters?: () => void; onOpe
       </button>
       {onFilters && (
         <>
-          <FiltersButton count={pickedCount(view.filters)} onOpen={onFilters} />
+          <FiltersButton count={pickedCount(view.filters, view.projectPage)} onOpen={onFilters} />
           <UnitToggle view={view} />
         </>
       )}
@@ -169,7 +172,7 @@ export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, 
   // Any view the bar does not hold is reached through Browse, which stays highlighted there.
   const barOn = BAR_VIEWS.find(id => id === tab) ?? 'browse';
   // Back can leave the view under an open sheet: the sheet is dropped with it, or it would come back with the view.
-  if ((sheet === 'filters' && (!hasFilters(tab) || page)) || (sheet === 'range' && (!hasRange(tab) || page)))
+  if ((sheet === 'filters' && (!hasFilters(tab) || !view)) || (sheet === 'range' && (!hasRange(tab) || !view)))
     setSheet(undefined);
   let back = META_VIEWS.includes(tab) ? summary && <Meta summary={summary} /> : <Back href={tabHref('browse')} to="browse" />;
   if (page)
@@ -180,7 +183,7 @@ export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, 
       <header className="phone-header">
         <div className="phone-title">
           {back}
-          <h1 className={page ? 'phone-page-title' : undefined} {...(page?.path === undefined ? undefined : titleTip(page.path))}>{page ? page.title : viewLabel(tab)}</h1>
+          <h1 className={page?.sentence ? 'phone-page-title' : undefined}{...(page?.path === undefined ? undefined : titleTip(page.path))}>{page ? page.title : viewLabel(tab)}</h1>
         </div>
         {summary && <RefreshButton busy={busy} endpointEnabled={summary.endpointEnabled} iconOnly onRefresh={onRefresh} />}
         <button aria-expanded={sheet === 'menu'} aria-haspopup="dialog" aria-label="My dashboard" className="phone-round" onClick={() => setSheet('menu')} type="button">

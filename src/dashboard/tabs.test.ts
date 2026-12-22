@@ -1,4 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
+import { useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { defaultChoice, FILTER_TABS, filtersFromHash, hasFilters, hasRange, HISTORY_TABS, pageFromHash, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useFilterChoice, usePageKey, useRangeChoice, useView, viewFromHash } from '@/dashboard/tabs';
@@ -157,11 +159,14 @@ describe('a page within a tab', () => {
     expect(tabHref('conversations', {}, {}, 'a/b?c#d')).toBe('#/conversations/a%2Fb%3Fc%23d');
   });
 
-  it('is read back from the hash, on the Conversations tab only', () => {
+  it('is read back from the hash, on the tabs that have pages', () => {
     for (const key of ['abc-1', 'a/b?c#d'])
       expect(pageFromHash(tabHref('conversations', { usage }, {}, key))).toBe(key);
     for (const hash of ['#/conversations', '#/conversations/', '#/conversations?range=week', '#/tokens/abc', '#/nope/abc'])
       expect(pageFromHash(hash), hash).toBeUndefined();
+    // A project's page is read the same way.
+    expect(pageFromHash(tabHref('projects', { usage }, {}, 'k1'))).toBe('k1');
+    expect(viewFromHash('#/projects/k1?range=week', true)).toBe('projects');
     // A hand-broken address still opens a page, which says there is no such conversation.
     expect(pageFromHash('#/conversations/%E0%A4%A')).toBe('%E0%A4%A');
   });
@@ -180,6 +185,28 @@ describe('a page within a tab', () => {
     expect(result.current.key).toBe('abc');
     act(() => result.current.filters[1]({ unit: 'usd' }));
     expect(location.hash).toBe('#/conversations/abc?range=week&unit=usd');
+  });
+
+  it('is never read beside another tab while the address changes', () => {
+    location.hash = '#/projects/p';
+    const read = new Set<string>();
+    renderHook(() => {
+      const view = useView(false);
+      // A browser renders between two listeners of one navigation: this one, added between the hooks, does the same.
+      useEffect(() => {
+        // eslint-disable-next-line react-dom/no-flush-sync -- forces the render a browser makes on its own
+        const render = () => flushSync(() => {});
+        window.addEventListener('hashchange', render);
+        return () => window.removeEventListener('hashchange', render);
+      }, []);
+      const key = usePageKey();
+      read.add(`${view} ${key}`);
+    });
+    act(() => {
+      location.hash = '#/conversations';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect([...read]).toEqual(['projects p', 'conversations undefined']);
   });
 
   it('is left by the link to its tab', () => {

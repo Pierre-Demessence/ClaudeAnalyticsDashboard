@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 
-import { Download } from 'lucide-react';
+import { ChevronRight, Download } from 'lucide-react';
 
 import type { HistoryView, LoadedView } from '@/dashboard/history';
 import type { Sort } from '@/dashboard/listSort';
@@ -16,6 +16,7 @@ import { Pager } from '@/dashboard/Pager';
 import { projectRows, projectsCsv, sortProjects } from '@/dashboard/projectsData';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { SortHead } from '@/dashboard/SortHead';
+import { tabHref } from '@/dashboard/tabs';
 import { cacheHitText, formatAmount, metricOf } from '@/dashboard/usageData';
 import { UsageEmpty } from '@/dashboard/UsageEmpty';
 import { usePage } from '@/dashboard/usePage';
@@ -37,30 +38,37 @@ const COLUMNS: readonly Column<ProjectSortId>[] = [
   { id: 'last', className: 'project-last', label: 'Last active' },
 ];
 
-/** A name's tooltip giving its path; where the two read the same (a folder without a directory, names hidden), only once the name is cut off. */
-function usePathTip() {
-  const tip = useTip();
-  return ({ name, path }: ProjectRow) => tip(path, path === name ? { focusable: false, whenClipped: true } : undefined);
-}
-
 interface RowsProps {
+  /** A project's page, the list's range and filters kept for the way back. */
   metric: Metric;
+  href: (row: ProjectRow) => string;
   /** When the data was built, against which a last day reads "Today". */
   now: number;
   rows: readonly ProjectRow[];
 }
 
-function ProjectTable({ metric, now, onSort, rows, sort }: RowsProps & { onSort: (by: ProjectSortId) => void; sort: Sort<ProjectSortId> }) {
-  const pathTip = usePathTip();
+/** A row opens its page wherever it is clicked: the name's link stretches over it. */
+function ProjectTable({ href, metric, now, onSort, rows, sort }: RowsProps & { onSort: (by: ProjectSortId) => void; sort: Sort<ProjectSortId> }) {
+  const tip = useTip();
+  // A name's tooltip gives its path; where the two read the same (a folder without a directory, names hidden), only
+  // once the name is cut off.
+  const pathTip = ({ name, path }: ProjectRow, focusable?: boolean) => tip(path, { focusable, whenClipped: path === name });
+  // The keyboard reaches the link, not the name inside it: the link's focus shows the path too.
+  const pathOnFocus = (row: ProjectRow) => {
+    const { onBlur, onFocus } = pathTip(row);
+    return { onBlur, onFocus };
+  };
   return (
     <div className="cost-scroll">
       <table className="cost-table list-table project-table">
-        <SortHead columns={COLUMNS} onSort={onSort} sort={sort} />
+        <SortHead columns={COLUMNS} end={<td aria-hidden="true" className="row-open" />} onSort={onSort} sort={sort} />
         <tbody>
           {rows.map(row => (
             <tr key={row.id}>
               <th className="list-left" scope="row">
-                <span className="cost-name" {...pathTip(row)}>{row.name}</span>
+                <a className="row-link" href={href(row)} {...pathOnFocus(row)}>
+                  <span className="cost-name" {...pathTip(row, false)}>{row.name}</span>
+                </a>
               </th>
               <td>{formatInteger(row.conversations)}</td>
               <td>{formatInteger(row.activeDays)}</td>
@@ -68,6 +76,7 @@ function ProjectTable({ metric, now, onSort, rows, sort }: RowsProps & { onSort:
               <td className={metric === 'cost' ? 'list-unit' : undefined}>{formatUsdAmount(row.cost)}</td>
               <td>{cacheHitText(row)}</td>
               <td className="secondary">{formatLastDay(row.lastCall, now)}</td>
+              <td aria-hidden="true" className="row-open"><ChevronRight size={16} /></td>
             </tr>
           ))}
         </tbody>
@@ -76,19 +85,20 @@ function ProjectTable({ metric, now, onSort, rows, sort }: RowsProps & { onSort:
   );
 }
 
-function ProjectRows({ metric, now, rows }: RowsProps) {
-  const pathTip = usePathTip();
+/** A tap on a row opens its page, which gives the project's path. */
+function ProjectRows({ href, metric, now, rows }: RowsProps) {
   return (
     <ul className="list-rows">
       {rows.map(row => (
         <li key={row.id}>
-          <div>
+          <a href={href(row)}>
             <span className="list-main">
-              <span className="list-title" {...pathTip(row)}>{row.name}</span>
+              <span className="list-title">{row.name}</span>
               <span className="list-sub">{`${formatInteger(row.conversations)} ${row.conversations === 1 ? 'conversation' : 'conversations'} · ${formatLastDay(row.lastCall, now, 'today')}`}</span>
             </span>
             <span className="list-value">{formatAmount(metric)(metric === 'cost' ? row.cost : row.tokens)}</span>
-          </div>
+            <ChevronRight aria-hidden="true" size={16} />
+          </a>
         </li>
       ))}
     </ul>
@@ -122,6 +132,7 @@ function ProjectList({ list, onList, phone, view }: Props & { view: LoadedView }
   const onSort = (by: ProjectSortId) => onList({ page: { key: resetKey, page: 0 }, sort: pickSort(sort, by) });
   const download = () => saveCsv('projects', view.range, view.ctx.timeZone, projectsCsv(sorted, view.ctx.timeZone));
   const shown = sorted.slice(start, end);
+  const href = (row: ProjectRow) => tabHref('projects', view.picked, view.filters, row.id);
 
   return (
     <section className="card list-card">
@@ -133,8 +144,8 @@ function ProjectList({ list, onList, phone, view }: Props & { view: LoadedView }
         </button>
       </div>
       {phone
-        ? <ProjectRows metric={metric} now={view.ctx.now} rows={shown} />
-        : <ProjectTable metric={metric} now={view.ctx.now} onSort={onSort} rows={shown} sort={sort} />}
+        ? <ProjectRows href={href} metric={metric} now={view.ctx.now} rows={shown} />
+        : <ProjectTable href={href} metric={metric} now={view.ctx.now} onSort={onSort} rows={shown} sort={sort} />}
       {pages > 1 && (
         <div className="card-foot">
           <span>{`${formatInteger(start + 1)}–${formatInteger(end)} of ${formatInteger(sorted.length)}`}</span>

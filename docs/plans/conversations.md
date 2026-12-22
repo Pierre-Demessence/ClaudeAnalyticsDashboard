@@ -1,6 +1,6 @@
 # B85 Conversations, with B2
 
-Status: approved; B85a through B85f done. Next: B85g.
+Status: approved; B85a through B85g done. Next: B85h.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC12 for Projects, Conversations, their
@@ -216,8 +216,15 @@ flowchart LR
   Decided during the run: the CSV holds the table's columns and each project's path, with the tokens
   as one total; the alternative is the tokens split by kind, as in Tokens' CSV. To change it, edit
   `projectsCsv` (`dashboard/projectsData.ts`).
-- [ ] **B85g** Project page, the Projects rows and Tokens' By project rows as links (AC6,
+- [x] **B85g** Project page, the Projects rows and Tokens' By project rows as links (AC6,
   AC11–AC13). Check: view tests; screenshots. Visible after: a project opens. Needs you: nothing.
+  Decided during the run: the page's By branch names the six largest branches, then groups the
+  others as "N more branches", since the board draws six and the page has no other list of them;
+  Tokens' card names four. To show more or fewer, edit `PAGE_BRANCHES_SHOWN`
+  (`dashboard/RankCards.tsx`).
+  Decided during the run: on a phone, a tap on a row of Projects opens the project's page, so the
+  row no longer shows the project's path, which the page shows on a tap of the name; the
+  alternative is a control of its own on each row (`ProjectRows`, `dashboard/Projects.tsx`).
 - [ ] **B85h** Summary's Recent conversations; Browse's search (`GET /api/search`) and Projects
   count; `AGENTS.md`'s line on `summary.usage` (AC12, AC14–AC16). Visible after: the phone's
   Summary and Browse. Needs you: nothing.

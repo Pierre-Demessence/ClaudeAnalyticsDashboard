@@ -96,6 +96,15 @@ export function weekTiles(period: TilesPeriod) {
   return WEEK_TILES.map(([id, label, read]) => ({ id, label, ...figure(read) }));
 }
 
+/** A project page's two figures with a change: what it used, in the unit, and its conversations. */
+export function projectTiles({ metric = 'tokens', ...period }: TilesPeriod & { metric?: Metric }) {
+  const { figure } = periodFigures(period);
+  return [
+    { id: 'amount' as const, label: metric === 'cost' ? 'Cost' : 'Tokens', ...figure(row => amountOf(row, metric)) },
+    { id: 'conversations' as const, label: 'Conversations', ...figure(row => row.conversations ?? 0) },
+  ];
+}
+
 /** A family's part of the period's usage. */
 export interface ModelShare {
   series: Series;
@@ -167,9 +176,9 @@ function rankRows(rows: readonly UsageQueryRow[], nameOf: (row: UsageQueryRow) =
   return [...lines.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 }
 
-/** The first lines as they are, then the others as one, named by their count. */
-function withRest(lines: RankRow[], one: string, many: string): RankRow[] {
-  const rest = lines.slice(SPLITS_SHOWN);
+/** The first `shown` lines as they are, then the others as one, named by their count. */
+function withRest(lines: RankRow[], one: string, many: string, shown: number): RankRow[] {
+  const rest = lines.slice(shown);
   if (rest.length === 0)
     return lines;
   const byModel: Record<string, number> = {};
@@ -180,19 +189,19 @@ function withRest(lines: RankRow[], one: string, many: string): RankRow[] {
     total += line.total;
   }
   // No key, version or entrypoint holds a space, so the id is no line's.
-  return [...lines.slice(0, SPLITS_SHOWN), { id: 'the rest', name: `${rest.length} ${rest.length === 1 ? one : many}`, byModel, muted: true, total }];
+  return [...lines.slice(0, shown), { id: 'the rest', name: `${rest.length} ${rest.length === 1 ? one : many}`, byModel, muted: true, total }];
 }
 
 /** `withRest` over the lines that have a value, then the calls without one, which its count leaves out. */
-function withNoneLast(lines: RankRow[], one: string, many: string): RankRow[] {
+function withNoneLast(lines: RankRow[], one: string, many: string, shown = SPLITS_SHOWN): RankRow[] {
   const none = lines.find(line => line.id === '');
-  const valued = withRest(lines.filter(line => line !== none), one, many);
+  const valued = withRest(lines.filter(line => line !== none), one, many, shown);
   return none ? [...valued, { ...none, muted: true }] : valued;
 }
 
 export const projectRanking = (rows: readonly UsageQueryRow[], metric: Metric = 'tokens') => rankRows(rows, row => row.name ?? '', metric).slice(0, PROJECTS_SHOWN);
 
-export const branchRanking = (rows: readonly UsageQueryRow[], metric: Metric = 'tokens') => withNoneLast(rankRows(rows, row => row.name ?? 'No branch', metric), 'more branch', 'more branches');
+export const branchRanking = (rows: readonly UsageQueryRow[], metric: Metric = 'tokens', shown?: number) => withNoneLast(rankRows(rows, row => row.name ?? 'No branch', metric), 'more branch', 'more branches', shown);
 
 export const entrypointRanking = (rows: readonly UsageQueryRow[], metric: Metric = 'tokens') => withNoneLast(rankRows(rows, row => surfaceName(row.key), metric), 'more entrypoint', 'more entrypoints');
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { ChevronLeft, CircleX, LoaderCircle } from 'lucide-react';
+import { CircleX, LoaderCircle } from 'lucide-react';
 import { useLayoutEffect } from 'react';
 
 import type { ConversationPage as Conversation } from '@/core/conversation';
@@ -15,8 +15,9 @@ import { ConversationChart } from '@/dashboard/ConversationChart';
 import { conversationName, conversationPlace, skillFigures, spanText, toolFigures } from '@/dashboard/conversationPageData';
 import { UnitToggle } from '@/dashboard/Filters';
 import { formatDuration, formatInteger, formatPercent } from '@/dashboard/format';
+import { PageHead } from '@/dashboard/PageHead';
 import { RankCard } from '@/dashboard/RankCards';
-import { tabHref, viewLabel } from '@/dashboard/tabs';
+import { tabHref } from '@/dashboard/tabs';
 import { lacksPrompts } from '@/dashboard/tokensData';
 import { TrendTile } from '@/dashboard/TrendTile';
 import { formatAmount, metricOf, tokensOf } from '@/dashboard/usageData';
@@ -130,17 +131,11 @@ export function ConversationPage({ phone, state: { error, missing, page }, view 
     <>
       {!phone && (
         <div className="title-row">
-          <div className="conversation-head">
-            <a className="conversation-back" href={tabHref('conversations', view.picked, view.filters)}>
-              <ChevronLeft aria-hidden="true" size={14} />
-              {viewLabel('conversations')}
-            </a>
-            <div className="conversation-heading">
-              {/* Without a title the name already says where it ran, so it holds the path. */}
-              <h1 {...(page && !place ? tip(page.project.path) : undefined)}>{page ? conversationName(page) : 'Conversation'}</h1>
-              {place && <span className="conversation-place" {...tip(page.project.path)}>{place}</span>}
-            </div>
-          </div>
+          <PageHead href={tabHref('conversations', view.picked, view.filters)} list="conversations">
+            {/* Without a title the name already says where it ran, so it holds the path. */}
+            <h1 {...(page && !place ? tip(page.project.path) : undefined)}>{page ? conversationName(page) : 'Conversation'}</h1>
+            {place && <span className="conversation-place" {...tip(page.project.path)}>{place}</span>}
+          </PageHead>
           {page && <UnitToggle view={view} />}
         </div>
       )}

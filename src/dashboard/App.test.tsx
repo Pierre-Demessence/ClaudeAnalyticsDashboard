@@ -75,7 +75,7 @@ function serve(extra: (url: string) => Response | undefined = () => undefined) {
     if (!url.startsWith('/api/range'))
       return Response.json(summary());
     const params = new URL(url, 'http://localhost').searchParams;
-    return Response.json(buildRanged(input(), { from: Number(params.get('from')), to: Number(params.get('to')) }, undefined, { view: (params.get('view') as null | UsageView) ?? undefined }));
+    return Response.json(buildRanged(input(), { from: Number(params.get('from')), to: Number(params.get('to')) }, undefined, { page: params.get('page') ?? undefined, view: (params.get('view') as null | UsageView) ?? undefined }));
   });
   vi.stubGlobal('fetch', fetch);
   return fetch;
@@ -254,6 +254,60 @@ describe('app', () => {
     fireEvent.focus(screen.getByText(/^Project \d+ · /));
     expect(screen.getByRole('tooltip').textContent).toMatch(/^Project \d+$/);
     expect(document.body.textContent).not.toMatch(/hidden|S:/i);
+  });
+
+  it('opens a project\'s page from its row, with the range and filters but no Project one, and goes back to the list', async () => {
+    location.hash = '#/projects?range=12months';
+    const fetch = serve();
+    render(<App />);
+    const link = within((await screen.findAllByRole('row'))[1]!).getByRole('link');
+    fireEvent.click(link);
+    expect(await screen.findByRole('region', { name: 'Project totals' })).toBeTruthy();
+    const asked = new URL(String(fetch.mock.calls.findLast(([url]) => url.startsWith('/api/range'))![0]), 'http://localhost').searchParams;
+    expect([asked.get('view'), asked.get('page')]).toEqual(['project', location.hash.split(/[/?]/)[2]]);
+    const menu = within(screen.getByRole('navigation', { name: 'Sections' }));
+    expect(menu.getByRole('link', { name: 'Projects' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Last 12 months' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByRole('combobox').map(box => box.getAttribute('aria-label'))).toEqual(['Model All', 'Branch All']);
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Projects' }));
+    expect(await screen.findByRole('columnheader', { name: 'Last active' })).toBeTruthy();
+    expect(location.hash).toBe('#/projects?range=12months');
+  });
+
+  it('heads a project\'s page in the phone\'s header, with the range and the filters under it', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    location.hash = '#/projects';
+    // In a directory, so that the project has a path to give.
+    const records = input().records.map(record => ({ ...record, cwd: 'S:\\Dev\\app' }));
+    serve((url) => {
+      if (!url.startsWith('/api/range'))
+        return undefined;
+      const params = new URL(url, 'http://localhost').searchParams;
+      const range = { from: Number(params.get('from')), to: Number(params.get('to')) };
+      return Response.json(buildRanged({ ...input(), records }, range, undefined, { page: params.get('page') ?? undefined, view: (params.get('view') as null | UsageView) ?? undefined }));
+    });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Projects', level: 1 });
+    const link = (await screen.findAllByRole('link')).find(item => item.getAttribute('href')!.startsWith('#/projects/'))!;
+    act(() => {
+      location.hash = link.getAttribute('href')!;
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByRole('region', { name: 'Project totals' })).toBeTruthy();
+    const name = screen.getByRole('heading', { level: 1 });
+    expect(name.textContent).toBe('app');
+    fireEvent.focus(name);
+    expect(screen.getByRole('tooltip').textContent).toBe('s:\\Dev\\app');
+    fireEvent.blur(name);
+    expect(screen.getByRole('link', { name: 'Projects' }).getAttribute('href')).toBe('#/projects');
+    expect(screen.getByRole('button', { name: /^Filters/ })).toBeTruthy();
+    act(() => {
+      location.hash = '#/projects/nothing';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByText('No such project.')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Project');
+    expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
   });
 
   it('shows the status bar on every tab but Overview', async () => {

@@ -16,7 +16,8 @@ interface Props<Id extends string> {
   /** A cell after the columns, which sorts nothing. */
   end?: ReactNode;
   sort: Sort<Id>;
-  onSort: (by: Id) => void;
+  /** Absent for a list in one order: its heads name the columns only. */
+  onSort?: (by: Id) => void;
 }
 
 /** A list table's column heads, each sorting by its column. */
@@ -26,11 +27,15 @@ export function SortHead<Id extends string>({ columns, end, onSort, sort }: Prop
     <thead>
       <tr>
         {columns.map(({ id, className, label }) => (
-          <th aria-sort={sort.by === id ? (sort.up ? 'ascending' : 'descending') : undefined} className={className} key={id} scope="col">
-            <button onClick={() => onSort(id)} type="button">
-              {label}
-              {sort.by === id && <Arrow aria-hidden="true" size={12} />}
-            </button>
+          <th aria-sort={onSort && sort.by === id ? (sort.up ? 'ascending' : 'descending') : undefined} className={className} key={id} scope="col">
+            {onSort
+              ? (
+                  <button onClick={() => onSort(id)} type="button">
+                    {label}
+                    {sort.by === id && <Arrow aria-hidden="true" size={12} />}
+                  </button>
+                )
+              : <span className="list-head">{label}</span>}
           </th>
         ))}
         {end}

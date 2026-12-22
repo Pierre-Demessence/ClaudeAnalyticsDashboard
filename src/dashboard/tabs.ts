@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { PresetId, RangeChoice } from '@/core/range';
 import type { UsageFilter } from '@/core/usageQuery';
@@ -98,7 +98,7 @@ function formatFilterQuery(filters: PickedFilters): string {
 }
 
 /** The tabs whose rows open a page, at `#/<id>/<key>`. */
-const PAGE_TABS: readonly string[] = ['conversations'];
+const PAGE_TABS: readonly string[] = ['conversations', 'projects'];
 
 /**
  * `#/<id>`, followed by the range its group picked, for a history tab, and by the filters and the unit, for a filter
@@ -178,16 +178,16 @@ export function viewFromHash(hash: string, phone: boolean): ViewId {
   return TABS.find(tab => tab.id === id)?.id ?? (phone ? 'summary' : 'overview');
 }
 
-/** The URL's hash, kept up to date. */
-function useHash(): string {
-  const [hash, setHash] = useState(() => location.hash);
-  useEffect(() => {
-    const onChange = () => setHash(location.hash);
-    window.addEventListener('hashchange', onChange);
-    return () => window.removeEventListener('hashchange', onChange);
-  }, []);
-  return hash;
+function onHashChange(changed: () => void): () => void {
+  window.addEventListener('hashchange', changed);
+  return () => window.removeEventListener('hashchange', changed);
 }
+
+/**
+ * The URL's hash, kept up to date. Read at render, so the view and the page key agree: a browser renders between two
+ * listeners of one change, and a state of each would pair a tab with the page of another.
+ */
+const useHash = (): string => useSyncExternalStore(onHashChange, () => location.hash);
 
 /** Active view, kept in the URL hash so the back button and bookmarks work. */
 export const useView = (phone: boolean): ViewId => viewFromHash(useHash(), phone);

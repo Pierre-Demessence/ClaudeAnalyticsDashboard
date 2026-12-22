@@ -1,0 +1,28 @@
+/* One project's page. */
+
+/* The name takes what the range controls leave: they stay on its right. */
+.project-title .page-head {
+  flex-basis: 160px;
+}
+
+.project-page {
+  display: grid;
+  gap: 20px;
+}
+
+/* Each card as tall as what it holds: the branches are few lines beside the chart. */
+.project-cards .card-cell {
+  align-self: start;
+}
+
+/* A branch name under its tile can be longer than the tile. */
+.project-page .tile-foot {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .project-page,
+  .project-page .card-grid {
+    gap: 12px;
+  }
+}

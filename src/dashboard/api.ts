@@ -47,6 +47,8 @@ export const loadStoredSummary = () => request('/summary', undefined, [['collect
 /** What a range is asked besides its bounds. */
 export interface RangeAsk {
   filter?: UsageFilter;
+  /** The project key of a project page, which `view: 'project'` takes. */
+  page?: string;
   /** The period the range's changes compare with. */
   previous?: Range;
   /** Whose usage queries to answer. */
@@ -54,10 +56,12 @@ export interface RangeAsk {
 }
 
 /** The history views over `range`, from the data already stored; `signal` abandons the request. */
-export function loadRange(range: Range, signal?: AbortSignal, { filter, previous, view }: RangeAsk = {}) {
+export function loadRange(range: Range, signal?: AbortSignal, { filter, page, previous, view }: RangeAsk = {}) {
   const params: [string, string][] = [['from', String(range.from)], ['to', String(range.to)]];
   if (view)
     params.push(['view', view]);
+  if (page !== undefined)
+    params.push(['page', page]);
   if (previous)
     params.push(['prevFrom', String(previous.from)], ['prevTo', String(previous.to)]);
   for (const [name, values] of [['project', filter?.projects], ['model', filter?.models], ['branch', filter?.branches]] as const) {
