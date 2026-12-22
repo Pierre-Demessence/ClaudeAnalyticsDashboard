@@ -206,8 +206,21 @@ describe('summaryUsage', () => {
     expect(daysOf('2026-04-04T02:00:00Z', '2026-04-04T13:30:00Z')).toEqual(['2026-04-04', '2026-04-05']);
   });
 
+  it('counts the projects of the last 4 weeks and lists the 3 latest conversations, over every call', () => {
+    // The first call is older than the 4 weeks: its project is not counted.
+    const spread = createRecordIndex([
+      { ...call('2026-09-01T09:00:00Z', 'a'), cwd: '/old' },
+      { ...call('2026-09-29T09:00:00Z', 'b'), cwd: '/one' },
+      { ...call('2026-10-06T09:00:00Z', 'c'), cwd: '/one' },
+      { ...call('2026-10-07T09:00:00Z', 'd'), cwd: '/two' },
+    ]);
+    const { projects, recent } = summaryUsage(spread, now, { ...ctx, titles: { d: { title: 'Fix it' } } });
+    expect(projects).toBe(2);
+    expect(recent.map(conversation => [conversation.sessionId, conversation.title, conversation.project.name])).toEqual([['d', 'Fix it', 'two'], ['c', undefined, 'one'], ['b', undefined, 'one']]);
+  });
+
   it('has nothing to say without a call', () => {
-    const { days, fourWeeks, week } = summaryUsage(createRecordIndex([]), now, ctx);
-    expect([days, fourWeeks, week.totals]).toEqual([[], [], []]);
+    const { days, fourWeeks, projects, recent, week } = summaryUsage(createRecordIndex([]), now, ctx);
+    expect([days, fourWeeks, projects, recent, week.totals]).toEqual([[], [], 0, [], []]);
   });
 });

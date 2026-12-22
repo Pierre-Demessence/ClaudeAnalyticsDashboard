@@ -106,10 +106,10 @@ considering work done.
   words) on what the number means, never how it is computed, one line per subject.
   Labels, headers and subtitles get none. A readout is a bold title (the date or name)
   and the values the mark does not show, never a value already on screen.
-- Hide names (the user menu's switch) masks project names, paths, branches and
-  conversation titles in one place: `anonymizeSummary` (`dashboard/anonymize.ts`, applied in
-  `App.tsx`), `anonymizeRanged` (`useHistoryView`) and `anonymizeConversation` (`useConversation`). A new field showing
-  one is added there, and views read it from those three only. `summary.usage` is not masked: its queries take no `by`.
+- Hide names (the user menu's switch) masks project names, paths, branches and conversation titles in one
+  place: `anonymizeSummary` (`dashboard/anonymize.ts`, applied in `App.tsx`), `anonymizeRanged` (`useHistoryView`),
+  `anonymizeConversation` (`useConversation`) and `anonymizeSearch` (`useSearch`). A new field showing one is added
+  there, and views read it from those four only. Of `summary.usage`, only `recent` is masked: its queries take no `by`.
 - Claude Design (maintainer only): one canvas, "Claude Code Analytics redesign"
   (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>); a new design is a page in it,
   never a new artifact. Contributors show UI changes with screenshots in the PR.
@@ -187,8 +187,8 @@ considering work done.
 - The update check (`server/update.ts`): one anonymous GET to `registry.npmjs.org` at start, daily and
   on request, never twice in 10 s (global npm, Docker image only). Update now (`POST /api/update`) runs
   `npm install -g` of the version the check found, never one from the request; one at a time.
-- `GET /api/range` and `GET /api/conversation` read the stored data only: they never run the collector or call the endpoint, so any
-  number of tabs can ask without touching the rate limit; on `/range`, `view` picks whose queries `usage` answers, and `project`, `model`, `branch` (keys, repeatable) filter `usage` alone, as `page` (a project key, with `view=project`) narrows it to one project.
+- `GET /api/range`, `/api/conversation` and `/api/search` read the stored data only: they never run the collector or call the endpoint, so any
+  number of tabs can ask without touching the rate limit; `/search` takes no parameter but `tz`, so what is typed in it is never sent; on `/range`, `view` picks whose queries `usage` answers, and `project`, `model`, `branch` (keys, repeatable) filter `usage` alone, as `page` (a project key, with `view=project`) narrows it to one project.
 - `core`, `collector` and `server` have no runtime import outside Node (`api.ts`
   imports Vite's types only): the image holds no `node_modules`.
 - Keep the `@/*` alias in sync across `tsconfig.json`, `vite.config.ts` and

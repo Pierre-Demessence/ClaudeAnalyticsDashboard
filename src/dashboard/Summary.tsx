@@ -4,10 +4,12 @@ import type { Summary } from '@/dashboard/api';
 import type { PickedFilters, PickedRanges } from '@/dashboard/tabs';
 
 import { streaks } from '@/dashboard/activityData';
+import { listedRows } from '@/dashboard/conversationsData';
 import { formatDayCount, formatInteger, formatTokenCount } from '@/dashboard/format';
 import { rangeContext } from '@/dashboard/history';
 import { MiniMeter, Projection, SessionResets, StaleMark, StatusPill } from '@/dashboard/LimitStatus';
 import { NO_READING, sessionMeterLabel, sessionStatus, statusNumber, weeklyMeterLabel, weeklyStatus } from '@/dashboard/limitStatusData';
+import { ListRows } from '@/dashboard/ListRows';
 import { tabHref } from '@/dashboard/tabs';
 import { weekTiles } from '@/dashboard/tokensData';
 import { TrendTile } from '@/dashboard/TrendTile';
@@ -46,8 +48,29 @@ function WeekCard({ summary, unit }: { summary: Summary; unit: PickedFilters['un
   );
 }
 
-/** The phone's landing page: the limits stacked in one card, then the week in progress. */
-export function SummaryView({ filters, summary }: { filters?: PickedFilters; summary: Summary }) {
+/** The latest conversations, each with its tokens over all its calls. */
+function RecentCard({ filters, picked, summary }: { filters?: PickedFilters; picked?: PickedRanges; summary: Summary }) {
+  const now = useNow();
+  const { recent } = summary.usage;
+  if (recent.length === 0)
+    return null;
+  return (
+    <section className="card summary-recent">
+      <div className="summary-head">
+        <h2>Recent conversations</h2>
+        {/* The rows are the latest of every call: the link drops the filters and the period, so that the list opens on its latest weeks. */}
+        <a aria-label="All conversations" className="summary-link" href={tabHref('conversations', undefined, { unit: filters?.unit })}>
+          All
+          <ChevronRight aria-hidden="true" size={16} />
+        </a>
+      </div>
+      <ListRows rows={listedRows(recent, now, id => tabHref('conversations', picked, filters, id))} />
+    </section>
+  );
+}
+
+/** The phone's landing page: the limits stacked in one card, the week in progress, then the latest conversations. */
+export function SummaryView({ filters, picked, summary }: { filters?: PickedFilters; picked?: PickedRanges; summary: Summary }) {
   const now = useNow();
   const weekly = weeklyStatus(summary.current, now);
   const session = summary.fiveHourSession && sessionStatus(summary.fiveHourSession);
@@ -92,6 +115,7 @@ export function SummaryView({ filters, summary }: { filters?: PickedFilters; sum
         )}
       </section>
       <WeekCard summary={summary} unit={filters?.unit} />
+      <RecentCard filters={filters} picked={picked} summary={summary} />
     </>
   );
 }

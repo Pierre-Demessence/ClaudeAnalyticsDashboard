@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RecordIndex } from './recordIndex.ts';
 import type { UsageRecord } from './types.ts';
 
-import { conversationTable, usualFigures } from './conversations.ts';
+import { conversationTable, latestConversations, usualFigures } from './conversations.ts';
 import { messageCost } from './pricing.ts';
 import { createRecordIndex, indexOf } from './recordIndex.ts';
 
@@ -69,6 +69,38 @@ describe('conversationTable', () => {
     expect(sorted(extended).sessions).toEqual(sorted(createRecordIndex(next)).sessions);
     // A project whose calls are gone may stay: its page then has no call in any range.
     expect(sorted(extended).projects).toEqual(expect.arrayContaining(sorted(createRecordIndex(next)).projects));
+  });
+});
+
+describe('latestConversations', () => {
+  const records = [
+    rec('2026-10-01T10:00:00Z', { gitBranch: 'main', sessionId: 'a' }),
+    rec('2026-10-01T11:00:00Z', { gitBranch: 'main', sessionId: 'b' }),
+    rec('2026-10-01T12:00:00Z', { cwd: 'S:\\Dev\\other', sessionId: 'c' }),
+    rec('2026-10-01T13:00:00Z', { cwd: 'S:\\Dev\\other', sessionId: 'd' }),
+    rec('2026-10-01T14:00:00Z', { gitBranch: 'feature', sessionId: 'b' }),
+    rec('2026-10-01T15:00:00Z'),
+  ];
+  const titles = { b: { title: 'Fix it' } };
+
+  it('gives those whose last call is latest, latest first, a call without a session being of none', () => {
+    const latest = latestConversations(createRecordIndex(records), 3, titles);
+    expect(latest.map(conversation => conversation.sessionId)).toEqual(['b', 'd', 'c']);
+  });
+
+  it('sums each over all its calls, as the table does', () => {
+    const index = createRecordIndex(records);
+    const [b, d] = latestConversations(index, 2, titles);
+    expect(b).toEqual({ branch: 'main', last: at('2026-10-01T14:00:00Z'), project: APP, sessionId: 'b', title: 'Fix it', tokens: 200 });
+    expect(d).toEqual({ last: at('2026-10-01T13:00:00Z'), project: OTHER, sessionId: 'd', tokens: 100 });
+    const table = conversationTable(index).sessions;
+    for (const { title: _title, ...conversation } of [b!, d!])
+      expect(table.get(conversation.sessionId)).toMatchObject(conversation);
+  });
+
+  it('gives fewer when fewer are stored', () => {
+    expect(latestConversations(createRecordIndex([]), 3, {})).toEqual([]);
+    expect(latestConversations(createRecordIndex(records.slice(0, 1)), 3, {})).toHaveLength(1);
   });
 });
 

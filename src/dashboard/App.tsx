@@ -40,6 +40,7 @@ import { UpdateDialog } from '@/dashboard/UpdateDialog';
 import { UpdateBar } from '@/dashboard/UpdateNotice';
 import { useConversation } from '@/dashboard/useConversation';
 import { usePhone } from '@/dashboard/usePhone';
+import { useSearch } from '@/dashboard/useSearch';
 import { useUpdate } from '@/dashboard/useUpdate';
 import { Weeks } from '@/dashboard/Weeks';
 import '@/dashboard/shell.css';
@@ -63,6 +64,8 @@ export function App() {
   // The lists' search, sort and page live here: they outlive their tabs.
   const [conversationList, setConversationList] = useState(NEW_LIST);
   const [projectList, setProjectList] = useState(NEW_PROJECT_LIST);
+  // So does Browse's search; undefined until its field is used.
+  const [browseQuery, setBrowseQuery] = useState<string>();
   const { choose: chooseTheme, theme } = useTheme();
   const { anonymous, toggle: toggleAnonymous } = useAnonymize();
   const shown = useMemo(() => summary && (anonymous ? anonymizeSummary(summary) : summary), [anonymous, summary]);
@@ -73,6 +76,7 @@ export function App() {
   const projectKey = tab === 'projects' ? pageKey : undefined;
   const view = useHistoryView(shown, anonymous, tab, pageKey);
   const conversation = useConversation(tab === 'conversations' ? pageKey : undefined, anonymous, summary?.generatedAt);
+  const search = useSearch(open === 'browse' && browseQuery !== undefined, anonymous, summary?.generatedAt);
   const { closeDialog: closeUpdate, dialogOpen: updateOpen, install, view: update } = useUpdate(summary);
 
   // Overlapping requests (auto-reload during a save) may finish out of order: only the latest one counts.
@@ -138,8 +142,8 @@ export function App() {
       {shown && view
         ? (
             <>
-              {open === 'summary' && <SummaryView filters={view.filters} summary={shown} />}
-              {open === 'browse' && <Browse filters={view.filters} picked={view.picked} summary={shown} />}
+              {open === 'summary' && <SummaryView filters={view.filters} picked={view.picked} summary={shown} />}
+              {open === 'browse' && <Browse filters={view.filters} onQuery={setBrowseQuery} picked={view.picked} query={browseQuery ?? ''} search={search} summary={shown} />}
               {open === 'overview' && <Overview phone={phone} summary={shown} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}
               {tab === 'sessions' && <Sessions anonymous={anonymous} summary={shown} />}

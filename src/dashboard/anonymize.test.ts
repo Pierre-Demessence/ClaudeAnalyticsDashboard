@@ -8,9 +8,10 @@ import type { Summary } from '@/dashboard/api';
 import { buildConversation } from '@/core/conversation';
 import { buildRanged } from '@/core/ranged';
 import { createRecordIndex } from '@/core/recordIndex';
+import { buildSearch } from '@/core/search';
 import { buildSummary } from '@/core/summary';
 import { projectKey } from '@/core/usageQuery';
-import { anonymizeConversation, anonymizeRanged, anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
+import { anonymizeConversation, anonymizeRanged, anonymizeSearch, anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
 
 function rec(ts: string, extra: Partial<UsageRecord> = {}): UsageRecord {
   return { cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, cwd: 'S:\\Dev\\secret-app', gitBranch: 'feat/secret-branch', input: 0, key: ts + JSON.stringify(extra), model: 'claude-opus-5-5', output: 1_000_000, project: 'S--Dev-secret-app', sessionId: 's1', ts, ...extra };
@@ -63,6 +64,40 @@ describe('anonymizeSummary', () => {
     const before = JSON.stringify(summary);
     anonymizeSummary(summary);
     expect(JSON.stringify(summary)).toBe(before);
+  });
+
+  it('masks the recent conversations, which read as their rows of the list do', () => {
+    const real = realSummary();
+    expect(real.usage.recent.map(conversation => conversation.title)).toEqual(['Rename the payroll module', 'Fix the secret parser']);
+    const { recent } = anonymizeSummary(real).usage;
+    const rows = anonymizeRanged(buildRanged(input, { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') }, undefined, { view: 'conversations' })).usage.conversationList!;
+    for (const conversation of recent) {
+      const row = rows.find(r => r.key === conversation.sessionId)!;
+      expect([conversation.title, conversation.project.name, conversation.project.path, conversation.branch]).toEqual([row.name, row.projectName, row.projectPath, row.branch]);
+    }
+    expect(recent.map(conversation => conversation.tokens)).toEqual(real.usage.recent.map(conversation => conversation.tokens));
+  });
+});
+
+describe('anonymizeSearch', () => {
+  const real = () => buildSearch(createRecordIndex(input.records), input.titles);
+
+  it('leaves no project, path, branch or title in what the search names', () => {
+    const json = JSON.stringify(anonymizeSearch(real()));
+    for (const secret of ['secret-app', 'other-repo', 'secret-branch', 'secret parser', 'payroll', 'Dev'])
+      expect(json).not.toContain(secret);
+  });
+
+  it('names a project and a conversation as the summary does, keys and figures kept', () => {
+    const masked = anonymizeSearch(real());
+    const { recent } = anonymizeSummary(realSummary()).usage;
+    expect(masked.conversations).toEqual(recent);
+    expect(masked.projects.map(project => project.name)).toEqual(recent.map(conversation => conversation.project.name));
+    expect(masked.projects.map(({ name: _name, path: _path, ...rest }) => rest)).toEqual(real().projects.map(({ name: _name, path: _path, ...rest }) => rest));
+  });
+
+  it('keeps a missing title missing', () => {
+    expect(anonymizeSearch(buildSearch(createRecordIndex(input.records), {})).conversations[0]).not.toHaveProperty('title');
   });
 });
 

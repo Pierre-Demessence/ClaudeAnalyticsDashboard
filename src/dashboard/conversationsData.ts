@@ -1,10 +1,12 @@
+import type { ListedConversation } from '@/core/conversations';
 import type { UsageQueryRow } from '@/core/usageQuery';
+import type { ListRow } from '@/dashboard/ListRows';
 import type { Sort } from '@/dashboard/listSort';
 import type { Metric } from '@/dashboard/usageData';
 import type { PageState } from '@/dashboard/usePage';
 
 import { familyOf } from '@/core/family';
-import { formatDuration, formatInteger, formatPercent, formatTokenCount, formatUsdAmount } from '@/dashboard/format';
+import { formatClock, formatDuration, formatInteger, formatLastDay, formatPercent, formatTokenCount, formatUsdAmount } from '@/dashboard/format';
 import { SERIES } from '@/dashboard/models';
 import { cacheHitOf, cacheHitText, tokensOf } from '@/dashboard/usageData';
 
@@ -33,6 +35,27 @@ export interface ConversationRow {
   tokens: number;
 }
 
+/** Where a conversation ran: the project and, when it has one, the branch. */
+const placeText = (project: string, branch: string | undefined) => (branch ? `${project} · ${branch}` : project);
+
+/** The title, else where it ran, of a conversation listed by Summary or the search. */
+export const listedName = ({ branch, project, title }: ListedConversation) => title ?? placeText(project.name, branch);
+
+/** Summary's and the search's rows: the name, when it last ran (after its project, under a title) and its tokens. */
+export function listedRows(conversations: readonly ListedConversation[], now: number, href: (sessionId: string) => string): ListRow[] {
+  return conversations.map((conversation) => {
+    const { last, project, sessionId, title, tokens } = conversation;
+    const when = formatLastDay(last, now, `today, ${formatClock(last)}`);
+    return {
+      id: sessionId,
+      name: listedName(conversation),
+      href: href(sessionId),
+      sub: title === undefined ? when : `${project.name} · ${when}`,
+      value: formatTokenCount(tokens),
+    };
+  });
+}
+
 export function conversationRows(rows: readonly UsageQueryRow[], metric: Metric): ConversationRow[] {
   return rows.map((row) => {
     const tokens = tokensOf(row);
@@ -40,7 +63,7 @@ export function conversationRows(rows: readonly UsageQueryRow[], metric: Metric)
     const whole = metric === 'cost' ? cost : tokens;
     const families = new Set((row.models ?? []).map(familyOf));
     const project = row.projectName ?? '';
-    const place = row.branch ? `${project} · ${row.branch}` : project;
+    const place = placeText(project, row.branch);
     return {
       id: row.key!,
       name: row.name ?? place,

@@ -4,6 +4,7 @@
  * Titles are not in it: they change without a record changing, so a reader joins them by session id.
  */
 import type { Derived, RecordIndex } from './recordIndex.ts';
+import type { SessionInfo, UsageRecord } from './types.ts';
 
 import { sessionProjects } from './breakdown.ts';
 import { median } from './stats.ts';
@@ -35,6 +36,9 @@ export interface ConversationTable {
   sessions: ReadonlyMap<string, Conversation>;
 }
 
+/** A conversation as Summary and Browse's search list it: over all its calls. */
+export type ListedConversation = Pick<Conversation, 'branch' | 'last' | 'project' | 'sessionId' | 'tokens'> & { title?: string };
+
 /** What one conversation, or one call, is compared with. */
 export interface UsualFigures {
   /** Share of the input read from the prompt cache over every stored call, 0–1; absent without any input. */
@@ -43,6 +47,53 @@ export interface UsualFigures {
   cost?: number;
   /** Median tokens of the stored conversations; absent without one. */
   tokens?: number;
+}
+
+/** Tokens of every kind. */
+const tokensOf = (record: UsageRecord) => record.input + record.output + record.cacheRead + record.cacheWrite5m + record.cacheWrite1h;
+
+function countBranch(counts: Map<string, number>, { gitBranch }: UsageRecord): void {
+  if (gitBranch)
+    counts.set(gitBranch, (counts.get(gitBranch) ?? 0) + 1);
+}
+
+/** The branch most calls ran on, the first reached on a tie. */
+function mainBranch(counts: ReadonlyMap<string, number>): string | undefined {
+  let main: string | undefined;
+  let most = 0;
+  for (const [branch, count] of counts) {
+    if (count > most) {
+      most = count;
+      main = branch;
+    }
+  }
+  return main;
+}
+
+/**
+ * The `count` conversations whose last call is latest, latest first, each summed from its own calls alone: the
+ * summary, which reads no other, builds no table.
+ */
+export function latestConversations(index: RecordIndex, count: number, titles: Readonly<Record<string, SessionInfo>>): ListedConversation[] {
+  const ids = new Set<string>();
+  for (let i = index.records.length - 1; i >= 0 && ids.size < count; i--) {
+    const id = index.records[i]!.sessionId;
+    if (id)
+      ids.add(id);
+  }
+  const projectFor = sessionProjects(index);
+  return [...ids].map((sessionId) => {
+    const positions = index.sessionPositions(sessionId);
+    const branches = new Map<string, number>();
+    let tokens = 0;
+    for (const i of positions) {
+      tokens += tokensOf(index.records[i]!);
+      countBranch(branches, index.records[i]!);
+    }
+    const branch = mainBranch(branches);
+    const title = titles[sessionId]?.title;
+    return { ...branch === undefined ? {} : { branch }, last: index.times[positions.at(-1)!]!, project: projectFor(index.records[positions[0]!]!), sessionId, ...title === undefined ? {} : { title }, tokens };
+  });
 }
 
 /**
@@ -104,21 +155,14 @@ function buildTable(index: RecordIndex, previous?: Derived<ConversationTable>): 
     }
     conversation.last = ms;
     conversation.cost += index.costs[i]!;
-    conversation.tokens += record.input + record.output + record.cacheRead + record.cacheWrite5m + record.cacheWrite1h;
-    if (record.gitBranch) {
-      const counts = branches.get(id)!;
-      counts.set(record.gitBranch, (counts.get(record.gitBranch) ?? 0) + 1);
-    }
+    conversation.tokens += tokensOf(record);
+    countBranch(branches.get(id)!, record);
   }
 
   for (const [id, conversation] of summed) {
-    let most = 0;
-    for (const [branch, count] of branches.get(id)!) {
-      if (count > most) {
-        most = count;
-        conversation.branch = branch;
-      }
-    }
+    const branch = mainBranch(branches.get(id)!);
+    if (branch !== undefined)
+      conversation.branch = branch;
     sessions.set(id, conversation);
   }
   return { projects, sessions };

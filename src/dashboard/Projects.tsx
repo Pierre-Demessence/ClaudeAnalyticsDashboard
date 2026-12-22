@@ -11,9 +11,10 @@ import type { Metric } from '@/dashboard/usageData';
 import { saveCsv } from '@/dashboard/csv';
 import { clearFilters } from '@/dashboard/filtersData';
 import { formatInteger, formatLastDay, formatTokenCount, formatUsdAmount } from '@/dashboard/format';
+import { ListRows } from '@/dashboard/ListRows';
 import { pickSort } from '@/dashboard/listSort';
 import { Pager } from '@/dashboard/Pager';
-import { projectRows, projectsCsv, sortProjects } from '@/dashboard/projectsData';
+import { projectLine, projectRows, projectsCsv, sortProjects } from '@/dashboard/projectsData';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { SortHead } from '@/dashboard/SortHead';
 import { tabHref } from '@/dashboard/tabs';
@@ -88,20 +89,15 @@ function ProjectTable({ href, metric, now, onSort, rows, sort }: RowsProps & { o
 /** A tap on a row opens its page, which gives the project's path. */
 function ProjectRows({ href, metric, now, rows }: RowsProps) {
   return (
-    <ul className="list-rows">
-      {rows.map(row => (
-        <li key={row.id}>
-          <a href={href(row)}>
-            <span className="list-main">
-              <span className="list-title">{row.name}</span>
-              <span className="list-sub">{`${formatInteger(row.conversations)} ${row.conversations === 1 ? 'conversation' : 'conversations'} · ${formatLastDay(row.lastCall, now, 'today')}`}</span>
-            </span>
-            <span className="list-value">{formatAmount(metric)(metric === 'cost' ? row.cost : row.tokens)}</span>
-            <ChevronRight aria-hidden="true" size={16} />
-          </a>
-        </li>
-      ))}
-    </ul>
+    <ListRows
+      rows={rows.map(row => ({
+        id: row.id,
+        name: row.name,
+        href: href(row),
+        sub: projectLine(row.conversations, row.lastCall, now),
+        value: formatAmount(metric)(metric === 'cost' ? row.cost : row.tokens),
+      }))}
+    />
   );
 }
 

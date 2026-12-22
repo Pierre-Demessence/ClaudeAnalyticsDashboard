@@ -1,4 +1,11 @@
-/* The phone's Browse: the views in two groups. A row is a sheet row (phone.css) as a link, with its value and a chevron. */
+/* The phone's Browse: the search field and what it finds (list.css), else the views in two groups. A view's row is a sheet row (phone.css) as a link, with its value and a chevron. */
+
+/* How many more match than a list shows. */
+.browse-more {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
 
 .browse-heading {
   margin: 8px 4px 8px;

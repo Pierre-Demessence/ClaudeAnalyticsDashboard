@@ -6,6 +6,7 @@ import type { PageState } from '@/dashboard/usePage';
 import { dayKey } from '@/core/aggregate';
 import { MAX_FILTER_VALUE_LENGTH } from '@/core/usageQuery';
 import { csvText } from '@/dashboard/csv';
+import { formatInteger, formatLastDay } from '@/dashboard/format';
 import { cacheHitOf, tokensOf } from '@/dashboard/usageData';
 
 /** A project as the list shows it, over the calls of the range that match the filters. */
@@ -36,6 +37,11 @@ export function projectRows(rows: readonly UsageQueryRow[]): ProjectRow[] {
     path: row.path ?? '',
     tokens: tokensOf(row),
   }));
+}
+
+/** What a phone row says under a project's name: "142 conversations · today". */
+export function projectLine(conversations: number, lastCall: number, now: number): string {
+  return `${formatInteger(conversations)} ${conversations === 1 ? 'conversation' : 'conversations'} · ${formatLastDay(lastCall, now, 'today')}`;
 }
 
 /** When the project was last used and on which branch, from rows keyed by branch. */

@@ -15,6 +15,7 @@ import { SIZE_EDGES, spreadOf } from '@/core/spread';
 import { conversationRows, PHONE_SORTS, shareText, SORT_LABELS, sortConversations, sortedFigure, sortWay } from '@/dashboard/conversationsData';
 import { clearFilters } from '@/dashboard/filtersData';
 import { formatClock, formatDuration, formatInteger, formatTokenCount, formatUsdAmount, formatWeekdayDate } from '@/dashboard/format';
+import { ListRows } from '@/dashboard/ListRows';
 import { pickSort } from '@/dashboard/listSort';
 import { Pager } from '@/dashboard/Pager';
 import { RangeFrame } from '@/dashboard/RangePicker';
@@ -196,21 +197,16 @@ export function ConversationTable({ href, metric, onSort, rows, sort }: RowsProp
 /** A tap on a row opens its page, which gives the project's path. `where` names where a titled one ran, before its day. */
 export function ConversationRows({ href, metric, rows, sort, where = row => row.project }: RowsProps & { where?: (row: ConversationRow) => string }) {
   return (
-    <ul className="list-rows">
-      {rows.map(row => (
-        <li key={row.id}>
-          <a href={href(row)}>
-            <span className="list-main">
-              <span className="list-title">{row.name}</span>
-              {/* Without a title the name already says where it ran. */}
-              <span className="list-sub">{row.place ? `${where(row)} · ${formatWeekdayDate(row.started)}` : formatWeekdayDate(row.started)}</span>
-            </span>
-            <span className="list-value">{sortedFigure(row, sort.by, metric)}</span>
-            <ChevronRight aria-hidden="true" size={16} />
-          </a>
-        </li>
-      ))}
-    </ul>
+    <ListRows
+      rows={rows.map(row => ({
+        id: row.id,
+        name: row.name,
+        href: href(row),
+        // Without a title the name already says where it ran.
+        sub: row.place ? `${where(row)} · ${formatWeekdayDate(row.started)}` : formatWeekdayDate(row.started),
+        value: sortedFigure(row, sort.by, metric),
+      }))}
+    />
   );
 }
 
@@ -272,7 +268,7 @@ function ConversationList({ list, onList, phone, view }: Props & { view: LoadedV
   const href: PageHref = row => tabHref('conversations', view.picked, view.filters, row.id);
 
   const search = (
-    <label className="filter-search">
+    <label className={phone ? 'filter-search phone-search' : 'filter-search'}>
       <Search aria-hidden="true" size={phone ? 16 : 14} />
       <input aria-label="Search conversations" onChange={e => change({ query: e.target.value })} placeholder="Search conversations" type="search" value={list.query} />
     </label>
@@ -289,7 +285,7 @@ function ConversationList({ list, onList, phone, view }: Props & { view: LoadedV
         )}
       </div>
       {found.length === 0
-        ? <p className="empty conversation-none">No match</p>
+        ? <p className="empty list-none">No match</p>
         : phone
           ? <ConversationRows href={href} metric={metric} rows={shown} sort={sort} />
           : <ConversationTable href={href} metric={metric} onSort={onSort} rows={shown} sort={sort} />}

@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react';
 
 import type { ConversationPage } from '@/core/conversation';
+import type { ListedConversation } from '@/core/conversations';
 import type { RangedSummary } from '@/core/ranged';
+import type { SearchAnswer } from '@/core/search';
 import type { UsageQueryName } from '@/core/usageQueries';
 import type { Dimension, UsageQueryRow } from '@/core/usageQuery';
 import type { Summary } from '@/dashboard/api';
@@ -70,7 +72,17 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
     return masked;
   };
 
+  // A conversation as Summary and the search list it.
+  const listed = (item: ListedConversation): ListedConversation => ({
+    ...item,
+    project: mask(item.project),
+    ...(item.branch === undefined ? {} : { branch: branch(item.branch) }),
+    ...(item.title === undefined ? {} : { title: conversation(item.sessionId) }),
+  });
+
   return {
+    listed,
+    project: mask,
     projectPage: (page: RangedSummary['project']): RangedSummary['project'] => page && mask(page),
     activity: (activity: RangedSummary['activity']): RangedSummary['activity'] => ({
       ...activity,
@@ -115,8 +127,16 @@ export function anonymizeSummary(summary: Summary): Summary {
     ...summary,
     // Node file errors quote absolute paths (user name, project folders).
     status: { ...summary.status, lastError: undefined },
+    // Its queries take no `by`: the recent conversations alone carry names.
+    usage: { ...summary.usage, recent: summary.usage.recent.map(masks.listed) },
     weekHistory: masks.weekHistory(summary.weekHistory),
   };
+}
+
+/** The same masking, with the same labels, for what Browse's search names. */
+export function anonymizeSearch({ conversations, projects }: SearchAnswer): SearchAnswer {
+  const masks = masker();
+  return { conversations: conversations.map(masks.listed), projects: projects.map(masks.project) };
 }
 
 /** The same masking, with the same labels, for a conversation's page. */

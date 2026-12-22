@@ -10,8 +10,8 @@ Noteworthy changes for users. The format follows
 
 - A refresh icon beside the version in the My dashboard menu checks for a new version right away, instead of waiting for the daily check. The icon appears only where the dashboard checks for updates.
 - Projects lists every project of the period with its conversations, active days, tokens, cost, cache hit and last active day, sorting on every column and a CSV download.
-- On a phone, a Summary view shows the weekly and 5-hour use, then this week's tokens, output, conversations and your streak.
-- On a phone, a Browse view lists the Limits and Usage views with their current values ("62% · cap likely", "1.72bn in 4 weeks", "12-day streak").
+- On a phone, a Summary view shows the weekly and 5-hour use, this week's tokens, output, conversations and your streak, then your three latest conversations.
+- On a phone, a Browse view lists the Limits and Usage views with their current values ("62% · cap likely", "1.72bn in 4 weeks", "12-day streak"), and searches all your projects and conversations.
 - Tokens opens on input, output, cache read, cache write, conversations and prompts, each with its change against the previous period and a trend line that names a day under the pointer or a tap.
 - A button on Tokens' daily chart downloads the range as a CSV file: tokens and API cost per day and model.
 - Tokens' chart marks Claude Code upgrades on its weekly bars too.

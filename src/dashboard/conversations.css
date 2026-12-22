@@ -117,17 +117,6 @@
   max-width: 100%;
 }
 
-/* The browser draws its clear button in blue, a color no control here has. */
-.filter-search input::-webkit-search-cancel-button {
-  filter: grayscale(1);
-}
-
-.conversation-none {
-  margin: 0;
-  padding: 20px 0;
-  text-align: center;
-}
-
 .conversation-table {
   min-width: 864px;
 }
@@ -207,16 +196,6 @@
 
 .conversation-find .filter-search {
   flex: 1 1 auto;
-  height: 42px;
-  min-width: 0;
-  padding: 0 12px;
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-
-/* Under 16px a phone's browser zooms the page to the field. */
-.conversation-find label.filter-search input {
-  font-size: 16px;
 }
 
 .conversation-sort {

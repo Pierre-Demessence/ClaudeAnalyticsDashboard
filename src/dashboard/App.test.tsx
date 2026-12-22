@@ -10,6 +10,7 @@ import { DAY_MS } from '@/core/calibration';
 import { buildConversation } from '@/core/conversation';
 import { buildRanged } from '@/core/ranged';
 import { createRecordIndex } from '@/core/recordIndex';
+import { buildSearch } from '@/core/search';
 import { buildSummary } from '@/core/summary';
 import { App } from '@/dashboard/App';
 import { formatTokenCount } from '@/dashboard/format';
@@ -308,6 +309,33 @@ describe('app', () => {
     expect(await screen.findByText('No such project.')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Project');
     expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
+  });
+
+  it('asks what Browse searches once its field is used, sends nothing typed and keeps the text on the way back', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    onTestFinished(() => localStorage.clear());
+    localStorage.setItem('cca-anonymize', 'on');
+    location.hash = '#/browse';
+    const fetch = serve(url => (url.startsWith('/api/search') ? Response.json(buildSearch(createRecordIndex(input().records), { s0: { title: 'Hidden title' } })) : undefined));
+    render(<App />);
+    const field = await screen.findByRole('searchbox');
+    const asked = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/search')).map(([url]) => [...new URL(url, 'http://localhost').searchParams.keys()]);
+    expect(asked()).toEqual([]);
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'conversation' } });
+    // Matched on the name shown: with Hide names on, the label and not the title.
+    expect(await screen.findByRole('heading', { name: 'Conversations' })).toBeTruthy();
+    expect(asked().every(keys => keys.join() === 'tz')).toBe(true);
+    expect(document.body.textContent).not.toMatch(/hidden/i);
+    const result = screen.getAllByRole('link').find(link => link.getAttribute('href')!.startsWith('#/conversations/'))!;
+    const go = (hash: string) => act(() => {
+      location.hash = hash;
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    go(result.getAttribute('href')!);
+    go('#/browse');
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('conversation');
+    expect(screen.getByRole('heading', { name: 'Conversations' })).toBeTruthy();
   });
 
   it('shows the status bar on every tab but Overview', async () => {

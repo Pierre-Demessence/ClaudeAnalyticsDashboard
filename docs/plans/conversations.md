@@ -1,6 +1,6 @@
 # B85 Conversations, with B2
 
-Status: approved; B85a through B85g done. Next: B85h.
+Status: approved; B85a through B85h done. Next: B85i.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC12 for Projects, Conversations, their
@@ -225,9 +225,16 @@ flowchart LR
   Decided during the run: on a phone, a tap on a row of Projects opens the project's page, so the
   row no longer shows the project's path, which the page shows on a tap of the name; the
   alternative is a control of its own on each row (`ProjectRows`, `dashboard/Projects.tsx`).
-- [ ] **B85h** Summary's Recent conversations; Browse's search (`GET /api/search`) and Projects
+- [x] **B85h** Summary's Recent conversations; Browse's search (`GET /api/search`) and Projects
   count; `AGENTS.md`'s line on `summary.usage` (AC12, AC14–AC16). Visible after: the phone's
   Summary and Browse. Needs you: nothing.
+  Decided during the run: the text typed in Browse's search stays when you leave Browse and come
+  back, as the lists' searches do; the alternative is an empty field each time the bar opens Browse.
+  To change it, edit `browseQuery` in `dashboard/App.tsx`.
+  Decided during the run: "All" on Summary's Recent conversations opens the list on its last 4 weeks,
+  without the filters or the period picked elsewhere, since the card's three rows are the latest of
+  every call. The alternatives are to keep what was picked, or All time, which also holds rows older
+  than 4 weeks. To change it, edit `RecentCard` (`dashboard/Summary.tsx`).
 - [ ] **B85i** README; the decision on what "your usual" covers; B2 and B85 out of the backlog,
   the roadmap entry out, the parent's line ticked, this plan deleted. Visible after: the README.
   Needs you: look at Projects, Conversations, a page of each, Summary and Browse on your data (at

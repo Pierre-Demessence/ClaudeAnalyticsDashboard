@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { SearchAnswer } from '../core/search.ts';
 import type { UpdateChecker, Updater } from './update.ts';
 
 import { acquireLock } from '../collector/lock.ts';
@@ -382,6 +383,32 @@ describe('api routes', () => {
 
     it('takes GET alone', async () => {
       expect((await post('/conversation?key=page-1', {})).status).toBe(404);
+    });
+  });
+
+  describe('search', () => {
+    const search = (query = '') => fetch(`${base}/search${query}`);
+
+    it('names every stored project and conversation, from the stored data', async () => {
+      const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
+      await rm(statusFile, { force: true });
+      const response = await search('?tz=Europe/Paris');
+      expect(response.status).toBe(200);
+      const answer = await response.json() as SearchAnswer;
+      // The conversation stored in 2021 above, older than any range.
+      expect(answer.conversations).toContainEqual(expect.objectContaining({ sessionId: 'page-1', title: 'Read the whole of it' }));
+      expect(answer.projects).toContainEqual(expect.objectContaining({ name: 'p', key: textKey('p') }));
+      await expect(readFile(statusFile)).rejects.toThrow();
+    });
+
+    it('answers 400 for any parameter but the time zone, a typed text included', async () => {
+      for (const query of ['?q=read', '?query=', '?from=1&to=2', '?tz=UTC&key=page-1'])
+        expect((await search(query)).status, query).toBe(400);
+      expect((await search()).status).toBe(200);
+    });
+
+    it('takes GET alone', async () => {
+      expect((await post('/search', {})).status).toBe(404);
     });
   });
 

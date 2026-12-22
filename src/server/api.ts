@@ -18,6 +18,7 @@ import { PLANS } from '../core/plans.ts';
 import { MAX_RANGE_MS } from '../core/range.ts';
 import { buildRanged } from '../core/ranged.ts';
 import { indexOf } from '../core/recordIndex.ts';
+import { buildSearch } from '../core/search.ts';
 import { buildSummary } from '../core/summary.ts';
 import { USAGE_VIEWS } from '../core/usageQueries.ts';
 import { MAX_FILTER_VALUE_LENGTH, MAX_FILTER_VALUES } from '../core/usageQuery.ts';
@@ -331,6 +332,17 @@ async function conversation(store: Store, query: URLSearchParams) {
   return page;
 }
 
+/**
+ * Every stored project and conversation, for Browse's search, from the stored data only. It takes no parameter but
+ * the time zone every request carries: the typed text is matched in the browser and never sent.
+ */
+async function search(store: Store, query: URLSearchParams) {
+  if ([...query.keys()].some(name => name !== 'tz'))
+    throw new HttpError(400, 'search takes no parameter');
+  const [records, titles] = await Promise.all([recordCacheOf(store).load(), store.loadSessions()]);
+  return buildSearch(indexOf(records), titles);
+}
+
 interface ApiOptions {
   /** How long a lock left unchanged has no live holder (`waitForLock`). */
   deadLockMs: number;
@@ -362,6 +374,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, l
   }
   if (req.method === 'GET' && url.pathname === '/conversation')
     return send(res, 200, await conversation(store, url.searchParams));
+  if (req.method === 'GET' && url.pathname === '/search')
+    return send(res, 200, await search(store, url.searchParams));
   if (req.method === 'GET' && url.pathname === '/version' && versionInfo) {
     // A newer version is reported only while the check is on: turning it off hides the notice at once.
     const { updateCheck } = await store.loadSettings();

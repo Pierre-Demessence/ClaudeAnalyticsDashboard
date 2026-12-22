@@ -12,6 +12,7 @@ import type { Mode } from './modes.ts';
 import { buildConversation } from '../../core/conversation.ts';
 import { buildRanged } from '../../core/ranged.ts';
 import { indexOf } from '../../core/recordIndex.ts';
+import { buildSearch } from '../../core/search.ts';
 import { buildSummary } from '../../core/summary.ts';
 import { widgetView } from '../../core/widget.ts';
 import { dataDir, Store } from '../store.ts';
@@ -206,8 +207,9 @@ const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   [`tokens ${RANGE_DAYS}d`]: viewBuild('tokens'),
   [`tokens ${RANGE_DAYS}d filtered`]: viewBuild('tokens', filter),
   [`range ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, range),
-  // As its route builds it, off the kept index.
+  // As their routes build them, off the kept index.
   'longest conversation': rows => buildConversation(indexOf(rows), longest, input.events ?? [], titles[longest]?.title),
+  'search': rows => buildSearch(indexOf(rows), titles),
 };
 const timed: Record<string, Record<Mode, { ms: number; result: unknown }>> = {};
 for (const [name, build] of Object.entries(builds)) {
