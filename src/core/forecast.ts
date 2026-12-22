@@ -1,5 +1,7 @@
+import type { Offer } from './offers.ts';
 import type { Schedule } from './schedule.ts';
 
+import { afterLimitMs, limitMs, OFFERS } from './offers.ts';
 import { sliceHours, timeAfterActiveHours } from './schedule.ts';
 import { quantile, seeded } from './stats.ts';
 
@@ -28,6 +30,11 @@ export interface ForecastInput {
   credit?: number;
   /** Calibrated % per dollar, when available. */
   k?: number;
+  /**
+   * The usage offers; every known one by default. With `k`, time counts as the limits count it (`limitMs`): paces and
+   * costs stay in plain dollars, and the time in an offer they are spent over counts `1 / multiplier`.
+   */
+  offers?: readonly Offer[];
   /**
    * Time from the window start after which the window's own pace (used % over the
    * time elapsed) replaces the typical pace; before it, the two blend linearly.
@@ -141,20 +148,21 @@ const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + 
  * of those projections are the band. The week's own pace, per active hour the profile expected
  * so far, moves the centre as `blendOwnPace` does, fully once the expected active hours of the
  * window's first `ownPaceAfterMs`, and at least one, have passed. The median spreads over the hours left as
- * the profile's mean week does, which gives the cap time.
+ * the profile's mean week does, which gives the cap time. An active hour in a usage offer counts
+ * `1 / multiplier` in all of these.
  */
-function scheduledForecast({ asOf, credit, k, ownPaceAfterMs, schedule, startsAt, until, used }: { asOf: number; credit: number; k: number; ownPaceAfterMs?: number; schedule: NonNullable<ForecastInput['schedule']>; startsAt: number; until: number; used: number }): WindowForecast {
+function scheduledForecast({ asOf, credit, k, offers, ownPaceAfterMs, schedule, startsAt, until, used }: { asOf: number; credit: number; k: number; offers: readonly Offer[]; ownPaceAfterMs?: number; schedule: NonNullable<ForecastInput['schedule']>; startsAt: number; until: number; used: number }): WindowForecast {
   const { paces, profile } = schedule;
-  const left = asOf < until ? sliceHours(profile, asOf, until) : profile.weeks.map(() => 0);
+  const left = asOf < until ? sliceHours(profile, asOf, until, offers) : profile.weeks.map(() => 0);
   const adds = left.flatMap(hours => paces.map(pace => hours * pace * k));
   let [low, middle, high] = [0.25, 0.5, 0.75].map(q => quantile(adds, q)!) as [number, number, number];
   const meanLeft = mean(left);
-  const meanElapsed = asOf > startsAt ? mean(sliceHours(profile, startsAt, asOf)) : 0;
+  const meanElapsed = asOf > startsAt ? mean(sliceHours(profile, startsAt, asOf, offers)) : 0;
   if (ownPaceAfterMs !== undefined && meanLeft > 0 && meanElapsed > 0) {
     // A week busier than its profile so far keeps its own pace: % per active hour the profile expected, not per hour of the clock.
     // Both count in expected active hours, at least one: a start the profile expects to be idle cannot turn a few % into hundreds.
     const ownAdd = (used + credit) / Math.max(MIN_OWN_HOURS, meanElapsed) * meanLeft;
-    const handover = ownPaceAfterMs > 0 ? mean(sliceHours(profile, startsAt, startsAt + ownPaceAfterMs)) : 0;
+    const handover = ownPaceAfterMs > 0 ? mean(sliceHours(profile, startsAt, startsAt + ownPaceAfterMs, offers)) : 0;
     const weight = Math.min(1, meanElapsed / Math.max(MIN_OWN_HOURS, handover));
     const center = weight * ownAdd + (1 - weight) * middle;
     [low, middle, high] = [low, middle, high].map(add => Math.max(0, center + add - middle)) as [number, number, number];
@@ -164,28 +172,33 @@ function scheduledForecast({ asOf, credit, k, ownPaceAfterMs, schedule, startsAt
   if (used >= 100)
     forecast.capAt = asOf;
   else if (forecast.median >= 100 && meanLeft > 0)
-    forecast.capAt = timeAfterActiveHours(profile, asOf, until, (100 - used) / middle * meanLeft) ?? until;
+    forecast.capAt = timeAfterActiveHours(profile, asOf, until, (100 - used) / middle * meanLeft, offers) ?? until;
   return forecast;
 }
 
 /** Projects a limit window (weekly or 5-hour) to its reset. */
-export function forecastWindow({ asOf, credit = 0, k, ownPaceAfterMs, paceSamples = [], resampleSum, resetsAt, sampleMs, schedule, startsAt: restartedAt, tailCosts = [], typical, until: projectedTo, used, windowMs }: ForecastInput): WindowForecast | undefined {
+export function forecastWindow({ asOf, credit = 0, k, offers = OFFERS, ownPaceAfterMs, paceSamples = [], resampleSum, resetsAt, sampleMs, schedule, startsAt: restartedAt, tailCosts = [], typical, until: projectedTo, used, windowMs }: ForecastInput): WindowForecast | undefined {
   const startsAt = restartedAt ?? resetsAt - windowMs;
   const until = Math.min(resetsAt, projectedTo ?? resetsAt);
   if (k !== undefined && schedule && schedule.paces.length > 0)
-    return scheduledForecast({ asOf, credit, k, ownPaceAfterMs, schedule, startsAt, until, used });
-  const periodsLeft = Math.max(0, (until - asOf) / sampleMs);
+    return scheduledForecast({ asOf, credit, k, offers, ownPaceAfterMs, schedule, startsAt, until, used });
+  const clockPeriodsLeft = Math.max(0, (until - asOf) / sampleMs);
+  // The rates below are % per period at the normal rate, so every period they meet is counted as the limits count it.
+  let periodsLeft = Math.max(0, limitMs(asOf, until, offers) / sampleMs);
+  const ownPeriods = Math.max(0, limitMs(startsAt, asOf, offers)) / sampleMs;
+  const ownAfter = ownPaceAfterMs === undefined ? undefined : limitMs(startsAt, startsAt + ownPaceAfterMs, offers) / sampleMs;
+  let capAfter = (ms: number) => afterLimitMs(asOf, ms, offers);
   let method: WindowForecast['method'];
   let rates: [number, number, number];
 
   if (k !== undefined && tailCosts.length > 0) {
     method = 'calibrated';
-    // As rates per period, so the cap time below stays shared: the tail is spread evenly over the time left.
+    // As rates per period, so the cap time below stays shared: the tail is spent evenly over the clock time left, whatever each hour of it counts for.
     rates = periodsLeft > 0
-      ? [0.25, 0.5, 0.75].map(q => quantile(tailCosts, q)! * k / periodsLeft) as [number, number, number]
+      ? [0.25, 0.5, 0.75].map(q => quantile(tailCosts, q)! * k / clockPeriodsLeft) as [number, number, number]
       : [0, 0, 0];
-    if (ownPaceAfterMs !== undefined && periodsLeft > 0)
-      rates = blendOwnPace(rates, used + credit, Math.max(0, asOf - startsAt) / sampleMs, ownPaceAfterMs / sampleMs);
+    if (ownAfter !== undefined && periodsLeft > 0)
+      rates = blendOwnPace(rates, used + credit, ownPeriods, ownAfter);
   }
   else if (k !== undefined && paceSamples.length > 0 && resampleSum) {
     method = 'calibrated';
@@ -193,8 +206,8 @@ export function forecastWindow({ asOf, credit = 0, k, ownPaceAfterMs, paceSample
     rates = periodsLeft > 0
       ? resampledSums(paceSamples, periodsLeft).map(sum => sum / periodsLeft * k) as [number, number, number]
       : [0, 0, 0];
-    if (ownPaceAfterMs !== undefined && periodsLeft > 0)
-      rates = blendOwnPace(rates, used + credit, Math.max(0, asOf - startsAt) / sampleMs, ownPaceAfterMs / sampleMs);
+    if (ownAfter !== undefined && periodsLeft > 0)
+      rates = blendOwnPace(rates, used + credit, ownPeriods, ownAfter);
   }
   else if (k !== undefined && paceSamples.length > 0) {
     method = 'calibrated';
@@ -205,6 +218,9 @@ export function forecastWindow({ asOf, credit = 0, k, ownPaceAfterMs, paceSample
     if (elapsed < windowMs * MIN_TREND_SHARE)
       return typical && typicalForecast(typical, used, asOf, (resetsAt - startsAt) / windowMs);
     method = 'trend';
+    // The window's own % over its own time: no dollars in it, so it runs on the clock.
+    periodsLeft = clockPeriodsLeft;
+    capAfter = ms => asOf + ms;
     const rate = (used + credit) / (elapsed / sampleMs);
     rates = [rate, rate, rate];
   }
@@ -214,6 +230,6 @@ export function forecastWindow({ asOf, credit = 0, k, ownPaceAfterMs, paceSample
   if (used >= 100)
     forecast.capAt = asOf;
   else if (median >= 100)
-    forecast.capAt = asOf + (100 - used) / rates[1] * sampleMs;
+    forecast.capAt = capAfter((100 - used) / rates[1] * sampleMs);
   return forecast;
 }

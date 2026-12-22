@@ -1,6 +1,6 @@
 # B95 Limits stay right through a usage offer, and the 5.6 models are priced
 
-Status: approved, to be built in a worktree. Next: B95.3.
+Status: approved, to be built in a worktree. Next: B95.4.
 
 ## Goal
 
@@ -141,7 +141,7 @@ stay on the rate the week had, since the Weeks and Sessions tabs compare them wi
   - Visible after: Calibration shows the offer and a steady rate, and a % marked as an estimate
     (Overview, Weeks, Sessions, the taskbar widget) counts the offer. Forecasts read too high until B95.3.
   - Needs you: nothing.
-- [ ] **B95.3 Forecasts and time left across the offer's end**
+- [x] **B95.3 Forecasts and time left across the offer's end**
   - Everything under "Future usage" (AC3, AC4). Depends on: B95.2.
   - Visible after: the projections and the time left on Overview and Summary count the offer, and its
     end in the week of 30 December.

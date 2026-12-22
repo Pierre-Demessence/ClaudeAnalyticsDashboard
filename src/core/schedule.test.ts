@@ -113,6 +113,26 @@ describe('timeAfterActiveHours', () => {
   });
 });
 
+describe('the active hours of a usage offer', () => {
+  const schedule = { timeZone: 'UTC', weeks: [week({ [WED_10]: 60, [WED_11]: 60 })] };
+  const wednesday = Date.parse('2026-10-28T00:00:00Z');
+  // Its end falls inside a 15-minute slot.
+  const offers = [{ from: wednesday, multiplier: 2, to: wednesday + 10.6 * HOUR_MS }];
+
+  it('count at half in a slice, on each side of its end', () => {
+    expect(sliceHours(schedule, wednesday, wednesday + DAY_MS, offers)[0]).toBeCloseTo(0.3 + 1.4);
+    expect(sliceHours(schedule, wednesday, wednesday + DAY_MS, [])[0]).toBeCloseTo(2);
+  });
+
+  it('take twice as long to add up', () => {
+    const after = (hours: number) => (timeAfterActiveHours(schedule, wednesday, wednesday + DAY_MS, hours, offers)! - wednesday) / HOUR_MS;
+    expect(after(0.25)).toBeCloseTo(10.5);
+    expect(after(0.3 + 0.1)).toBeCloseTo(10.7);
+    expect(after(1.5)).toBeCloseTo(11.8);
+    expect(timeAfterActiveHours(schedule, wednesday, wednesday + DAY_MS, 1.8, offers)).toBeUndefined();
+  });
+});
+
 describe('dailyActivePaces', () => {
   it('divides each day\'s cost by its active hours and leaves out days with under 15 active minutes', () => {
     const day = Date.parse('2026-10-20T10:00:00Z');

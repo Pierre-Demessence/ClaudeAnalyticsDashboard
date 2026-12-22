@@ -1,9 +1,11 @@
 import type { FamilyPace } from './activeTime.ts';
 import type { Family } from './family.ts';
+import type { Offer } from './offers.ts';
 import type { ModelCap, UsageRecord } from './types.ts';
 
 import { activeByFamily } from './activeTime.ts';
 import { HOUR_MS } from './calibration.ts';
+import { clockMs } from './offers.ts';
 
 /**
  * $ per hour of active use for records with `from <= ts < to`, all models
@@ -33,16 +35,26 @@ export interface FamilyActiveLeft {
   ms: number;
 }
 
+/** Where the time left starts, to count the usage offers it runs through: `now` in ms. Without it, none counts. */
+interface OfferClock {
+  now?: number;
+  /** Every known one by default. */
+  offers?: readonly Offer[];
+}
+
+/** Active time at the normal rate as the time it lasts from `now`, used without a pause: longer while an offer runs. */
+const onClock = (ms: number, { now, offers }: OfferClock) => (now === undefined ? ms : clockMs(now, ms, offers));
+
 /**
  * Active time left before the limit if only each family were used, at its own pace; never past the reset.
  * A family with a weekly cap of its own (`caps`, matched by display name) stops at the sooner of the limit and that cap.
  */
-export function activeLeftByFamily({ caps, k, paces, until, used }: { caps?: readonly ModelCap[]; k?: number; paces: readonly FamilyPace[]; until?: number; used: number }): FamilyActiveLeft[] {
+export function activeLeftByFamily({ caps, k, now, offers, paces, until, used }: OfferClock & { caps?: readonly ModelCap[]; k?: number; paces: readonly FamilyPace[]; until?: number; used: number }): FamilyActiveLeft[] {
   return paces.flatMap(({ family, lowConfidence, pace }) => {
-    const toLimit = activeTimeLeft({ k, pace, until, used });
+    const toLimit = activeTimeLeft({ k, now, offers, pace, until, used });
     if (toLimit === undefined)
       return [];
-    const toCap = capTimeLeft({ cap: caps?.find(c => c.model.toLowerCase() === family), k: k!, pace });
+    const toCap = capTimeLeft({ cap: caps?.find(c => c.model.toLowerCase() === family), k: k!, now, offers, pace });
     const cap = toCap !== undefined && toCap < toLimit;
     const ms = cap ? toCap : toLimit;
     // The time left is cut at the reset, so reaching it means the limit holds that long.
@@ -68,22 +80,22 @@ export function capsNow(caps: readonly ModelCap[], since: ReadonlyMap<Family, { 
  * Active time (ms) until a model's weekly cap is used up at `pace` $/hour. The cap's room is a share of the
  * week (`allowance`), so it converts with the week's `k`; a full cap has none even when its size is unknown.
  */
-function capTimeLeft({ cap, k, pace }: { cap?: ModelCap; k: number; pace: number }): number | undefined {
+function capTimeLeft({ cap, k, now, offers, pace }: OfferClock & { cap?: ModelCap; k: number; pace: number }): number | undefined {
   if (!cap)
     return undefined;
   if (cap.percent >= 100)
     return 0;
   if (cap.allowance === undefined)
     return undefined;
-  return (100 - cap.percent) * cap.allowance / 100 / k / pace * HOUR_MS;
+  return onClock((100 - cap.percent) * cap.allowance / 100 / k / pace * HOUR_MS, { now, offers });
 }
 
 /**
  * Active time (ms) until `used` reaches 100 % at `pace` $/hour, with `k` % per dollar, and never more
  * than `until`, the time to the reset: the use after it counts toward the next window.
  */
-export function activeTimeLeft({ k, pace, until = Infinity, used }: { k?: number; pace?: number; until?: number; used: number }): number | undefined {
+export function activeTimeLeft({ k, now, offers, pace, until = Infinity, used }: OfferClock & { k?: number; pace?: number; until?: number; used: number }): number | undefined {
   if (!k || !pace || k < 0 || pace < 0 || used >= 100)
     return undefined;
-  return Math.min((100 - used) / k / pace * HOUR_MS, Math.max(0, until));
+  return Math.min(onClock((100 - used) / k / pace * HOUR_MS, { now, offers }), Math.max(0, until));
 }

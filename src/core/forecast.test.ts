@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DAY_MS, WEEK_MS } from './calibration.ts';
 import { forecastWindow } from './forecast.ts';
+import { limitMs, OFFERS } from './offers.ts';
 
 const resetsAt = Date.parse('2026-10-07T20:00:00Z');
 const week = { resetsAt, sampleMs: DAY_MS, windowMs: WEEK_MS };
@@ -388,5 +389,83 @@ describe('forecastWindow with a schedule profile', () => {
   it('keeps the flat pace without paces and the trend without a calibration', () => {
     expect(forecastWindow({ ...week, asOf, k: 0.5, paceSamples: [40], schedule: { ...schedule, paces: [] }, used: 50 })?.method).toBe('calibrated');
     expect(forecastWindow({ ...week, asOf, schedule, used: 50 })?.method).toBe('trend');
+  });
+});
+
+describe('forecastWindow through a usage offer', () => {
+  const [offer] = OFFERS;
+  const end = offer!.to;
+  /** Reset times: a week after the offer, one inside it and the one its end falls in. */
+  const after = Date.parse('2027-01-13T20:00:00Z');
+  const inside = Date.parse('2026-12-30T20:00:00Z');
+  const across = Date.parse('2027-01-06T20:00:00Z');
+  /** Active every hour of the week, so $100 a day is 100 / 24 per active hour. */
+  const always = { paces: [100 / 24], profile: { timeZone: 'UTC', weeks: [new Float64Array(168).fill(HOUR_MS)] } };
+  const flat = { ...week, k: 0.1, paceSamples: [100] };
+  const methods = {
+    'resampled days': { ...flat, resampleSum: true },
+    'resampled days and the own pace': { ...flat, ownPaceAfterMs: 3 * DAY_MS, resampleSum: true },
+    'the median day': flat,
+    'the schedule': { ...flat, schedule: always },
+    'the schedule and the own pace': { ...flat, ownPaceAfterMs: 3 * DAY_MS, schedule: always },
+  };
+
+  describe.each(Object.entries(methods))('with %s', (_, method) => {
+    // $100 a day at 0.1 % per dollar: 10 points a day in full, 5 in the offer.
+    const usedAt = (resetsAt: number, at: number) => 10 * limitMs(resetsAt - WEEK_MS, at) / DAY_MS;
+
+    it.each([
+      ['outside the offer', after, 70],
+      ['inside it', inside, 35],
+      ['across its end', across, 49.17],
+    ])('projects a week %s, asked on any day', (_, resetsAt, expected) => {
+      for (const day of [0, 1, 4, 5, 6.5]) {
+        const asOf = resetsAt - WEEK_MS + day * DAY_MS;
+        expect(forecastWindow({ ...method, asOf, resetsAt, used: usedAt(resetsAt, asOf) })!.median).toBeCloseTo(expected, 1);
+      }
+    });
+
+    it('finds the cap time after the offer\'s end', () => {
+      // 2 days before the end, 15 points left: 10 in the offer, then 5 in half a day.
+      const forecast = forecastWindow({ ...method, asOf: end - 2 * DAY_MS, ownPaceAfterMs: undefined, resetsAt: across, used: 85 })!;
+      expect(forecast.capAt! - end).toBeCloseTo(0.5 * DAY_MS, -3);
+    });
+  });
+
+  it('counts the handover to the own pace at the same rate', () => {
+    // Two of the three handover days are in the offer: it takes 2 days at the normal rate, of which one has passed after two.
+    const startsAt = end - 2 * DAY_MS;
+    const forecast = forecastWindow({ ...flat, asOf: end, ownPaceAfterMs: 3 * DAY_MS, paceSamples: [0], resampleSum: true, resetsAt: end + 2 * DAY_MS, startsAt, used: 20 })!;
+    // 20 points in one day at the normal rate, half weighted: 10 a day for 2 days.
+    expect(forecast.median).toBeCloseTo(40);
+  });
+
+  describe('with the tails of past sessions', () => {
+    // $10 spent from this point on by past sessions, at 4 % per dollar: 40 points in full.
+    const session = { k: 4, sampleMs: HOUR_MS, tailCosts: [10], windowMs: 5 * HOUR_MS };
+    const at = (asOf: number, used = 40, extra = {}) => forecastWindow({ ...session, asOf, resetsAt: asOf + 4 * HOUR_MS, used, ...extra })!;
+
+    it('counts the part of the tail spent in the offer at half', () => {
+      expect(at(end + DAY_MS).median).toBeCloseTo(80);
+      expect(at(end - DAY_MS).median).toBeCloseTo(60);
+      expect(at(end - 2 * HOUR_MS).median).toBeCloseTo(70);
+    });
+
+    it('keeps the own pace and the tail on one rate', () => {
+      // An hour in, $2.50 spent: 5 points inside the offer, and the tail of $2.50 an hour gives 20 more.
+      expect(at(end - DAY_MS, 5, { ownPaceAfterMs: 5 * HOUR_MS }).median).toBeCloseTo(25);
+    });
+
+    it('finds the cap time after the offer\'s end', () => {
+      // 5 points an hour before the end, 10 after: 15 points take 2 hours, then half of one.
+      expect(at(end - 2 * HOUR_MS, 85).capAt).toBeCloseTo(end + 0.5 * HOUR_MS, -1);
+    });
+  });
+
+  it('leaves the methods without a calibration on the clock', () => {
+    const { k: _, ...plain } = flat;
+    const input = { ...plain, asOf: across - 3 * DAY_MS, resetsAt: across, used: 80 };
+    expect(forecastWindow(input)).toEqual(forecastWindow({ ...input, offers: [] }));
+    expect(forecastWindow(input)!.method).toBe('trend');
   });
 });

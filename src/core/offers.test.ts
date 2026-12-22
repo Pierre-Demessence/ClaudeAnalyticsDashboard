@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Offer } from './offers.ts';
 
-import { afterLimitMs, limitCost, limitMs, limitWeight, offerAt, OFFERS, offerWithin } from './offers.ts';
+import { afterLimitMs, clockMs, limitCost, limitMs, limitWeight, offerAt, OFFERS, offerWithin } from './offers.ts';
 
 const HOUR = 3_600_000;
 /** Hours 10 to 20 at 2×, hours 30 to 40 at 4×. */
@@ -54,6 +54,7 @@ describe('offers', () => {
     expect(limitCost(uneven, [])(0, 50 * HOUR)).toBe(uneven());
     expect(limitMs(1, 10, offers)).toBe(9);
     expect(afterLimitMs(1, 9, offers)).toBe(10);
+    expect(clockMs(Date.parse('2026-11-01T00:00:00Z'), 0.1)).toBe(0.1);
   });
 
   it('finds the instant a weighted time ends at, the inverse of the weighing', () => {

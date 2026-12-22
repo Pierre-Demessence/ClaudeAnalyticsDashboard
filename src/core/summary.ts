@@ -366,6 +366,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
         fiveHourSession.forecast = forecastWindow({
           asOf,
           k,
+          offers,
           ownPaceAfterMs: FIVE_HOUR_OWN_PACE_AFTER_MS,
           resetsAt,
           sampleMs: HOUR_MS,
@@ -379,8 +380,8 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
       const fiveHourUsed = fiveHourSession.estimatedNow ?? fiveHour;
       // Without a reset time (manual readings), the window ends within 5 hours of the reading.
       const fiveHourUntil = (latest.fiveHourResetsAt ? Date.parse(latest.fiveHourResetsAt) : readAt + FIVE_HOURS_MS) - now;
-      fiveHourSession.activeLeftMs = activeTimeLeft({ k: fiveHourCalibration?.k, pace: activePace, until: fiveHourUntil, used: fiveHourUsed });
-      fiveHourSession.activeLeftByFamily = activeLeftByFamily({ k: fiveHourCalibration?.k, paces: paceByFamily, until: fiveHourUntil, used: fiveHourUsed });
+      fiveHourSession.activeLeftMs = activeTimeLeft({ k: fiveHourCalibration?.k, now, offers, pace: activePace, until: fiveHourUntil, used: fiveHourUsed });
+      fiveHourSession.activeLeftByFamily = activeLeftByFamily({ k: fiveHourCalibration?.k, now, offers, paces: paceByFamily, until: fiveHourUntil, used: fiveHourUsed });
     }
 
     const latestReset = Date.parse(latest.weeklyResetsAt);
@@ -426,6 +427,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
       const week = {
         credit: withoutReading ? 0 : creditOf(latest),
         k: weekK,
+        offers,
         ownPaceAfterMs: OWN_PACE_AFTER_MS,
         paceSamples: dailyCosts,
         resampleSum: true,
@@ -450,8 +452,8 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
         ? capsNow(modelCaps.caps, activeByFamily(index.between(capsRead, now), capsRead, now, ms => limitWeight(ms, offers)), weekK)
         : modelCaps?.caps;
       current = {
-        activeLeftByFamily: activeLeftByFamily({ caps, k: weekK, paces: paceByFamily, until: resetsAt - now, used: from }),
-        activeLeftMs: activeTimeLeft({ k: weekK, pace: activePace, until: resetsAt - now, used: from }),
+        activeLeftByFamily: activeLeftByFamily({ caps, k: weekK, now, offers, paces: paceByFamily, until: resetsAt - now, used: from }),
+        activeLeftMs: activeTimeLeft({ k: weekK, now, offers, pace: activePace, until: resetsAt - now, used: from }),
         activeMs: sumActiveMs(activeByFamily(index.between(windowFrom, now), windowFrom, now)),
         estimatedNow,
         forecast,

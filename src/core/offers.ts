@@ -56,19 +56,23 @@ export function limitMs(from: number, to: number, offers: readonly Offer[] = OFF
   return overlaps(from, to, offers).reduce((ms, offer) => ms - (offer.to - offer.from) * (1 - 1 / offer.multiplier), to - from);
 }
 
-/** The instant by which `ms` limit milliseconds have passed since `from`: the inverse of `limitMs`. */
-export function afterLimitMs(from: number, ms: number, offers: readonly Offer[] = OFFERS): number {
+/** The ms of the clock that `ms` limit milliseconds take from `from` on: the inverse of `limitMs`. */
+export function clockMs(from: number, ms: number, offers: readonly Offer[] = OFFERS): number {
   let at = from;
   let left = ms;
+  // Added to `ms` rather than walked to, so a time outside every offer comes back exactly as it is.
+  let extra = 0;
   for (const offer of overlaps(from, Infinity, offers)) {
-    const before = offer.from - at;
-    if (left <= before)
+    left -= offer.from - at;
+    if (left <= 0)
       break;
-    const inside = (offer.to - offer.from) / offer.multiplier;
-    if (left - before <= inside)
-      return offer.from + (left - before) * offer.multiplier;
-    left -= before + inside;
+    const inside = Math.min(left, (offer.to - offer.from) / offer.multiplier);
+    extra += inside * (offer.multiplier - 1);
+    left -= inside;
     at = offer.to;
   }
-  return at + left;
+  return ms + extra;
 }
+
+/** The instant by which `ms` limit milliseconds have passed since `from`. */
+export const afterLimitMs = (from: number, ms: number, offers: readonly Offer[] = OFFERS): number => from + clockMs(from, ms, offers);

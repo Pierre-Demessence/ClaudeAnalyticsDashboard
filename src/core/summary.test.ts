@@ -5,6 +5,7 @@ import type { SummaryInput } from './summary.ts';
 import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { DAY_MS, HOUR_MS } from './calibration.ts';
+import { clockMs } from './offers.ts';
 import { buildRanged } from './ranged.ts';
 import { sessionStats } from './sessions.ts';
 import { buildSummary, prepareSummary } from './summary.ts';
@@ -184,6 +185,23 @@ describe('buildSummary', () => {
       const opusLeft = (from: SummaryInput) => buildSummary({ ...from, records, snapshots: capped(from) }).current!.activeLeftByFamily!.find(f => f.family === 'opus')!;
       expect(opusLeft(input)).toMatchObject({ cap: true, ms: 0 });
       expect(opusLeft(running).ms).toBeGreaterThan(0);
+    });
+
+    it('counts the offer in the forecasts and the active time left', () => {
+      // A free message 5 minutes after each: 5 active minutes an hour, at $240 per active hour.
+      const records = hourly.flatMap(r => [r, { ...rec(Date.parse(r.ts) + 5 * 60_000), output: 0 }]);
+      const { current, fiveHourSession } = buildSummary({ ...running, records });
+      const week = clockMs(NOW, (100 - current!.estimatedNow!) / K / 240 * HOUR_MS, running.offers);
+      expect(week).toBeGreaterThan(DAY_MS);
+      expect(current!.activeLeftMs! / week).toBeCloseTo(1, 6);
+      expect(current!.activeLeftByFamily!.find(f => f.family === 'opus')!.ms / week).toBeCloseTo(1, 6);
+      // Half an hour at the normal rate; at half it lasts the hour to the reset.
+      expect((100 - fiveHourSession!.estimatedNow!) / K5 / 240).toBeLessThan(0.6);
+      expect(fiveHourSession!.activeLeftMs).toBe(HOUR_MS);
+      expect(fiveHourSession!.activeLeftByFamily!.find(f => f.family === 'opus')).toMatchObject({ lasts: true, ms: HOUR_MS });
+      // $20 an hour until the resets: 24 hours at half and 8 in full, then an hour at half.
+      expect(current!.forecast!.median - current!.estimatedNow!).toBeCloseTo((24 / 2 + 8) * 20 * K, 1);
+      expect(fiveHourSession!.forecast!.median - fiveHourSession!.estimatedNow!).toBeCloseTo(20 * K5 / 2, 1);
     });
 
     it('names the offer only while it runs', () => {

@@ -151,6 +151,30 @@ describe('activeTimeLeft', () => {
     expect(activeTimeLeft({ k: 2, pace: 5, until: 3 * HOUR_MS, used: 80 })).toBe(2 * HOUR_MS);
   });
 
+  describe('while a usage offer runs', () => {
+    const offers = [{ from: START - HOUR_MS, multiplier: 2, to: START + HOUR_MS }];
+
+    it('counts the time before its end at half and the rest in full', () => {
+      // 2 hours at the normal rate: the offer's last hour takes half of one, the other 1.5 follow.
+      expect(activeTimeLeft({ k: 2, now: START, offers, pace: 5, used: 80 })).toBe(2.5 * HOUR_MS);
+      // Half an hour at the normal rate ends inside it.
+      expect(activeTimeLeft({ k: 2, now: START, offers, pace: 5, used: 95 })).toBe(HOUR_MS);
+      expect(activeTimeLeft({ k: 2, now: START + HOUR_MS, offers, pace: 5, used: 80 })).toBe(2 * HOUR_MS);
+    });
+
+    it('still stops at the reset', () => {
+      expect(activeTimeLeft({ k: 2, now: START, offers, pace: 5, until: 2.25 * HOUR_MS, used: 80 })).toBe(2.25 * HOUR_MS);
+    });
+
+    it('counts it for each family and for a model cap', () => {
+      const paces: FamilyPace[] = [{ activeMs: HOUR_MS, family: 'opus', pace: 5 }, { activeMs: HOUR_MS, family: 'fable', pace: 5 }];
+      // The cap has 10 % of the week left: an hour at the normal rate.
+      const left = activeLeftByFamily({ caps: [{ allowance: 50, model: 'Fable', percent: 80 }], k: 2, now: START, offers, paces, until: 2.25 * HOUR_MS, used: 80 });
+      expect(left).toContainEqual({ family: 'opus', lasts: true, ms: 2.25 * HOUR_MS });
+      expect(left).toContainEqual({ cap: true, family: 'fable', ms: 1.5 * HOUR_MS });
+    });
+  });
+
   it('is undefined at the limit or without a calibration or pace', () => {
     expect(activeTimeLeft({ k: 2, pace: 5, used: 100 })).toBeUndefined();
     expect(activeTimeLeft({ k: undefined, pace: 5, used: 50 })).toBeUndefined();
