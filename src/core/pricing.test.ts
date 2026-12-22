@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { UsageRecord } from './types.ts';
 
-import { borrowedPriceOf, costParts, messageCost, priceFor, saving } from './pricing.ts';
+import { borrowedPriceOf, cacheWritePrice, costParts, messageCost, priceFor, saving } from './pricing.ts';
 
 const base: UsageRecord = {
   cacheRead: 1_000_000,
@@ -103,6 +103,19 @@ describe('costParts', () => {
 
   it('is undefined for unknown models', () => {
     expect(costParts({ ...base, model: 'claude-unknown-9' })).toBeUndefined();
+  });
+});
+
+describe('cacheWritePrice', () => {
+  const written = (cacheWrite5m: number, cacheWrite1h: number) => cacheWritePrice({ ...base, cacheWrite1h, cacheWrite5m }) * 1_000_000;
+
+  it('is the price per token of the call\'s own mix of lifetimes, the 5-minute one without a write', () => {
+    expect([written(10, 0), written(0, 10), written(10, 10), written(0, 0)].map(price => Math.round(price * 100) / 100)).toEqual([5, 8, 6.5, 5]);
+  });
+
+  it('doubles in fast mode, and is 0 without a price', () => {
+    expect(cacheWritePrice({ ...base, speed: 'fast' }) * 1_000_000).toBeCloseTo(13);
+    expect(cacheWritePrice({ ...base, model: 'claude-unknown-9' })).toBe(0);
   });
 });
 

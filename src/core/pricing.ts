@@ -131,6 +131,16 @@ export function cacheReadPrice(record: Priced): number {
   return price ? price.cacheRead / 1_000_000 * (record.speed === 'fast' ? FAST_MODE : 1) : 0;
 }
 
+/**
+ * USD to write one token of the message to the cache, at the price it was billed at and in its own mix of cache
+ * lifetimes (the 5-minute one when it wrote nothing); 0 when the model has no price.
+ */
+export function cacheWritePrice(record: Priced): number {
+  const written = record.cacheWrite5m + record.cacheWrite1h;
+  const parts = costParts(written > 0 ? record : { ...record, cacheWrite5m: 1 }, priceOf(record));
+  return parts ? (parts.cacheWrite5m + parts.cacheWrite1h) / (written || 1) : 0;
+}
+
 /** API-equivalent cost in USD; `known` is false when the model has no price. */
 export function messageCost(record: UsageRecord): { cost: number; known: boolean } {
   const parts = costParts(record);
@@ -143,13 +153,13 @@ export function messageCost(record: UsageRecord): { cost: number; known: boolean
  * API-equivalent cost of a message's tokens on another model, at standard speed; undefined when
  * that model has no price. The prompt's length picks that model's price, as it would on its own.
  */
-export function costAt(record: UsageRecord, model: string): number | undefined {
+export function costAt(record: Priced, model: string): number | undefined {
   const price = priceOf({ cacheRead: record.cacheRead, cacheWrite1h: record.cacheWrite1h, cacheWrite5m: record.cacheWrite5m, input: record.input, model });
   return price && totalOf(partsAt(record, price, false));
 }
 
 /** The model of each family a message is re-priced at when its work moves there: what the same work costs today. */
-const NEWEST_MODEL: Record<NamedFamily, string> = {
+export const NEWEST_MODEL: Record<NamedFamily, string> = {
   fable: 'claude-fable-5-2',
   haiku: 'claude-haiku-5-5',
   opus: 'claude-opus-5-6',

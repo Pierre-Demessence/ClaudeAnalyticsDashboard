@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B102
+Next ID: B103
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -19,6 +19,7 @@ Something that exists and shows a wrong number or fails.
 - B94 `/api/range` on a large data dir can answer 500 ("number N is not iterable") or end the server with a V8 fatal error inside `splitOutput` (`src/core/outputSplit.ts`). Seen with `vite` on Node 24.21.0 and about 209,000 calls: the 500 once in normal use, the crash during some 25 rounds of concurrent range and refresh requests. A fault of V8's compiled code is the likely cause, not confirmed: try `node --no-maglev` and another Node version.
 - B97 East of UTC, a day starts an hour off on the two clock change days of a year (Australia, New Zealand): `startOfDay` (`src/core/aggregate.ts`) takes the zone's offset at UTC midnight, which is after the change, so a range or a day that starts or ends there gains or loses an hour of calls.
 - B100 `[widget]` Offline, the full widget's icon is drawn over the end of the 5-hour row's reset time from about four characters, such as `2h59m` (`widget/widget.svg`, snapshot `offline-dark.png`).
+- B102 With no weekly reset time stored (the endpoint off, the default, and no manual reading), a summary and a history range take seconds longer on a large data dir: `weekValidUntil` (`src/core/weekWindows.ts`) then holds for one millisecond, so `recordWeekStarts` calls `startOfDay` for every record, and each call builds an `Intl.DateTimeFormat`. That walk alone takes 9 s on 218,000 calls, and under 1 ms with one reset time.
 
 ## Features
 

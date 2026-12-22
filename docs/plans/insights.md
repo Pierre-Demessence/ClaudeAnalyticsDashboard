@@ -1,6 +1,6 @@
 # B86 Insights, with B29 and B6
 
-Status: approved; boards chosen. Next: B86c.
+Status: approved; boards chosen. Next: B86d.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -166,8 +166,18 @@ the week's biggest lever.
   AC7's rule); the bench before the change (AC14). Check: its tests; the kept table against one built
   from scratch, also when a compaction arrives after its call. Visible after: nothing. Needs you:
   nothing.
-- [ ] **B86c** `core/insights.ts`: causes, baseline, feed, savings, carrying cost and tips under a filter
+- [x] **B86c** `core/insights.ts`: causes, baseline, feed, savings, carrying cost and tips under a filter
   (AC2–AC8). Check: its tests. Visible after: nothing. Needs you: nothing.
+  - Decided during the run: the small prompts tip saves what the main-thread calls would, not their subagents', and
+    judges a prompt's size over all its main calls whatever the filters, since a new model for the prompt leaves
+    subagents on theirs. Alternative: count the subagents' calls too; change it in `smallPromptTip`
+    (`core/insights.ts`).
+  - Decided during the run: the project tip prices the gap at each call's own write price (5-minute or 1-hour), which
+    comes close to the board's amount. Alternative: the 5-minute price for all, about a third lower; change it in
+    `cacheWritePrice` (`core/pricing.ts`).
+  - Decided during the run: in the feed, a conversation's time is its first matching call of the range, as
+    Conversations' "Started", and under a filter the baseline counts a conversation when its first main call matches.
+    Alternative: its last call, and any matching call; change them in `feedOf` and `baselineOf` (`core/insights.ts`).
 - [ ] **B86d** The `insights` view and its section in `/api/range`, the `agent` and `effort` dimensions, the
   masker, the bench (AC12, AC14, AC16). Check: `usageQuery`, `ranged`, `api` and `anonymize` tests; the
   bench. Visible after: nothing. Needs you: nothing.
