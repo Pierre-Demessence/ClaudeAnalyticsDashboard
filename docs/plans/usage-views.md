@@ -115,7 +115,7 @@ flowchart LR
 - [x] **B87.1** Quality fields at scan time (`docs/plans/quality-fields.md`). AC4, AC5.
   Depends on: nothing. Visible after: nothing on screen; the next collector run re-reads every
   transcript once. Needs you: approve the error categories and Bash kinds (stops the run).
-- [ ] **B84** Tokens first, with B8, B10 and B93 (`docs/plans/tokens-first.md`). AC1–AC3,
+- [x] **B84** Tokens first, with B8, B10 and B93 (`docs/plans/tokens-first.md`). AC1–AC3,
   AC5–AC7, AC9–AC12: the filter row and unit switch on Tokens and Activity (each later step
   adds them to its views), headline tiles with a change against the previous period and a
   sparkline (B8), tokens per day and by model, project, branch,

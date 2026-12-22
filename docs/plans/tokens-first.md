@@ -1,6 +1,6 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: approved; B84a through B84h done. Next: B84i.
+Status: approved; B84a through B84i done. Finished, waiting for the user's review.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
@@ -235,8 +235,12 @@ and Browse says how much and how steadily the user worked.
   Decided during the run: Browse's Tokens row has no value when the last 4 weeks hold no call, and
   Activity's none while no streak runs, as the other rows do without data. The alternative is "0 in
   4 weeks" and "0-day streak" (`dashboard/browseData.ts`).
-- [ ] **B84i** README pictures `tokens-*` and `activity-*` retaken from a copy of the maintainer's
+- [x] **B84i** README pictures `tokens-*` and `activity-*` retaken from a copy of the maintainer's
   data dir in a temp `CCA_DATA_DIR`, Hide names on (B93); README text, `AGENTS.md`'s tabs and Hide
   names lines; B84, B10 and B93 deleted and B8 cut to its side-by-side half in the backlog, the
   roadmap entry deleted, the parent's line ticked, this plan deleted. Visible after: the README.
   Needs you: look at Tokens, Activity, Summary and Browse on your data (at the end).
+  Decided during the run: the README's Tokens and Activity pictures show the custom range 24 Nov to
+  21 Dec instead of Last 4 weeks, because three calls of 22 Dec have no transcript left to fill, so
+  Prompts reads "—" on any range holding them. The alternative is retaking them on Last 4 weeks once
+  those calls are older than the range (from the weekly reset of 13 January), or with the dash.
