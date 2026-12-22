@@ -1,6 +1,6 @@
 # B86 Insights, with B29 and B6
 
-Status: approved; boards chosen. Next: B86b.
+Status: approved; boards chosen. Next: B86c.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -162,7 +162,7 @@ the week's biggest lever.
   choose and to agree to "Cards today"; record here the chosen boards and the picture paths
   (`.design/insights/boards/`). Check: the `claude-design` skill's board checks. Visible after: the
   canvas page only. Needs you: choose the boards and agree to what is moved or dropped (stops the run).
-- [ ] **B86b** `core/cacheWrites.ts`: causes, extra cost, grade, reads until the next cut (AC2, AC3,
+- [x] **B86b** `core/cacheWrites.ts`: causes, extra cost, grade, reads until the next cut (AC2, AC3,
   AC7's rule); the bench before the change (AC14). Check: its tests; the kept table against one built
   from scratch, also when a compaction arrives after its call. Visible after: nothing. Needs you:
   nothing.

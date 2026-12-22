@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ApiEvent, UsageRecord } from './types.ts';
 
-import { buildConversation, compactedCalls, timesMedian } from './conversation.ts';
+import { buildConversation, timesMedian } from './conversation.ts';
 import { messageCost } from './pricing.ts';
 import { createRecordIndex } from './recordIndex.ts';
 
@@ -116,35 +116,6 @@ describe('buildConversation', () => {
     const index = createRecordIndex([...records, rec('2026-10-01T11:00:00Z', { sessionId: undefined })]);
     for (const id of ['nothing', '', '__proto__', 'constructor'])
       expect(buildConversation(index, id, []), id).toBeUndefined();
-  });
-});
-
-describe('compactedCalls', () => {
-  const call = (minute: number, context: number, extra: Partial<UsageRecord> = {}) => rec(`2026-10-01T10:${String(minute).padStart(2, '0')}:00Z`, { cacheRead: context, ...extra });
-  const times = (...minutes: number[]) => minutes.map(minute => at(`2026-10-01T10:${String(minute).padStart(2, '0')}:30Z`));
-
-  it('counts one compaction for its two events, at the main call after it', () => {
-    expect(compactedCalls([call(0, 100), call(1, 900), call(3, 200), call(4, 300)], [...times(1), ...times(2)])).toEqual([2]);
-  });
-
-  it('counts none for a subagent\'s compaction: the main context did not shrink', () => {
-    const calls = [call(0, 100), call(1, 900, { sidechain: true }), call(2, 200, { sidechain: true }), call(3, 150)];
-    expect(compactedCalls(calls, times(1))).toEqual([]);
-  });
-
-  it('reads the main calls across a subagent\'s', () => {
-    const calls = [call(0, 900), call(2, 950, { sidechain: true }), call(3, 200)];
-    expect(compactedCalls(calls, times(1))).toEqual([2]);
-  });
-
-  it('counts each compaction, a context made smaller by input and cache alike', () => {
-    const calls = [call(0, 0, { input: 500 }), call(2, 100), call(4, 0, { cacheWrite1h: 800 }), call(6, 0, { cacheWrite5m: 50 })];
-    expect(compactedCalls(calls, times(1, 5))).toEqual([1, 3]);
-  });
-
-  it('needs both an event between two main calls and a smaller context', () => {
-    // A smaller context without an event, an event with a larger context, and an event after the last main call.
-    expect(compactedCalls([call(0, 900), call(2, 200), call(4, 300)], times(3, 5))).toEqual([]);
   });
 });
 

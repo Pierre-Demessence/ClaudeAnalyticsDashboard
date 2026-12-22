@@ -125,6 +125,12 @@ export function costParts(record: Priced, price = priceOf(record)): CostParts | 
   return price && partsAt(record, price, record.speed === 'fast');
 }
 
+/** USD to read one token from the cache, at the price the message was billed at; 0 when the model has no price. */
+export function cacheReadPrice(record: Priced): number {
+  const price = priceOf(record);
+  return price ? price.cacheRead / 1_000_000 * (record.speed === 'fast' ? FAST_MODE : 1) : 0;
+}
+
 /** API-equivalent cost in USD; `known` is false when the model has no price. */
 export function messageCost(record: UsageRecord): { cost: number; known: boolean } {
   const parts = costParts(record);

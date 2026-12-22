@@ -7,6 +7,7 @@ import type { ApiEvent, UsageRecord } from './types.ts';
 import type { UsageQueryRow } from './usageQuery.ts';
 
 import { sessionSkills } from './breakdown.ts';
+import { compactedCalls, contextOf } from './cacheWrites.ts';
 import { conversationTable, usualFigures } from './conversations.ts';
 import { toolLabel } from './outputSplit.ts';
 import { runQuery } from './usageQuery.ts';
@@ -58,34 +59,6 @@ export interface ConversationPage {
   totals: ConversationTotals;
   /** What it is compared with: over everything stored. */
   usual: UsualFigures;
-}
-
-const contextOf = (record: UsageRecord) => record.input + record.cacheRead + record.cacheWrite5m + record.cacheWrite1h;
-
-/**
- * Where the main conversation of `records` (one session's, oldest first) was compacted: the positions of its first
- * main call after each compaction. `times` are those (ms) of the session's compaction events. A transcript gives two
- * events per compaction, and an event does not say whether a subagent compacted, so a compaction is two consecutive
- * main calls with an event between them and a smaller context on the second.
- */
-export function compactedCalls(records: readonly UsageRecord[], times: readonly number[]): number[] {
-  const positions: number[] = [];
-  if (times.length === 0)
-    return positions;
-  let previousMs = Infinity;
-  let previousContext = 0;
-  for (const [position, record] of records.entries()) {
-    if (record.sidechain)
-      continue;
-    const ms = Date.parse(record.ts);
-    const context = contextOf(record);
-    const since = previousMs;
-    if (context < previousContext && times.some(time => time > since && time <= ms))
-      positions.push(position);
-    previousMs = ms;
-    previousContext = context;
-  }
-  return positions;
 }
 
 /** How many times the stored conversations' median `value` is, from 2×; absent under that, and without a median. */

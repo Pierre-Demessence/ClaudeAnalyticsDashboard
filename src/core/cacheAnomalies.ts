@@ -1,10 +1,8 @@
 import type { ApiEvent, UsageRecord } from './types.ts';
 
-import { costParts, priceOf } from './pricing.ts';
+import { CACHE_LIFETIME_MS, extraCost, writtenBy } from './cacheWrites.ts';
 import { median } from './stats.ts';
 
-/** How long each prompt cache lives without a hit. */
-const CACHE_LIFETIME_MS = { fiveMinutes: 300_000, oneHour: 3_600_000 } as const;
 /** Earlier turns of a session whose cache writes give the usual write. */
 const MEDIAN_TURNS = 10;
 /** A write is a flush only when over this many times the usual write… */
@@ -29,22 +27,6 @@ export interface Flush {
   tokens: number;
   /** ISO. */
   ts: string;
-}
-
-const writtenBy = (record: UsageRecord) => record.cacheWrite5m + record.cacheWrite1h;
-
-/**
- * What the turn's cache writes cost beyond reading the same tokens, at the price the turn was billed at;
- * 0 for an unpriced model. Only the tokens written again count: the previous turn's prompt, less what this
- * turn still read. The rest of the write is the turn's new tokens, which a live cache writes too.
- */
-function extraCost(record: UsageRecord, previous: UsageRecord): number {
-  const tokens = writtenBy(record);
-  const rewritten = Math.min(tokens, Math.max(0, previous.input + previous.cacheRead + writtenBy(previous) - record.cacheRead));
-  const price = priceOf(record);
-  const written = costParts(record, price);
-  const asRead = costParts({ ...record, cacheRead: tokens, cacheWrite1h: 0, cacheWrite5m: 0, input: 0, output: 0 }, price);
-  return written && asRead && tokens > 0 ? (written.cacheWrite5m + written.cacheWrite1h - asRead.cacheRead) * rewritten / tokens : 0;
 }
 
 /**
