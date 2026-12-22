@@ -1,8 +1,8 @@
-//! Fills `widget.svg` from a readout: the look is in the file, the values here.
+//! Fills the widget's SVGs from a readout: the look is in the files, the values here.
 
 use crate::view::{Readout, RowReadout};
 
-/// Width of the bars in the template, in logical pixels.
+/// Width of the bars in `widget.svg`, in logical pixels.
 const BAR_WIDTH: f64 = 64.0;
 
 struct Palette {
@@ -21,6 +21,16 @@ const DARK: Palette = Palette {
     accent: "#58a6ff",
     limit: "#ff922b",
 };
+
+/// The taskbar theme's own color, to hide what is under a widget drawn over buttons.
+#[cfg_attr(not(test), expect(dead_code, reason = "the widget is always docked at full size so far"))]
+pub fn background(dark: bool) -> [u8; 3] {
+    if dark {
+        [0x20, 0x23, 0x27]
+    } else {
+        [0xf3, 0xf3, 0xf3]
+    }
+}
 
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
@@ -43,6 +53,8 @@ fn row_values(index: usize, row: &RowReadout, palette: &Palette) -> Vec<(String,
             if row.at_limit { "url(#hatch)" } else { palette.accent }.to_string(),
         ),
         (key("weight"), if row.at_limit { "700" } else { "400" }.to_string()),
+        // For the sizes without bars, where no hatching can carry the limit.
+        (key("color"), if row.at_limit { palette.limit } else { palette.text }.to_string()),
         (key("percent"), row.percent.clone()),
         (key("reset"), row.reset.clone()),
     ]
@@ -76,6 +88,10 @@ mod tests {
     use crate::view::{readout, State, WidgetRow, WidgetView};
 
     const TEMPLATE: &str = include_str!("../widget.svg");
+    const SMALLER: [&str; 2] = [
+        include_str!("../widget-compact.svg"),
+        include_str!("../widget-percent.svg"),
+    ];
 
     fn state(percent: f64, offline: bool) -> State {
         let row = WidgetRow {
@@ -98,8 +114,10 @@ mod tests {
     fn leaves_no_placeholder_behind() {
         for dark in [false, true] {
             for state in [state(42.0, false), state(100.0, true), State::default()] {
-                let out = svg(TEMPLATE, &readout(&state, 0), dark);
-                assert!(!out.contains("{{"), "left over: {out}");
+                for template in [TEMPLATE].iter().chain(&SMALLER) {
+                    let out = svg(template, &readout(&state, 0), dark);
+                    assert!(!out.contains("{{"), "left over: {out}");
+                }
             }
         }
     }
@@ -118,6 +136,16 @@ mod tests {
         let out = svg(TEMPLATE, &readout(&state(42.0, false), 0), false);
         assert!(!out.contains(r#"fill="url(#hatch)""#));
         assert!(!out.contains(r#"font-weight="700""#));
+    }
+
+    #[test]
+    fn colors_the_percentage_at_its_limit_in_the_sizes_without_bars() {
+        for template in SMALLER {
+            let out = svg(template, &readout(&state(96.0, false), 0), false);
+            assert!(out.contains(r##"font-weight="700" fill="#d9480f" stroke="#d9480f">96%"##));
+            let out = svg(template, &readout(&state(42.0, false), 0), false);
+            assert!(out.contains(r##"font-weight="400" fill="#1a1a1a" stroke="#1a1a1a">42%"##));
+        }
     }
 
     #[test]

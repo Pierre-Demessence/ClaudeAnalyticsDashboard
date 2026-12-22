@@ -1,4 +1,4 @@
-//! Draws the widget's SVG into the pixels of a layered window.
+//! Draws the widget's SVGs into the pixels of a layered window.
 //!
 //! `resvg` renders on the CPU, with real transparency and antialiased text, which
 //! is what a layered window takes; no GPU, no webview.
@@ -8,8 +8,28 @@ use std::sync::{Arc, OnceLock};
 
 use resvg::{tiny_skia, usvg};
 
-/// Size of the template in logical pixels; the window is scaled by the display's DPI.
-pub const LOGICAL_WIDTH: f32 = 200.0;
+/// Which of the templates is drawn, the widest first.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Size {
+    Full,
+    Compact,
+    Percent,
+}
+
+impl Size {
+    pub const ALL: [Size; 3] = [Size::Full, Size::Compact, Size::Percent];
+
+    /// Width of its template in logical pixels; the window is scaled by the display's DPI.
+    pub const fn width(self) -> f32 {
+        match self {
+            Size::Full => 200.0,
+            Size::Compact => 126.0,
+            Size::Percent => 44.0,
+        }
+    }
+}
+
+/// Height of every template, in logical pixels.
 pub const LOGICAL_HEIGHT: f32 = 48.0;
 
 /// Segoe UI Variable is the font of Windows 11; Segoe UI is older and always there.
@@ -22,7 +42,7 @@ pub struct Frame {
     pub width: u32,
 }
 
-/// Only the fonts the template names, instead of every font of the system: scanning
+/// Only the fonts the templates name, instead of every font of the system: scanning
 /// them all costs memory for a readout that uses two.
 fn fonts() -> Arc<usvg::fontdb::Database> {
     static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
@@ -48,10 +68,22 @@ fn tree(svg: &str) -> Result<usvg::Tree, String> {
     usvg::Tree::from_str(svg, &options).map_err(|error| error.to_string())
 }
 
-fn draw(svg: &str, width: u32, height: u32) -> Result<tiny_skia::Pixmap, String> {
+/// `backdrop` is an opaque color behind the template; without one the window is see-through.
+fn draw(
+    svg: &str,
+    size: Size,
+    backdrop: Option<[u8; 3]>,
+    width: u32,
+    height: u32,
+) -> Result<tiny_skia::Pixmap, String> {
     let tree = tree(svg)?;
     let mut pixmap = tiny_skia::Pixmap::new(width, height).ok_or("empty window")?;
-    let scale = width as f32 / LOGICAL_WIDTH;
+    // The whole window, not the template's rows alone: a taller taskbar would show through
+    // above and below them.
+    if let Some([red, green, blue]) = backdrop {
+        pixmap.fill(tiny_skia::Color::from_rgba8(red, green, blue, 255));
+    }
+    let scale = width as f32 / size.width();
     // The taskbar is taller or shorter than the template depending on its size: center it.
     let top = (height as f32 - LOGICAL_HEIGHT * scale) / 2.0;
     resvg::render(
@@ -62,8 +94,14 @@ fn draw(svg: &str, width: u32, height: u32) -> Result<tiny_skia::Pixmap, String>
     Ok(pixmap)
 }
 
-pub fn render(svg: &str, width: u32, height: u32) -> Result<Frame, String> {
-    let mut bgra = draw(svg, width, height)?.take();
+pub fn render(
+    svg: &str,
+    size: Size,
+    backdrop: Option<[u8; 3]>,
+    width: u32,
+    height: u32,
+) -> Result<Frame, String> {
+    let mut bgra = draw(svg, size, backdrop, width, height)?.take();
     for pixel in bgra.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
@@ -76,10 +114,8 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::template;
     use crate::view::{readout, State, WidgetRow, WidgetView};
-
-    const TEMPLATE: &str = include_str!("../widget.svg");
+    use crate::{source, template};
     const NOW: i64 = 1_791_817_200_000;
     const HOUR: i64 = 3_600_000;
 
@@ -133,6 +169,27 @@ mod tests {
         }
     }
 
+    /// The values of the chosen mock-up, to compare the smaller sizes with it.
+    fn mock_up() -> State {
+        State {
+            offline: false,
+            view: Some(WidgetView {
+                five_hour: row(20.0, 95.0, true, 4 * HOUR + 25 * 60_000),
+                weekly: row(18.0, 98.0, false, 29 * HOUR),
+            }),
+        }
+    }
+
+    fn mock_up_at_limit() -> State {
+        State {
+            offline: false,
+            view: Some(WidgetView {
+                five_hour: row(100.0, 95.0, true, 4 * HOUR + 55 * 60_000),
+                weekly: row(100.0, 98.0, false, 6 * 24 * HOUR + 23 * HOUR),
+            }),
+        }
+    }
+
     fn straight(pixmap: &tiny_skia::Pixmap) -> Vec<u8> {
         pixmap
             .pixels()
@@ -144,12 +201,26 @@ mod tests {
             .collect()
     }
 
+    fn svg_of(size: Size, state: &State, dark: bool) -> String {
+        template::svg(source::embedded(size), &readout(state, NOW), dark)
+    }
+
+    fn check(name: &str, state: &State, dark: bool, width: u32, height: u32) {
+        let svg = svg_of(Size::Full, state, dark);
+        compare(name, &draw(&svg, Size::Full, None, width, height).unwrap());
+    }
+
+    /// A smaller size at 100 % scale.
+    fn check_small(name: &str, size: Size, state: &State, dark: bool) {
+        let svg = svg_of(size, state, dark);
+        compare(name, &draw(&svg, size, None, size.width() as u32, 48).unwrap());
+    }
+
     /// Compares a render with `tests/snapshots/<name>.png`, which is written when
     /// `UPDATE_SNAPSHOTS` is set; a missing one fails. The fonts are Windows' own.
-    fn check(name: &str, state: &State, dark: bool, width: u32, height: u32) {
-        let svg = template::svg(TEMPLATE, &readout(state, NOW), dark);
-        let pixmap = draw(&svg, width, height).unwrap();
-        let actual = straight(&pixmap);
+    fn compare(name: &str, pixmap: &tiny_skia::Pixmap) {
+        let (width, height) = (pixmap.width(), pixmap.height());
+        let actual = straight(pixmap);
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/snapshots/{name}.png"));
 
         if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
@@ -223,18 +294,137 @@ mod tests {
     }
 
     #[test]
+    fn compact_light() {
+        check_small("compact-light", Size::Compact, &mock_up(), false);
+    }
+
+    #[test]
+    fn compact_dark() {
+        check_small("compact-dark", Size::Compact, &mock_up(), true);
+    }
+
+    #[test]
+    fn compact_at_the_limit_light() {
+        check_small("compact-limit-light", Size::Compact, &mock_up_at_limit(), false);
+    }
+
+    #[test]
+    fn compact_at_the_limit_dark() {
+        check_small("compact-limit-dark", Size::Compact, &mock_up_at_limit(), true);
+    }
+
+    #[test]
+    fn compact_offline_dark() {
+        check_small("compact-offline-dark", Size::Compact, &offline(), true);
+    }
+
+    #[test]
+    fn percent_light() {
+        check_small("percent-light", Size::Percent, &mock_up(), false);
+    }
+
+    #[test]
+    fn percent_dark() {
+        check_small("percent-dark", Size::Percent, &mock_up(), true);
+    }
+
+    #[test]
+    fn percent_at_the_limit_light() {
+        check_small("percent-limit-light", Size::Percent, &mock_up_at_limit(), false);
+    }
+
+    #[test]
+    fn percent_at_the_limit_dark() {
+        check_small("percent-limit-dark", Size::Percent, &mock_up_at_limit(), true);
+    }
+
+    #[test]
+    fn percent_offline_dark() {
+        check_small("percent-offline-dark", Size::Percent, &offline(), true);
+    }
+
+    /// In a taller taskbar, to show that the background covers the whole window.
+    fn check_solid(name: &str, dark: bool) {
+        let svg = svg_of(Size::Percent, &mock_up(), dark);
+        let pixmap = draw(&svg, Size::Percent, Some(template::background(dark)), 44, 60).unwrap();
+        assert!(pixmap.pixels().iter().all(|pixel| pixel.alpha() == 255));
+        compare(name, &pixmap);
+    }
+
+    #[test]
+    fn percent_on_a_solid_background_light() {
+        check_solid("percent-solid-light", false);
+    }
+
+    #[test]
+    fn percent_on_a_solid_background_dark() {
+        check_solid("percent-solid-dark", true);
+    }
+
+    /// The ink of every text, stroke included.
+    fn ink(group: &usvg::Group, found: &mut Vec<usvg::Rect>) {
+        for node in group.children() {
+            match node {
+                usvg::Node::Group(group) => ink(group, found),
+                usvg::Node::Text(text) => found.push(text.flattened().abs_stroke_bounding_box()),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn keeps_the_longest_texts_inside_each_size() {
+        let longest = |percent: f64, resets_in: i64| {
+            let row = row(percent, 95.0, true, resets_in);
+            State {
+                offline: false,
+                view: Some(WidgetView {
+                    five_hour: row.clone(),
+                    weekly: row,
+                }),
+            }
+        };
+        let states = [
+            longest(99.9, 6 * 24 * HOUR + 23 * HOUR),
+            longest(100.0, 23 * HOUR + 59 * 60_000),
+            longest(20.0, 4 * HOUR + 55 * 60_000),
+            no_five_hour_limit(),
+            State::default(),
+        ];
+        for size in Size::ALL {
+            for state in &states {
+                let mut texts = Vec::new();
+                ink(tree(&svg_of(size, state, false)).unwrap().root(), &mut texts);
+                // A font that did not load would leave nothing to measure.
+                assert!(texts.len() >= 2, "{size:?}: no text");
+                for text in texts {
+                    assert!(
+                        text.left() >= 0.0
+                            && text.right() <= size.width()
+                            && text.top() >= 0.0
+                            && text.bottom() <= LOGICAL_HEIGHT,
+                        "{size:?}: a text of {state:?} goes outside: {text:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn leaves_the_pixels_around_the_texts_almost_transparent_but_clickable() {
-        let svg = template::svg(TEMPLATE, &readout(&normal(), NOW), true);
-        let frame = render(&svg, 200, 48).unwrap();
-        let alpha_at = |x: usize, y: usize| frame.bgra[(y * 200 + x) * 4 + 3];
-        // The corner holds no text or bar: a fully transparent pixel would let the click through.
-        assert!(alpha_at(0, 0) > 0);
-        assert!(alpha_at(199, 47) > 0);
+        for size in Size::ALL {
+            let width = size.width() as usize;
+            let frame = render(&svg_of(size, &normal(), true), size, None, width as u32, 48).unwrap();
+            let alpha_at = |x: usize, y: usize| frame.bgra[(y * width + x) * 4 + 3];
+            // The corner holds no text or bar: a fully transparent pixel would let the click through.
+            assert!(alpha_at(0, 0) > 0);
+            assert!(alpha_at(width - 1, 47) > 0);
+        }
     }
 
     #[test]
     fn a_broken_template_is_an_error() {
-        assert!(render("<svg", 200, 48).is_err());
-        assert!(render("<html/>", 200, 48).is_err());
+        assert!(render("<svg", Size::Full, None, 200, 48).is_err());
+        assert!(render("<html/>", Size::Full, None, 200, 48).is_err());
     }
 }

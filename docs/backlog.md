@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B100
+Next ID: B101
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -18,6 +18,7 @@ Something that exists and shows a wrong number or fails.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`readSubscriptionStart`, `src/collector/account.ts`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
 - B94 `/api/range` on a large data dir can answer 500 ("number N is not iterable") or end the server with a V8 fatal error inside `splitOutput` (`src/core/outputSplit.ts`). Seen with `vite` on Node 24.21.0 and about 209,000 calls: the 500 once in normal use, the crash during some 25 rounds of concurrent range and refresh requests. A fault of V8's compiled code is the likely cause, not confirmed: try `node --no-maglev` and another Node version.
 - B97 East of UTC, a day starts an hour off on the two clock change days of a year (Australia, New Zealand): `startOfDay` (`src/core/aggregate.ts`) takes the zone's offset at UTC midnight, which is after the change, so a range or a day that starts or ends there gains or loses an hour of calls.
+- B100 `[widget]` Offline, the full widget's icon is drawn over the end of the 5-hour row's reset time from about four characters, such as `2h59m` (`widget/widget.svg`, snapshot `offline-dark.png`).
 
 ## Features
 

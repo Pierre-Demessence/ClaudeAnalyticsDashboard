@@ -45,7 +45,7 @@ copy; it asks the Docker dashboard, which runs the version it was built from.
 | `npm run hook:install` | Print the hook for the Docker dashboard (`-- --apply` adds it). |
 | `npm run docker:up` | Build and (re)start the always-on Docker dashboard. |
 | `npm run image:check` | Build the Docker image and run it from `docker/compose.yaml` on temp dirs. |
-| `npm run widget:dev` | Run the taskbar widget from the source; redraws when `widget/widget.svg` is saved. |
+| `npm run widget:dev` | Run the taskbar widget from the source; redraws when one of its SVGs is saved. |
 | `npm run widget:install` | Build the taskbar widget and install it for the user. |
 | `npm run widget:test` | Test and lint the widget (`cargo test`, `clippy`). |
 | `npm run build` | Type-check, then build. |

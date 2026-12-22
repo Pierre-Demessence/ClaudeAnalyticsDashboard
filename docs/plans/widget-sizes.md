@@ -1,6 +1,6 @@
 # B99 Taskbar widget: sizes that fit, and a floating card
 
-Status: waiting for approval. Next: B99a.
+Status: B99a done. Next: B99b.
 
 ## Goal
 
@@ -117,11 +117,12 @@ Each item runs `npm run widget:test`, and updates `docs/technical/widget.md` and
 it, `CHANGELOG.md`. An installed widget excludes a development one (one mutex), and it is the
 user's to quit, so the checks by hand wait for the user.
 
-- [ ] **B99a The two smaller sizes and the solid background, drawn.** `render.rs`, `template.rs`,
+- [x] **B99a The two smaller sizes and the solid background, drawn.** `render.rs`, `template.rs`,
   `source.rs`, the two SVGs, snapshots (AC5, the snapshots of AC2). Existing snapshots do not
   change.
   - Visible after: nothing: the sizes are drawn but not used.
   - Needs you: nothing.
+  - Decided during the run: Percent's percentages end 0.3 px from the widget's right edge, not 2 px as in the picture, because a bold `~99.9%` would be cut on the left otherwise (AC5). The alternative is a smaller or tighter text in this size; change `x` in `widget/widget-percent.svg`.
 - [ ] **B99b The size follows the free space.** A new `measure.rs` (the thread, and the choice as a
   pure function), `dock` taking a width and leaving a hovered widget alone, the pointer in
   `window.rs` (AC1–AC4, AC6). README's widget section says it shrinks.

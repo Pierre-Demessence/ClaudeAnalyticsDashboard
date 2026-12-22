@@ -15,7 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_EX_TOPMOST, WS_POPUP,
 };
 
-use crate::render::LOGICAL_WIDTH;
+use crate::render::Size;
 
 const BASE_DPI: f32 = 96.0;
 
@@ -45,7 +45,7 @@ pub fn dock(hwnd: HWND) -> Result<bool, String> {
     // sits on that monitor, which a new window's own DPI is not.
     let dpi = unsafe { GetDpiForWindow(taskbar) };
     let scale = if dpi == 0 { 1.0 } else { dpi as f32 / BASE_DPI };
-    let width = (LOGICAL_WIDTH * scale).round() as i32;
+    let width = (Size::Full.width() * scale).round() as i32;
     let height = taskbar_rect.bottom - taskbar_rect.top;
     let x = tray_rect.left - taskbar_rect.left - width;
 

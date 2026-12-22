@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="126" height="48" viewBox="0 0 126 48">
+  <!--
+    The readout without its bars, for a taskbar with less room than `widget.svg` takes
+    (126 x 48). Without bars, the limit is signalled by a bold percentage in the limit
+    color; there is no room for the offline icon, so dimmed rows alone say it.
+  -->
+
+  <!-- Almost transparent, not transparent: a fully transparent pixel lets clicks through to the taskbar. -->
+  <rect width="126" height="48" fill="#000" fill-opacity="0.01"/>
+
+  <g font-family="Segoe UI Variable, Segoe UI" font-size="12.5" fill="{{text}}" stroke="{{text}}" stroke-width="0.3" stroke-linejoin="round" opacity="{{rows_opacity}}">
+    <text x="4" y="19">5h</text>
+    <text x="68" y="19" text-anchor="end" font-weight="{{weight_1}}" fill="{{color_1}}" stroke="{{color_1}}">{{percent_1}}</text>
+    <text x="74" y="19" fill-opacity="0.6">•</text>
+    <text x="81.5" y="19">{{reset_1}}</text>
+
+    <text x="4" y="36">7d</text>
+    <text x="68" y="36" text-anchor="end" font-weight="{{weight_2}}" fill="{{color_2}}" stroke="{{color_2}}">{{percent_2}}</text>
+    <text x="74" y="36" fill-opacity="0.6">•</text>
+    <text x="81.5" y="36">{{reset_2}}</text>
+  </g>
+</svg>

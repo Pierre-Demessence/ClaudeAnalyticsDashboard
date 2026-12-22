@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="48" viewBox="0 0 44 48">
+  <!--
+    The two percentages alone, the smallest readout (44 x 48). The limit is signalled
+    by a bold percentage in the limit color, offline by dimmed rows.
+  -->
+
+  <!-- Almost transparent, not transparent: a fully transparent pixel lets clicks through to the taskbar. -->
+  <rect width="44" height="48" fill="#000" fill-opacity="0.01"/>
+
+  <g font-family="Segoe UI Variable, Segoe UI" font-size="12.5" fill="{{text}}" stroke="{{text}}" stroke-width="0.3" stroke-linejoin="round" opacity="{{rows_opacity}}">
+    <text x="43.7" y="19" text-anchor="end" font-weight="{{weight_1}}" fill="{{color_1}}" stroke="{{color_1}}">{{percent_1}}</text>
+    <text x="43.7" y="36" text-anchor="end" font-weight="{{weight_2}}" fill="{{color_2}}" stroke="{{color_2}}">{{percent_2}}</text>
+  </g>
+</svg>

@@ -26,7 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
-use crate::render::{self, Frame};
+use crate::render::{self, Frame, Size};
 use crate::view::{self, State};
 use crate::{autostart, fetch, source, template, theme};
 
@@ -213,26 +213,27 @@ fn now_ms() -> i64 {
         .map_or(0, |elapsed| elapsed.as_millis() as i64)
 }
 
-/// The last template that rendered, kept for a debug build whose file is mid-edit.
-static LAST_GOOD: Mutex<Option<String>> = Mutex::new(None);
+/// The last template of each size that rendered, kept for a debug build whose file is mid-edit.
+static LAST_GOOD: Mutex<[Option<String>; Size::ALL.len()]> = Mutex::new([None, None, None]);
 
-fn draw(readout: &view::Readout, dark: bool, width: u32, height: u32) -> Result<Frame, String> {
-    let template = source::current();
-    match render::render(&template::svg(&template, readout, dark), width, height) {
+fn draw(readout: &view::Readout, dark: bool, size: Size, width: u32, height: u32) -> Result<Frame, String> {
+    let template = source::current(size);
+    let render = |svg: &str| render::render(&template::svg(svg, readout, dark), size, None, width, height);
+    match render(&template) {
         Ok(frame) => {
-            *LAST_GOOD.lock().unwrap() = Some(template);
+            LAST_GOOD.lock().unwrap()[size as usize] = Some(template);
             Ok(frame)
         }
         Err(error) => {
-            let good = LAST_GOOD.lock().unwrap().clone();
+            let good = LAST_GOOD.lock().unwrap()[size as usize].clone();
             match good {
                 Some(good) if good != template => {
-                    crate::log::line(&format!("widget.svg: {error}; keeping the last good one"));
-                    render::render(&template::svg(&good, readout, dark), width, height)
+                    crate::log::line(&format!("{size:?} SVG: {error}; keeping the last good one"));
+                    render(&good)
                 }
-                _ if template != source::EMBEDDED => {
-                    crate::log::line(&format!("widget.svg: {error}; using the embedded one"));
-                    render::render(&template::svg(source::EMBEDDED, readout, dark), width, height)
+                _ if template != source::embedded(size) => {
+                    crate::log::line(&format!("{size:?} SVG: {error}; using the embedded one"));
+                    render(source::embedded(size))
                 }
                 _ => Err(error),
             }
@@ -248,7 +249,7 @@ pub fn redraw(hwnd: HWND, state: &State) {
     }
     let (width, height) = ((rect.right - rect.left) as u32, (rect.bottom - rect.top) as u32);
     let readout = view::readout(state, now_ms());
-    match draw(&readout, theme::is_dark(), width, height) {
+    match draw(&readout, theme::is_dark(), Size::Full, width, height) {
         Ok(frame) => {
             if let Err(error) = present(hwnd, &frame) {
                 crate::log::line(&format!("cannot show the widget: {error}"));

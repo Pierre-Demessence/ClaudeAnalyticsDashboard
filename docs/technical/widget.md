@@ -7,16 +7,16 @@ the data dir) are in `AGENTS.md`.
 
 ## Source
 
-`widget/widget.svg` is its look; `widget/src/` the logic:
+Its look is one SVG per size in `widget/` (see "Look"); `widget/src/` is the logic:
 
 | File | Role |
 | --- | --- |
 | `main.rs` | Entry; the named mutex that makes a second launch exit |
 | `fetch.rs` | Asks a dashboard for `GET /api/widget`; holds the dashboards' addresses and URLs, and reads the npm server's port |
 | `view.rs` | Turns the answer into the texts and flags the SVG shows |
-| `source.rs` | The SVG: embedded in the exe, or read again at each redraw in a debug build |
-| `template.rs` | Fills the SVG's `{{placeholders}}` |
-| `render.rs` | Draws the SVG with resvg |
+| `source.rs` | The SVG of each size: embedded in the exe, or read again at each redraw in a debug build |
+| `template.rs` | Fills the SVGs' `{{placeholders}}`; holds the theme's colors |
+| `render.rs` | Draws an SVG with resvg, at its size's width |
 | `dock.rs` | Places the window on the taskbar |
 | `window.rs` | The window, its click and its menu |
 | `theme.rs` | Follows the taskbar's light or dark theme |
@@ -49,11 +49,24 @@ endpoint's rate limit, however many widgets poll.
 
 ## Look
 
-- The background rect of `widget.svg` is almost transparent on purpose: a fully
+There are three sizes, each 48 logical pixels high. The docked widget is drawn at
+the full one.
+
+| Size | Width | File | Shows |
+| --- | --- | --- | --- |
+| Full | 200 | `widget.svg` | Label, bar, percentage, reset; an icon when offline |
+| Compact | 126 | `widget-compact.svg` | Label, percentage, reset |
+| Percent | 44 | `widget-percent.svg` | The two percentages |
+
+- Without bars, a window at its limit has a bold percentage in the limit color.
+  Offline dims the rows; there is no room for the icon.
+- `render.rs` can fill the whole window with the taskbar theme's color behind a
+  size, to hide what is under it.
+- The background rect of each SVG is almost transparent on purpose: a fully
   transparent pixel lets the click through to the taskbar.
 - Colors follow the taskbar's theme (the registry's `SystemUsesLightTheme`), not the
   apps' theme.
-- `npm run widget:dev` runs a debug build that redraws when `widget.svg` is saved.
+- `npm run widget:dev` runs a debug build that redraws when an SVG is saved.
 
 ## Tests
 

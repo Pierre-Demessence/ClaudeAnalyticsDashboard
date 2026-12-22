@@ -34,7 +34,7 @@ const FETCH_EVERY: Duration = Duration::from_secs(60);
 const WATCH_EVERY_MS: u32 = 3_000;
 /// Redraws for the countdown of the resets.
 const TICK_EVERY_MS: u32 = 30_000;
-/// Debug builds only: looks for a saved `widget.svg`.
+/// Debug builds only: looks for a saved SVG.
 const RELOAD_EVERY_MS: u32 = 500;
 
 static STATE: Mutex<State> = Mutex::new(State {
