@@ -168,6 +168,20 @@ describe('anonymizeRanged', () => {
     expect(masked.usage.branchOptions!.map(row => `${row.projectName} ${row.name}`).sort()).toEqual(branches.sort());
   });
 
+  it('names a value the same whatever the filters keep', () => {
+    // More branches in one project than the breakdown names, so the usage answers hand out the rest of the labels.
+    const many = { ...input, records: Array.from({ length: 8 }, (_, i) => rec(`2026-10-01T1${i}:00:00Z`, { gitBranch: `secret-${i}`, output: (8 - i) * 1_000_000 })) };
+    const range = { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') };
+    const all = buildRanged(many, range, undefined, { view: 'tokens' });
+    // The last option the breakdown leaves unnamed: the one a filtered chart would label first.
+    const named = new Set(all.breakdown.projects.flatMap(p => p.branches.map(b => b.branch)));
+    const last = all.usage.branchOptions!.filter(row => !named.has(row.name!)).at(-1)!.key!;
+    const filtered = buildRanged(many, range, { branches: [last] }, { view: 'tokens' });
+    const namesOf = (ranged: typeof all, query: 'branchOptions' | 'byBranch') => new Map(anonymizeRanged(ranged).usage[query]!.map(row => [row.key, row.name]));
+    expect(namesOf(filtered, 'branchOptions')).toEqual(namesOf(all, 'branchOptions'));
+    expect(namesOf(filtered, 'byBranch').get(last)).toBe(namesOf(all, 'branchOptions').get(last));
+  });
+
   it('keeps a missing title missing and the projects\' numbers', () => {
     const real = ranged();
     real.breakdown.conversations[0]!.title = undefined;

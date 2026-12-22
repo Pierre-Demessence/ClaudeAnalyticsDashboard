@@ -18,6 +18,7 @@ import { MAX_RANGE_MS } from '../core/range.ts';
 import { buildRanged } from '../core/ranged.ts';
 import { buildSummary } from '../core/summary.ts';
 import { USAGE_VIEWS } from '../core/usageQueries.ts';
+import { MAX_FILTER_VALUE_LENGTH, MAX_FILTER_VALUES } from '../core/usageQuery.ts';
 import { widgetView } from '../core/widget.ts';
 import { UpdateError } from './update.ts';
 
@@ -249,9 +250,6 @@ function boundOf(value: string | null, name: string): number {
     throw new HttpError(400, `${name} must be a whole number of milliseconds`);
   return bound;
 }
-
-const MAX_FILTER_VALUES = 100;
-const MAX_FILTER_VALUE_LENGTH = 200;
 
 /** The values of a repeatable filter parameter; an empty or oversized value, or too many of them, is a client error. */
 function filterValues(query: URLSearchParams, name: string): string[] | undefined {

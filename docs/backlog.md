@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B97
+Next ID: B99
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -17,6 +17,7 @@ Something that exists and shows a wrong number or fails.
 - B23 `[widget]` The taskbar widget docks only into a bottom taskbar on the primary monitor (`dock`, `widget/src/dock.rs`: `x` comes from the tray's left edge, the height from the whole taskbar). A side or top taskbar would clip it; fall back to a floating window near the tray, and dock into each monitor's secondary taskbar.
 - B43 `subscriptionStartedAt` (the billing day) is read from `~/.claude.json` only by host runs (`npm run dev`, `collect`, a host `npm run dashboard`): the container cannot see that file and the hook runs the collector there, so a Docker-only setup keeps the stored value or none (`readSubscriptionStart`, `src/collector/account.ts`). Mounting the file read-only would fix it, but Claude Code replaces it by rename, which a single-file bind mount may not follow, and it holds the email and account ids.
 - B94 `/api/range` on a large data dir can answer 500 ("number N is not iterable") or end the server with a V8 fatal error inside `splitOutput` (`src/core/outputSplit.ts`). Seen with `vite` on Node 24.21.0 and about 209,000 calls: the 500 once in normal use, the crash during some 25 rounds of concurrent range and refresh requests. A fault of V8's compiled code is the likely cause, not confirmed: try `node --no-maglev` and another Node version.
+- B97 East of UTC, a day starts an hour off on the two clock change days of a year (Australia, New Zealand): `startOfDay` (`src/core/aggregate.ts`) takes the zone's offset at UTC midnight, which is after the change, so a range or a day that starts or ends there gains or loses an hour of calls.
 
 ## Features
 
@@ -26,7 +27,6 @@ New capabilities.
 - B2 `[forensics]` Project drill-down page: a project's sessions, weekly cost and cache health, reached from the Projects view's "By project".
 - B3 claude.ai vs Claude Code split per week from `claudeCodeShare`, which today feeds the fit and shows only per reading (Calibration tab, `ReadingsCard.tsx`). Design board: `Split.dc.html`.
 - B79 The taskbar widget shows neither its version nor that a newer one is out (`widget/`); the dashboard shows both.
-- B84 `[usage]` Tokens as the lead unit of the history tabs (decisions: "History tabs lead with tokens"): a Tokens | API $ switch, tokens by default; headline cards (input, output, cache read, cache write, conversations, prompts) with a change vs the previous period and a sparkline (with B8); tokens per day by kind, per project, model, branch, entrypoint and Claude Code version; a year calendar heatmap, streaks and records; a project / model / branch filter bar kept in the hash's query on every history tab; CSV export (B10); on the phone, a Filters button opening a sheet, Summary's This week tiles in tokens (canvas "Usage layout (B83)", frame Summary) and Browse's Tokens and Activity values.
 - B85 `[usage]` Conversation explorer and conversation page: a table of every conversation (title, project, branch, models, duration, tokens, cost, cache %, subagents) searchable by title, sortable and filtered; a page per conversation with tokens per call over time, main agent vs subagents, compactions, tools and cache; "vs your usual" badges and the spread of conversations (median, p90, share of the top 10 %). The project page (B2) reuses its parts. A row that opens a page is one link (whole row, `--hover`, a chevron), the page has a back link to its list and its menu item stays highlighted. On the phone, Summary's Recent conversations, Browse's search of projects and conversations, and Browse's Projects count.
 - B86 `[usage]` Insights: each large cache write classified (first call, model switch, compaction, idle expiry, unexplained) with its cost and a grade per conversation; the baseline weight trend (first cache write per conversation, i.e. CLAUDE.md, MCP and system prompt growth); a feed of calls and conversations far above the user's median; savings from the cache and from cheaper models against all-Opus uncached; rule-based tips (Opus for small answers, a project with a low cache hit rate, oversized tool results). With B29 and B6. On the phone, Summary's Biggest lever card and Browse's Insights value (the number of tips).
 - B87 `[usage]` Quality fields derived at scan time, stored as flags, counts or labels only (decisions: "The scan derives labels from text it does not keep"): tool errors per tool and their category, interruptions, the prompt each call belongs to (`promptId`: steps and tools per prompt), lines added and removed from edit diffs, the kind of a Bash command (build, test, git, install); then their views. Updates the README's Privacy table, `stored-data.md` and the data-dir invariant in `AGENTS.md`; `SCAN_FORMAT` bump last. Browse's Tools value (the share of failed tool calls).
@@ -40,14 +40,12 @@ Improvements to something that exists.
 ### Costs and Tokens
 
 - B91 Show stored records as "Calls", never "Messages" (decisions: "A stored record is shown as a call, not a message"): the This week tile (`ThisWeekCard.tsx:38`), the Messages columns (`CostCards.tsx:183`, `Sessions.tsx:265`) and their tips, "Cost per message" (`MessageCostCard.tsx:23`), "No messages this week yet" and "Messages imported" (`CollectionFacts.tsx:36`).
-- B93 Retake the README's `tokens-*` and `activity-*` pictures from the maintainer's own data (they show a generated sample), once B84 has changed Tokens and Activity.
 - B6 `[forensics]` Carrying cost per tool ("where input goes"). Every API call is billed for the whole context, so a tool's input cost is an attribution, not a measurement: assume each result stays in the context for the rest of the conversation, so cost = tokens added × later turns × cache-read price, cut short by compaction. A dollar figure per tool, but a model, not an observation. The sizes per result are stored (`UsageRecord.context`, shown in "Where context grows"); the later turns and compactions are not tied to a result yet.
 
 ### History ranges
 
-- B8 Compare two periods side by side, or show deltas against the previous period.
+- B8 Compare two periods side by side.
 - B9 Ranges on the Calibration tab (drift beyond 12 weeks) and on Model ratios.
-- B10 Export a range (CSV).
 
 ### Forecast
 
@@ -100,3 +98,4 @@ moves to its kind's section once the data it waits for exists.
 
 - B72 The dev server's memory climbed to 3.9 GB over 11 hours while it and the Docker container re-read every transcript at each run. Watch it for a few hours with both running; if it still climbs, find whether the record cache (`src/collector/recordCache.ts`) or kept summaries leak, or whether it is heap Node does not return.
 - B92 A build on new data (a server start, a `SCAN_FORMAT` re-scan) still grows with the whole history, about 37 % of the build per year stored (a history range's, about 46 %): `npm run bench -- --extra-months 24` takes 0.95 s on 2M messages against 0.54 s on 204k, since `createRecordIndex` (`src/core/recordIndex.ts`) prices and parses every record once and a changed older month re-indexes everything. Kept and after-a-write builds grow about 4-7 % a year, a range's kept build about 10 % (noisy). Index per month file (a month's times and costs kept while its file is unchanged) if a start or a re-scan of a long history becomes slow.
+- B98 Retake the README's `overview-*`, `weeks-*`, `plans-*` and `calibration-*` pictures (`docs/screenshots/`): their side menu has no Limits and Usage groups and lists a Costs tab the app does not have.

@@ -14,6 +14,7 @@ import type { PartPercent } from './restarts.ts';
 import type { FiveHourSpan } from './sessions.ts';
 import type { WeekShare } from './share.ts';
 import type { ApiEvent, ModelCap, Plan, PlanPeriod, SessionInfo, Snapshot, UsageRecord } from './types.ts';
+import type { SummaryUsage } from './usageQueries.ts';
 import type { WeekHistory } from './weekHistory.ts';
 
 import { activeHourlyPace, activeLeftByFamily, activeTimeLeft, capsNow } from './activePace.ts';
@@ -37,6 +38,7 @@ import { endedPartPercent, fiveHourRestartAt, partCreditOf, partStartOf, windowP
 import { buildSchedule, dailyActivePaces } from './schedule.ts';
 import { DEFAULT_LIMIT_THRESHOLD, finishedSessions, fiveHourSpans, sessionTailCosts, withShifts } from './sessions.ts';
 import { typicalWeek, weeklyShares } from './share.ts';
+import { summaryUsage } from './usageQueries.ts';
 import { buildWeekHistory, DEFAULT_WEEK_LIMIT_THRESHOLD } from './weekHistory.ts';
 import { recordWeekStarts, snapResets, weekStarter, windowStartOf } from './weekWindows.ts';
 
@@ -176,6 +178,8 @@ export interface DashboardSummary {
   unknownModels: string[];
   /** Whether the server checks npm for a newer release. */
   updateCheck: boolean;
+  /** The tokens, conversations and active days the phone's Summary and Browse show. */
+  usage: SummaryUsage;
   /** The last 12 weekly windows: final %, cost per day, sessions and projects. */
   weekHistory: WeekHistory;
   /** Weekly % from which a week counts as having hit the limit. */
@@ -578,6 +582,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     timeZone,
     unknownModels,
     updateCheck: input.updateCheck ?? true,
+    usage: summaryUsage(index, now, { resets, timeZone, titles: input.titles ?? {} }),
     weekHistory,
     weekLimitThreshold,
   };

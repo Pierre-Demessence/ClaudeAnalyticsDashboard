@@ -1,0 +1,358 @@
+/* The filters of the usage views: the desktop's row and lists, the phone's button and sheet. Tokens live in styles.css. */
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-spacer {
+  flex: 1 1 0;
+}
+
+/* A quiet button, its edge in the ink color once something is picked. */
+.filter-button {
+  max-width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  box-shadow: none;
+  font-weight: 500;
+}
+
+.filter-button[data-set] {
+  border-color: var(--accent);
+}
+
+.filter-button[data-set]:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.filter-button[data-popup-open] {
+  background: var(--surface-1);
+}
+
+.filter-key {
+  color: var(--text-secondary);
+}
+
+/* What a filter holds: a long name gives way, the count after it stays in view. */
+.filter-picked {
+  display: flex;
+  gap: 0.25em;
+  min-width: 0;
+}
+
+.filter-picked-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.filter-more {
+  flex: none;
+}
+
+.filter-button .filter-picked {
+  max-width: 28ch;
+}
+
+.filter-button[data-set] .filter-picked {
+  font-weight: 600;
+}
+
+/* A text action in the link color: Clear, Clear all. */
+.filter-link {
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--link);
+}
+
+.filter-link:active:not(:disabled) {
+  box-shadow: none;
+}
+
+.filter-positioner {
+  z-index: 20;
+}
+
+.filter-popup {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-height: min(420px, var(--available-height));
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
+  outline: 0;
+}
+
+/* Spaced part by part, not by a flex gap: the live region that says "No match" stays in the popup while empty, and
+   would take a gap of its own. */
+.filter-popup .filter-search {
+  margin-bottom: 6px;
+}
+
+.filter-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-0);
+  color: var(--text-secondary);
+}
+
+.filter-search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.filter-search svg {
+  flex: none;
+}
+
+/* The field's frame is its label's: the icon sits inside it. */
+label.filter-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: 0;
+  font-size: 13px;
+}
+
+.filter-empty {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.filter-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.filter-list:empty {
+  padding: 0;
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  cursor: pointer;
+  outline: 0;
+}
+
+.filter-option[data-highlighted] {
+  background: var(--hover);
+}
+
+.filter-box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--text-tertiary);
+  border-radius: 4px;
+}
+
+.filter-box span {
+  display: flex;
+}
+
+.filter-option[data-selected] .filter-box {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.filter-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.filter-name,
+.filter-branch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A branch and its project are cut off apart: a short one leaves its room to the other, two long ones halve the line. */
+.filter-name.filter-branch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  align-items: baseline;
+  column-gap: 0.25em;
+}
+
+.filter-of {
+  margin-left: 2px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.filter-value {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-value.absent {
+  color: var(--text-tertiary);
+  font-style: italic;
+}
+
+.filter-foot {
+  flex: none;
+  display: flex;
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--grid);
+}
+
+/* The phone's tool row: the Filters button beside the range, the unit at the right end. */
+.filters-button {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.filters-button[data-set],
+.filters-button[data-set]:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.filters-count {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.phone-range .toggle {
+  margin-left: auto;
+  border-radius: 12px;
+}
+
+.phone-range .toggle button {
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 9px;
+}
+
+/* Beside the filters, the dates and their arrows take the line under the buttons. */
+.phone-range.filtered .range-step {
+  flex: 1 1 100%;
+}
+
+/* Narrower than 390 px, the range, the filters and the unit share a line only without the range's icon. */
+@media (max-width: 389px) {
+  .phone-range.filtered {
+    column-gap: 8px;
+  }
+
+  .phone-range.filtered .phone-range-button > svg:first-child {
+    display: none;
+  }
+}
+
+/* In the sheet: a row per filter, and a list whose rows are a finger high. */
+.sheet-item.filter-kind {
+  flex: none;
+  min-height: 52px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--grid);
+  border-radius: 0;
+}
+
+.sheet-item.filter-kind:last-child {
+  border-bottom: 0;
+}
+
+.filter-kind .filter-picked {
+  align-items: last baseline;
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
+/* A tap on the row opens its list, so a tooltip has no place here: a long name wraps instead. */
+.filter-kind .filter-picked-name {
+  overflow-wrap: anywhere;
+  text-align: right;
+  white-space: normal;
+}
+
+.filter-kind[data-set] .filter-picked {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.filter-kind svg {
+  opacity: 0.55;
+}
+
+/* The search field stays above the list while the sheet scrolls. */
+.sheet-content .filter-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 2px 4px;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+
+.sheet-content label.filter-search input {
+  min-height: 40px;
+  /* Under 16px a phone's browser zooms the page to the field. */
+  font-size: 16px;
+}
+
+.sheet-content .filter-list {
+  flex: none;
+  overflow: visible;
+}
+
+.sheet-content .filter-option {
+  gap: 12px;
+  min-height: 48px;
+  font-size: 14px;
+}
+
+.sheet-content .filter-box {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+}

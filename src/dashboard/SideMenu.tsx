@@ -1,5 +1,5 @@
 import type { Summary } from '@/dashboard/api';
-import type { PickedRanges, TabId } from '@/dashboard/tabs';
+import type { PickedFilters, PickedRanges, TabId } from '@/dashboard/tabs';
 import type { Theme } from '@/dashboard/theme';
 import type { UpdateView } from '@/dashboard/useUpdate';
 
@@ -11,6 +11,8 @@ import brand from '../../brand.json';
 
 interface Props {
   anonymous: boolean;
+  /** The filters and unit picked, carried by the links of the filter tabs. */
+  filters?: PickedFilters;
   /** The ranges picked, each carried by the links of its group's tabs. */
   picked?: PickedRanges;
   summary?: Summary;
@@ -23,7 +25,7 @@ interface Props {
 }
 
 /** The brand, the tabs and the user menu: a sticky column on a wide window, a row of tabs on a narrow one. */
-export function SideMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAnonymous, picked, summary, tab, theme, update }: Props) {
+export function SideMenu({ anonymous, filters, onChooseTheme, onOpenSettings, onToggleAnonymous, picked, summary, tab, theme, update }: Props) {
   return (
     <aside className="side-menu">
       <p className="brand">{brand.name}</p>
@@ -34,7 +36,7 @@ export function SideMenu({ anonymous, onChooseTheme, onOpenSettings, onToggleAno
             {TABS.filter(t => t.group === group.id).map(({ id, label }) => {
               const Icon = TAB_ICONS[id];
               return (
-                <a aria-current={id === tab ? 'page' : undefined} href={tabHref(id, picked)} key={id}>
+                <a aria-current={id === tab ? 'page' : undefined} href={tabHref(id, picked, filters)} key={id}>
                   <Icon aria-hidden="true" size={18} />
                   {label}
                 </a>

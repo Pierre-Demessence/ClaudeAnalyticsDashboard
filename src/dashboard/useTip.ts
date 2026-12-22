@@ -17,7 +17,8 @@ export interface TipOptions {
   whenClipped?: boolean;
 }
 
-const isClipped = (element: Element) => element.scrollWidth > element.clientWidth;
+/** Cut off itself, or in one of the parts it is laid out in. */
+const isClipped = (element: Element) => [element, ...element.children].some(part => part.scrollWidth > part.clientWidth);
 
 /**
  * Returns `tip(content, options)`, the props that give an element a tooltip:

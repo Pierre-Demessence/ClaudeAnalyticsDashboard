@@ -3,13 +3,15 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Range, RangeChoice, RangeContext } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
 import type { RangeAsk, Summary } from '@/dashboard/api';
-import type { PickedRanges, TabId } from '@/dashboard/tabs';
+import type { SeenName } from '@/dashboard/filtersData';
+import type { PickedFilters, PickedRanges, TabId } from '@/dashboard/tabs';
 
 import { includesNow, previousRange, resolveRange } from '@/core/range';
 import { USAGE_VIEWS } from '@/core/usageQueries';
 import { anonymizeRanged } from '@/dashboard/anonymize';
 import { loadRange } from '@/dashboard/api';
-import { defaultChoice, hasRange, rangeGroupOf, useRangeChoice } from '@/dashboard/tabs';
+import { rememberNames } from '@/dashboard/filtersData';
+import { defaultChoice, hasFilters, hasRange, rangeGroupOf, useFilterChoice, useRangeChoice } from '@/dashboard/tabs';
 
 /** The data of a range: the sections the history tabs read. */
 export type History = RangedSummary;
@@ -21,6 +23,8 @@ export interface HistoryView {
   ctx: RangeContext;
   /** Why the range could not be loaded. */
   error?: string;
+  /** The filters and the unit picked, kept while another tab is open: the links of the filter tabs carry them. */
+  filters?: PickedFilters;
   /**
    * The range's data; absent until the tab's first range has loaded, and on a tab without a range. Its own `range`
    * and `previous` are those of the data, behind `range` while a new one loads.
@@ -29,10 +33,14 @@ export interface HistoryView {
   /** The range's data has not arrived yet: `history`, when present, is the previous one. */
   loading: boolean;
   onChoose: (choice: RangeChoice) => void;
+  /** Replaces the filters and the unit; the range stays. */
+  onFilter?: (filters: PickedFilters) => void;
   /** What the user picked, per range group, kept while another tab is open: the links of the group's tabs carry it. */
   picked?: PickedRanges;
   /** The span of `choice`, now. */
   range?: Range;
+  /** The names of the projects and branches shown so far, for the values picked that the range lacks; none with names hidden. */
+  seen?: ReadonlyMap<string, SeenName>;
 }
 
 /** What a history tab's content reads: a view whose range and data have arrived. */
@@ -102,8 +110,8 @@ export function useRangeData(range: Range | undefined, anonymous: boolean, reloa
 
   const ranged = useMemo(() => answer && (anonymous ? anonymizeRanged(answer.data) : answer.data), [anonymous, answer]);
 
-  // A tab that reads no usage answers is served by the answer of any view.
-  const held = answer && identityOf(answer.range, asked.view ? answer.asked : { filter: answer.asked.filter });
+  // A tab that reads no usage answers is served by the answer of any view and filter: both touch `usage` alone.
+  const held = answer && identityOf(answer.range, asked.view ? answer.asked : { filter: asked.filter });
 
   return {
     error: failure && failure.identity === identity ? failure.message : undefined,
@@ -115,14 +123,15 @@ export function useRangeData(range: Range | undefined, anonymous: boolean, reloa
 /**
  * The history tabs' data. A history tab reads the range its group picked in the
  * hash or, without one, the group's preset, and `/api/range` answers, with the
- * usage queries of the tab's view; the previous data stays until then, except
- * another view's. A range that includes now is loaded again at
- * each summary reload. `summary` is the one shown, `anonymous` masks the ranged
- * data the same way, and `tab` is the open tab: nothing is fetched while it does
- * not read a range.
+ * usage queries of the tab's view, under the picked filters on a filter tab; the
+ * previous data stays until then, except another view's. A range that includes
+ * now is loaded again at each summary reload. `summary` is the one shown,
+ * `anonymous` masks the ranged data the same way, and `tab` is the open tab:
+ * nothing is fetched while it does not read a range.
  */
 export function useHistoryView(summary: Summary | undefined, anonymous: boolean, tab: TabId): HistoryView | undefined {
   const [picked, onChoose] = useRangeChoice();
+  const [filters, onFilter] = useFilterChoice();
 
   const group = rangeGroupOf(tab);
   const choice = group && hasRange(tab) ? picked[group] ?? defaultChoice(tab) : undefined;
@@ -132,9 +141,17 @@ export function useHistoryView(summary: Summary | undefined, anonymous: boolean,
   const reloadKey = range && ctx && includesNow(range, ctx.now) ? summary?.generatedAt : undefined;
   const view = USAGE_VIEWS.find(known => known === tab);
   const previous = view && choice && ctx ? previousRange(choice, ctx) : undefined;
-  const { error, history, loading } = useRangeData(range, anonymous, reloadKey, { previous, view });
+  // The unit asks nothing of the server: an answer holds both the tokens and the cost.
+  const { unit: _unit, ...filter } = filters;
+  const { error, history, loading } = useRangeData(range, anonymous, reloadKey, { filter: hasFilters(tab) ? filter : undefined, previous, view });
+
+  const [seen] = useState(() => new Map<string, SeenName>());
+  useEffect(() => {
+    if (history && !anonymous)
+      rememberNames(seen, history.usage);
+  }, [anonymous, history, seen]);
 
   if (!summary || !ctx)
     return undefined;
-  return { choice, ctx, error, history, loading, onChoose, picked, range };
+  return { choice, ctx, error, filters, history, loading, onChoose, onFilter, picked, range, seen: anonymous ? undefined : seen };
 }

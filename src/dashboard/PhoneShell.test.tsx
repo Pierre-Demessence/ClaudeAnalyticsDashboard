@@ -40,16 +40,19 @@ interface Options {
 
 function renderShell({ anonymous = false, picked, summary: data = summary(), tab = 'overview', theme = 'light', update, view }: Options = {}) {
   const handlers = { onChooseTheme: vi.fn(), onOpenSettings: vi.fn(), onRefresh: vi.fn(), onToggleAnonymous: vi.fn() };
-  render(
+  const shell = (shownTab: ViewId, shownView?: HistoryView) => (
     <TipProvider>
       <ToastProvider>
-        <PhoneShell anonymous={anonymous} busy={false} picked={picked} summary={data} tab={tab} theme={theme} update={update} view={view} {...handlers}>
+        <PhoneShell anonymous={anonymous} busy={false} picked={picked} summary={data} tab={shownTab} theme={theme} update={update} view={shownView} {...handlers}>
           <p>Page content</p>
         </PhoneShell>
       </ToastProvider>
-    </TipProvider>,
+    </TipProvider>
   );
-  return handlers;
+  const { rerender } = render(shell(tab, view));
+  /** The same shell on another view, as after Back. */
+  const goTo = (nextTab: ViewId, nextView?: HistoryView) => rerender(shell(nextTab, nextView));
+  return { ...handlers, goTo };
 }
 
 const bar = () => within(screen.getByRole('navigation', { name: 'Sections' }));
@@ -280,6 +283,40 @@ describe('phone shell', () => {
     renderShell({ tab: 'weeks', view: custom.view });
     expect(screen.getByRole('button', { name: 'Custom' })).toBeTruthy();
     expect((screen.getByLabelText('From') as HTMLInputElement).value).toBe('2026-10-01');
+  });
+
+  it('has a Filters button and the unit on Tokens and Activity, its sheet opening each filter\'s list and back', async () => {
+    const view = { ...viewOf({ back: 0, kind: 'preset', preset: '4weeks' }).view, filters: { models: ['claude-opus-5-5'] }, onFilter: vi.fn() };
+    renderShell({ tab: 'tokens', view });
+    expect(screen.getByRole('button', { name: 'API $' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters, 1 set' }));
+    fireEvent.click(within(await sheet()).getByRole('button', { name: /Model/ }));
+    expect(screen.getByRole('dialog', { name: 'Model' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeTruthy();
+
+    // Reopened after being left on a list, the sheet starts at the three filters.
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Project/ }));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await closed();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters, 1 set' }));
+    expect(await screen.findByRole('dialog', { name: 'Filters' })).toBeTruthy();
+    cleanup();
+
+    renderShell({ tab: 'projects', view });
+    expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'API $' })).toBeNull();
+  });
+
+  it.each(['Filters', 'Last 4 weeks'])('drops the sheet of %s when Back leaves its view, so that it does not come back on its own', async (opener) => {
+    const view = { ...viewOf({ back: 0, kind: 'preset', preset: '4weeks' }).view, onFilter: vi.fn() };
+    const { goTo } = renderShell({ tab: 'tokens', view });
+    fireEvent.click(screen.getByRole('button', { name: opener }));
+    await sheet();
+    goTo('browse');
+    await closed();
+    goTo('tokens', view);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('keeps the usage range in the Conversations bar link, and none in Summary and Browse', () => {

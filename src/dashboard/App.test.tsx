@@ -154,6 +154,41 @@ describe('app', () => {
     expect(screen.getByRole('button', { name: 'Last 12 months' }).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('carries the filters and the unit in the menu\'s links to Tokens and Activity, and in no other', async () => {
+    location.hash = '#/tokens?range=3months&model=claude-opus-5-5&unit=usd';
+    serve();
+    render(<App />);
+    const menu = () => within(screen.getByRole('navigation', { name: 'Sections' }));
+    const href = (name: string) => menu().getByRole('link', { name }).getAttribute('href');
+    expect(await screen.findByRole('button', { name: 'Last 3 months' })).toBeTruthy();
+    act(() => {
+      location.hash = '#/overview';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(href('Tokens')).toBe('#/tokens?range=3months&model=claude-opus-5-5&unit=usd');
+    expect(href('Activity')).toBe('#/activity?range=3months&model=claude-opus-5-5&unit=usd');
+    expect(href('Projects')).toBe('#/projects?range=3months');
+    expect(href('Weeks')).toBe('#/weeks');
+  });
+
+  it('has the filter row on Tokens and Activity only, writing what is picked into the hash and the request', async () => {
+    location.hash = '#/tokens';
+    const fetch = serve();
+    render(<App />);
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Model All' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Haiku/ }));
+    const asked = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/range')).map(([url]) => new URL(url, 'http://localhost').searchParams.get('model'));
+    await waitFor(() => expect(asked().at(-1)).toBe('claude-haiku-4-5-20251001'));
+    expect(location.hash).toBe('#/tokens?model=claude-haiku-4-5-20251001');
+    for (const [hash, buttons] of [['#/activity', 3], ['#/projects', 0]] as const) {
+      act(() => {
+        location.hash = hash;
+        dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(screen.queryAllByRole('combobox', { name: /^(Project|Model|Branch) / }), hash).toHaveLength(buttons);
+    }
+  });
+
   it('shows the status bar on every tab but Overview', async () => {
     serve();
     render(<App />);
@@ -515,6 +550,20 @@ describe('app', () => {
         expect(bar().getByRole('link', { name: 'Summary' }).getAttribute('href')).toBe('#/summary');
         expect(bar().getByRole('link', { name: 'Browse' }).getAttribute('href')).toBe('#/browse');
       }
+    });
+
+    it('carries the filters and the unit in Browse\'s links to Tokens and Activity', async () => {
+      narrowWindow(true);
+      location.hash = '#/activity?project=p1&unit=usd';
+      serve();
+      render(<App />);
+      await screen.findByRole('button', { name: 'Last 4 weeks' });
+      act(() => {
+        location.hash = '#/browse';
+        dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href')))
+        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects', '#/tools', '#/insights']);
     });
 
     it('shows Overview on a desktop for #/browse', async () => {

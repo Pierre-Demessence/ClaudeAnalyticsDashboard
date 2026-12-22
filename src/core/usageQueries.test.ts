@@ -4,7 +4,7 @@ import type { UsageRecord } from './types.ts';
 
 import { DAY_MS } from './calibration.ts';
 import { createRecordIndex } from './recordIndex.ts';
-import { runNamedQueries } from './usageQueries.ts';
+import { runNamedQueries, summaryUsage } from './usageQueries.ts';
 
 const START = Date.parse('2026-10-01T12:00:00Z');
 
@@ -110,5 +110,53 @@ describe('runNamedQueries', () => {
     const answers = runNamedQueries(index, long, ctx, undefined, TOKENS);
     expect(answers).not.toHaveProperty('chartByDay');
     expect(answers.chartByWeek).toHaveLength(2);
+  });
+});
+
+describe('summaryUsage', () => {
+  /** Thursday noon; without a reading the weekly window runs from Monday 00:00. */
+  const now = Date.parse('2026-10-08T12:00:00Z');
+  const call = (ts: string, sessionId: string): UsageRecord => ({ ...rec(Date.parse(ts), 'claude-opus-5-5'), sessionId });
+  const calls = createRecordIndex([
+    call('2026-09-01T09:00:00Z', 'a'),
+    call('2026-09-29T09:00:00Z', 'b'),
+    // In the week before, after the three and a half days elapsed in this one.
+    call('2026-10-02T09:00:00Z', 'c'),
+    call('2026-10-06T09:00:00Z', 'd'),
+    call('2026-10-06T10:00:00Z', 'd'),
+    call('2026-10-08T09:00:00Z', 'e'),
+  ]);
+
+  it('reads this weekly window by day and the same span of the one before', () => {
+    const { previous, range, week } = summaryUsage(calls, now, ctx);
+    expect(range).toEqual({ from: Date.parse('2026-10-05T00:00:00Z'), to: Date.parse('2026-10-12T00:00:00Z') });
+    expect(previous).toEqual({ from: Date.parse('2026-09-28T00:00:00Z'), to: Date.parse('2026-10-01T12:00:00Z') });
+    expect(week.totals).toEqual([{ cacheRead: 15, cacheWrite: 9, conversations: 2, input: 6, output: 21 }]);
+    expect(week.previousTotals).toEqual([{ cacheRead: 5, cacheWrite: 3, conversations: 1, input: 2, output: 7 }]);
+    expect(week.tilesByDay!.map(row => [row.bucket, row.output, row.conversations])).toEqual([['2026-10-06', 14, 1], ['2026-10-08', 7, 1]]);
+  });
+
+  it('sums the last 4 weeks and lists every stored day with a call', () => {
+    const { days, fourWeeks } = summaryUsage(calls, now, ctx);
+    expect(fourWeeks).toEqual([{ cacheRead: 25, cacheWrite: 15, input: 10, output: 35 }]);
+    expect(days).toEqual(['2026-09-01', '2026-09-29', '2026-10-02', '2026-10-06', '2026-10-08']);
+  });
+
+  it('lists a day in the time zone of the dashboard', () => {
+    const late = createRecordIndex([call('2026-10-05T23:30:00Z', 'a'), call('2026-10-06T21:00:00Z', 'a'), call('2026-10-06T22:30:00Z', 'a')]);
+    expect(summaryUsage(late, now, { ...ctx, timeZone: 'Europe/Paris' }).days).toEqual(['2026-10-06', '2026-10-07']);
+  });
+
+  it('lists each day once across a clock change east of UTC', () => {
+    const daysOf = (...times: string[]) => summaryUsage(createRecordIndex(times.map(ts => call(ts, 'a'))), now, { ...ctx, timeZone: 'Australia/Sydney' }).days;
+    // Clocks go forward on October 4th: the third call is at 23:30 on the 3rd.
+    expect(daysOf('2026-10-02T02:00:00Z', '2026-10-03T02:00:00Z', '2026-10-03T13:30:00Z', '2026-10-04T02:00:00Z')).toEqual(['2026-10-02', '2026-10-03', '2026-10-04']);
+    // Clocks go back on April 5th: the second call is at 00:30 on the 5th.
+    expect(daysOf('2026-04-04T02:00:00Z', '2026-04-04T13:30:00Z')).toEqual(['2026-04-04', '2026-04-05']);
+  });
+
+  it('has nothing to say without a call', () => {
+    const { days, fourWeeks, week } = summaryUsage(createRecordIndex([]), now, ctx);
+    expect([days, fourWeeks, week.totals]).toEqual([[], [], []]);
   });
 });

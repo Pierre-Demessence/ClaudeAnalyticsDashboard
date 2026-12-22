@@ -109,17 +109,17 @@ room left a day, and this week's cost and top projects.
 <table>
   <tr>
     <td width="50%">
-      <b>Tokens</b>: what the period cost at API prices against your plan's price, the daily chart by model, where the output goes, and who spends it.
+      <b>Tokens</b>: your usage against the period before, by day, model, project and branch, its value against your plan's price, and a CSV download.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tokens-dark.png">
-        <img alt="Tokens view: the API value against the subscription cost, daily usage by model, where the output goes, and the split between the main agent and subagents" src="docs/screenshots/tokens-light.png">
+        <img alt="Tokens view: six headline figures with their change, tokens per day by model, the API value against the plan's price, and the ranking of projects and branches" src="docs/screenshots/tokens-light.png">
       </picture>
     </td>
     <td width="50%">
-      <b>Activity</b>: when you work, by hour and weekday.
+      <b>Activity</b>: your streaks and busiest day, a calendar of the past 12 months, and when you work by hour and weekday.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/activity-dark.png">
-        <img alt="Activity view: the hours you work, by hour and weekday" src="docs/screenshots/activity-light.png">
+        <img alt="Activity view: active days, streaks and records, a calendar of the past 12 months, and the hours you work by weekday" src="docs/screenshots/activity-light.png">
       </picture>
     </td>
   </tr>
@@ -158,11 +158,13 @@ room left a day, and this week's cost and top projects.
 </table>
 
 The other usage views: **Projects** (the cost of each project and branch), **Conversations**
-(the costliest ones), **Tools** (the cost of each skill and command) and **Insights** (where
-the context grows, the cost per message and the cache).
+(the costliest ones), **Tools** (the cost of each skill and command, and where the output goes)
+and **Insights** (where the context grows, the cost per message, the cache, and the main agent
+against subagents).
 
 The usage views and Weeks show the dates picked in the title row; the usage views share one
-range, and Weeks keeps its own. Your plan, Settings, Hide names and the theme are in the menu
+range, and Weeks keeps its own. Tokens and Activity can be filtered by project, model and
+branch, and switched from tokens to API dollars. Your plan, Settings, Hide names and the theme are in the menu
 at the foot of the side menu. On a narrow window the dashboard opens on Summary, with a bottom bar of Summary, Conversations and Browse; Browse lists every other view with its current value.
 
 ## Taskbar widget (Windows)

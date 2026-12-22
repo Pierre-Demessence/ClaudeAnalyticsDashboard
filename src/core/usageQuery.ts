@@ -43,6 +43,10 @@ export interface UsageFilter {
   projects?: readonly string[];
 }
 
+/** The most values of one kind a request takes, and the longest one. */
+export const MAX_FILTER_VALUES = 100;
+export const MAX_FILTER_VALUE_LENGTH = 200;
+
 /** What the grains and the names need besides the records. */
 export interface QueryContext {
   /** Weekly reset times seen in readings, sorted. */

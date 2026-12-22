@@ -9,7 +9,7 @@ import type { Bucket } from '@/dashboard/usageData';
 
 import { dayKey } from '@/core/aggregate';
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
-import { resolveRange } from '@/core/range';
+import { previousRange, resolveRange } from '@/core/range';
 import { buildRanged } from '@/core/ranged';
 import { anonymizeRanged } from '@/dashboard/anonymize';
 import { formatTokenCount, formatUsd } from '@/dashboard/format';
@@ -322,6 +322,47 @@ describe('tokens tab', () => {
     it('names the path of a project in its tooltip', () => {
       renderTokens(projects);
       expect(tipOf(within(card('By project')).getByText('one'))).toBe('s:\\Dev\\one');
+    });
+  });
+
+  describe('unit and filters', () => {
+    /** This week's view under `filters`, its data as the server answers them. */
+    function renderFiltered(filters: { models?: string[]; unit?: 'usd' }, onFilter = vi.fn()) {
+      const input = inputOf(records);
+      const { view } = viewOver(input, WEEK, undefined, 'tokens');
+      const history = buildRanged(input, view.range, { models: filters.models }, { previous: previousRange(WEEK, view.ctx), view: 'tokens' });
+      render(<Tokens view={{ ...view, filters, history, onFilter }} />, { wrapper: TipProvider });
+      return onFilter;
+    }
+
+    it('reads every tile, chart and ranking in API $, the value for the price unchanged', () => {
+      renderFiltered({ unit: 'usd' });
+      // Two calls of Opus 5.5 at $20 and one of Haiku 4.5 at $5.
+      expect(tileTexts().map(([, value]) => value)).toEqual(['$0.00', '$45.00', '$0.00', '$0.00', '2', '—']);
+      expect(within(card('API $ per day')).getByRole('img', { name: 'API $ per day by model family' })).toBeTruthy();
+      expect(rankLines('By model')).toEqual([['Opus', '$40.00', '89%'], ['Haiku', '$5.00', '11%']]);
+      expect(rankLines('By project')).toEqual([['app', '$40.00'], ['other', '$5.00']]);
+      expect(rankLines('By branch')).toEqual([['main app', '$40.00'], ['No branch', '$5.00']]);
+      fireEvent.click(screen.getByRole('button', { name: 'Entrypoint' }));
+      expect(rankLines('By entrypoint')).toEqual([['VS Code', '$40.00'], ['Terminal', '$5.00']]);
+      expect(card('Value for the price').querySelector('.tile-value')!.textContent).toBe('$45');
+    });
+
+    it('counts only what a filter keeps, without the value for the price', () => {
+      renderFiltered({ models: ['claude-haiku-4-5'] });
+      expect(tileTexts().map(([, value]) => value)).toEqual([formatTokenCount(0), formatTokenCount(1_000_000), formatTokenCount(0), formatTokenCount(0), '1', '—']);
+      expect(rankLines('By model')).toEqual([['Haiku', formatTokenCount(1_000_000), '100%']]);
+      expect(rankLines('By project')).toEqual([['other', formatTokenCount(1_000_000)]]);
+      expect(screen.queryByRole('heading', { name: 'Value for the price' })).toBeNull();
+    });
+
+    it('offers to clear the filters when nothing matches them, keeping the unit', () => {
+      const onFilter = renderFiltered({ models: ['claude-sonnet-5-5'], unit: 'usd' });
+      expect(screen.getByText('No usage matches these filters.')).toBeTruthy();
+      expect(screen.queryByLabelText('Period totals')).toBeNull();
+      expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+      expect(onFilter).toHaveBeenCalledWith({ unit: 'usd' });
     });
   });
 

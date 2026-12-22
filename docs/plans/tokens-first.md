@@ -1,6 +1,6 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: approved; B84a through B84e done. Next: B84f.
+Status: approved; B84a through B84i done. Finished, waiting for the user's review.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
@@ -203,15 +203,44 @@ and Browse says how much and how steadily the user worked.
   only "No usage in this period." as Tokens does, so the calendar and the streaks, which do not
   depend on the range, are hidden with the rest. The alternative is keeping the calendar and the two
   streak tiles there (`dashboard/Activity.tsx`).
-- [ ] **B84f** Filters and unit in the hash and state, links and range writer (AC7). Visible after:
+- [x] **B84f** Filters and unit in the hash and state, links and range writer (AC7). Visible after:
   nothing (no control yet). Needs you: nothing.
-- [ ] **B84g** The desktop filter row, the phone Filters sheet and the unit switch on Tokens and
+- [x] **B84g** The desktop filter row, the phone Filters sheet and the unit switch on Tokens and
   Activity; options, empty state, Value for the price hidden under a filter, Hide names (AC5, AC6,
   AC8, AC9). Visible after: filters and API $ on both views. Needs you: nothing.
-- [ ] **B84h** Summary's This week and Browse's Tokens and Activity values (AC1, AC12). Visible
+  Decided during the run: the Model filter lists each model ("Opus 5.5", "Opus 4.7"), where the
+  board lists families, so one version can be looked at alone. The alternative is one option per
+  family (`filterOptions` in `dashboard/filtersData.ts`).
+  Decided during the run: a value checked in an open list stays where it is and moves to the top the
+  next time the list opens, so nothing shifts under the pointer. The alternative is moving it at once
+  (`dashboard/Filters.tsx`).
+  Decided during the run: on a phone narrower than 390 px, the range button of Tokens and Activity
+  drops its calendar icon, as the board draws it, so the range, the filters and the unit stay on one
+  line. The alternative is keeping the icon and letting the unit switch wrap (`dashboard/filters.css`).
+  Decided during the run: on a phone, a filter's list shows "Clear" only with a value picked in that
+  filter, as the desktop menu does, where the board also draws it with none, so that no button does
+  nothing. The alternative is always showing it (`FilterSheet` in `dashboard/Filters.tsx`).
+  Decided during the run: in API $ the filters' options keep their token amounts, since they are
+  there to pick from and are ordered by tokens (AC8). The alternative is dollars, which needs the
+  cost in the three option queries (`core/usageQueries.ts`).
+  Decided during the run: a range with no usage at all reads "No usage in this period." even with
+  filters set, because the period, not the filters, leaves it empty. The alternative is "No usage
+  matches these filters." and Clear filters whenever a filter is set (`dashboard/Tokens.tsx`,
+  `dashboard/Activity.tsx`).
+  Decided during the run: a name too long for its filter is cut off on the desktop button, with a
+  tooltip, and wraps in the phone sheet, where a tap on the row opens the list. The alternative is
+  cutting it off in the sheet too (`dashboard/filters.css`).
+- [x] **B84h** Summary's This week and Browse's Tokens and Activity values (AC1, AC12). Visible
   after: the phone's Summary and Browse. Needs you: nothing.
-- [ ] **B84i** README pictures `tokens-*` and `activity-*` retaken from a copy of the maintainer's
+  Decided during the run: Browse's Tokens row has no value when the last 4 weeks hold no call, and
+  Activity's none while no streak runs, as the other rows do without data. The alternative is "0 in
+  4 weeks" and "0-day streak" (`dashboard/browseData.ts`).
+- [x] **B84i** README pictures `tokens-*` and `activity-*` retaken from a copy of the maintainer's
   data dir in a temp `CCA_DATA_DIR`, Hide names on (B93); README text, `AGENTS.md`'s tabs and Hide
   names lines; B84, B10 and B93 deleted and B8 cut to its side-by-side half in the backlog, the
   roadmap entry deleted, the parent's line ticked, this plan deleted. Visible after: the README.
   Needs you: look at Tokens, Activity, Summary and Browse on your data (at the end).
+  Decided during the run: the README's Tokens and Activity pictures show the custom range 24 Nov to
+  21 Dec instead of Last 4 weeks, because three calls of 22 Dec have no transcript left to fill, so
+  Prompts reads "—" on any range holding them. The alternative is retaking them on Last 4 weeks once
+  those calls are older than the range (from the weekly reset of 13 January), or with the dash.

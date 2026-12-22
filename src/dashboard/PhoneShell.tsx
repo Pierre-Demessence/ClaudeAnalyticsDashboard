@@ -5,20 +5,23 @@ import { Calendar, Check, ChevronDown, ChevronLeft, CircleArrowUp, Eye, Moon, Se
 import { useRef, useState } from 'react';
 
 import type { Summary } from '@/dashboard/api';
+import type { FilterKind } from '@/dashboard/filtersData';
 import type { HistoryView } from '@/dashboard/history';
-import type { PickedRanges, ViewId } from '@/dashboard/tabs';
+import type { PickedFilters, PickedRanges, ViewId } from '@/dashboard/tabs';
 import type { Theme } from '@/dashboard/theme';
 import type { UpdateView } from '@/dashboard/useUpdate';
 
 import { PLAN_LABELS } from '@/core/plans';
 import { CheckIcon } from '@/dashboard/CheckUpdate';
+import { FiltersButton, FilterSheet, UnitToggle } from '@/dashboard/Filters';
+import { pickedCount } from '@/dashboard/filtersData';
 import { formatRelative } from '@/dashboard/format';
 import { OPTIONS, pickOf, pickSelection } from '@/dashboard/rangePick';
 import { RangeDates, RangeStep } from '@/dashboard/RangePicker';
 import { RefreshButton } from '@/dashboard/Refresh';
 import { Sheet } from '@/dashboard/Sheet';
 import { TAB_ICONS } from '@/dashboard/tabIcons';
-import { hasRange, tabHref, viewLabel } from '@/dashboard/tabs';
+import { hasFilters, hasRange, tabHref, viewLabel } from '@/dashboard/tabs';
 import { UpdateCard } from '@/dashboard/UpdateNotice';
 import { CHECK_LABEL, useCheckUpdate } from '@/dashboard/useCheckUpdate';
 import { useNow } from '@/dashboard/useNow';
@@ -26,7 +29,7 @@ import { CollectorStatus } from '@/dashboard/UserMenu';
 import { releaseUrl } from '@/dashboard/useUpdate';
 import '@/dashboard/phone.css';
 
-type SheetId = 'menu' | 'range';
+type SheetId = 'filters' | 'menu' | 'range';
 
 /** The bottom bar: Summary, Conversations and Browse, which lists every other view. */
 const BAR_VIEWS = ['summary', 'conversations', 'browse'] as const;
@@ -44,6 +47,8 @@ interface Props {
   update?: UpdateView;
   /** The ranges picked so far, carried by the bar's Conversations link from any view. */
   picked?: PickedRanges;
+  /** The filters and unit picked, carried by the bar's links to filter tabs. */
+  filters?: PickedFilters;
   /** The open history tab's range; absent on a tab without one. */
   view?: HistoryView;
   onChooseTheme: (theme: Theme) => void;
@@ -119,18 +124,27 @@ function BackToBrowse() {
   );
 }
 
-/** The range of a history tab: its button (opening the range sheet), the dates with their arrows, and the date fields of a custom range. */
-function PhoneRange({ onOpen, view }: { onOpen: () => void; view: HistoryView }) {
+/**
+ * The range of a history tab: its button (opening the range sheet), the dates with their arrows, and the date fields of
+ * a custom range. A tab with filters also has, beside the range button, the one opening their sheet and the unit.
+ */
+function PhoneRange({ onFilters, onOpen, view }: { onFilters?: () => void; onOpen: () => void; view: HistoryView }) {
   if (!view.choice || !view.range)
     return null;
   const current = OPTIONS.find(([value]) => value === pickOf(view.choice!))![1];
   return (
-    <div className="phone-range">
+    <div className={onFilters ? 'phone-range filtered' : 'phone-range'}>
       <button aria-haspopup="dialog" className="phone-range-button" onClick={onOpen} type="button">
         <Calendar aria-hidden="true" size={16} />
         {current}
         <ChevronDown aria-hidden="true" size={16} />
       </button>
+      {onFilters && (
+        <>
+          <FiltersButton count={pickedCount(view.filters)} onOpen={onFilters} />
+          <UnitToggle view={view} />
+        </>
+      )}
       <RangeStep view={view} />
       <RangeDates view={view} />
     </div>
@@ -138,12 +152,21 @@ function PhoneRange({ onOpen, view }: { onOpen: () => void; view: HistoryView })
 }
 
 /** The layout under 768 px: a large title with Refresh and My dashboard, a bottom bar of Summary, Conversations and Browse, and sheets for My dashboard and the range. */
-export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, picked, summary, tab, theme, update, view }: Props) {
+export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, picked, summary, tab, theme, update, view }: Props) {
   const [sheet, setSheet] = useState<SheetId>();
+  // The filter whose list the Filters sheet shows.
+  const [filterKind, setFilterKind] = useState<FilterKind>();
   const barRef = useRef<HTMLElement>(null);
   const close = () => setSheet(undefined);
+  const openFilters = () => {
+    setFilterKind(undefined);
+    setSheet('filters');
+  };
   // Any view the bar does not hold is reached through Browse, which stays highlighted there.
   const barOn = BAR_VIEWS.find(id => id === tab) ?? 'browse';
+  // Back can leave the view under an open sheet: the sheet is dropped with it, or it would come back with the view.
+  if ((sheet === 'filters' && !hasFilters(tab)) || (sheet === 'range' && !hasRange(tab)))
+    setSheet(undefined);
 
   return (
     <div className="phone-shell">
@@ -159,7 +182,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
       </header>
       <main className="phone-main">
         {update?.latest && update.noticeShown && <UpdateCard latest={update.latest} onClose={update.onCloseNotice} onUpdate={update.onOpenDialog} />}
-        {view && hasRange(tab) && <PhoneRange onOpen={() => setSheet('range')} view={view} />}
+        {view && hasRange(tab) && <PhoneRange onFilters={hasFilters(tab) ? openFilters : undefined} onOpen={() => setSheet('range')} view={view} />}
         {children}
       </main>
       <nav aria-label="Sections" className="phone-bar" ref={barRef}>
@@ -170,7 +193,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
               aria-current={id === tab ? 'page' : id === barOn ? 'true' : undefined}
               className="phone-tab"
               data-on={id === barOn ? '' : undefined}
-              href={tabHref(id, picked)}
+              href={tabHref(id, picked, filters)}
               key={id}
               onClick={close}
             >
@@ -241,6 +264,8 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
           </div>
         )}
       </Sheet>
+
+      <FilterSheet kind={filterKind} onClose={close} onKind={setFilterKind} open={sheet === 'filters'} stayOpenIn={barRef} view={view} />
 
       <Sheet label="Range" onClose={close} open={sheet === 'range'} stayOpenIn={barRef} title="Range">
         {view && OPTIONS.map(([value, label]) => (

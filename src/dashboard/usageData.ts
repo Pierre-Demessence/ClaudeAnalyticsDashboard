@@ -8,15 +8,24 @@ import { DAY_MS } from '@/core/calibration';
 import { familyOf } from '@/core/family';
 import { addDays } from '@/core/range';
 import { weekBucketer } from '@/core/weekWindows';
-import { formatDay, formatDuration, formatTokens } from '@/dashboard/format';
+import { formatDay, formatDuration, formatTokenCount, formatTokens, formatUsdAmount } from '@/dashboard/format';
 
 const HEAT_STEPS = 4;
 
 export type Period = 'day' | 'week';
 export type Metric = 'cost' | 'tokens';
 
+/** What the usage views count in, from the unit picked: tokens unless API dollars are. */
+export const metricOf = (unit: 'usd' | undefined): Metric => (unit === 'usd' ? 'cost' : 'tokens');
+
 /** A row's tokens of every kind. The chart and ranking queries ask them all; a row of another query lacks some. */
 export const tokensOf = (row: UsageQueryRow) => (row.input ?? 0) + (row.output ?? 0) + (row.cacheWrite ?? 0) + (row.cacheRead ?? 0);
+
+/** A row's figure in the metric: its tokens of every kind, or its cost at API prices. */
+export const amountOf = (row: UsageQueryRow, metric: Metric) => (metric === 'cost' ? row.cost ?? 0 : tokensOf(row));
+
+/** A figure of the metric as the usage views write it. */
+export const formatAmount = (metric: Metric) => (metric === 'cost' ? formatUsdAmount : formatTokenCount);
 
 export interface Bucket {
   bucket: string;
@@ -84,7 +93,7 @@ export function toBuckets(rows: readonly UsageQueryRow[], metric: Metric, period
   starts.forEach(bucketAt);
   for (const row of rows) {
     const bucket = bucketAt(row.bucket ?? '');
-    const value = metric === 'cost' ? row.cost ?? 0 : tokensOf(row);
+    const value = amountOf(row, metric);
     const family = familyOf(row.key ?? '');
     bucket.values[family] = (bucket.values[family] ?? 0) + value;
     bucket.total += value;

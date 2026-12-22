@@ -5,16 +5,18 @@ import { useState } from 'react';
 
 import type { UsageAnswers } from '@/core/usageQueries';
 import type { UsageQueryRow } from '@/core/usageQuery';
-import type { PickedRanges } from '@/dashboard/tabs';
+import type { PickedFilters, PickedRanges } from '@/dashboard/tabs';
 import type { RankRow } from '@/dashboard/tokensData';
+import type { Metric } from '@/dashboard/usageData';
 
 import { ModelBar } from '@/dashboard/CostBars';
 import { percentOf } from '@/dashboard/costSplit';
-import { formatPercent, formatTokenCount } from '@/dashboard/format';
+import { formatPercent } from '@/dashboard/format';
 import { Swatch } from '@/dashboard/Legend';
 import { tabHref } from '@/dashboard/tabs';
 import { Toggle } from '@/dashboard/Toggle';
 import { branchRanking, entrypointRanking, modelRanking, projectRanking, versionRanking } from '@/dashboard/tokensData';
+import { formatAmount } from '@/dashboard/usageData';
 import { useTip } from '@/dashboard/useTip';
 import '@/dashboard/summary.css';
 import '@/dashboard/rankCards.css';
@@ -32,9 +34,10 @@ function RankCard({ children, className, head, title }: { children: ReactNode; c
   );
 }
 
-/** Lines of a name, a bar split by model and the tokens, the bars scaled to the longest. */
-function RankLines({ rows }: { rows: readonly RankRow[] }) {
+/** Lines of a name, a bar split by model and the figure, the bars scaled to the longest. */
+function RankLines({ metric, rows }: { metric: Metric; rows: readonly RankRow[] }) {
   const tip = useTip();
+  const format = formatAmount(metric);
   const largest = Math.max(0, ...rows.map(row => row.total));
   return rows.map(row => (
     <li className={row.muted ? 'rank-row muted' : 'rank-row'} key={row.id}>
@@ -42,15 +45,16 @@ function RankLines({ rows }: { rows: readonly RankRow[] }) {
         {row.name}
         {row.project !== undefined && <span className="rank-of">{` ${row.project}`}</span>}
       </span>
-      <span className="rank-track"><ModelBar byModel={row.byModel} format={formatTokenCount} width={percentOf(row.total, largest)} /></span>
-      <span className="rank-value">{formatTokenCount(row.total)}</span>
+      <span className="rank-track"><ModelBar byModel={row.byModel} format={format} width={percentOf(row.total, largest)} /></span>
+      <span className="rank-value">{format(row.total)}</span>
     </li>
   ));
 }
 
-/** The period's tokens by model family, from rows keyed by model. */
-export function ModelRankCard({ rows }: { rows: readonly UsageQueryRow[] }) {
-  const families = modelRanking(rows);
+/** The period's usage by model family, from rows keyed by model. */
+export function ModelRankCard({ metric = 'tokens', rows }: { metric?: Metric; rows: readonly UsageQueryRow[] }) {
+  const families = modelRanking(rows, metric);
+  const format = formatAmount(metric);
   const largest = families[0]?.total ?? 0;
   return (
     <RankCard className="rank-models" title="By model">
@@ -61,7 +65,7 @@ export function ModelRankCard({ rows }: { rows: readonly UsageQueryRow[] }) {
             {series.label}
           </span>
           <span className="rank-track"><span className="rank-fill" style={{ background: series.color, width: `${percentOf(total, largest)}%` }} /></span>
-          <span className="rank-value">{formatTokenCount(total)}</span>
+          <span className="rank-value">{format(total)}</span>
           <span className="rank-share">{formatPercent(share)}</span>
         </li>
       ))}
@@ -69,20 +73,20 @@ export function ModelRankCard({ rows }: { rows: readonly UsageQueryRow[] }) {
   );
 }
 
-/** The largest projects, with the way to all of them; `picked` carries the range there. */
-export function ProjectRankCard({ picked, rows }: { picked?: PickedRanges; rows: readonly UsageQueryRow[] }) {
+/** The largest projects, with the way to all of them; `picked` carries the range there, and `filters` go with it. */
+export function ProjectRankCard({ filters, metric = 'tokens', picked, rows }: { filters?: PickedFilters; metric?: Metric; picked?: PickedRanges; rows: readonly UsageQueryRow[] }) {
   return (
     <RankCard
       className="rank-projects"
       head={(
-        <a className="summary-link" href={tabHref('projects', picked)}>
+        <a className="summary-link" href={tabHref('projects', picked, filters)}>
           All projects
           <ChevronRight aria-hidden="true" size={14} />
         </a>
       )}
       title="By project"
     >
-      <RankLines rows={projectRanking(rows)} />
+      <RankLines metric={metric} rows={projectRanking(rows, metric)} />
     </RankCard>
   );
 }
@@ -95,8 +99,8 @@ const SPLITS = {
 
 type Split = keyof typeof SPLITS;
 
-/** The period's tokens by branch, by the client used or by Claude Code version, one at a time. */
-export function SplitRankCard({ usage }: { usage: UsageAnswers }) {
+/** The period's usage by branch, by the client used or by Claude Code version, one at a time. */
+export function SplitRankCard({ metric = 'tokens', usage }: { metric?: Metric; usage: UsageAnswers }) {
   const [by, setBy] = useState<Split>('branch');
   const { query, rank, title } = SPLITS[by];
   return (
@@ -105,7 +109,7 @@ export function SplitRankCard({ usage }: { usage: UsageAnswers }) {
       head={<Toggle label="Rank by" onChange={setBy} options={[['branch', 'Branch'], ['entrypoint', 'Entrypoint'], ['version', 'Version']]} value={by} />}
       title={title}
     >
-      <RankLines rows={rank(usage[query] ?? [])} />
+      <RankLines metric={metric} rows={rank(usage[query] ?? [], metric)} />
     </RankCard>
   );
 }

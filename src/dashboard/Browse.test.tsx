@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PlanFitInput } from '@/core/planFit';
 import type { UsageRecord } from '@/core/types';
@@ -94,10 +94,35 @@ describe('browse', () => {
     expect(rowOf('Plans').getAttribute('href')).toBe('#/plans');
   });
 
-  it('gives the usage rows no value', () => {
+  it('gives Projects, Tools and Insights no value', () => {
     renderBrowse(withWeeks(withPlanFit(summary()), 2, 12));
-    for (const name of ['Tokens', 'Activity', 'Projects', 'Tools', 'Insights'])
+    for (const name of ['Projects', 'Tools', 'Insights'])
       expect(valueOf(name)).toBeUndefined();
+  });
+
+  describe('tokens and activity', () => {
+    afterEach(() => vi.useRealTimers());
+
+    /** A summary read on Thursday 8 Oct at noon, with one call of a million tokens on each of `days`. */
+    const usageOn = (...days: string[]): Summary => {
+      const now = Date.parse('2026-10-08T12:00:00Z');
+      vi.useFakeTimers({ now, toFake: ['Date'] });
+      const calls = days.map(day => ({ ...records[0]!, key: day, output: 1_000_000, ts: `${day}T10:00:00Z` }));
+      return { ...buildSummary({ endpointEnabled: true, now, planHistory: [], records: calls, snapshots: [], timeZone: 'UTC' }), status: {} };
+    };
+
+    it('says the tokens of the last 4 weeks and the current streak', () => {
+      // 1 Sept is older than the 4 weeks, which start on Monday 14 Sept.
+      renderBrowse(usageOn('2026-09-01', '2026-09-20', '2026-10-06', '2026-10-07'));
+      expect(valueOf('Tokens')).toBe('3.00m in 4 weeks');
+      expect(valueOf('Activity')).toBe('2-day streak');
+    });
+
+    it('says neither without a call in the 4 weeks nor a streak running', () => {
+      renderBrowse(usageOn('2026-09-01'));
+      expect(valueOf('Tokens')).toBeUndefined();
+      expect(valueOf('Activity')).toBeUndefined();
+    });
   });
 
   describe('overview', () => {
@@ -206,6 +231,6 @@ describe('browse', () => {
 
   it('has the values as data, for the views that have one', () => {
     const data = withWeeks(withPlanFit(summary()), 1, 4);
-    expect(Object.keys(browseValues(data, NOW)).sort()).toEqual(['overview', 'plans', 'sessions', 'weeks']);
+    expect(Object.keys(browseValues(data, NOW)).sort()).toEqual(['activity', 'overview', 'plans', 'sessions', 'tokens', 'weeks']);
   });
 });

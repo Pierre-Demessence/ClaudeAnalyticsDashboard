@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react';
 
 import type { YearCalendar } from '@/dashboard/activityData';
+import type { Metric } from '@/dashboard/usageData';
 
 import { clock, hourSpan, WEEKDAYS } from '@/dashboard/activityData';
-import { formatDay, formatMonth, formatTokenCount, formatWeekdayDay } from '@/dashboard/format';
-import { heatStep } from '@/dashboard/usageData';
+import { formatDay, formatMonth, formatWeekdayDay } from '@/dashboard/format';
+import { formatAmount, heatStep } from '@/dashboard/usageData';
 import { useTip } from '@/dashboard/useTip';
 import '@/dashboard/activity.css';
 
@@ -32,18 +33,20 @@ function HeatKey() {
 }
 
 /** The 12 months to today, a column a week; narrow screens open on the latest weeks and scroll back. */
-export function CalendarCard({ calendar }: { calendar: YearCalendar }) {
+export function CalendarCard({ calendar, metric }: { calendar: YearCalendar; metric: Metric }) {
   const tip = useTip();
   const { cells, months, since, total, weeks } = calendar;
-  const max = Math.max(0, ...cells.map(cell => cell?.tokens ?? 0));
-  const totalText = `${formatTokenCount(total)} tokens${since === undefined ? '' : ` since ${formatDay(since)}`}`;
+  const max = Math.max(0, ...cells.map(cell => cell?.amount ?? 0));
+  // Dollars say what they are; a count of tokens needs the word.
+  const amountText = (amount: number) => `${formatAmount(metric)(amount)}${metric === 'cost' ? '' : ' tokens'}`;
+  const totalText = `${amountText(total)}${since === undefined ? '' : ` since ${formatDay(since)}`}`;
   return (
     <section className="card activity-card">
       <div className="card-head">
         <h2>Past 12 months</h2>
         <span className="card-subtitle">{totalText}</span>
       </div>
-      <div aria-label={`Tokens per day over the past 12 months: ${totalText}`} className="year" role="img" style={{ '--weeks': weeks } as CSSProperties}>
+      <div aria-label={`${metric === 'cost' ? 'API $' : 'Tokens'} per day over the past 12 months: ${totalText}`} className="year" role="img" style={{ '--weeks': weeks } as CSSProperties}>
         <div aria-hidden="true" className="year-weekdays">
           {WEEKDAYS.map((weekday, i) => <span key={weekday}>{i === 0 || i === 2 || i === 4 ? weekday : ''}</span>)}
         </div>
@@ -51,7 +54,7 @@ export function CalendarCard({ calendar }: { calendar: YearCalendar }) {
           <div className="year-inner">
             <div className="year-grid">
               {cells.map((cell, i) => (cell
-                ? <span className={`activity-cell activity-level-${heatStep(cell.tokens, max)}`} key={cell.day} {...tip(readout(formatWeekdayDay(cell.day), cell.tokens > 0 ? `${formatTokenCount(cell.tokens)} tokens` : 'No usage'), { focusable: false })} />
+                ? <span className={`activity-cell activity-level-${heatStep(cell.amount, max)}`} key={cell.day} {...tip(readout(formatWeekdayDay(cell.day), cell.amount > 0 ? amountText(cell.amount) : 'No usage'), { focusable: false })} />
                 // eslint-disable-next-line react/no-array-index-key -- a blank is its place in the first week
                 : <span key={i} />))}
             </div>
@@ -69,22 +72,24 @@ export function CalendarCard({ calendar }: { calendar: YearCalendar }) {
   );
 }
 
-/** The average tokens of each weekday and hour of the range. */
-export function HoursCard({ busiest, grid }: { busiest?: string; grid: readonly (readonly number[])[] }) {
+/** The average tokens or API dollars of each weekday and hour of the range. */
+export function HoursCard({ busiest, grid, metric }: { busiest?: string; grid: readonly (readonly number[])[]; metric: Metric }) {
   const tip = useTip();
   const max = Math.max(0, ...grid.flat());
+  const what = metric === 'cost' ? 'API $' : 'tokens';
+  const hourText = (amount: number) => `${formatAmount(metric)(amount)}${metric === 'cost' ? '' : ' tokens'} on average`;
   return (
     <section className="card activity-card">
       <div className="card-head">
         <h2>When you work</h2>
-        <span className="card-subtitle">average tokens per hour</span>
+        <span className="card-subtitle">{`average ${what} per hour`}</span>
       </div>
-      <div aria-label={`Average tokens per weekday and hour${busiest ? `; busiest ${busiest}` : ''}`} className="hours" role="img">
+      <div aria-label={`Average ${what} per weekday and hour${busiest ? `; busiest ${busiest}` : ''}`} className="hours" role="img">
         {grid.map((row, weekday) => (
           <div className="hours-row" key={WEEKDAYS[weekday]}>
             <span className="hours-day">{WEEKDAYS[weekday]}</span>
             <div className="hours-cells">
-              {HOURS.map(hour => <span className={`activity-cell activity-level-${heatStep(row[hour]!, max)}`} key={hour} {...tip(readout(`${WEEKDAYS[weekday]} ${hourSpan(hour)}`, `${formatTokenCount(row[hour]!)} tokens on average`), { focusable: false })} />)}
+              {HOURS.map(hour => <span className={`activity-cell activity-level-${heatStep(row[hour]!, max)}`} key={hour} {...tip(readout(`${WEEKDAYS[weekday]} ${hourSpan(hour)}`, hourText(row[hour]!)), { focusable: false })} />)}
             </div>
           </div>
         ))}

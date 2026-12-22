@@ -7,3 +7,7 @@
 .usage-empty p {
   margin: 0;
 }
+
+.usage-empty button {
+  margin-top: 12px;
+}

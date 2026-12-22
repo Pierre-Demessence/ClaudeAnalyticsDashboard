@@ -38,7 +38,8 @@ function serve() {
     const params = new URL(url, 'http://localhost').searchParams;
     const span = (from: string, to: string) => ({ from: Number(params.get(from)), to: Number(params.get(to)) });
     const asked = { previous: params.has('prevFrom') ? span('prevFrom', 'prevTo') : undefined, view: (params.get('view') as null | UsageView) ?? undefined };
-    return Response.json(buildRanged(input, span('from', 'to'), undefined, asked));
+    const filter = { branches: params.getAll('branch'), models: params.getAll('model'), projects: params.getAll('project') };
+    return Response.json(buildRanged(input, span('from', 'to'), filter, asked));
   });
   vi.stubGlobal('fetch', fetch);
   return fetch;
@@ -148,6 +149,88 @@ describe('useHistoryView', () => {
     // The answer held serves a tab that reads no usage while its own is fetched.
     expect(result.current!.history).toBeDefined();
     expect(result.current!.loading).toBe(false);
+  });
+
+  const asked = (fetch: ReturnType<typeof serve>, call: number) => new URL(fetch.mock.calls[call]![0], 'http://localhost').searchParams;
+  const hashChanged = () => act(() => void dispatchEvent(new HashChangeEvent('hashchange')));
+
+  it('restores the filters and the unit from the hash, and asks for the filters only', async () => {
+    location.hash = '#/activity?project=p1&project=p2&branch=b1&model=m1&unit=usd';
+    const fetch = serve();
+    const { result } = renderHook(() => useHistoryView(summary, false, 'activity'));
+    expect(result.current!.filters).toEqual({ branches: ['b1'], models: ['m1'], projects: ['p1', 'p2'], unit: 'usd' });
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect(asked(fetch, 0).getAll('project')).toEqual(['p1', 'p2']);
+    expect(asked(fetch, 0).getAll('branch')).toEqual(['b1']);
+    expect(asked(fetch, 0).getAll('model')).toEqual(['m1']);
+    expect(asked(fetch, 0).has('unit')).toBe(false);
+  });
+
+  it('keeps the range when the filters change, and the filters when the range does, fetching each', async () => {
+    location.hash = '#/tokens?range=3months';
+    const fetch = serve();
+    const { result } = renderHook(() => useHistoryView(summary, false, 'tokens'));
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect(result.current!.history!.usage.totals![0]!.calls).toBe(2);
+
+    act(() => result.current!.onFilter!({ models: ['claude-haiku-5-5'] }));
+    hashChanged();
+    expect(location.hash).toBe('#/tokens?range=3months&model=claude-haiku-5-5');
+    expect(result.current!.choice).toEqual({ back: 0, kind: 'preset', preset: '3months' });
+    expect(result.current!.loading).toBe(true);
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect(result.current!.history!.usage.totals![0]?.calls ?? 0).toBe(0);
+
+    act(() => result.current!.onChoose({ back: 0, kind: 'preset', preset: 'all' }));
+    hashChanged();
+    expect(location.hash).toBe('#/tokens?range=all&model=claude-haiku-5-5');
+    expect(result.current!.filters).toEqual({ models: ['claude-haiku-5-5'] });
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect(asked(fetch, 2).getAll('model')).toEqual(['claude-haiku-5-5']);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('fetches nothing for a change of unit alone', async () => {
+    location.hash = '#/tokens?range=3months';
+    const fetch = serve();
+    const { result } = renderHook(() => useHistoryView(summary, false, 'tokens'));
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    act(() => result.current!.onFilter!({ unit: 'usd' }));
+    hashChanged();
+    expect(result.current!.filters).toEqual({ unit: 'usd' });
+    expect(result.current!.loading).toBe(false);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the names of the values shown, and hands none out with names hidden', async () => {
+    location.hash = '#/tokens?range=3months';
+    serve();
+    const { rerender, result } = renderHook(({ anonymous }) => useHistoryView(summary, anonymous, 'tokens'), { initialProps: { anonymous: false } });
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    const { name, key } = result.current!.history!.usage.projectOptions![0]!;
+    await waitFor(() => expect(result.current!.seen!.get(key!)?.name).toBe(name));
+
+    rerender({ anonymous: true });
+    expect(result.current!.seen).toBeUndefined();
+    rerender({ anonymous: false });
+    expect(result.current!.seen!.get(key!)?.name).toBe(name);
+  });
+
+  it('asks a tab without filters for none, keeps them, and does not dim the answer it holds', async () => {
+    location.hash = '#/tokens?range=3months&model=claude-opus-5-5';
+    const fetch = serve();
+    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'projects' | 'tokens' } });
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    act(() => {
+      location.hash = '#/projects?range=3months';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    rerender({ tab: 'projects' });
+    expect(result.current!.loading).toBe(false);
+    expect(result.current!.history).toBeDefined();
+    expect(result.current!.filters).toEqual({ models: ['claude-opus-5-5'] });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(asked(fetch, 1).has('model')).toBe(false);
   });
 
   it('keeps the previous range\'s data, loading, while another is fetched', async () => {

@@ -5,6 +5,7 @@ import type { RangeChoice } from '@/core/range';
 import type { SummaryInput } from '@/core/summary';
 import type { UsageRecord } from '@/core/types';
 
+import { buildRanged } from '@/core/ranged';
 import { Activity } from '@/dashboard/Activity';
 import { viewOver } from '@/dashboard/rangeTesting';
 import { TipProvider } from '@/dashboard/Tip';
@@ -118,6 +119,50 @@ describe('activity tab', () => {
     renderTab();
     for (const name of ['Tokens per day', 'Where output goes', 'Who spends it', 'By project', 'Most expensive conversations', 'By skill or command', 'Where context grows', 'Cost per message', 'Cache efficiency', 'By day', 'Session list'])
       expect(screen.queryByRole('heading', { name }), name).toBeNull();
+  });
+
+  describe('unit and filters', () => {
+    // Two Opus 5.5 calls ($20 each) on the busy Tuesday, a Haiku 4.5 one ($5) a week later.
+    const calls = [
+      rec('2026-12-01T14:30:00Z'),
+      rec('2026-12-01T14:40:00Z'),
+      rec('2026-12-08T09:00:00Z', { model: 'claude-haiku-4-5' }),
+    ];
+    const subtitle = (name: string) => card(name).querySelector('.card-subtitle')!.textContent;
+
+    /** The tab under `filters`, its data as the server answers them. */
+    function renderFiltered(filters: { models?: string[]; unit?: 'usd' }, onFilter = vi.fn()) {
+      const input: SummaryInput = { endpointEnabled: true, now: NOW, planHistory: [], records: calls, snapshots: [], timeZone: 'UTC' };
+      const { view } = viewOver(input, TWO_WEEKS, undefined, 'activity');
+      const history = buildRanged(input, view.range, { models: filters.models }, { view: 'activity' });
+      render(<Activity view={{ ...view, filters, history, onFilter }} />, { wrapper: TipProvider });
+      return onFilter;
+    }
+
+    it('reads the busiest day, the calendar and the hours in API $', () => {
+      renderFiltered({ unit: 'usd' });
+      expect(tileTexts()[3]).toEqual(['Busiest day', '$40.00', 'Tue 1 Dec']);
+      expect(subtitle('Past 12 months')).toBe('$45.00 since 1 Dec');
+      expect(tipOf(card('Past 12 months').querySelectorAll('.year-grid .activity-cell')[364 - 8]!)).toBe('Tue 1 Dec\n$40.00');
+      expect(subtitle('When you work')).toBe('average API $ per hour');
+      // Over the two Tuesdays of the range.
+      expect(tipOf(card('When you work').querySelectorAll('.hours-cells .activity-cell')[24 + 14]!)).toBe('Tue 14:00–15:00\n$20.00 on average');
+    });
+
+    it('counts only what a filter keeps', () => {
+      renderFiltered({ models: ['claude-haiku-4-5'] });
+      expect(tileTexts()[0]).toEqual(['Active days', '1', 'of 15']);
+      expect(tileTexts()[3]).toEqual(['Busiest day', '1.00m', 'Tue 8 Dec']);
+      expect(subtitle('Past 12 months')).toBe('1.00m tokens since 8 Dec');
+    });
+
+    it('offers to clear the filters when nothing matches them', () => {
+      const onFilter = renderFiltered({ models: ['claude-sonnet-5-5'] });
+      expect(screen.getByText('No usage matches these filters.')).toBeTruthy();
+      expect(screen.queryByLabelText('Activity totals')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+      expect(onFilter).toHaveBeenCalledWith({ unit: undefined });
+    });
   });
 
   it('says so for a range without usage', () => {

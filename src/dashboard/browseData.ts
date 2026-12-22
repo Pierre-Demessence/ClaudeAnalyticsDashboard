@@ -4,9 +4,11 @@ import type { VerdictKind } from '@/dashboard/verdict';
 
 import { bestPlan, evaluatePlans } from '@/core/planFit';
 import { PLAN_LABELS } from '@/core/plans';
-import { formatReadingPercent } from '@/dashboard/format';
+import { streaks } from '@/dashboard/activityData';
+import { formatReadingPercent, formatTokenCount } from '@/dashboard/format';
 import { sessionStatus, statusNumber, weeklyStatus } from '@/dashboard/limitStatusData';
 import { canCompare, FIT_LABEL } from '@/dashboard/plansData';
+import { tokensOf } from '@/dashboard/usageData';
 import { statusLabel } from '@/dashboard/verdict';
 
 /** What a Browse row says at its right end. `kind` colors it as the status bar's chip is colored. */
@@ -16,8 +18,8 @@ export interface BrowseValue {
 }
 
 /**
- * The limits views' values, as the views and the status bar say them; a view without a value is absent. The usage views have
- * none until B84–B87 build them.
+ * The views' values, as the views and the status bar say them; a view without a value is absent. Projects, Tools and
+ * Insights have none.
  */
 export function browseValues(summary: Summary, now: number): Partial<Record<TabId, BrowseValue>> {
   const values: Partial<Record<TabId, BrowseValue>> = {};
@@ -51,6 +53,14 @@ export function browseValues(summary: Summary, now: number): Partial<Record<TabI
 
   if (summary.calibration)
     values.calibration = { text: `Fit ±${formatReadingPercent(summary.calibration.rmse)}` };
+
+  // Both over every call, as Tokens on "Last 4 weeks" and Activity read them without a filter.
+  const [fourWeeks] = summary.usage.fourWeeks;
+  if (fourWeeks)
+    values.tokens = { text: `${formatTokenCount(tokensOf(fourWeeks))} in 4 weeks` };
+  const { current } = streaks(summary.usage.days, { now, timeZone: summary.timeZone });
+  if (current)
+    values.activity = { text: `${current.days}-day streak` };
 
   return values;
 }

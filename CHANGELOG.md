@@ -10,8 +10,8 @@ Noteworthy changes for users. The format follows
 
 - A refresh icon beside the version in the My dashboard menu checks for a new version right away, instead of waiting for the daily check. The icon appears only where the dashboard checks for updates.
 - The By project table, now on the Projects view, shows each project's active time.
-- On a phone, a Summary view stacks the weekly and 5-hour use, with their bars and status, above the week in progress.
-- On a phone, a Browse view lists the Limits and Usage views, each Limits row with its current value ("62% · cap likely", "2 of 12 capped", "Max fits").
+- On a phone, a Summary view shows the weekly and 5-hour use, then this week's tokens, output, conversations and your streak.
+- On a phone, a Browse view lists the Limits and Usage views with their current values ("62% · cap likely", "1.72bn in 4 weeks", "12-day streak").
 - Tokens opens on input, output, cache read, cache write, conversations and prompts, each with its change against the previous period and a trend line.
 - A button on Tokens' daily chart downloads the range as a CSV file: tokens and API cost per day and model.
 - Tokens' chart marks Claude Code upgrades on its weekly bars too.
@@ -19,6 +19,8 @@ Noteworthy changes for users. The format follows
 - Activity shows your active days, current and longest streak, busiest day and hour, and a calendar of the past 12 months.
 - Calibration says when a model newer than the price list is counted at an older model's price.
 - Forecasts, time left, Calibration and Plans count Anthropic's 2× usage offer (21 December to 3 January), and its end.
+- Tokens and Activity can be filtered by project, model and branch; on a phone, from a Filters button.
+- A Tokens | API $ switch shows Tokens and Activity in dollars at API prices.
 
 ### Changed
 
@@ -40,6 +42,7 @@ Noteworthy changes for users. The format follows
 - Opus 5.6 and Sonnet 5.6 are counted at their own prices; they were priced too high.
 - When the weekly % falls partway mid-week and then keeps rising, the Weekly limit forecast no longer jumps far above 100%.
 - In the first weeks after a plan change, the Weekly limit forecast no longer follows how much you worked on the old plan. After an upgrade it ran well below where the week ended.
+- On a phone, going Back with the range list open no longer leaves it on screen, empty.
 
 ## [0.6.5]
 

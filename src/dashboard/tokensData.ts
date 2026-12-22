@@ -2,10 +2,11 @@ import type { Range, RangeContext } from '@/core/range';
 import type { UsageAnswers } from '@/core/usageQueries';
 import type { UsageQueryRow } from '@/core/usageQuery';
 import type { Series } from '@/dashboard/models';
+import type { Metric } from '@/dashboard/usageData';
 
 import { familySplit, percentOf } from '@/dashboard/costSplit';
 import { formatDay, formatWeekday } from '@/dashboard/format';
-import { bucketStarts, tokensOf } from '@/dashboard/usageData';
+import { amountOf, bucketStarts, tokensOf } from '@/dashboard/usageData';
 
 /** The tiles of Tokens, in the order shown. */
 const TILES = [
@@ -16,6 +17,9 @@ const TILES = [
   ['conversations', 'Conversations'],
   ['prompts', 'Prompts'],
 ] as const;
+
+/** The measure a tile of tokens reads in API dollars; a tile of a count has none. */
+const COST_MEASURES = { cacheRead: 'costCacheRead', cacheWrite: 'costCacheWrite', input: 'costInput', output: 'costOutput' } as const;
 
 export interface TokensTile {
   id: typeof TILES[number][0];
@@ -28,39 +32,74 @@ export interface TokensTile {
   value?: number;
 }
 
-export function tokensTiles({ ctx, previous, range, usage }: { ctx: RangeContext; previous?: Range; range: Range; usage: UsageAnswers }): TokensTile[] {
+/** What a set of tiles is read from: the period, the one it compares with and the answers of their queries. */
+interface TilesPeriod {
+  ctx: RangeContext;
+  previous?: Range;
+  range: Range;
+  usage: UsageAnswers;
+}
+
+/** The period's sum, the one it compares with and, per figure read from a row, its value, change and course. */
+function periodFigures({ ctx, previous, range, usage }: TilesPeriod) {
   const rows = usage.tilesByDay ?? usage.tilesByWeek ?? [];
   const byStart = new Map(rows.map(row => [row.bucket, row]));
   const starts = bucketStarts(range, ctx, usage.tilesByDay ? 'day' : 'week', rows);
   const total = usage.totals?.[0];
   // A period reaching back before the first stored call would compare with usage nobody recorded.
   const before = previous && ctx.firstMessage !== undefined && previous.from >= ctx.firstMessage ? usage.previousTotals?.[0] : undefined;
+  /** `comparable` is false for a figure the previous period lacks the data of. */
+  const figure = (read: (row: UsageQueryRow) => number, comparable = true) => {
+    const value = total ? read(total) : 0;
+    const base = comparable && before ? read(before) : 0;
+    const spark = starts.map((start) => {
+      const row = byStart.get(start);
+      return row ? read(row) : 0;
+    });
+    return { change: base > 0 ? (value - base) / base * 100 : undefined, spark, value };
+  };
+  return { before, figure, total };
+}
+
+export function tokensTiles({ metric = 'tokens', ...period }: TilesPeriod & { metric?: Metric }): TokensTile[] {
+  const { before, figure, total } = periodFigures(period);
   const unknown = (row: UsageQueryRow | undefined, id: TokensTile['id']) => id === 'prompts' && (row?.uncovered ?? 0) > 0;
   return TILES.map(([id, label]) => {
     if (unknown(total, id))
       return { id, label };
-    const value = total?.[id] ?? 0;
-    const base = unknown(before, id) ? 0 : before?.[id] ?? 0;
-    return { id, change: base > 0 ? (value - base) / base * 100 : undefined, label, spark: starts.map(start => byStart.get(start)?.[id] ?? 0), value };
+    const measure = metric === 'cost' && id !== 'conversations' && id !== 'prompts' ? COST_MEASURES[id] : id;
+    return { id, label, ...figure(row => row[measure] ?? 0, !unknown(before, id)) };
   });
 }
 
-/** A family's part of the period's tokens. */
+/** The figures of the week on the phone's Summary, always in tokens. */
+const WEEK_TILES = [
+  ['tokens', 'Tokens', tokensOf],
+  ['output', 'Output', (row: UsageQueryRow) => row.output ?? 0],
+  ['conversations', 'Conversations', (row: UsageQueryRow) => row.conversations ?? 0],
+] as const;
+
+export function weekTiles(period: TilesPeriod) {
+  const { figure } = periodFigures(period);
+  return WEEK_TILES.map(([id, label, read]) => ({ id, label, ...figure(read) }));
+}
+
+/** A family's part of the period's usage. */
 export interface ModelShare {
   series: Series;
-  /** In percent of all the tokens. */
+  /** In percent of the whole. */
   share: number;
   total: number;
 }
 
-/** Tokens per model family, largest first, from rows keyed by model. */
-export function modelRanking(rows: readonly UsageQueryRow[]): ModelShare[] {
+/** Tokens or API dollars per model family, largest first, from rows keyed by model. */
+export function modelRanking(rows: readonly UsageQueryRow[], metric: Metric = 'tokens'): ModelShare[] {
   const byModel: Record<string, number> = {};
   let all = 0;
   for (const row of rows) {
-    const tokens = tokensOf(row);
-    byModel[row.key ?? ''] = (byModel[row.key ?? ''] ?? 0) + tokens;
-    all += tokens;
+    const amount = amountOf(row, metric);
+    byModel[row.key ?? ''] = (byModel[row.key ?? ''] ?? 0) + amount;
+    all += amount;
   }
   return familySplit(byModel)
     .map(({ cost: total, series }) => ({ series, share: percentOf(total, all), total }))
@@ -71,7 +110,7 @@ export function modelRanking(rows: readonly UsageQueryRow[]): ModelShare[] {
 export interface RankRow {
   id: string;
   name: string;
-  /** Tokens per model, for the bar. */
+  /** Tokens or API dollars per model, for the bar. */
   byModel: Record<string, number>;
   /** The rest grouped and the calls without a value, in a lighter ink. */
   muted?: boolean;
@@ -97,12 +136,12 @@ const SURFACES: Record<string, string> = {
 /** The name of the client a call came from, as its `entrypoint` names it. */
 export const surfaceName = (entrypoint: string | undefined) => (entrypoint ? SURFACES[entrypoint] ?? entrypoint : 'Unknown');
 
-/** One line per value of the rows' dimension, largest first, from rows split by model; a value without tokens has none. */
-function rankRows(rows: readonly UsageQueryRow[], nameOf: (row: UsageQueryRow) => string): RankRow[] {
+/** One line per value of the rows' dimension, largest first, from rows split by model; a value without any figure has none. */
+function rankRows(rows: readonly UsageQueryRow[], nameOf: (row: UsageQueryRow) => string, metric: Metric): RankRow[] {
   const lines = new Map<string, RankRow>();
   for (const row of rows) {
-    const tokens = tokensOf(row);
-    if (tokens === 0)
+    const amount = amountOf(row, metric);
+    if (amount === 0)
       continue;
     const id = row.key ?? '';
     let line = lines.get(id);
@@ -110,8 +149,8 @@ function rankRows(rows: readonly UsageQueryRow[], nameOf: (row: UsageQueryRow) =
       line = { id, name: nameOf(row), byModel: {}, path: row.path, project: row.projectName, total: 0 };
       lines.set(id, line);
     }
-    line.byModel[row.splitKey ?? ''] = (line.byModel[row.splitKey ?? ''] ?? 0) + tokens;
-    line.total += tokens;
+    line.byModel[row.splitKey ?? ''] = (line.byModel[row.splitKey ?? ''] ?? 0) + amount;
+    line.total += amount;
   }
   return [...lines.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 }
@@ -124,8 +163,8 @@ function withRest(lines: RankRow[], one: string, many: string): RankRow[] {
   const byModel: Record<string, number> = {};
   let total = 0;
   for (const line of rest) {
-    for (const [model, tokens] of Object.entries(line.byModel))
-      byModel[model] = (byModel[model] ?? 0) + tokens;
+    for (const [model, amount] of Object.entries(line.byModel))
+      byModel[model] = (byModel[model] ?? 0) + amount;
     total += line.total;
   }
   // No key, version or entrypoint holds a space, so the id is no line's.
@@ -139,15 +178,15 @@ function withNoneLast(lines: RankRow[], one: string, many: string): RankRow[] {
   return none ? [...valued, { ...none, muted: true }] : valued;
 }
 
-export const projectRanking = (rows: readonly UsageQueryRow[]) => rankRows(rows, row => row.name ?? '').slice(0, PROJECTS_SHOWN);
+export const projectRanking = (rows: readonly UsageQueryRow[], metric: Metric = 'tokens') => rankRows(rows, row => row.name ?? '', metric).slice(0, PROJECTS_SHOWN);
 
-export const branchRanking = (rows: readonly UsageQueryRow[]) => withNoneLast(rankRows(rows, row => row.name ?? 'No branch'), 'more branch', 'more branches');
+export const branchRanking = (rows: readonly UsageQueryRow[], metric: Metric = 'tokens') => withNoneLast(rankRows(rows, row => row.name ?? 'No branch', metric), 'more branch', 'more branches');
 
-export const entrypointRanking = (rows: readonly UsageQueryRow[]) => withNoneLast(rankRows(rows, row => surfaceName(row.key)), 'more entrypoint', 'more entrypoints');
+export const entrypointRanking = (rows: readonly UsageQueryRow[], metric: Metric = 'tokens') => withNoneLast(rankRows(rows, row => surfaceName(row.key), metric), 'more entrypoint', 'more entrypoints');
 
 /** The newest versions rather than the largest, so that the lines grouped are the older ones. */
-export function versionRanking(rows: readonly UsageQueryRow[]): RankRow[] {
-  const lines = rankRows(rows, row => row.key || 'Unknown');
+export function versionRanking(rows: readonly UsageQueryRow[], metric: Metric = 'tokens'): RankRow[] {
+  const lines = rankRows(rows, row => row.key || 'Unknown', metric);
   // As numbers part by part: "2.1.99" is older than "2.1.300".
   lines.sort((a, b) => b.id.localeCompare(a.id, 'en', { numeric: true }));
   return withNoneLast(lines, 'older version', 'older versions');

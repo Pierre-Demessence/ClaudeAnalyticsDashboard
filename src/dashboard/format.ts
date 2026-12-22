@@ -36,11 +36,15 @@ export const formatPercentPerDay = (value: number) => `${(value < 10 ? percentFi
 /** A room left per day rounded down to what `formatPercentPerDay` shows, so the advice errs on the safe side. */
 export const floorPercentPerDay = (value: number) => (value < 10 ? Math.floor(value * 10) / 10 : Math.floor(value));
 export const formatInteger = (value: number) => integer.format(value);
+/** "1 day", "12 days". */
+export const formatDayCount = (count: number) => (count === 1 ? '1 day' : `${count} days`);
 export const formatUsd = (value: number) => usd.format(value);
 /** Whole dollars in running text: "$46". */
 export const formatDollars = (value: number) => `$${Math.round(value)}`;
 /** Whole dollars, for axis ticks. */
 export const formatUsdShort = (value: number) => usdShort.format(value);
+/** A figure shown in API dollars in place of tokens: cents under $100 ("$14.80"), whole dollars from there ("$1,496"). */
+export const formatUsdAmount = (value: number) => (value < 100 ? usd.format(value) : usdShort.format(value));
 export const formatTokens = (value: number) => compact.format(value);
 /** A headline token count, to three figures ("3.21m", "24.8m"); under a thousand, the number itself. */
 export const formatTokenCount = (value: number) => (value < 1000 ? integer.format(value) : compactFigures.format(value));
