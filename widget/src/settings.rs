@@ -1,5 +1,5 @@
-//! The widget's own settings: whether it floats and where the card was left, values of
-//! a key under `HKCU` that the widget creates.
+//! The widget's own settings: whether it floats, where the card was left and whether it
+//! stays on top, values of a key under `HKCU` that the widget creates.
 
 use std::mem;
 
@@ -14,13 +14,22 @@ const KEY: PCWSTR = w!(r"Software\Claude Analytics Dashboard Widget");
 const FLOATING: PCWSTR = w!("Floating");
 const CARD_X: PCWSTR = w!("CardX");
 const CARD_Y: PCWSTR = w!("CardY");
+const ON_TOP: PCWSTR = w!("OnTop");
 
-/// A missing or unreadable value means docked, and a card just above the taskbar.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// A missing or unreadable value means docked, on top, and a card just above the taskbar.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
     pub floating: bool,
     /// The middle of the floating card, in screen pixels.
     pub card: Option<POINT>,
+    /// The card's "Always on top".
+    pub on_top: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { floating: false, card: None, on_top: true }
+    }
 }
 
 fn read(key: PCWSTR, name: PCWSTR) -> Option<u32> {
@@ -70,6 +79,7 @@ fn load_from(key: PCWSTR) -> Settings {
         card: coordinate(CARD_X)
             .zip(coordinate(CARD_Y))
             .map(|(x, y)| POINT { x, y }),
+        on_top: read(key, ON_TOP) != Some(0),
     }
 }
 
@@ -82,6 +92,10 @@ fn card_to(key: PCWSTR, center: POINT) -> Result<(), String> {
     write(key, CARD_Y, center.y as u32)
 }
 
+fn on_top_to(key: PCWSTR, on_top: bool) -> Result<(), String> {
+    write(key, ON_TOP, u32::from(on_top))
+}
+
 pub fn load() -> Settings {
     load_from(KEY)
 }
@@ -92,6 +106,10 @@ pub fn set_floating(floating: bool) -> Result<(), String> {
 
 pub fn set_card(center: POINT) -> Result<(), String> {
     card_to(KEY, center)
+}
+
+pub fn set_on_top(on_top: bool) -> Result<(), String> {
+    on_top_to(KEY, on_top)
 }
 
 #[cfg(test)]
@@ -125,14 +143,25 @@ mod tests {
         let test = Throwaway::new("settings");
         assert_eq!(load_from(test.key()), Settings::default());
         floating_to(test.key(), true).unwrap();
-        assert_eq!(load_from(test.key()), Settings { floating: true, card: None });
+        let floating = Settings { floating: true, ..Settings::default() };
+        assert_eq!(load_from(test.key()), floating);
         card_to(test.key(), POINT { x: -1920, y: 40 }).unwrap();
         assert_eq!(
             load_from(test.key()),
-            Settings { floating: true, card: Some(POINT { x: -1920, y: 40 }) }
+            Settings { card: Some(POINT { x: -1920, y: 40 }), ..floating }
         );
         floating_to(test.key(), false).unwrap();
         assert!(!load_from(test.key()).floating);
+    }
+
+    #[test]
+    fn the_card_is_on_top_until_turned_off() {
+        let test = Throwaway::new("on-top");
+        assert!(load_from(test.key()).on_top);
+        on_top_to(test.key(), false).unwrap();
+        assert!(!load_from(test.key()).on_top);
+        on_top_to(test.key(), true).unwrap();
+        assert!(load_from(test.key()).on_top);
     }
 
     #[test]

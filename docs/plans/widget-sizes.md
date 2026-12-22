@@ -1,6 +1,6 @@
 # B99 Taskbar widget: sizes that fit, and a floating card
 
-Status: B99c done. Next: B99d.
+Status: finished, waiting for the user's review.
 
 ## Goal
 
@@ -101,10 +101,8 @@ state `redraw` respects: it calls `ShowWindow` at each tick, poll and theme chan
 **Alt+Tab.** On top, the card is a tool window, which Windows keeps out of the taskbar and Alt+Tab.
 Off, it is an ordinary window: no tool-window or no-activate style, no `MA_NOACTIVATE` answer, the
 app's name as its title (`redraw` sets the usage sentence there, which stays for the docked widget)
-and the exe's icon on the class. Its taskbar button is removed with `ITaskbarList::DeleteTab`, again
-at each show and at the `TaskbarCreated` message. The docs do not say what Alt+Tab does then, so
-B99d starts by trying it, then an owner window that is hidden. If both fail, the card keeps a
-taskbar button: being found matters more than the space.
+and the exe's icon on the class. A hidden window owns it, which keeps it out of the taskbar:
+`ITaskbarList::DeleteTab` also takes a window out of Alt+Tab (the shell's `ShowInSwitchers`).
 
 **Second start.** The process that finds the mutex taken finds the card by its window class, brings
 it to the front itself (the process the user just started has that right) and exits.
@@ -138,12 +136,13 @@ user's to quit, so the checks by hand wait for the user.
   - Visible after: "Move out of the taskbar" in the right-click menu.
   - Needs you: drag the card across both monitors, restart it, play a full-screen video (at the end).
   - Decided during the run: a click on the card's shadow (up to 18 px around it) does nothing, neither opening the dashboard nor reaching the window behind, since Windows gives a window every pixel it draws, however faint. The alternative is a card without a shadow; drop the `filter` in `widget/widget-card.svg` and the room around the body in `render::card`.
-- [ ] **B99d "Always on top" can be turned off.** First the Alt+Tab trial, passed when a window is
+- [x] **B99d "Always on top" can be turned off.** First the Alt+Tab trial, passed when a window is
   listed with its name and icon, is raised by choosing it and has no taskbar button. Then the menu
   item and its setting, the window's styles in `window.rs` and `float.rs`, the second start in
   `main.rs` (AC11, AC12, the rest of AC9). Adds the decision "The widget shrinks, since nothing can
   reserve taskbar space" (rejected: a Windhawk mod, blank tray icons).
   - Visible after: "Always on top" in the card's menu.
   - Needs you: find the card with Alt+Tab, and by starting the widget again (at the end).
+  - Decided during the run: with "Always on top" off, the card does not hide for a full screen window, which covers it like any other, so that Alt+Tab still lists it. The alternative hides it as when on top; drop `self.settings.on_top &&` in `App::float` (`widget/src/main.rs`).
 
 Finishing: delete B99, this plan and its picture.

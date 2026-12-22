@@ -888,8 +888,8 @@ second source for the same fact.
 
 The widget is one Win32 process: `resvg` renders `widget.svg` (the look, with
 placeholders) into a bitmap that a layered window shows (`UpdateLayeredWindow`),
-about 10 MB: a child of the taskbar when docked, a topmost window of its own when
-floating as a card. As a native child of the taskbar it gets real mouse messages, so
+about 10 MB: a child of the taskbar when docked, a window of its own when floating
+as a card, topmost unless "Always on top" is off. As a native child of the taskbar it gets real mouse messages, so
 no mouse hook is needed and its right click never reaches the taskbar's own menu.
 Rejected: WebView2 through Tauri (95 MB in 6 processes, and
 Chromium never got real mouse input inside the taskbar, which forced a system-wide
@@ -897,6 +897,16 @@ Chromium never got real mouse input inside the taskbar, which forced a system-wi
 winit-owned window is an unproven fit for reparenting into the taskbar); GDI text on a color key or alpha
 bitmap (no antialiased text on transparency). The exe is installed by copying it, with
 no installer, and "Start with Windows" is a `Run` registry value.
+
+## The widget shrinks, since nothing can reserve taskbar space
+
+Windows 11 gives a program no room of its own on the taskbar (it dropped desk bands),
+and lays the window buttons out as if the docked widget were not there. So the widget
+reads what the buttons leave and takes the size that fits, and can leave the taskbar
+as a card. Rejected: a Windhawk mod that makes Explorer keep the room (a second tool to
+install, running inside Explorer, where a Windows update can break it); blank tray
+icons as spacers (Windows 11 puts a new icon in the overflow until the user drags each
+one out).
 
 ## The taskbar widget fetches over plain HTTP on loopback and polls `/api/widget`
 

@@ -3,6 +3,10 @@
 //!
 //! As a child of the taskbar it gets real mouse messages, and being on top of
 //! the taskbar, its right click never reaches the taskbar's own menu.
+//!
+//! The docked widget and the card on top are tool windows, which Windows keeps out of
+//! the taskbar and Alt+Tab. With "Always on top" off, the card is an ordinary window
+//! that a hidden one owns: listed in Alt+Tab, without a taskbar button.
 
 use std::mem;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,30 +28,40 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, GetCursorPos,
-    GetWindowRect, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassW, SetCursor,
-    SetForegroundWindow, SetWindowTextW, ShowWindow, TrackPopupMenu, UpdateLayeredWindow,
-    IDC_ARROW, IDC_HAND, MA_NOACTIVATE, MF_CHECKED, MF_SEPARATOR, MF_STRING, SM_CXDRAG,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
+    FindWindowW, GetCursorPos, GetWindow, GetWindowRect, IsWindowVisible, LoadCursorW, LoadIconW,
+    PostMessageW, PostQuitMessage, RegisterClassW, SetCursor, SetForegroundWindow, SetWindowTextW,
+    ShowWindow, TrackPopupMenu, UpdateLayeredWindow, GW_OWNER, IDC_ARROW, IDC_HAND,
+    MA_NOACTIVATE, MF_CHECKED, MF_SEPARATOR, MF_STRING, SM_CXDRAG,
     SM_CYDRAG, SW_HIDE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_RETURNCMD,
     TPM_RIGHTBUTTON, ULW_ALPHA, WM_CAPTURECHANGED, WM_CLOSE, WM_DPICHANGED, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NULL, WM_RBUTTONUP, WM_SETCURSOR, WNDCLASSW,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NULL, WM_RBUTTONUP, WM_SETCURSOR,
+    WINDOW_EX_STYLE, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_POPUP,
 };
 
 use crate::measure::Look;
 use crate::render::{self, card, Frame, Size};
 use crate::view::{self, State};
 use crate::{autostart, dock, fetch, float, source, template, theme};
-use crate::{WM_FLOAT, WM_MOVED, WM_PLACE, WM_REFRESH};
+use crate::{WM_FLOAT, WM_MOVED, WM_ON_TOP, WM_PLACE, WM_REFRESH};
 
-/// `float` passes over this class when it looks for a full screen window.
+/// `float` passes over this class when it looks for a full screen window, and a second
+/// launch finds the card by it.
 const CLASS: PCWSTR = w!("ClaudeCodeAnalyticsWidget");
+/// The hidden window that owns the card when it is an ordinary one.
+const OWNER_CLASS: PCWSTR = w!("ClaudeCodeAnalyticsWidgetOwner");
+/// The exe's icon in `app.rc`.
+const ICON: u16 = 1;
+/// The window's title until a redraw sets the usage sentence. The ordinary card keeps
+/// it, since Alt+Tab shows it.
 const TITLE: PCWSTR = w!("Claude Analytics Dashboard Widget");
 
 const MENU_OPEN: usize = 1;
 const MENU_AUTOSTART: usize = 2;
 const MENU_QUIT: usize = 3;
 const MENU_FLOAT: usize = 4;
+const MENU_ON_TOP: usize = 5;
 
 /// How long the pointer rests on the widget before it shows everything.
 const HOVER_AFTER_MS: u32 = 300;
@@ -55,6 +69,8 @@ const HOVER_AFTER_MS: u32 = 300;
 static HOVERED: AtomicBool = AtomicBool::new(false);
 /// What `create` last made: the floating card, else the docked widget.
 static FLOATING: AtomicBool = AtomicBool::new(false);
+/// Whether that card has "Always on top" off.
+static ORDINARY: AtomicBool = AtomicBool::new(false);
 /// The press on the card that has not been released yet.
 static PRESS: Mutex<Option<Press>> = Mutex::new(None);
 
@@ -80,6 +96,12 @@ fn is_card() -> bool {
     FLOATING.load(Ordering::Relaxed)
 }
 
+/// Whether the card is on top of the other windows; so is the docked widget, which its
+/// taskbar keeps there.
+fn is_on_top() -> bool {
+    !ORDINARY.load(Ordering::Relaxed)
+}
+
 /// Whether the button is held on the card: it goes where the pointer drags it.
 pub fn is_pressed() -> bool {
     PRESS.lock().unwrap().is_some()
@@ -93,45 +115,87 @@ pub fn is_hovered() -> bool {
 pub fn register() -> Result<(), String> {
     unsafe {
         let instance = GetModuleHandleW(None).map_err(|e| e.to_string())?;
-        let class = WNDCLASSW {
-            lpfnWndProc: Some(procedure),
-            hInstance: instance.into(),
-            lpszClassName: CLASS,
-            ..Default::default()
-        };
-        if RegisterClassW(&class) == 0 {
-            return Err("cannot register the window class".to_string());
+        // Alt+Tab shows it; a build without it gets Windows' blank one.
+        let id = PCWSTR(std::ptr::without_provenance(ICON.into()));
+        let icon = LoadIconW(Some(instance.into()), id).unwrap_or_default();
+        for name in [CLASS, OWNER_CLASS] {
+            let class = WNDCLASSW {
+                lpfnWndProc: Some(procedure),
+                hInstance: instance.into(),
+                hIcon: icon,
+                lpszClassName: name,
+                ..Default::default()
+            };
+            if RegisterClassW(&class) == 0 {
+                return Err("cannot register the window class".to_string());
+            }
         }
     }
     Ok(())
 }
 
-/// Created hidden and unparented: `dock` places it in the taskbar, or `float` on the
-/// screen, and `redraw` shows it once it has pixels, so it never flashes on the
-/// desktop, and an Explorer that is not running just delays the docked one.
-pub fn create(floating: bool) -> Result<HWND, String> {
-    // A window that went with its taskbar never reports that the pointer left it.
-    HOVERED.store(false, Ordering::Relaxed);
-    FLOATING.store(floating, Ordering::Relaxed);
-    *PRESS.lock().unwrap() = None;
-    let topmost = if floating { WS_EX_TOPMOST } else { Default::default() };
+fn new_window(class: PCWSTR, ex_style: WINDOW_EX_STYLE, owner: Option<HWND>) -> Result<HWND, String> {
     unsafe {
         let instance = GetModuleHandleW(None).map_err(|e| e.to_string())?;
         CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | topmost,
-            CLASS,
+            ex_style,
+            class,
             TITLE,
             WS_POPUP,
             0,
             0,
             10,
             10,
-            None,
+            owner,
             None,
             Some(instance.into()),
             None,
         )
         .map_err(|e| e.to_string())
+    }
+}
+
+/// Created hidden and unparented: `dock` places it in the taskbar, or `float` on the
+/// screen, and `redraw` shows it once it has pixels, so it never flashes on the
+/// desktop, and an Explorer that is not running just delays the docked one. `on_top`
+/// is the card's setting: the docked widget ignores it.
+pub fn create(floating: bool, on_top: bool) -> Result<HWND, String> {
+    // A window that went with its taskbar never reports that the pointer left it.
+    HOVERED.store(false, Ordering::Relaxed);
+    FLOATING.store(floating, Ordering::Relaxed);
+    ORDINARY.store(floating && !on_top, Ordering::Relaxed);
+    *PRESS.lock().unwrap() = None;
+    if is_on_top() {
+        let topmost = if floating { WS_EX_TOPMOST } else { Default::default() };
+        let ex_style = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | topmost;
+        return new_window(CLASS, ex_style, None);
+    }
+    // The owner keeps the card out of the taskbar and in Alt+Tab. Removing its button
+    // with `ITaskbarList::DeleteTab` would take it out of Alt+Tab too.
+    let owner = new_window(OWNER_CLASS, Default::default(), None)?;
+    new_window(CLASS, WS_EX_LAYERED, Some(owner)).inspect_err(|_| destroy(owner))
+}
+
+/// Destroys the window, with its owner for a card that has one.
+pub fn destroy(hwnd: HWND) {
+    unsafe {
+        let window = GetWindow(hwnd, GW_OWNER).unwrap_or(hwnd);
+        let _ = DestroyWindow(window);
+    }
+}
+
+/// Brings the window to the front, which Windows allows the process the user last used.
+pub fn raise(hwnd: HWND) {
+    let _ = unsafe { SetForegroundWindow(hwnd) };
+}
+
+/// What a second launch does: the card already running comes to the front. A docked
+/// widget is a child of the taskbar, which this search does not see.
+pub fn raise_running_card() {
+    let Ok(hwnd) = (unsafe { FindWindowW(CLASS, None) }) else { return };
+    // Not a card a full screen window hides: the keyboard would go to a window nobody sees.
+    if unsafe { IsWindowVisible(hwnd) }.as_bool() {
+        raise(hwnd);
     }
 }
 
@@ -205,7 +269,7 @@ fn drag(hwnd: HWND) {
 
     let target = float::window_at(center, scale);
     let resized = dock::rect_of(hwnd).is_ok_and(|now| now.right - now.left != target.right - target.left);
-    match float::put(hwnd, target) {
+    match float::put(hwnd, target, is_on_top()) {
         // Another monitor's scale: drawn again at its size.
         Ok(_) if resized => post(WM_REFRESH, 0, 0),
         Ok(_) => {}
@@ -243,6 +307,15 @@ fn show_menu(hwnd: HWND) {
             MENU_FLOAT,
             if floating { w!("Back to the taskbar") } else { w!("Move out of the taskbar") },
         );
+        let on_top = is_on_top();
+        if floating {
+            let _ = AppendMenuW(
+                menu,
+                MF_STRING | if on_top { MF_CHECKED } else { Default::default() },
+                MENU_ON_TOP,
+                w!("Always on top"),
+            );
+        }
         let _ = AppendMenuW(
             menu,
             MF_STRING | if autostart { MF_CHECKED } else { Default::default() },
@@ -271,6 +344,7 @@ fn show_menu(hwnd: HWND) {
         match chosen.0 as usize {
             MENU_OPEN => open_dashboard(),
             MENU_FLOAT => post(WM_FLOAT, isize::from(!floating), 0),
+            MENU_ON_TOP => post(WM_ON_TOP, isize::from(!on_top), 0),
             MENU_AUTOSTART => {
                 if let Err(error) = autostart::set(!autostart) {
                     crate::log::line(&format!("cannot change the autostart: {error}"));
@@ -346,7 +420,8 @@ unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wparam: WPARAM, lp
         }
         // The card is sized by `float`, for the monitor its middle is on.
         WM_DPICHANGED => LRESULT(0),
-        WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        // A click raises the card only when it is not on top, and not on its shadow.
+        WM_MOUSEACTIVATE if is_on_top() || !on_body(hwnd) => LRESULT(MA_NOACTIVATE as isize),
         _ => unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
     }
 }
@@ -474,10 +549,40 @@ pub fn redraw(hwnd: HWND, state: &State, shape: Shape) {
             }
             let text: Vec<u16> = view::describe(&readout).encode_utf16().chain(Some(0)).collect();
             unsafe {
-                let _ = SetWindowTextW(hwnd, PCWSTR(text.as_ptr()));
+                if is_on_top() {
+                    let _ = SetWindowTextW(hwnd, PCWSTR(text.as_ptr()));
+                }
                 let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             }
         }
         Err(error) => crate::log::line(&format!("cannot draw the widget: {error}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_EXSTYLE};
+
+    use super::*;
+    use crate::dock;
+
+    /// Creates hidden windows only.
+    #[test]
+    fn only_a_card_off_the_top_is_an_ordinary_window_owned_by_a_hidden_one() {
+        register().unwrap();
+        let kept_out = (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE).0;
+        for (floating, on_top) in [(false, true), (false, false), (true, true), (true, false)] {
+            let case = format!("floating {floating}, on top {on_top}");
+            let hwnd = create(floating, on_top).unwrap();
+            let ex_style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32;
+            let owner = unsafe { GetWindow(hwnd, GW_OWNER) }.ok();
+            let ordinary = floating && !on_top;
+            assert_eq!(ex_style & kept_out, if ordinary { 0 } else { kept_out }, "{case}");
+            assert_eq!(ex_style & WS_EX_TOPMOST.0 != 0, floating && on_top, "{case}");
+            assert_eq!(owner.is_some(), ordinary, "{case}");
+            destroy(hwnd);
+            assert!(!dock::is_alive(hwnd), "{case}");
+            assert!(owner.is_none_or(|owner| !dock::is_alive(owner)), "{case}");
+        }
     }
 }

@@ -178,8 +178,9 @@ Both limits next to the clock, with the time to reset. It shrinks as your window
 buttons fill the taskbar; rest the pointer on it to see everything. Click to open
 the dashboard; right-click for "Move out of the taskbar", "Start with Windows" and
 "Quit". Moved out, it is a small card on top of your windows: drag it to any
-monitor. It hides while something is full screen. It shows the data of the running
-dashboard, npm or Docker.
+monitor. It hides while something is full screen. Untick "Always on top" in the card's
+menu to let windows cover it; Alt+Tab, or starting the widget again, brings it back.
+It shows the data of the running dashboard, npm or Docker.
 
 Download `cca-widget.exe` from the
 [latest release](https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/releases/latest),

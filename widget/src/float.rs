@@ -13,8 +13,8 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetClassNameW, GetWindow, GetWindowLongW, IsIconic, IsWindowVisible, IsZoomed,
-    SetWindowPos, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, HWND_TOPMOST, SWP_NOACTIVATE, WS_CAPTION,
-    WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    SetWindowPos, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOZORDER,
+    WS_CAPTION, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
 use crate::dock;
@@ -283,20 +283,22 @@ pub fn monitors() -> Vec<Monitor> {
     found
 }
 
-/// Puts the card's window there, on top of the others, the taskbar included: that one
-/// is topmost too, so this is asked again on a timer. Returns whether it moved or
-/// changed size, which means a redraw.
-pub fn put(hwnd: HWND, window: RECT) -> Result<bool, String> {
+/// Puts the card's window there, and when `on_top` above the others, the taskbar
+/// included: that one is topmost too, so this is asked again on a timer. Else the card
+/// keeps its place among the windows. Returns whether it moved or changed size, which
+/// means a redraw.
+pub fn put(hwnd: HWND, window: RECT, on_top: bool) -> Result<bool, String> {
     let current = dock::rect_of(hwnd)?;
+    let order = if on_top { Default::default() } else { SWP_NOZORDER };
     unsafe {
         SetWindowPos(
             hwnd,
-            Some(HWND_TOPMOST),
+            on_top.then_some(HWND_TOPMOST),
             window.left,
             window.top,
             window.right - window.left,
             window.bottom - window.top,
-            SWP_NOACTIVATE,
+            SWP_NOACTIVATE | order,
         )
     }
     .map_err(|e| e.to_string())?;

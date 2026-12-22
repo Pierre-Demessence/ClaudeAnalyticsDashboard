@@ -12,7 +12,7 @@ Its look is one SVG per size and one for the card's frame in `widget/` (see "Loo
 
 | File | Role |
 | --- | --- |
-| `main.rs` | Entry; the named mutex that makes a second launch exit; places, hides and redraws the window on the messages of the other parts |
+| `main.rs` | Entry; the named mutex that makes a second launch raise the card and exit; places, hides and redraws the window on the messages of the other parts |
 | `fetch.rs` | Asks a dashboard for `GET /api/widget`; holds the dashboards' addresses and URLs, and reads the npm server's port |
 | `view.rs` | Turns the answer into the texts and flags the SVG shows |
 | `source.rs` | The SVGs: embedded in the exe, or read again at each redraw in a debug build |
@@ -21,8 +21,8 @@ Its look is one SVG per size and one for the card's frame in `widget/` (see "Loo
 | `measure.rs` | Reads the room the taskbar leaves and picks the size that fits it |
 | `dock.rs` | Places the window on the taskbar |
 | `float.rs` | Places the card on the monitors, and tells whether a full screen window hides it |
-| `settings.rs` | Keeps whether the widget floats and where the card is |
-| `window.rs` | The window, its pointer, its click, drag and menu |
+| `settings.rs` | Keeps whether the widget floats, where the card is and whether it stays on top |
+| `window.rs` | The window and its kinds, its pointer, its click, drag and menu |
 | `theme.rs` | Follows the taskbar's light or dark theme |
 | `autostart.rs` | Start with Windows |
 | `log.rs` | Appends errors to `widget.log` in the install folder |
@@ -80,16 +80,24 @@ switching destroys one window and creates the other.
 - A press that moves less than Windows' drag distance is a click; a longer one drags the
   card to any monitor, at that monitor's scale. The monitor holding the card's middle
   gives the scale.
-- The card stays on top: the taskbar is topmost too, so the card is raised again every
-  3 seconds.
-- Every 3 seconds, the first application window in front on the card's monitor is read
+- "Always on top", in the card's menu, is on by default. The card then stays above the
+  other windows: the taskbar is topmost too, so the card is raised again every
+  3 seconds. It is a tool window, which Windows keeps out of the taskbar and Alt+Tab.
+- With it off, the card is covered like any window and a click raises it. It is in
+  Alt+Tab with the app's name and icon, without a taskbar button: an ordinary window
+  that a hidden window owns. `ITaskbarList::DeleteTab` would remove the button too, but
+  takes the window out of Alt+Tab with it.
+- Starting the widget while it runs brings the card to the front, and the second process
+  exits.
+- While on top, every 3 seconds the first application window in front on the card's
+  monitor is read
   (not the taskbar, the desktop, a tool window, a click-through overlay or a small
   popup). When it covers the whole monitor, and is not a maximized window with a title
   bar, the card hides until it is gone.
-- Whether the widget floats and where the card's middle is, in screen pixels, are values
-  (`Floating`, `CardX`, `CardY`) under `HKCU\Software\Claude Analytics Dashboard Widget`.
-  Without them it is docked. A card saved on a monitor that is gone shows inside the
-  nearest one, and returns with its monitor, since only a drag or "Move out" saves a
+- Whether the widget floats, where the card's middle is, in screen pixels, and whether it
+  stays on top are values (`Floating`, `CardX`, `CardY`, `OnTop`) under
+  `HKCU\Software\Claude Analytics Dashboard Widget`. Without them it is docked, and on
+  top. A card saved on a monitor that is gone shows inside the nearest one, and returns with its monitor, since only a drag or "Move out" saves a
   place.
 - The room around the card is its shadow's: a click there does nothing.
 
@@ -126,5 +134,5 @@ by eye, then `UPDATE_SNAPSHOTS=1 cargo test` rewrites them.
 
 `npm run widget:install` builds a release, copies it to
 `%LOCALAPPDATA%\Claude Analytics Dashboard Widget` and starts it. A second launch
-exits, and the exe is locked while it runs, so quit the installed widget before
-`widget:dev` or a new `widget:install`.
+exits (see "Floating card"), and the exe is locked while it runs, so quit the installed
+widget before `widget:dev` or a new `widget:install`.

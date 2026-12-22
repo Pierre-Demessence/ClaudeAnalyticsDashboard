@@ -23,8 +23,8 @@ use windows::core::w;
 use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, POINT, WPARAM};
 use windows::Win32::System::Threading::{CreateMutexW, GetCurrentThreadId};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DestroyWindow, DispatchMessageW, GetMessageW, PostThreadMessageW, SetTimer, TranslateMessage,
-    MSG, WM_APP, WM_TIMER,
+    DispatchMessageW, GetMessageW, PostThreadMessageW, SetTimer, TranslateMessage, MSG, WM_APP,
+    WM_TIMER,
 };
 
 use measure::Look;
@@ -41,6 +41,8 @@ pub const WM_PLACE: u32 = WM_APP + 2;
 pub const WM_FLOAT: u32 = WM_APP + 3;
 /// Posted to the main thread when the card was dragged: its middle, `wparam` x and `lparam` y.
 pub const WM_MOVED: u32 = WM_APP + 4;
+/// Posted to the main thread to keep the card on top (`wparam` 1) or not (0).
+pub const WM_ON_TOP: u32 = WM_APP + 5;
 
 const FETCH_EVERY: Duration = Duration::from_secs(60);
 /// Follows the tray area, brings the window back after Explorer restarts, and keeps the
@@ -82,11 +84,11 @@ impl App {
         if !alive {
             if let Some(hwnd) = self.hwnd.take() {
                 log::line("watch: the window is gone, recreating it");
-                let _ = unsafe { DestroyWindow(hwnd) };
+                window::destroy(hwnd);
             }
             self.placed = false;
             self.hidden = false;
-            match window::create(self.settings.floating) {
+            match window::create(self.settings.floating, self.settings.on_top) {
                 Ok(hwnd) => self.hwnd = Some(hwnd),
                 Err(error) => {
                     log::line(&format!("watch: cannot create the window: {error}"));
@@ -128,7 +130,8 @@ impl App {
         }
     }
 
-    /// Puts the card where it was left, on top, or hides it under a full screen window.
+    /// Puts the card where it was left. On top, it hides under a full screen window; else
+    /// such a window covers it like any other, and Alt+Tab still lists it.
     fn float(&mut self, hwnd: HWND) {
         if window::is_pressed() {
             return;
@@ -136,12 +139,12 @@ impl App {
         let monitors = float::monitors();
         let Some(center) = self.settings.card.or_else(above_widget) else { return };
         let Some((rect, monitor)) = float::placed(center, &monitors) else { return };
-        if float::is_full_screen(&float::front_windows(), monitor) {
+        if self.settings.on_top && float::is_full_screen(&float::front_windows(), monitor) {
             self.hidden = true;
             window::hide(hwnd);
             return;
         }
-        match float::put(hwnd, rect) {
+        match float::put(hwnd, rect, self.settings.on_top) {
             Ok(moved) => {
                 let changed = moved || self.hidden || !self.placed;
                 self.placed = true;
@@ -177,10 +180,31 @@ impl App {
             }
         }
         measure::pause(floating);
+        self.replace_window();
+    }
+
+    /// The card's "Always on top": on and off are windows of different kinds.
+    fn set_on_top(&mut self, on_top: bool) {
+        if on_top == self.settings.on_top {
+            return;
+        }
+        self.settings.on_top = on_top;
+        if let Err(error) = settings::set_on_top(on_top) {
+            log::line(&format!("cannot save whether the card stays on top: {error}"));
+        }
+        self.replace_window();
+    }
+
+    /// Makes the window the settings ask for, as chosen in the menu.
+    fn replace_window(&mut self) {
         if let Some(hwnd) = self.hwnd.take() {
-            let _ = unsafe { DestroyWindow(hwnd) };
+            window::destroy(hwnd);
         }
         self.watch();
+        // Off the top, a new card could open behind the window in use.
+        if let (Some(hwnd), true) = (self.hwnd, self.settings.floating && !self.settings.on_top) {
+            window::raise(hwnd);
+        }
     }
 }
 
@@ -223,9 +247,13 @@ fn poll(thread_id: u32) {
 }
 
 fn main() {
-    // A second launch exits at once, so there is one widget.
+    // A second launch brings the card to the front and exits, so there is one widget.
     let single_instance = unsafe { CreateMutexW(None, true, w!(r"Local\ClaudeCodeAnalyticsWidget")) };
-    if single_instance.is_err() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+    if single_instance.is_err() {
+        return;
+    }
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        window::raise_running_card();
         return;
     }
     log::line(&format!("started, version {}", env!("CARGO_PKG_VERSION")));
@@ -271,6 +299,8 @@ fn main() {
             app.place();
         } else if on_thread && message.message == WM_FLOAT {
             app.set_floating(message.wParam.0 != 0);
+        } else if on_thread && message.message == WM_ON_TOP {
+            app.set_on_top(message.wParam.0 != 0);
         } else if on_thread && message.message == WM_MOVED {
             app.move_card(POINT {
                 x: message.wParam.0 as isize as i32,
