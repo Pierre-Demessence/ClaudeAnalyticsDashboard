@@ -157,14 +157,15 @@ room left a day, and this week's cost and top projects.
   </tr>
 </table>
 
-The other usage views: **Projects** (the cost of each project and branch), **Conversations**
-(every conversation, with search, sorting and how their sizes spread), **Tools** (the cost of
-each skill and command, and where the output goes) and **Insights** (where the context grows,
-the cost per message, the cache, and the main agent against subagents).
+The other usage views: **Projects** (every project, with its tokens, cost, cache hit and a CSV
+download), **Conversations** (every conversation, with search, sorting and how their sizes
+spread), **Tools** (the cost of each skill and command, and where the output goes) and
+**Insights** (where the context grows, the cost per message, the cache, and the main agent
+against subagents).
 
 The usage views and Weeks show the dates picked in the title row; the usage views share one
-range, and Weeks keeps its own. Tokens, Activity and Conversations can be filtered by project,
-model and branch, and switched from tokens to API dollars. Your plan, Settings, Hide names and the theme are in the menu
+range, and Weeks keeps its own. Tokens, Activity, Projects and Conversations can be filtered by
+project, model and branch, and switched from tokens to API dollars. Your plan, Settings, Hide names and the theme are in the menu
 at the foot of the side menu. On a narrow window the dashboard opens on Summary, with a bottom bar of Summary, Conversations and Browse; Browse lists every other view with its current value.
 
 ## Taskbar widget (Windows)

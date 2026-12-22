@@ -76,15 +76,6 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
       ...activity,
       messageCost: { ...activity.messageCost, outliers: maskAll(activity.messageCost.outliers) },
     }),
-    breakdown: (breakdown: RangedSummary['breakdown']): RangedSummary['breakdown'] => ({
-      ...breakdown,
-      projects: breakdown.projects.map(p => ({ ...mask(p), branches: p.branches.map(b => ({ ...b, branch: branch(b.branch) })) })),
-      conversations: breakdown.conversations.map(c => ({
-        ...mask(c),
-        branch: c.branch === undefined ? undefined : branch(c.branch),
-        title: c.title === undefined ? undefined : conversation(c.sessionId),
-      })),
-    }),
     conversationPage: (page: ConversationPage): ConversationPage => ({
       ...page,
       project: mask(page.project),
@@ -137,7 +128,6 @@ export function anonymizeRanged(ranged: RangedSummary, queries?: MaskedQueries):
   return {
     ...ranged,
     activity: masks.activity(ranged.activity),
-    breakdown: masks.breakdown(ranged.breakdown),
     project: masks.projectPage(ranged.project),
     sessions: masks.sessions(ranged.sessions),
     usage: masks.usage(ranged.usage),

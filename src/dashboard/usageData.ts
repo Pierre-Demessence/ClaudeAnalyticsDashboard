@@ -8,7 +8,8 @@ import { DAY_MS } from '@/core/calibration';
 import { familyOf } from '@/core/family';
 import { addDays } from '@/core/range';
 import { weekBucketer } from '@/core/weekWindows';
-import { formatDay, formatDuration, formatTokenCount, formatTokens, formatUsdAmount } from '@/dashboard/format';
+import { csvText } from '@/dashboard/csv';
+import { formatDay, formatDuration, formatPercent, formatTokenCount, formatTokens, formatUsdAmount } from '@/dashboard/format';
 
 const HEAT_STEPS = 4;
 
@@ -26,6 +27,14 @@ export const amountOf = (row: UsageQueryRow, metric: Metric) => (metric === 'cos
 
 /** A figure of the metric as the usage views write it. */
 export const formatAmount = (metric: Metric) => (metric === 'cost' ? formatUsdAmount : formatTokenCount);
+
+/** Share (0–1) of a row's input read from the cache; absent without any input. */
+export function cacheHitOf({ cacheRead = 0, cacheWrite = 0, input = 0 }: UsageQueryRow): number | undefined {
+  const all = input + cacheWrite + cacheRead;
+  return all > 0 ? cacheRead / all : undefined;
+}
+
+export const cacheHitText = ({ cacheHit }: { cacheHit?: number }) => (cacheHit === undefined ? '—' : formatPercent(cacheHit * 100));
 
 export interface Bucket {
   bucket: string;
@@ -112,14 +121,11 @@ export function toBuckets(rows: readonly UsageQueryRow[], metric: Metric, period
   return [...buckets.values()];
 }
 
-/** A CSV field, quoted when it holds a separator, a quote or a line break (RFC 4180). */
-const csvField = (value: number | string) => (/[",\r\n]/.test(String(value)) ? `"${String(value).replaceAll('"', '""')}"` : String(value));
-
 /** The chart's rows as CSV: a line per day or weekly window and model, with its tokens by kind and its API cost. */
 export function usageCsv(rows: readonly UsageQueryRow[], period: Period, timeZone: string): string {
   const head = [period === 'day' ? 'date' : 'week_start', 'model', 'input', 'output', 'cache_read', 'cache_write', 'api_cost_usd'];
   const lines = rows.map(row => [startDay(row.bucket ?? '', timeZone), row.key ?? '', row.input ?? 0, row.output ?? 0, row.cacheRead ?? 0, row.cacheWrite ?? 0, (row.cost ?? 0).toFixed(4)]);
-  return [head, ...lines].map(line => `${line.map(csvField).join(',')}\r\n`).join('');
+  return csvText([head, ...lines]);
 }
 
 /** 0 for no usage, else 1–4 by share of the busiest cell. */

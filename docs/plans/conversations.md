@@ -1,6 +1,6 @@
 # B85 Conversations, with B2
 
-Status: approved; B85a through B85e done. Next: B85f.
+Status: approved; B85a through B85f done. Next: B85g.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC12 for Projects, Conversations, their
@@ -203,10 +203,19 @@ flowchart LR
   Decided during the run: a bar's readout shows in the row pointed at, kept inside the window, so
   that it stays in view once the main agent's row has scrolled away; the alternative is always the
   top of the chart. To change it, edit `ConversationChart` (`dashboard/ConversationChart.tsx`).
-- [ ] **B85f** Projects list: `Projects.tsx`, `FILTER_TABS`, filters, unit, CSV; `ProjectCard` and
+- [x] **B85f** Projects list: `Projects.tsx`, `FILTER_TABS`, filters, unit, CSV; `ProjectCard` and
   `Breakdown`'s project and conversation lists go, their uses in the bench and in the
   `breakdown`, `summary`, `anonymize`, `history` and `routes` tests moved to the query answers
   (AC5, AC12, AC13, AC17). Visible after: the new Projects. Needs you: nothing.
+  Decided during the run: the list shows 20 projects a page, as Conversations does and the design's
+  "searches, sorts and pages" says; the alternative is every project on one page, as the old card
+  did. To change it, edit `PER_PAGE` in `dashboard/Projects.tsx`.
+  Decided during the run: the phone list has no "Sort by" and stays largest first in the unit, as
+  the chosen board draws it. The alternative is a sort sheet like Conversations'
+  (`dashboard/Projects.tsx`).
+  Decided during the run: the CSV holds the table's columns and each project's path, with the tokens
+  as one total; the alternative is the tokens split by kind, as in Tokens' CSV. To change it, edit
+  `projectsCsv` (`dashboard/projectsData.ts`).
 - [ ] **B85g** Project page, the Projects rows and Tokens' By project rows as links (AC6,
   AC11–AC13). Check: view tests; screenshots. Visible after: a project opens. Needs you: nothing.
 - [ ] **B85h** Summary's Recent conversations; Browse's search (`GET /api/search`) and Projects

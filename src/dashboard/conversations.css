@@ -1,14 +1,12 @@
-/* The Conversations tab: the spread of sizes, the list's table and the phone's rows and sort. Tokens live in styles.css. */
+/* The Conversations tab: the spread of sizes, the list's columns and row links, and the phone's search and sort. What it shares with Projects is in list.css; tokens live in styles.css. */
 
-.spread-card,
-.conversation-card {
+.spread-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.spread-card .card-head,
-.conversation-card .card-head {
+.spread-card .card-head {
   align-items: center;
   min-height: 24px;
   margin: 0;
@@ -124,22 +122,14 @@
   filter: grayscale(1);
 }
 
-/* The table's scroll box clips on both axes: room above it, the layout unmoved, for a column head's focus ring. */
-.conversation-card .cost-scroll {
-  margin-top: -4px;
-  padding-top: 4px;
-}
-
 .conversation-none {
   margin: 0;
   padding: 20px 0;
   text-align: center;
 }
 
-/* Fixed widths for the figures; the name takes what they leave. */
 .conversation-table {
   min-width: 864px;
-  table-layout: fixed;
 }
 
 /* The name's link stretches over its whole row. */
@@ -201,24 +191,6 @@
   vertical-align: middle;
 }
 
-/* The sort buttons give the head its height. */
-.cost-table.conversation-table thead th {
-  padding-block: 0;
-}
-
-.cost-table.conversation-table tbody th {
-  max-width: none;
-}
-
-.cost-table.conversation-table .conversation-left {
-  text-align: left;
-}
-
-.cost-table.conversation-table td {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .conversation-table .conversation-models,
 .conversation-table .conversation-started {
   width: 146px;
@@ -248,49 +220,8 @@
   width: 94px;
 }
 
-.conversation-table .cost-name {
-  font-weight: 600;
-}
-
-.conversation-table .conversation-unit {
-  font-weight: 600;
-}
-
 .conversation-table .cost-place {
   line-height: 1.4;
-}
-
-/* A column head sorts by it: it reads as the head, not as a button. The arrow leads in a right-aligned column. */
-.conversation-table thead button {
-  flex-direction: row-reverse;
-  gap: 3px;
-  height: auto;
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  box-shadow: none;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-}
-
-.conversation-table thead button:hover:not(:disabled) {
-  color: var(--text-primary);
-}
-
-.conversation-table thead button:active:not(:disabled) {
-  transform: none;
-  box-shadow: none;
-}
-
-.conversation-table thead .conversation-left button {
-  flex-direction: row;
-}
-
-.conversation-table thead th[aria-sort] {
-  color: var(--text-primary);
 }
 
 /* Where the whole table would squeeze the titles: no Models, and the day without its time. */
@@ -342,70 +273,6 @@
   height: 42px;
   border-radius: 12px;
   font-size: 13.5px;
-}
-
-.conversation-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.conversation-list a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 67px;
-  padding: 6px 2px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.conversation-list a:active {
-  background: var(--hover);
-}
-
-.conversation-list a svg {
-  flex: none;
-  color: var(--text-tertiary);
-}
-
-.conversation-list li + li {
-  border-top: 1px solid var(--grid);
-}
-
-.conversation-main {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.35;
-}
-
-.conversation-title,
-.conversation-sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.conversation-title {
-  font-weight: 600;
-}
-
-.conversation-sub {
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.conversation-value {
-  flex: none;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.conversation-phone .pager button {
-  width: 40px;
-  height: 40px;
 }
 
 .sheet-item.sort-item {

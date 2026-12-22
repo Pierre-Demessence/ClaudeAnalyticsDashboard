@@ -73,7 +73,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
 
   const usage = runNamedQueries(index, range, { resets, timeZone, titles: input.titles ?? {} }, filter, asked);
 
-  const breakdown = buildBreakdown(records, input.titles ?? {}, range.from, range.to, index);
+  const breakdown = buildBreakdown(records, range.from, range.to, index);
   const weekHistory = buildWeekHistory({
     calibrationK: calibration?.k,
     current,

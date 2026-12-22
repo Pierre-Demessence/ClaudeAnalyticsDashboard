@@ -51,6 +51,8 @@ export const formatTokenCount = (value: number) => (value < 1000 ? integer.forma
 export const formatDateTime = (value: string | number) => dateTime.format(new Date(value));
 /** "Fri 13 Nov", of an instant. */
 export const formatWeekdayDate = (value: string | number) => weekdayDate.format(new Date(value));
+/** `formatWeekdayDate`, `today` for an instant of the same local day as `now`. */
+export const formatLastDay = (value: number, now: number, today = 'Today') => (localDay.format(value) === localDay.format(now) ? today : weekdayDate.format(value));
 /** "4 Jan, 01:00". */
 export const formatDayTime = (value: string | number) => dayTime.format(new Date(value));
 

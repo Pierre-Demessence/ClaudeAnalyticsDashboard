@@ -22,6 +22,7 @@ import { PhoneShell } from '@/dashboard/PhoneShell';
 import { Plans } from '@/dashboard/Plans';
 import { DEFAULT_WHAT_IF } from '@/dashboard/plansData';
 import { Projects } from '@/dashboard/Projects';
+import { NEW_PROJECT_LIST } from '@/dashboard/projectsData';
 import { Sessions } from '@/dashboard/Sessions';
 import { SettingsDialog } from '@/dashboard/SettingsDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
@@ -58,8 +59,9 @@ export function App() {
   const [whatIf, setWhatIf] = useState<WhatIfState>(DEFAULT_WHAT_IF);
   if (tab !== 'plans' && whatIf !== DEFAULT_WHAT_IF)
     setWhatIf(DEFAULT_WHAT_IF);
-  // The Conversations list's search, sort and page live here: they outlive the tab.
+  // The lists' search, sort and page live here: they outlive their tabs.
   const [conversationList, setConversationList] = useState(NEW_LIST);
+  const [projectList, setProjectList] = useState(NEW_PROJECT_LIST);
   const { choose: chooseTheme, theme } = useTheme();
   const { anonymous, toggle: toggleAnonymous } = useAnonymize();
   const shown = useMemo(() => summary && (anonymous ? anonymizeSummary(summary) : summary), [anonymous, summary]);
@@ -150,7 +152,7 @@ export function App() {
               )}
               {tab === 'tokens' && <Tokens view={view} />}
               {tab === 'activity' && <Activity view={view} />}
-              {tab === 'projects' && <Projects view={view} />}
+              {tab === 'projects' && <Projects list={projectList} onList={setProjectList} phone={phone} view={view} />}
               {tab === 'conversations' && (pageKey === undefined
                 ? <Conversations list={conversationList} onList={setConversationList} phone={phone} view={view} />
                 : <ConversationPage key={pageKey} phone={phone} state={conversation} view={view} />)}

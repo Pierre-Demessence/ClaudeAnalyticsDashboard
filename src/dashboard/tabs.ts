@@ -72,7 +72,7 @@ export const rangeGroupOf = (id: ViewId): RangeGroup | undefined => (hasRange(id
 export const defaultChoice = (id: HistoryTabId): RangeChoice => ({ back: 0, kind: 'preset', preset: DEFAULT_PRESETS[GROUPS[id]] });
 
 /** The history tabs the filters and the unit apply to; their links and hashes carry both. */
-export const FILTER_TABS = ['tokens', 'activity', 'conversations'] as const satisfies readonly HistoryTabId[];
+export const FILTER_TABS = ['tokens', 'activity', 'projects', 'conversations'] as const satisfies readonly HistoryTabId[];
 
 /** The filters and the unit picked, one set for every filter tab. */
 export interface PickedFilters extends UsageFilter {

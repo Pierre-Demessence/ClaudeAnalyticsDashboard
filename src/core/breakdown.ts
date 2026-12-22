@@ -1,63 +1,15 @@
 import type { RecordIndex } from './recordIndex.ts';
-import type { SessionInfo, UsageRecord } from './types.ts';
+import type { UsageRecord } from './types.ts';
 
-import { IDLE_GAP_MS } from './activeTime.ts';
 import { contextTokens } from './contextAdded.ts';
 import { splitOutput, toolLabel } from './outputSplit.ts';
 import { createRecordIndex } from './recordIndex.ts';
 
-/** Conversations listed per period, the costliest. */
-const TOP_CONVERSATIONS = 20;
 /** Tools and skills listed one by one; the rest of each is grouped. */
 const TOP_TOOLS = 8;
 const TOP_SKILLS = 8;
-/** Branches listed one by one within a project; the rest are grouped. */
-const TOP_BRANCHES = 5;
 /** Known effort levels, lowest first; others sort after them. */
 const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'max'];
-
-export interface CostSplit {
-  /** Cost per model id. */
-  byModel: Record<string, number>;
-  cost: number;
-}
-
-/** What one git branch of a project cost. */
-export interface BranchCost extends CostSplit {
-  branch: string;
-}
-
-export interface ProjectCost extends CostSplit {
-  name: string;
-  /** Active time in the period, ms: gaps up to `IDLE_GAP_MS` between the project's messages, its conversations on one timeline. */
-  activeMs: number;
-  /** Its costliest branches. */
-  branches: BranchCost[];
-  /** Share of input tokens read from the prompt cache, 0–1. */
-  cacheShare: number;
-  /** Messages that carry no branch (not in a git repository, or imported without one). */
-  noBranch: { cost: number };
-  /** Branches beyond the costliest ones. */
-  otherBranches: { cost: number; count: number };
-  path: string;
-}
-
-export interface ConversationCost extends CostSplit {
-  name: string;
-  /** Active time in the period, ms: gaps up to `IDLE_GAP_MS` between its messages, subagents included. */
-  activeMs: number;
-  /** The branch most of its messages ran on. */
-  branch?: string;
-  messages: number;
-  path: string;
-  sessionId: string;
-  /** The skills and slash commands it ran in the period, costliest first. */
-  skills: string[];
-  /** ISO time of its first message in the period. */
-  start: string;
-  subagentCost: number;
-  title?: string;
-}
 
 /** Output tokens of the period by kind; the parts sum to `total`. */
 export interface OutputSplit {
@@ -103,8 +55,6 @@ export interface SubagentTypeCost {
 export interface Breakdown {
   agents: { main: number; subagents: number };
   context: ContextSplit;
-  /** The 20 most expensive conversations. */
-  conversations: ConversationCost[];
   /** Main agent only: subagent messages carry no effort. */
   effort: { cost: number; level: string }[];
   /** Messages outside any skill or command, subagents included. */
@@ -112,7 +62,6 @@ export interface Breakdown {
   /** Skills and commands beyond the costliest ones. */
   otherSkills: { cost: number; count: number; output: number };
   output: OutputSplit;
-  projects: ProjectCost[];
   /** The costliest skills and commands. */
   skills: SkillUsage[];
   /** Subagent cost by type, costliest first. */
@@ -120,7 +69,7 @@ export interface Breakdown {
   surfaces: { cost: number; entrypoint?: string }[];
   /** Thinking share of output tokens, 0–1. */
   thinkingShare: number;
-  /** `conversations` counts those with a message in the period, not only the ones listed. */
+  /** `conversations` counts those with a message in the period. */
   total: { conversations: number; cost: number; messages: number };
 }
 
@@ -231,29 +180,21 @@ export function sessionSkills(index: RecordIndex): (record: UsageRecord) => stri
   return lookup;
 }
 
-function addTo(split: CostSplit, model: string, cost: number): void {
-  split.cost += cost;
-  split.byModel[model] = (split.byModel[model] ?? 0) + cost;
-}
-
 const byCost = <T extends { cost: number }>(a: T, b: T) => b.cost - a.cost;
 
 /**
- * Usage of the records from `from` (inclusive) to `to` (exclusive), by
- * project, conversation, agent, effort and surface. A conversation counts
- * under the directory it started in, even when it started before `from`.
+ * Usage of the records from `from` (inclusive) to `to` (exclusive), by agent,
+ * effort, surface, skill and tool.
  */
-export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly<Record<string, SessionInfo>>, from = -Infinity, to = Infinity, index = createRecordIndex(records)): Breakdown {
-  const projectFor = sessionProjects(index);
+export function buildBreakdown(records: readonly UsageRecord[], from = -Infinity, to = Infinity, index = createRecordIndex(records)): Breakdown {
   const skillFor = sessionSkills(index);
 
   const total = { conversations: 0, cost: 0, messages: 0 };
   const agents = { main: 0, subagents: 0 };
-  const projects = new Map<string, ProjectCost & { branchCosts: Map<string, BranchCost>; cacheRead: number; inputAll: number; lastMs: number }>();
   const effort = new Map<string, number>();
   const surfaces = new Map<string | undefined, number>();
   const subagentTypes = new Map<string | undefined, SubagentTypeCost>();
-  const conversations = new Map<string, ConversationCost & { branches: Map<string, number>; lastMs: number; skillCosts: Map<string, number>; startMs: number }>();
+  const conversations = new Set<string>();
   let output = 0;
   let thinking = 0;
   const split = { reply: 0, thinking: 0, untracked: 0 };
@@ -264,9 +205,7 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
 
   const first = index.lowerBound(from);
   for (const [offset, record] of index.between(from, to).entries()) {
-    const ms = index.times[first + offset]!;
     const cost = index.costs[first + offset]!;
-    const project = projectFor(record);
 
     total.cost += cost;
     total.messages++;
@@ -312,53 +251,8 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
     if (record.effort && !record.sidechain)
       effort.set(record.effort, (effort.get(record.effort) ?? 0) + cost);
     surfaces.set(record.entrypoint, (surfaces.get(record.entrypoint) ?? 0) + cost);
-
-    let projectRow = projects.get(project.path);
-    if (!projectRow) {
-      projectRow = { ...project, activeMs: 0, branchCosts: new Map(), branches: [], byModel: {}, cacheRead: 0, cacheShare: 0, cost: 0, inputAll: 0, lastMs: ms, noBranch: { cost: 0 }, otherBranches: { cost: 0, count: 0 } };
-      projects.set(project.path, projectRow);
-    }
-    // The index yields records in time order, so each gap is to the row's previous message.
-    if (ms - projectRow.lastMs <= IDLE_GAP_MS)
-      projectRow.activeMs += ms - projectRow.lastMs;
-    projectRow.lastMs = ms;
-    addTo(projectRow, record.model, cost);
-    if (record.gitBranch) {
-      let branchRow = projectRow.branchCosts.get(record.gitBranch);
-      if (!branchRow) {
-        branchRow = { branch: record.gitBranch, byModel: {}, cost: 0 };
-        projectRow.branchCosts.set(record.gitBranch, branchRow);
-      }
-      addTo(branchRow, record.model, cost);
-    }
-    else {
-      projectRow.noBranch.cost += cost;
-    }
-    projectRow.cacheRead += record.cacheRead;
-    projectRow.inputAll += record.input + record.cacheRead + record.cacheWrite5m + record.cacheWrite1h;
-
-    if (record.sessionId) {
-      let conversation = conversations.get(record.sessionId);
-      if (!conversation) {
-        conversation = { ...project, activeMs: 0, branches: new Map(), byModel: {}, cost: 0, lastMs: ms, messages: 0, sessionId: record.sessionId, skillCosts: new Map(), skills: [], start: record.ts, startMs: ms, subagentCost: 0, title: titles[record.sessionId]?.title };
-        conversations.set(record.sessionId, conversation);
-      }
-      if (ms - conversation.lastMs <= IDLE_GAP_MS)
-        conversation.activeMs += ms - conversation.lastMs;
-      conversation.lastMs = ms;
-      addTo(conversation, record.model, cost);
-      conversation.messages++;
-      if (record.sidechain)
-        conversation.subagentCost += cost;
-      if (ms < conversation.startMs) {
-        conversation.start = record.ts;
-        conversation.startMs = ms;
-      }
-      if (skillName)
-        conversation.skillCosts.set(skillName, (conversation.skillCosts.get(skillName) ?? 0) + cost);
-      if (record.gitBranch)
-        conversation.branches.set(record.gitBranch, (conversation.branches.get(record.gitBranch) ?? 0) + 1);
-    }
+    if (record.sessionId)
+      conversations.add(record.sessionId);
   }
 
   total.conversations = conversations.size;
@@ -392,15 +286,6 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
       tokens: contextTools.reduce((sum, tool) => sum + tool.tokens, 0),
       tools: contextTools.slice(0, TOP_TOOLS),
     },
-    conversations: [...conversations.values()].sort(byCost).slice(0, TOP_CONVERSATIONS).map(({ branches, lastMs: _last, skillCosts, startMs: _start, ...conversation }) => {
-      let branch: string | undefined;
-      for (const [name, count] of branches) {
-        if (!branch || count > branches.get(branch)!)
-          branch = name;
-      }
-      const skills = [...skillCosts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
-      return { ...conversation, branch, skills };
-    }),
     otherSkills: {
       cost: otherSkills.reduce((sum, skill) => sum + skill.cost, 0),
       count: otherSkills.length,
@@ -412,17 +297,5 @@ export function buildBreakdown(records: readonly UsageRecord[], titles: Readonly
       tools: tools.slice(0, TOP_TOOLS),
       total: output,
     },
-    projects: [...projects.values()]
-      .map(({ branchCosts, cacheRead, inputAll, lastMs: _last, ...project }) => {
-        const ranked = [...branchCosts.values()].sort((a, b) => byCost(a, b) || a.branch.localeCompare(b.branch));
-        const rest = ranked.slice(TOP_BRANCHES);
-        return {
-          ...project,
-          branches: ranked.slice(0, TOP_BRANCHES),
-          cacheShare: inputAll > 0 ? cacheRead / inputAll : 0,
-          otherBranches: { cost: rest.reduce((sum, branch) => sum + branch.cost, 0), count: rest.length },
-        };
-      })
-      .sort((a, b) => byCost(a, b) || a.path.localeCompare(b.path)),
   };
 }

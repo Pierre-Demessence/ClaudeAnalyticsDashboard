@@ -265,7 +265,7 @@ describe('conversations tab', () => {
   });
 
   describe('on a phone', () => {
-    const rows = () => [...document.querySelectorAll('.conversation-list li')].map(row => [...row.querySelectorAll('.conversation-title, .conversation-sub, .conversation-value')].map(part => part.textContent));
+    const rows = () => [...document.querySelectorAll('.list-rows li')].map(row => [...row.querySelectorAll('.list-title, .list-sub, .list-value')].map(part => part.textContent));
 
     it('shows the spread as three figures and a row per conversation', () => {
       renderTab(viewOf(records), true);
