@@ -17,8 +17,9 @@ Its look is one SVG per size in `widget/` (see "Look"); `widget/src/` is the log
 | `source.rs` | The SVG of each size: embedded in the exe, or read again at each redraw in a debug build |
 | `template.rs` | Fills the SVGs' `{{placeholders}}`; holds the theme's colors |
 | `render.rs` | Draws an SVG with resvg, at its size's width |
+| `measure.rs` | Reads the room the taskbar leaves and picks the size that fits it |
 | `dock.rs` | Places the window on the taskbar |
-| `window.rs` | The window, its click and its menu |
+| `window.rs` | The window, its pointer, its click and its menu |
 | `theme.rs` | Follows the taskbar's light or dark theme |
 | `autostart.rs` | Start with Windows |
 | `log.rs` | Appends errors to `widget.log` in the install folder |
@@ -47,10 +48,27 @@ Windows user, not one set in a single terminal.
 collector), so it answers within the widget's timeout and never touches the usage
 endpoint's rate limit, however many widgets poll.
 
+## Size
+
+The docked widget takes the largest size (see "Look") that fits the room left of the
+tray: from the last taskbar button to the notification area. Windows lays the buttons
+out without the widget, so its size never changes the room it measures.
+
+- When not even Percent fits, it shows Percent on the taskbar's color, over the last
+  button.
+- When the pointer rests 300 ms on a smaller size, it shows Full on the taskbar's
+  color, its right edge unmoved, until the pointer leaves.
+- `measure.rs` reads the buttons every 3 seconds with UI Automation, Start, Search and
+  the overflow button included, on a thread of its own that owns no window.
+- Windows' Widgets button, when it sits beside the tray, counts as part of it (its
+  automation id is `WidgetsButton`), and the widget docks left of it.
+- When the buttons cannot be read, or the taskbar is not at the bottom, the widget
+  keeps the last room measured, else shows Full, and `widget.log` gets each new error
+  once.
+
 ## Look
 
-There are three sizes, each 48 logical pixels high. The docked widget is drawn at
-the full one.
+There are three sizes, each 48 logical pixels high.
 
 | Size | Width | File | Shows |
 | --- | --- | --- | --- |

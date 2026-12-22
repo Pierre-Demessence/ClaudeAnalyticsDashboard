@@ -27,6 +27,11 @@ impl Size {
             Size::Percent => 44.0,
         }
     }
+
+    /// Width of the window at a DPI scale.
+    pub fn pixels(self, scale: f32) -> i32 {
+        (self.width() * scale).round() as i32
+    }
 }
 
 /// Height of every template, in logical pixels.
@@ -344,21 +349,32 @@ mod tests {
     }
 
     /// In a taller taskbar, to show that the background covers the whole window.
-    fn check_solid(name: &str, dark: bool) {
-        let svg = svg_of(Size::Percent, &mock_up(), dark);
-        let pixmap = draw(&svg, Size::Percent, Some(template::background(dark)), 44, 60).unwrap();
+    fn check_solid(name: &str, size: Size, dark: bool) {
+        let svg = svg_of(size, &mock_up(), dark);
+        let pixmap = draw(&svg, size, Some(template::background(dark)), size.width() as u32, 60).unwrap();
         assert!(pixmap.pixels().iter().all(|pixel| pixel.alpha() == 255));
         compare(name, &pixmap);
     }
 
     #[test]
     fn percent_on_a_solid_background_light() {
-        check_solid("percent-solid-light", false);
+        check_solid("percent-solid-light", Size::Percent, false);
     }
 
     #[test]
     fn percent_on_a_solid_background_dark() {
-        check_solid("percent-solid-dark", true);
+        check_solid("percent-solid-dark", Size::Percent, true);
+    }
+
+    /// What a hovered widget shows.
+    #[test]
+    fn full_on_a_solid_background_light() {
+        check_solid("full-solid-light", Size::Full, false);
+    }
+
+    #[test]
+    fn full_on_a_solid_background_dark() {
+        check_solid("full-solid-dark", Size::Full, true);
     }
 
     /// The ink of every text, stroke included.

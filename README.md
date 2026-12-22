@@ -174,9 +174,10 @@ at the foot of the side menu. On a narrow window the dashboard opens on Summary,
   <img alt="Taskbar widget: 5-hour usage at 26% resetting in 4h30m, weekly usage at 29% resetting in 5d03h" src="docs/screenshots/widget-light.png" width="300">
 </picture>
 
-Both limits next to the clock, with the time to reset. Click to open the
-dashboard; right-click for "Start with Windows" and "Quit". It shows the data of
-the running dashboard, npm or Docker.
+Both limits next to the clock, with the time to reset. It shrinks as your windows'
+buttons fill the taskbar; rest the pointer on it to see everything. Click to open
+the dashboard; right-click for "Start with Windows" and "Quit". It shows the data
+of the running dashboard, npm or Docker.
 
 Download `cca-widget.exe` from the
 [latest release](https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/releases/latest),

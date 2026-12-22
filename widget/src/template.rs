@@ -23,7 +23,6 @@ const DARK: Palette = Palette {
 };
 
 /// The taskbar theme's own color, to hide what is under a widget drawn over buttons.
-#[cfg_attr(not(test), expect(dead_code, reason = "the widget is always docked at full size so far"))]
 pub fn background(dark: bool) -> [u8; 3] {
     if dark {
         [0x20, 0x23, 0x27]

@@ -25,6 +25,7 @@ Noteworthy changes for users. The format follows
 
 ### Changed
 
+- The taskbar widget shrinks to the room your windows' buttons leave; rest the pointer on it to see everything.
 - Tokens' daily chart counts tokens rather than dollars and shows every day up to today; the range sets days or weeks, with no switch.
 - When you work, on Activity, counts tokens rather than dollars.
 - The collector also records which tool calls fail and why, interruptions, lines changed and the kind of shell commands, as counts and labels only; its next run reads every transcript once more.

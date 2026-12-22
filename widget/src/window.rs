@@ -4,6 +4,7 @@
 //! the taskbar, its right click never reaches the taskbar's own menu.
 
 use std::mem;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -15,6 +16,10 @@ use windows::Win32::Graphics::Gdi::{
     DIB_RGB_COLORS, HGDIOBJ,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Controls::{WM_MOUSEHOVER, WM_MOUSELEAVE};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    TrackMouseEvent, TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT,
+};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, GetCursorPos,
@@ -22,13 +27,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetForegroundWindow, SetWindowTextW, ShowWindow, TrackPopupMenu, UpdateLayeredWindow,
     IDC_HAND, MA_NOACTIVATE, MF_CHECKED, MF_SEPARATOR, MF_STRING, SW_SHOWNOACTIVATE,
     SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, ULW_ALPHA, WM_LBUTTONUP,
-    WM_MOUSEACTIVATE, WM_NULL, WM_RBUTTONUP, WM_SETCURSOR, WNDCLASSW, WS_EX_LAYERED,
+    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NULL, WM_RBUTTONUP, WM_SETCURSOR, WNDCLASSW, WS_EX_LAYERED,
     WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
+use crate::measure::Look;
 use crate::render::{self, Frame, Size};
 use crate::view::{self, State};
-use crate::{autostart, fetch, source, template, theme};
+use crate::{autostart, fetch, source, template, theme, WM_PLACE};
 
 const CLASS: PCWSTR = w!("ClaudeCodeAnalyticsWidget");
 const TITLE: PCWSTR = w!("Claude Analytics Dashboard Widget");
@@ -36,6 +42,16 @@ const TITLE: PCWSTR = w!("Claude Analytics Dashboard Widget");
 const MENU_OPEN: usize = 1;
 const MENU_AUTOSTART: usize = 2;
 const MENU_QUIT: usize = 3;
+
+/// How long the pointer rests on the widget before it shows everything.
+const HOVER_AFTER_MS: u32 = 300;
+
+static HOVERED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the pointer rested on the widget and has not left it since.
+pub fn is_hovered() -> bool {
+    HOVERED.load(Ordering::Relaxed)
+}
 
 pub fn register() -> Result<(), String> {
     unsafe {
@@ -57,6 +73,8 @@ pub fn register() -> Result<(), String> {
 /// shows it once it has pixels, so it never flashes on the desktop, and an Explorer
 /// that is not running just delays it.
 pub fn create() -> Result<HWND, String> {
+    // A window that went with its taskbar never reports that the pointer left it.
+    HOVERED.store(false, Ordering::Relaxed);
     unsafe {
         let instance = GetModuleHandleW(None).map_err(|e| e.to_string())?;
         CreateWindowExW(
@@ -74,6 +92,26 @@ pub fn create() -> Result<HWND, String> {
             None,
         )
         .map_err(|e| e.to_string())
+    }
+}
+
+/// Asks the main loop to size the window again.
+fn place_again() {
+    // No window: the message goes to this thread's queue.
+    let _ = unsafe { PostMessageW(None, WM_PLACE, WPARAM(0), LPARAM(0)) };
+}
+
+/// Asks for `WM_MOUSEHOVER` once the pointer rests, and for `WM_MOUSELEAVE`. Asked at
+/// each move, so the rest counts from the last one.
+fn track_pointer(hwnd: HWND) {
+    let mut event = TRACKMOUSEEVENT {
+        cbSize: mem::size_of::<TRACKMOUSEEVENT>() as u32,
+        dwFlags: TME_HOVER | TME_LEAVE,
+        hwndTrack: hwnd,
+        dwHoverTime: HOVER_AFTER_MS,
+    };
+    if let Err(error) = unsafe { TrackMouseEvent(&mut event) } {
+        eprintln!("cannot follow the pointer: {error}");
     }
 }
 
@@ -138,6 +176,25 @@ unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wparam: WPARAM, lp
         }
         WM_RBUTTONUP => {
             show_menu(hwnd);
+            // The menu's own loop drops the thread's messages, one asking to place included.
+            place_again();
+            LRESULT(0)
+        }
+        WM_MOUSEMOVE => {
+            if !is_hovered() {
+                track_pointer(hwnd);
+            }
+            LRESULT(0)
+        }
+        WM_MOUSEHOVER => {
+            HOVERED.store(true, Ordering::Relaxed);
+            place_again();
+            LRESULT(0)
+        }
+        WM_MOUSELEAVE => {
+            if HOVERED.swap(false, Ordering::Relaxed) {
+                place_again();
+            }
             LRESULT(0)
         }
         WM_SETCURSOR => {
@@ -216,9 +273,11 @@ fn now_ms() -> i64 {
 /// The last template of each size that rendered, kept for a debug build whose file is mid-edit.
 static LAST_GOOD: Mutex<[Option<String>; Size::ALL.len()]> = Mutex::new([None, None, None]);
 
-fn draw(readout: &view::Readout, dark: bool, size: Size, width: u32, height: u32) -> Result<Frame, String> {
+fn draw(readout: &view::Readout, dark: bool, look: Look, width: u32, height: u32) -> Result<Frame, String> {
+    let Look { size, solid } = look;
+    let backdrop = solid.then(|| template::background(dark));
     let template = source::current(size);
-    let render = |svg: &str| render::render(&template::svg(svg, readout, dark), size, None, width, height);
+    let render = |svg: &str| render::render(&template::svg(svg, readout, dark), size, backdrop, width, height);
     match render(&template) {
         Ok(frame) => {
             LAST_GOOD.lock().unwrap()[size as usize] = Some(template);
@@ -241,15 +300,15 @@ fn draw(readout: &view::Readout, dark: bool, size: Size, width: u32, height: u32
     }
 }
 
-/// Draws the state at the window's current size and shows the window.
-pub fn redraw(hwnd: HWND, state: &State) {
+/// Draws the state as docked, at the window's current size, and shows the window.
+pub fn redraw(hwnd: HWND, state: &State, look: Look) {
     let mut rect = RECT::default();
     if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
         return;
     }
     let (width, height) = ((rect.right - rect.left) as u32, (rect.bottom - rect.top) as u32);
     let readout = view::readout(state, now_ms());
-    match draw(&readout, theme::is_dark(), Size::Full, width, height) {
+    match draw(&readout, theme::is_dark(), look, width, height) {
         Ok(frame) => {
             if let Err(error) = present(hwnd, &frame) {
                 crate::log::line(&format!("cannot show the widget: {error}"));

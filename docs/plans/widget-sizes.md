@@ -1,6 +1,6 @@
 # B99 Taskbar widget: sizes that fit, and a floating card
 
-Status: B99a done. Next: B99b.
+Status: B99b done. Next: B99c.
 
 ## Goal
 
@@ -123,12 +123,13 @@ user's to quit, so the checks by hand wait for the user.
   - Visible after: nothing: the sizes are drawn but not used.
   - Needs you: nothing.
   - Decided during the run: Percent's percentages end 0.3 px from the widget's right edge, not 2 px as in the picture, because a bold `~99.9%` would be cut on the left otherwise (AC5). The alternative is a smaller or tighter text in this size; change `x` in `widget/widget-percent.svg`.
-- [ ] **B99b The size follows the free space.** A new `measure.rs` (the thread, and the choice as a
+- [x] **B99b The size follows the free space.** A new `measure.rs` (the thread, and the choice as a
   pure function), `dock` taking a width and leaving a hovered widget alone, the pointer in
   `window.rs` (AC1–AC4, AC6). README's widget section says it shrinks.
   - Visible after: the docked widget shrinks and grows with the taskbar.
   - Needs you: install it, open and close windows until each size shows, and turn Windows' Widgets
     button on for a minute (at the end).
+  - Decided during the run: the Widgets button is recognized by the automation id `WidgetsButton`, found in Windows' `Taskbar.View.dll` but not read on a live taskbar, since Widgets is off on this PC. If the widget sits on that button or far from it when it is on, read the real id and change `WIDGETS_ID` in `widget/src/measure.rs`.
 - [ ] **B99c The floating card, on top.** `float.rs` (placement, full screen), the frame in
   `render.rs` and `template.rs` with its snapshots, the menu and dragging in `window.rs`, the
   settings (AC7–AC10, AC13; AC9 without "Always on top"). README's widget section names the card.

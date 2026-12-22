@@ -5,6 +5,7 @@ mod autostart;
 mod dock;
 mod fetch;
 mod log;
+mod measure;
 mod render;
 mod source;
 mod template;
@@ -24,10 +25,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MSG, WM_APP, WM_TIMER,
 };
 
+use measure::Look;
+use render::Size;
 use view::State;
 
 /// Posted to the main thread when the state or the theme changed: redraw.
 pub const WM_REFRESH: u32 = WM_APP + 1;
+/// Posted to the main thread when the free space was read or the pointer changed: dock again.
+pub const WM_PLACE: u32 = WM_APP + 2;
 
 const FETCH_EVERY: Duration = Duration::from_secs(60);
 /// Follows the tray area, and brings the window back after Explorer restarts.
@@ -46,17 +51,19 @@ struct App {
     /// Set once the window is docked: before that it has no place to draw in.
     docked: bool,
     hwnd: Option<HWND>,
+    /// What the window was last docked as: `redraw` draws that.
+    look: Look,
 }
 
 impl App {
     fn redraw(&self) {
         if let (Some(hwnd), true) = (self.hwnd, self.docked) {
             let state = STATE.lock().unwrap().clone();
-            window::redraw(hwnd, &state);
+            window::redraw(hwnd, &state, self.look);
         }
     }
 
-    /// Creates the window if it is missing, docks it and redraws when it moved.
+    /// Creates the window if it is missing, then places it.
     fn watch(&mut self) {
         let alive = self.hwnd.is_some_and(dock::is_alive);
         if !alive {
@@ -73,15 +80,29 @@ impl App {
                 }
             }
         }
+        self.place();
+    }
+
+    /// Docks the window at the size that fits, and redraws when it moved or looks different.
+    fn place(&mut self) {
         let Some(hwnd) = self.hwnd else { return };
-        match dock::dock(hwnd) {
-            Ok(changed) => {
+        let room = measure::last();
+        let docked = dock::scale().and_then(|scale| {
+            let look = measure::choose(room.map(|room| room.free), scale, window::is_hovered());
+            let inset = room.map_or(0, |room| room.inset);
+            let moved = dock::dock(hwnd, look.size.pixels(scale), inset)?;
+            Ok((moved, look))
+        });
+        match docked {
+            Ok((moved, look)) => {
+                let changed = moved || look != self.look;
                 self.docked = true;
+                self.look = look;
                 if changed {
                     self.redraw();
                 }
             }
-            Err(error) => eprintln!("watch: cannot dock yet: {error}"),
+            Err(error) => eprintln!("cannot dock yet: {error}"),
         }
     }
 }
@@ -131,6 +152,7 @@ fn main() {
     let mut app = App {
         docked: false,
         hwnd: None,
+        look: Look { size: Size::Full, solid: false },
     };
     app.watch();
 
@@ -148,6 +170,7 @@ fn main() {
     };
     let thread_id = unsafe { GetCurrentThreadId() };
     poll(thread_id);
+    measure::watch(thread_id, WM_PLACE);
     theme::watch(thread_id, WM_REFRESH);
 
     let mut template_modified: Option<SystemTime> = source::modified();
@@ -156,6 +179,8 @@ fn main() {
         let on_thread = message.hwnd.0.is_null();
         if on_thread && message.message == WM_REFRESH {
             app.redraw();
+        } else if on_thread && message.message == WM_PLACE {
+            app.place();
         } else if on_thread && message.message == WM_TIMER {
             let id = message.wParam.0;
             if id == watch_timer {

@@ -15,9 +15,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_EX_TOPMOST, WS_POPUP,
 };
 
-use crate::render::Size;
-
 const BASE_DPI: f32 = 96.0;
+
+/// The primary monitor's taskbar, and the places of it and of its notification area.
+pub struct Taskbar {
+    pub hwnd: HWND,
+    pub rect: RECT,
+    pub tray: RECT,
+}
 
 fn rect_of(hwnd: HWND) -> Result<RECT, String> {
     let mut rect = RECT::default();
@@ -31,23 +36,32 @@ pub fn is_alive(hwnd: HWND) -> bool {
     unsafe { IsWindow(Some(hwnd)) }.as_bool()
 }
 
-/// Docks the window, or does nothing when it already sits where it belongs, so
-/// the caller can run it on a timer to follow the tray area as it grows.
-/// Returns whether the window moved or changed size, which means a redraw.
-pub fn dock(hwnd: HWND) -> Result<bool, String> {
-    let taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.map_err(|e| e.to_string())?;
-    let tray = unsafe { FindWindowExW(Some(taskbar), None, w!("TrayNotifyWnd"), None) }
+pub fn taskbar() -> Result<Taskbar, String> {
+    let hwnd = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.map_err(|e| e.to_string())?;
+    let tray = unsafe { FindWindowExW(Some(hwnd), None, w!("TrayNotifyWnd"), None) }
         .map_err(|e| e.to_string())?;
-    let taskbar_rect = rect_of(taskbar)?;
-    let tray_rect = rect_of(tray)?;
+    Ok(Taskbar {
+        hwnd,
+        rect: rect_of(hwnd)?,
+        tray: rect_of(tray)?,
+    })
+}
 
-    // The taskbar's DPI is the one that counts, and it is known before the window
-    // sits on that monitor, which a new window's own DPI is not.
-    let dpi = unsafe { GetDpiForWindow(taskbar) };
-    let scale = if dpi == 0 { 1.0 } else { dpi as f32 / BASE_DPI };
-    let width = (Size::Full.width() * scale).round() as i32;
+/// The taskbar's DPI scale. It is the one that counts, and it is known before the
+/// window sits on that monitor, which a new window's own DPI is not.
+pub fn scale() -> Result<f32, String> {
+    let dpi = unsafe { GetDpiForWindow(taskbar()?.hwnd) };
+    Ok(if dpi == 0 { 1.0 } else { dpi as f32 / BASE_DPI })
+}
+
+/// Docks the window, `width` screen pixels wide, `inset` pixels left of the tray, or
+/// does nothing when it already sits there, so the caller can run it on a timer to
+/// follow the tray area as it grows.
+/// Returns whether the window moved or changed size, which means a redraw.
+pub fn dock(hwnd: HWND, width: i32, inset: i32) -> Result<bool, String> {
+    let Taskbar { hwnd: taskbar, rect: taskbar_rect, tray: tray_rect } = taskbar()?;
     let height = taskbar_rect.bottom - taskbar_rect.top;
-    let x = tray_rect.left - taskbar_rect.left - width;
+    let x = tray_rect.left - taskbar_rect.left - inset - width;
 
     let current = rect_of(hwnd)?;
     let docked = unsafe { GetParent(hwnd) }.ok() == Some(taskbar)
