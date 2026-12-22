@@ -1,6 +1,7 @@
 # B85 Conversations, with B2
 
-Status: plan written; next B85a.
+Status: B85a's boards are drawn and wait for the user's choice (page "Conversations (B85)" of the
+canvas, <https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>); next: record the choice, then B85b.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC12 for Projects, Conversations, their
@@ -41,17 +42,21 @@ flowchart LR
   its count is their number. A row holds the name (the title, else "project · branch"), the
   project and branch under a title, the project's path on hover or tap, models, start, active
   time, calls, tokens, cost, cache hit and subagent share; all count the matching calls of the
-  range. A call without a session id belongs to no conversation. Check: core and view tests.
+  range. At 1280 px the list drops Models and the start's time, so the title stays readable; a phone
+  row holds the name, project, day and the sorted figure. A call without a session id belongs to no
+  conversation. Check: core and view tests.
 - AC3 Its search narrows the list as the user types, matching any part of the shown name, case and
   accents ignored, as the filter picker's search does (Base UI's filter). Every column sorts both
-  ways; the default is largest first in the unit. Search, sort and page come back after opening a
+  ways (on the phone, from a "Sort by" sheet); the default is largest first in the unit; 20 rows a
+  page. Search, sort and page come back after opening a
   conversation and going back, and are not in the address. Check: view tests.
 - AC4 The spread shows the median, the p90 and the top 10 %'s share of the range's conversations
   under the filters, in the unit, whatever the search. Under 10 conversations p90 and the share
   read "—". Check: core tests.
 - AC5 Projects lists every project with a call in the range that matches the filters: name (path
   on hover or tap), conversations, active days, tokens, cost, cache hit, last active, with a CSV
-  download of the same rows. Check: core and view tests.
+  download of the same rows. Its columns sort as Conversations' do; a phone row holds the name,
+  conversations, last active and the unit's figure. Check: core and view tests.
 - AC6 A project page shows Tokens and Conversations with their change and trend, active days of
   the range's days, cache hit beside "your usual", last active with its branch, tokens or API $
   per day (per week past 62 days) with the CSV, By branch, and its five largest conversations with
@@ -67,10 +72,11 @@ flowchart LR
   Check: a core test with the two events of one compaction and a subagent's.
 - AC9 "N× your median" shows on Tokens and Cost from 2× the median of all stored conversations; a
   cache hit sits beside the share over every stored call. Neither depends on the range or the
-  filters. Check: core tests.
-- AC10 The chart draws one bar per call up to the number B85a records for each width; past it, a
-  bar holds consecutive calls at their average per call, and its readout names them. Check: a test
-  of the grouping; screenshots of the longest conversation.
+  filters, and a tooltip on the badge says the median is over all conversations. Check: core tests.
+- AC10 The chart draws one bar per call up to about one bar per 3 px of plot (350 bars at 1920 px, 140 at
+  1280 px and 95 at 390 px in lanes; 520, 300 and 115 for a chart of its own); past it, a bar holds
+  consecutive calls at their average per call, and its readout names them. Check: a test of the
+  grouping; screenshots of the longest conversation.
 - AC11 Each row that opens a page is one link; a page has a back link to its list, and Projects or
   Conversations stays highlighted in the desktop menu (on the phone bar: Browse or Conversations).
   Back, reload and a bookmark restore the page, and a change of range, filter or unit stays on it
@@ -83,9 +89,9 @@ flowchart LR
   matching nothing show the link that clears them (parent AC9). Check: a test each.
 - AC14 On the phone, Summary's Recent conversations shows the three latest by last call. Browse's
   search finds projects and conversations of all time, matched as in AC3: nothing while the field
-  is empty, then projects and conversations, latest first, up to the counts B85a records. Its
-  Projects row counts the projects with a call in the last 4 weeks. Summary and Browse stay in
-  tokens, over every call. Check: `Summary`, `Browse` and `browseData` tests.
+  is empty, then projects and conversations, latest first, up to 3 projects and 10
+  conversations, each list then saying how many more match. Its Projects row counts the
+  projects with a call in the last 4 weeks. Summary and Browse stay in tokens, over every call. Check: `Summary`, `Browse` and `browseData` tests.
 - AC15 `/api/range`, `/api/conversation` and `/api/search` read the stored data only, keep the
   loopback rules and refuse an invalid parameter (parent AC6). Check: `api` tests.
 - AC16 `npm run bench` times Projects, Conversations and a project page: the filtered 28-day range
@@ -107,6 +113,11 @@ flowchart LR
   tell the main agent from a subagent on the same model (color is the model family's). One answer
   each, as they redraw drawn content: the phone's Projects list, Browse's search results, the
   empty and unknown states. The Tokens board's By project rows are drawn as links.
+- **Options** (B85a). The list's spread: A three figures above the list (recommended: AC4's figures
+  at a glance, the list high on the page), B a chart by size, C one sentence. The agents: A main
+  agent above the line and subagents below, B one lane per agent with its figures on one shared
+  scale (recommended: each agent has its name, model, totals and calls on one row, five types
+  included), C one chart with a row of marks per agent. The fixed answers are in the page's note.
 - **Cards today** (proposed). By project: the model bar, the share and the active time go; the
   branches move to the page's By branch. Most expensive conversations: Messages reads Calls, the
   subagent share stays in the list and is detailed on the page, the skills move to the page.
