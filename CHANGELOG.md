@@ -22,6 +22,7 @@ Noteworthy changes for users. The format follows
 - Tokens, Activity and Conversations can be filtered by project, model and branch; on a phone, from a Filters button.
 - A Tokens | API $ switch shows Tokens, Activity and Conversations in dollars at API prices.
 - Conversations lists every conversation of the period, with search, sorting on every column and a view of how their sizes spread.
+- Picking a conversation opens its page: its figures, the size of each call for the main agent and each subagent, its compactions, tools and skills.
 
 ### Changed
 

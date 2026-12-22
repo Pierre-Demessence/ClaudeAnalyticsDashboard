@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UsageRecord } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
 
+import { buildConversation } from '@/core/conversation';
 import { buildRanged } from '@/core/ranged';
+import { createRecordIndex } from '@/core/recordIndex';
 import { buildSummary } from '@/core/summary';
 import { projectKey } from '@/core/usageQuery';
-import { anonymizeRanged, anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
+import { anonymizeConversation, anonymizeRanged, anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
 
 function rec(ts: string, extra: Partial<UsageRecord> = {}): UsageRecord {
   return { cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, cwd: 'S:\\Dev\\secret-app', gitBranch: 'feat/secret-branch', input: 0, key: ts + JSON.stringify(extra), model: 'claude-opus-5-5', output: 1_000_000, project: 'S--Dev-secret-app', sessionId: 's1', ts, ...extra };
@@ -167,6 +169,37 @@ describe('anonymizeRanged', () => {
     expect(masked.usage.projectOptions!.map(row => row.name)).toEqual(expect.arrayContaining(masked.breakdown.projects.map(p => p.name)));
     const branches = masked.breakdown.projects.flatMap(p => p.branches.map(b => `${p.name} ${b.branch}`));
     expect(masked.usage.branchOptions!.map(row => `${row.projectName} ${row.name}`).sort()).toEqual(branches.sort());
+  });
+
+  describe('a conversation page', () => {
+    const range = { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') };
+    const page = () => buildConversation(createRecordIndex(input.records), 's1', [], 'Fix the secret parser')!;
+
+    it('masks its project, path, branch and title', () => {
+      const real = page();
+      expect(real).toMatchObject({ branch: 'feat/secret-branch', project: { name: 'secret-app' }, title: 'Fix the secret parser' });
+      const masked = anonymizeConversation(real);
+      const json = JSON.stringify(masked);
+      for (const secret of ['secret-app', 'secret-branch', 'secret parser', 'Dev'])
+        expect(json).not.toContain(secret);
+      expect(masked.project.name).toMatch(/^Project \d+$/);
+      expect(masked.totals).toEqual(real.totals);
+      expect(real.title).toBe('Fix the secret parser');
+    });
+
+    it('reads as its row of the list does', () => {
+      const [row] = anonymizeRanged(buildRanged(input, range, undefined, { view: 'conversations' })).usage.conversationList!.filter(r => r.key === 's1');
+      const masked = anonymizeConversation(page());
+      expect(masked.title).toBe(row!.name);
+      expect(masked.project.name).toBe(row!.projectName);
+      expect(masked.branch).toBe(row!.branch);
+    });
+
+    it('keeps a missing title and branch missing', () => {
+      const masked = anonymizeConversation({ ...page(), branch: undefined, title: undefined });
+      expect(masked.branch).toBeUndefined();
+      expect(masked.title).toBeUndefined();
+    });
   });
 
   describe('a project page', () => {

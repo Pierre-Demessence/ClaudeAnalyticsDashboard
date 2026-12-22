@@ -22,7 +22,7 @@ import '@/dashboard/summary.css';
 import '@/dashboard/rankCards.css';
 
 /** A ranking's card: its title, what sits at the right of it, and its lines. */
-function RankCard({ children, className, head, title }: { children: ReactNode; className: string; head?: ReactNode; title: string }) {
+export function RankCard({ children, className, head, title }: { children: ReactNode; className: string; head?: ReactNode; title: string }) {
   return (
     <section className={`card rank-card ${className}`}>
       <div className="card-head">

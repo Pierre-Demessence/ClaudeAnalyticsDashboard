@@ -138,8 +138,67 @@
 
 /* Fixed widths for the figures; the name takes what they leave. */
 .conversation-table {
-  min-width: 840px;
+  min-width: 864px;
   table-layout: fixed;
+}
+
+/* The name's link stretches over its whole row. */
+.conversation-table tbody tr {
+  position: relative;
+}
+
+.conversation-table tbody tr:hover,
+.conversation-table tbody tr:focus-within {
+  background: var(--hover);
+}
+
+.conversation-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.conversation-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.conversation-link:focus-visible {
+  outline: 0;
+}
+
+.conversation-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Above the stretched link, for their tooltips: the first two still inside it, so a click on them follows it. */
+.conversation-link .cost-name,
+.conversation-link .cost-place {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.conversation-table td.conversation-models {
+  position: relative;
+  z-index: 1;
+}
+
+.conversation-models a {
+  position: absolute;
+  inset: 0;
+}
+
+.conversation-table .conversation-open {
+  width: 24px;
+  padding-inline: 0;
+  color: var(--text-secondary);
+}
+
+.conversation-open svg {
+  vertical-align: middle;
 }
 
 /* The sort buttons give the head its height. */
@@ -291,12 +350,23 @@
   list-style: none;
 }
 
-.conversation-list li {
+.conversation-list a {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 67px;
   padding: 6px 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.conversation-list a:active {
+  background: var(--hover);
+}
+
+.conversation-list a svg {
+  flex: none;
+  color: var(--text-tertiary);
 }
 
 .conversation-list li + li {

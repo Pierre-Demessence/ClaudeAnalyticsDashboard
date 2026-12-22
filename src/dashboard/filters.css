@@ -262,12 +262,15 @@ label.filter-search input {
   text-align: center;
 }
 
-.phone-range .toggle {
+/* A conversation's page puts the unit on the line of where it ran, at the same size. */
+.phone-range .toggle,
+.conversation-place-row .toggle {
   margin-left: auto;
   border-radius: 12px;
 }
 
-.phone-range .toggle button {
+.phone-range .toggle button,
+.conversation-place-row .toggle button {
   height: 32px;
   padding: 0 9px;
   border-radius: 9px;

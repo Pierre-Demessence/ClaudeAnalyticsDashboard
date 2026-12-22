@@ -37,7 +37,8 @@ export function TipProvider({ children }: { children: ReactNode }) {
     bubble.style.top = `${above >= GAP ? above : anchor.bottom + GAP}px`;
   }, [shown]);
 
-  // A touch has no "leave": a tap elsewhere, Escape or scrolling closes the bubble.
+  // A touch has no "leave": a tap elsewhere, Escape or scrolling closes the bubble. A link that opens another view
+  // takes its anchor away without one either.
   useEffect(() => {
     if (!shown)
       return;
@@ -56,12 +57,14 @@ export function TipProvider({ children }: { children: ReactNode }) {
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
+    window.addEventListener('hashchange', close);
     return () => {
       anchor.removeAttribute('aria-describedby');
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('resize', close);
+      window.removeEventListener('hashchange', close);
     };
   }, [shown, id]);
 

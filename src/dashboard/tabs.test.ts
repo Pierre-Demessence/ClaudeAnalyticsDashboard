@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { defaultChoice, FILTER_TABS, filtersFromHash, hasFilters, hasRange, HISTORY_TABS, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useFilterChoice, useRangeChoice, useView, viewFromHash } from '@/dashboard/tabs';
+import { defaultChoice, FILTER_TABS, filtersFromHash, hasFilters, hasRange, HISTORY_TABS, pageFromHash, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useFilterChoice, usePageKey, useRangeChoice, useView, viewFromHash } from '@/dashboard/tabs';
 
 describe('tabs', () => {
   it('lists the eleven tabs in the menu\'s order, in its two groups', () => {
@@ -141,6 +141,54 @@ describe('filters in the hash', () => {
       .toEqual({ models: ['y'.repeat(200)], projects: ['p1'] });
     const many = Array.from({ length: 101 }, (_, i) => `branch=b${i}`).join('&');
     expect(filtersFromHash(`#/tokens?${many}`).branches).toHaveLength(100);
+  });
+});
+
+describe('a page within a tab', () => {
+  const usage = { back: 0, kind: 'preset', preset: 'week' } as const;
+
+  afterEach(() => {
+    location.hash = '';
+  });
+
+  it('has its key in the path, before the same query as its list', () => {
+    expect(tabHref('conversations', { usage }, { projects: ['k1'], unit: 'usd' }, 'abc-1')).toBe('#/conversations/abc-1?range=week&project=k1&unit=usd');
+    expect(tabHref('conversations', {}, {}, 'a/b?c#d')).toBe('#/conversations/a%2Fb%3Fc%23d');
+  });
+
+  it('is read back from the hash, on the Conversations tab only', () => {
+    for (const key of ['abc-1', 'a/b?c#d'])
+      expect(pageFromHash(tabHref('conversations', { usage }, {}, key))).toBe(key);
+    for (const hash of ['#/conversations', '#/conversations/', '#/conversations?range=week', '#/tokens/abc', '#/nope/abc'])
+      expect(pageFromHash(hash), hash).toBeUndefined();
+    // A hand-broken address still opens a page, which says there is no such conversation.
+    expect(pageFromHash('#/conversations/%E0%A4%A')).toBe('%E0%A4%A');
+  });
+
+  it('opens its tab, on both shells, its range and filters read as the list\'s', () => {
+    const hash = '#/conversations/abc?range=week&project=k1';
+    for (const phone of [true, false])
+      expect(viewFromHash(hash, phone)).toBe('conversations');
+    expect(rangeFromHash(hash)).toEqual(usage);
+    expect(filtersFromHash(hash)).toEqual({ projects: ['k1'] });
+  });
+
+  it('stays open when the unit is picked', () => {
+    location.hash = '#/conversations/abc?range=week';
+    const { result } = renderHook(() => ({ filters: useFilterChoice(), key: usePageKey() }));
+    expect(result.current.key).toBe('abc');
+    act(() => result.current.filters[1]({ unit: 'usd' }));
+    expect(location.hash).toBe('#/conversations/abc?range=week&unit=usd');
+  });
+
+  it('is left by the link to its tab', () => {
+    location.hash = '#/conversations/abc';
+    const { result } = renderHook(() => usePageKey());
+    act(() => {
+      location.hash = tabHref('conversations');
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(result.current).toBeUndefined();
   });
 });
 

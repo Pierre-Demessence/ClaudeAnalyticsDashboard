@@ -26,6 +26,7 @@ import { UpdateCard } from '@/dashboard/UpdateNotice';
 import { CHECK_LABEL, useCheckUpdate } from '@/dashboard/useCheckUpdate';
 import { useNow } from '@/dashboard/useNow';
 import { CollectorStatus } from '@/dashboard/UserMenu';
+import { useTip } from '@/dashboard/useTip';
 import { releaseUrl } from '@/dashboard/useUpdate';
 import '@/dashboard/phone.css';
 
@@ -51,6 +52,8 @@ interface Props {
   filters?: PickedFilters;
   /** The open history tab's range; absent on a tab without one. */
   view?: HistoryView;
+  /** A page within the tab: its name, the way back to its list and, when the name says where it ran, that path. */
+  page?: { back: string; title: string; path?: string };
   onChooseTheme: (theme: Theme) => void;
   onOpenSettings: () => void;
   onRefresh: () => void;
@@ -114,12 +117,12 @@ function Meta({ summary }: { summary: Summary }) {
   );
 }
 
-/** The way back from a view Browse lists, above its title. */
-function BackToBrowse() {
+/** The way back above a title: to Browse from a view it lists, to its list from a page. */
+function Back({ href, to }: { href: string; to: ViewId }) {
   return (
-    <a className="phone-back" href={tabHref('browse')}>
+    <a className="phone-back" href={href}>
       <ChevronLeft aria-hidden="true" size={18} />
-      {viewLabel('browse')}
+      {viewLabel(to)}
     </a>
   );
 }
@@ -152,11 +155,12 @@ function PhoneRange({ onFilters, onOpen, view }: { onFilters?: () => void; onOpe
 }
 
 /** The layout under 768 px: a large title with Refresh and My dashboard, a bottom bar of Summary, Conversations and Browse, and sheets for My dashboard and the range. */
-export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, picked, summary, tab, theme, update, view }: Props) {
+export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, page, picked, summary, tab, theme, update, view }: Props) {
   const [sheet, setSheet] = useState<SheetId>();
   // The filter whose list the Filters sheet shows.
   const [filterKind, setFilterKind] = useState<FilterKind>();
   const barRef = useRef<HTMLElement>(null);
+  const titleTip = useTip();
   const close = () => setSheet(undefined);
   const openFilters = () => {
     setFilterKind(undefined);
@@ -165,15 +169,18 @@ export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, 
   // Any view the bar does not hold is reached through Browse, which stays highlighted there.
   const barOn = BAR_VIEWS.find(id => id === tab) ?? 'browse';
   // Back can leave the view under an open sheet: the sheet is dropped with it, or it would come back with the view.
-  if ((sheet === 'filters' && !hasFilters(tab)) || (sheet === 'range' && !hasRange(tab)))
+  if ((sheet === 'filters' && (!hasFilters(tab) || page)) || (sheet === 'range' && (!hasRange(tab) || page)))
     setSheet(undefined);
+  let back = META_VIEWS.includes(tab) ? summary && <Meta summary={summary} /> : <Back href={tabHref('browse')} to="browse" />;
+  if (page)
+    back = <Back href={page.back} to={tab} />;
 
   return (
     <div className="phone-shell">
       <header className="phone-header">
         <div className="phone-title">
-          {META_VIEWS.includes(tab) ? summary && <Meta summary={summary} /> : <BackToBrowse />}
-          <h1>{viewLabel(tab)}</h1>
+          {back}
+          <h1 className={page ? 'phone-page-title' : undefined} {...(page?.path === undefined ? undefined : titleTip(page.path))}>{page ? page.title : viewLabel(tab)}</h1>
         </div>
         {summary && <RefreshButton busy={busy} endpointEnabled={summary.endpointEnabled} iconOnly onRefresh={onRefresh} />}
         <button aria-expanded={sheet === 'menu'} aria-haspopup="dialog" aria-label="My dashboard" className="phone-round" onClick={() => setSheet('menu')} type="button">
@@ -190,7 +197,7 @@ export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, 
           const Icon = TAB_ICONS[id];
           return (
             <a
-              aria-current={id === tab ? 'page' : id === barOn ? 'true' : undefined}
+              aria-current={id === tab && !page ? 'page' : id === barOn ? 'true' : undefined}
               className="phone-tab"
               data-on={id === barOn ? '' : undefined}
               href={tabHref(id, picked, filters)}

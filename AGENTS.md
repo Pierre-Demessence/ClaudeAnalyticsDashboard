@@ -80,7 +80,7 @@ considering work done.
   history tabs (`HISTORY_TABS`) keep a range per group (Weeks its own, the rest shared), in the hash's query (`?range=<preset>[&back=<n>]`
   or `?from=YYYY-MM-DD&to=YYYY-MM-DD`; none = the group's preset, `DEFAULT_PRESETS`); they read `HistoryView` (`dashboard/history.ts`),
   wrap their content in `RangeFrame` (it renders once the range's data is there), and page long lists with `Pager`/`usePage`.
-  `FILTER_TABS` also keep filters (keys, never names) and unit in that query: build links to them with `tabHref(id, picked, filters)`.
+  `FILTER_TABS` also keep filters (keys, never names) and unit in that query: build links to them with `tabHref(id, picked, filters)`. A conversation's page is `#/conversations/<session id>` with that query (`PAGE_TABS`): it takes the unit alone and asks for no range.
 - Two shells, by width (`usePhone`, 768 px): the side menu (landing Overview), or `PhoneShell` (landing
   Summary) with its bar of Summary, Conversations and Browse, and `Sheet` bottom sheets. A table wider than a phone goes in `TableScroll`.
 - Theme: `data-theme` on `<html>`. Dark variables exist twice in `styles.css`
@@ -108,8 +108,8 @@ considering work done.
   and the values the mark does not show, never a value already on screen.
 - Hide names (the user menu's switch) masks project names, paths, branches and
   conversation titles in one place: `anonymizeSummary` (`dashboard/anonymize.ts`, applied in
-  `App.tsx`) and `anonymizeRanged` (applied in `useHistoryView`). A new field showing
-  one is added there, and views read it from the summary or the history view only. `summary.usage` is not masked: its queries take no `by`.
+  `App.tsx`), `anonymizeRanged` (`useHistoryView`) and `anonymizeConversation` (`useConversation`). A new field showing
+  one is added there, and views read it from those three only. `summary.usage` is not masked: its queries take no `by`.
 - Claude Design (maintainer only): one canvas, "Claude Code Analytics redesign"
   (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>); a new design is a page in it,
   never a new artifact. Contributors show UI changes with screenshots in the PR.

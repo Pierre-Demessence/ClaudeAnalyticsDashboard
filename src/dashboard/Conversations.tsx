@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 
 import { Combobox } from '@base-ui/react/combobox';
-import { ArrowDown, ArrowUp, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Search } from 'lucide-react';
 import { useState } from 'react';
 
 import type { Spread } from '@/core/spread';
@@ -16,6 +16,7 @@ import { formatClock, formatDuration, formatInteger, formatTokenCount, formatUsd
 import { Pager } from '@/dashboard/Pager';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { Sheet } from '@/dashboard/Sheet';
+import { tabHref } from '@/dashboard/tabs';
 import { TrendTile } from '@/dashboard/TrendTile';
 import { formatAmount, metricOf } from '@/dashboard/usageData';
 import { UsageEmpty } from '@/dashboard/UsageEmpty';
@@ -127,14 +128,24 @@ const COLUMNS: readonly { id: SortId; className: string; label?: string }[] = [
 ];
 
 interface RowsProps {
+  href: PageHref;
   metric: Metric;
   rows: readonly ConversationRow[];
   sort: Sort;
 }
 
-function ConversationTable({ metric, onSort, rows, sort }: RowsProps & { onSort: (by: SortId) => void }) {
+/** A conversation's page, the list's range and filters kept for the way back. */
+type PageHref = (row: ConversationRow) => string;
+
+/** A row opens its page wherever it is clicked: the name's link stretches over it. */
+function ConversationTable({ href, metric, onSort, rows, sort }: RowsProps & { onSort: (by: SortId) => void }) {
   const tip = useTip();
   const Arrow = sort.up ? ArrowUp : ArrowDown;
+  // The keyboard reaches the link, not the name inside it: the link's focus shows the path too.
+  const pathOnFocus = (path: string | undefined) => {
+    const { onBlur, onFocus } = tip(path);
+    return { onBlur, onFocus };
+  };
   return (
     <div className="cost-scroll">
       <table className="cost-table conversation-table">
@@ -148,16 +159,23 @@ function ConversationTable({ metric, onSort, rows, sort }: RowsProps & { onSort:
                 </button>
               </th>
             ))}
+            <td aria-hidden="true" className="conversation-open" />
           </tr>
         </thead>
         <tbody>
           {rows.map(row => (
             <tr key={row.id}>
               <th className="conversation-left" scope="row">
-                <span className="cost-name" {...tip(row.path)}>{row.name}</span>
-                {row.place && <small className="cost-place" {...tip(row.place, { whenClipped: true })}>{row.place}</small>}
+                <a className="conversation-link" href={href(row)} {...pathOnFocus(row.path)}>
+                  <span className="cost-name" {...tip(row.path, { focusable: false })}>{row.name}</span>
+                  {row.place && <small className="cost-place" {...tip(row.place, { focusable: false, whenClipped: true })}>{row.place}</small>}
+                </a>
               </th>
-              <td className="conversation-models conversation-left secondary" {...tip(row.models, { focusable: false, whenClipped: true })}>{row.models}</td>
+              {/* Above the row's link for its tooltip, so it holds one of its own, for the pointer alone. */}
+              <td className="conversation-models conversation-left secondary" {...tip(row.models, { focusable: false, whenClipped: true })}>
+                {row.models}
+                <a aria-hidden="true" href={href(row)} tabIndex={-1} />
+              </td>
               <td className="conversation-left secondary">
                 {formatWeekdayDate(row.started)}
                 <span className="conversation-time">{`, ${formatClock(row.started)}`}</span>
@@ -168,6 +186,7 @@ function ConversationTable({ metric, onSort, rows, sort }: RowsProps & { onSort:
               <td className={metric === 'cost' ? 'conversation-unit' : undefined}>{formatUsdAmount(row.cost)}</td>
               <td>{cacheHitText(row)}</td>
               <td>{shareText(row.subagents, '—')}</td>
+              <td aria-hidden="true" className="conversation-open"><ChevronRight size={16} /></td>
             </tr>
           ))}
         </tbody>
@@ -176,18 +195,21 @@ function ConversationTable({ metric, onSort, rows, sort }: RowsProps & { onSort:
   );
 }
 
-function ConversationRows({ metric, rows, sort }: RowsProps) {
-  const tip = useTip();
+/** A tap on a row opens its page, which gives the project's path. */
+function ConversationRows({ href, metric, rows, sort }: RowsProps) {
   return (
     <ul className="conversation-list">
       {rows.map(row => (
         <li key={row.id}>
-          <span className="conversation-main">
-            <span className="conversation-title" {...tip(row.path)}>{row.name}</span>
-            {/* Without a title the name already says where it ran. */}
-            <span className="conversation-sub">{row.place ? `${row.project} · ${formatWeekdayDate(row.started)}` : formatWeekdayDate(row.started)}</span>
-          </span>
-          <span className="conversation-value">{sortedFigure(row, sort.by, metric)}</span>
+          <a href={href(row)}>
+            <span className="conversation-main">
+              <span className="conversation-title">{row.name}</span>
+              {/* Without a title the name already says where it ran. */}
+              <span className="conversation-sub">{row.place ? `${row.project} · ${formatWeekdayDate(row.started)}` : formatWeekdayDate(row.started)}</span>
+            </span>
+            <span className="conversation-value">{sortedFigure(row, sort.by, metric)}</span>
+            <ChevronRight aria-hidden="true" size={16} />
+          </a>
         </li>
       ))}
     </ul>
@@ -249,6 +271,7 @@ function ConversationList({ list, onList, phone, view }: Props & { view: LoadedV
   const count = `${formatInteger(rows.length)} ${rows.length === 1 ? 'conversation' : 'conversations'}`;
   const shown = sorted.slice(start, end);
   const Arrow = sort.up ? ArrowUp : ArrowDown;
+  const href: PageHref = row => tabHref('conversations', view.picked, view.filters, row.id);
 
   const search = (
     <label className="filter-search">
@@ -270,8 +293,8 @@ function ConversationList({ list, onList, phone, view }: Props & { view: LoadedV
       {found.length === 0
         ? <p className="empty conversation-none">No match</p>
         : phone
-          ? <ConversationRows metric={metric} rows={shown} sort={sort} />
-          : <ConversationTable metric={metric} onSort={onSort} rows={shown} sort={sort} />}
+          ? <ConversationRows href={href} metric={metric} rows={shown} sort={sort} />
+          : <ConversationTable href={href} metric={metric} onSort={onSort} rows={shown} sort={sort} />}
       {pages > 1 && (
         <div className="card-foot">
           <span>{`${formatInteger(start + 1)}–${formatInteger(end)} of ${formatInteger(sorted.length)}`}</span>

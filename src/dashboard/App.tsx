@@ -10,6 +10,8 @@ import { anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
 import { addReading, deleteReading, loadStoredSummary, loadSummary, refreshNow, saveSettings } from '@/dashboard/api';
 import { Browse } from '@/dashboard/Browse';
 import { Calibration } from '@/dashboard/Calibration';
+import { ConversationPage } from '@/dashboard/ConversationPage';
+import { conversationName, conversationPlace } from '@/dashboard/conversationPageData';
 import { Conversations } from '@/dashboard/Conversations';
 import { NEW_LIST } from '@/dashboard/conversationsData';
 import { FilterRow } from '@/dashboard/Filters';
@@ -25,7 +27,7 @@ import { SettingsDialog } from '@/dashboard/SettingsDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
 import { StatusBar } from '@/dashboard/StatusBar';
 import { SummaryView } from '@/dashboard/Summary';
-import { hasFilters, hasRange, useView } from '@/dashboard/tabs';
+import { hasFilters, hasRange, tabHref, usePageKey, useView } from '@/dashboard/tabs';
 import { useTheme } from '@/dashboard/theme';
 import { TipProvider } from '@/dashboard/Tip';
 import { TitleRow } from '@/dashboard/TitleRow';
@@ -34,6 +36,7 @@ import { Tokens } from '@/dashboard/Tokens';
 import { Tools } from '@/dashboard/Tools';
 import { UpdateDialog } from '@/dashboard/UpdateDialog';
 import { UpdateBar } from '@/dashboard/UpdateNotice';
+import { useConversation } from '@/dashboard/useConversation';
 import { usePhone } from '@/dashboard/usePhone';
 import { useUpdate } from '@/dashboard/useUpdate';
 import { Weeks } from '@/dashboard/Weeks';
@@ -60,7 +63,11 @@ export function App() {
   const { choose: chooseTheme, theme } = useTheme();
   const { anonymous, toggle: toggleAnonymous } = useAnonymize();
   const shown = useMemo(() => summary && (anonymous ? anonymizeSummary(summary) : summary), [anonymous, summary]);
-  const view = useHistoryView(shown, anonymous, tab);
+  // One conversation's page, within the Conversations tab: no title row, no filters, no range.
+  const pageKey = usePageKey();
+  const onPage = pageKey !== undefined;
+  const view = useHistoryView(shown, anonymous, tab, onPage);
+  const conversation = useConversation(pageKey, anonymous, summary?.generatedAt);
   const { closeDialog: closeUpdate, dialogOpen: updateOpen, install, view: update } = useUpdate(summary);
 
   // Overlapping requests (auto-reload during a save) may finish out of order: only the latest one counts.
@@ -144,7 +151,9 @@ export function App() {
               {tab === 'tokens' && <Tokens view={view} />}
               {tab === 'activity' && <Activity view={view} />}
               {tab === 'projects' && <Projects view={view} />}
-              {tab === 'conversations' && <Conversations list={conversationList} onList={setConversationList} phone={phone} view={view} />}
+              {tab === 'conversations' && (pageKey === undefined
+                ? <Conversations list={conversationList} onList={setConversationList} phone={phone} view={view} />
+                : <ConversationPage key={pageKey} phone={phone} state={conversation} view={view} />)}
               {tab === 'tools' && <Tools view={view} />}
               {tab === 'insights' && <Insights view={view} />}
             </>
@@ -152,6 +161,16 @@ export function App() {
         : !error && <p className="empty">Loading…</p>}
     </>
   );
+
+  const { page } = conversation;
+  // What the phone's header says on a page: the way back to the list, as it was left, and the conversation's name.
+  const phonePage = onPage
+    ? {
+        back: tabHref('conversations', view?.picked, view?.filters),
+        path: page && !conversationPlace(page) ? page.project.path : undefined,
+        title: page ? conversationName(page) : 'Conversation',
+      }
+    : undefined;
 
   return (
     <TipProvider>
@@ -166,12 +185,13 @@ export function App() {
                 onRefresh={refresh}
                 onToggleAnonymous={toggleAnonymous}
                 filters={view?.filters}
+                page={phonePage}
                 picked={view?.picked}
                 summary={shown}
                 tab={open}
                 theme={theme}
                 update={update}
-                view={hasRange(tab) ? view : undefined}
+                view={hasRange(tab) && !onPage ? view : undefined}
               >
                 {body}
               </PhoneShell>
@@ -182,6 +202,7 @@ export function App() {
                   anonymous={anonymous}
                   onChooseTheme={chooseTheme}
                   onOpenSettings={() => setSettingsOpen(true)}
+                  onPage={onPage}
                   onToggleAnonymous={toggleAnonymous}
                   filters={view?.filters}
                   picked={view?.picked}
@@ -194,8 +215,8 @@ export function App() {
                   {update.latest && update.noticeShown && <UpdateBar latest={update.latest} onClose={update.onCloseNotice} onUpdate={update.onOpenDialog} />}
                   {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
                   <main>
-                    <TitleRow busy={busy} onRefresh={refresh} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} />
-                    {view && hasFilters(tab) && <FilterRow view={view} />}
+                    {!onPage && <TitleRow busy={busy} onRefresh={refresh} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} />}
+                    {view && hasFilters(tab) && !onPage && <FilterRow view={view} />}
                     {body}
                   </main>
                 </div>

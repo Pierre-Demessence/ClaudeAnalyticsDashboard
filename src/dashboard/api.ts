@@ -1,3 +1,4 @@
+import type { ConversationPage } from '@/core/conversation';
 import type { Range } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
 import type { DashboardSummary } from '@/core/summary';
@@ -17,6 +18,16 @@ export interface ManualReading {
 
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+/** A request the server refused, with its status. */
+class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function request<T = Summary>(path: string, body?: unknown, params: readonly (readonly [string, string])[] = [], signal?: AbortSignal): Promise<T> {
   const query = new URLSearchParams([['tz', timeZone], ...params.map(([name, value]) => [name, value])]);
   const response = await fetch(`/api${path}?${query}`, body === undefined
@@ -24,7 +35,7 @@ async function request<T = Summary>(path: string, body?: unknown, params: readon
     : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, method: 'POST', signal });
   const json = await response.json() as T | { error?: string };
   if (!response.ok)
-    throw new Error((json && typeof json === 'object' && 'error' in json && json.error) || response.statusText);
+    throw new ApiError(response.status, (json && typeof json === 'object' && 'error' in json && json.error) || response.statusText);
   return json as T;
 }
 
@@ -54,6 +65,19 @@ export function loadRange(range: Range, signal?: AbortSignal, { filter, previous
       params.push([name, value]);
   }
   return request<RangedSummary>('/range', undefined, params, signal);
+}
+
+/** One conversation call by call, from the data already stored; undefined when the key is of none. */
+export async function loadConversation(key: string, signal?: AbortSignal): Promise<ConversationPage | undefined> {
+  try {
+    return await request<ConversationPage>('/conversation', undefined, [['key', key]], signal);
+  }
+  catch (error) {
+    // 400: a key the server refuses to look up, such as an over-long one typed into the address.
+    if (error instanceof ApiError && (error.status === 400 || error.status === 404))
+      return undefined;
+    throw error;
+  }
 }
 
 /** Imports transcripts and calls the endpoint now, ignoring the throttle. */

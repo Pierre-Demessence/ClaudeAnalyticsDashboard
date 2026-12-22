@@ -1,6 +1,6 @@
 # B85 Conversations, with B2
 
-Status: approved; B85a, B85b, B85c and B85d done. Next: B85e.
+Status: approved; B85a through B85e done. Next: B85f.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC12 for Projects, Conversations, their
@@ -190,10 +190,19 @@ flowchart LR
   Decided during the run: a subagent type has no number of runs as soon as one of its calls lacks an
   agent id, rather than the number of ids it does have, which could be too low. To give the known
   ids' number instead, change `buildConversation` (`core/conversation.ts`).
-- [ ] **B85e** Conversation page: page keys in `tabs.ts`, both shells' back link and highlight,
+- [x] **B85e** Conversation page: page keys in `tabs.ts`, both shells' back link and highlight,
   chart and cards, its masker, the list's row links, `AGENTS.md`'s tabs and Hide names lines
   (AC7, AC10–AC13). Check: `tabs` and view tests; screenshots. Visible after: a conversation opens.
   Needs you: nothing.
+  Decided during the run: on a phone, a tap on a row of the list opens the page, so the row no
+  longer shows the project's path, which the page shows on a tap of the project and branch; the
+  alternative is a control of its own on each row (`ConversationRows`, `dashboard/Conversations.tsx`).
+  Decided during the run: the page lists the subagent types largest first in the unit, under the main
+  agent, as the chosen board draws them, so the rows can change order between Tokens and API $. To
+  keep the order they first ran in, change `conversationLanes` (`dashboard/conversationPageData.ts`).
+  Decided during the run: a bar's readout shows in the row pointed at, kept inside the window, so
+  that it stays in view once the main agent's row has scrolled away; the alternative is always the
+  top of the chart. To change it, edit `ConversationChart` (`dashboard/ConversationChart.tsx`).
 - [ ] **B85f** Projects list: `Projects.tsx`, `FILTER_TABS`, filters, unit, CSV; `ProjectCard` and
   `Breakdown`'s project and conversation lists go, their uses in the bench and in the
   `breakdown`, `summary`, `anonymize`, `history` and `routes` tests moved to the query answers

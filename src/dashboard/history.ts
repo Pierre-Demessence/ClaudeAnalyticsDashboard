@@ -139,14 +139,15 @@ export function useRangeData(range: Range | undefined, anonymous: boolean, reloa
  * previous data stays until then, and each view's own is shown again at once. A range that includes
  * now is loaded again at each summary reload. `summary` is the one shown,
  * `anonymous` masks the ranged data the same way, and `tab` is the open tab:
- * nothing is fetched while it does not read a range.
+ * nothing is fetched while it does not read a range, or while `onPage`: a page
+ * of the tab asks for what it shows itself.
  */
-export function useHistoryView(summary: Summary | undefined, anonymous: boolean, tab: TabId): HistoryView | undefined {
+export function useHistoryView(summary: Summary | undefined, anonymous: boolean, tab: TabId, onPage = false): HistoryView | undefined {
   const [picked, onChoose] = useRangeChoice();
   const [filters, onFilter] = useFilterChoice();
 
   const group = rangeGroupOf(tab);
-  const choice = group && hasRange(tab) ? picked[group] ?? defaultChoice(tab) : undefined;
+  const choice = group && hasRange(tab) && !onPage ? picked[group] ?? defaultChoice(tab) : undefined;
   const ctx = useMemo(() => summary && rangeContext(summary), [summary]);
   const range = useMemo(() => (choice && ctx ? resolveRange(choice, ctx) : undefined), [choice, ctx]);
   // Reloads with the summary only while new messages can still change the range.

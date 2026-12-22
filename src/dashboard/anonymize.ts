@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 
+import type { ConversationPage } from '@/core/conversation';
 import type { RangedSummary } from '@/core/ranged';
 import type { UsageQueryName } from '@/core/usageQueries';
 import type { Dimension, UsageQueryRow } from '@/core/usageQuery';
@@ -84,6 +85,12 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
         title: c.title === undefined ? undefined : conversation(c.sessionId),
       })),
     }),
+    conversationPage: (page: ConversationPage): ConversationPage => ({
+      ...page,
+      project: mask(page.project),
+      ...(page.branch === undefined ? {} : { branch: branch(page.branch) }),
+      ...(page.title === undefined ? {} : { title: conversation(page.sessionId) }),
+    }),
     sessions: (sessions: RangedSummary['sessions']): RangedSummary['sessions'] => ({
       ...sessions,
       windows: sessions.windows.map(w => ({ ...w, projects: maskAll(w.projects) })),
@@ -120,6 +127,9 @@ export function anonymizeSummary(summary: Summary): Summary {
     weekHistory: masks.weekHistory(summary.weekHistory),
   };
 }
+
+/** The same masking, with the same labels, for a conversation's page. */
+export const anonymizeConversation = (page: ConversationPage): ConversationPage => masker().conversationPage(page);
 
 /** The same masking, with the same labels, for the views of a range. */
 export function anonymizeRanged(ranged: RangedSummary, queries?: MaskedQueries): RangedSummary {

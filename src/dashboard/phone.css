@@ -56,6 +56,12 @@
   line-height: 1.15;
 }
 
+/* A page's name is a sentence of its own, not a tab's short one: smaller, and it wraps. */
+.phone-title h1.phone-page-title {
+  overflow-wrap: anywhere;
+  font-size: 20px;
+}
+
 /* Refresh and My dashboard: square buttons of a touch size. */
 .phone-round {
   flex: none;

@@ -69,7 +69,7 @@ function periodFigures({ ctx, previous, range, usage }: TilesPeriod) {
 }
 
 /** Whether too many of the row's calls were read without the fields Prompts needs. */
-function lacksPrompts({ calls = 0, uncovered = 0 }: UsageQueryRow): boolean {
+export function lacksPrompts({ calls = 0, uncovered = 0 }: UsageQueryRow): boolean {
   return uncovered > 0 && uncovered >= calls * UNCOVERED_LIMIT;
 }
 

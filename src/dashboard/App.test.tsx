@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { PlanFitInput } from '@/core/planFit';
 import type { SummaryInput } from '@/core/summary';
@@ -7,7 +7,9 @@ import type { UsageView } from '@/core/usageQueries';
 import type { Summary } from '@/dashboard/api';
 
 import { DAY_MS } from '@/core/calibration';
+import { buildConversation } from '@/core/conversation';
 import { buildRanged } from '@/core/ranged';
+import { createRecordIndex } from '@/core/recordIndex';
 import { buildSummary } from '@/core/summary';
 import { App } from '@/dashboard/App';
 import { formatTokenCount } from '@/dashboard/format';
@@ -189,6 +191,68 @@ describe('app', () => {
       });
       expect(screen.queryAllByRole('combobox', { name: /^(Project|Model|Branch) / }), hash).toHaveLength(buttons);
     }
+  });
+
+  /** Answers `/api/conversation` like the server too. */
+  const serveConversations = () => serve((url) => {
+    if (!url.startsWith('/api/conversation'))
+      return undefined;
+    const key = new URL(url, 'http://localhost').searchParams.get('key')!;
+    const page = buildConversation(createRecordIndex(input().records), key, []);
+    return page ? Response.json(page) : Response.json({ error: 'No such conversation' }, { status: 404 });
+  });
+
+  const rangeRequests = (fetch: { mock: { calls: unknown[][] } }) => fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/range')).length;
+
+  it('opens a conversation\'s page from its row, the menu still on Conversations, and goes back to the list', async () => {
+    location.hash = '#/conversations?unit=usd';
+    const fetch = serveConversations();
+    render(<App />);
+    const row = (await screen.findAllByRole('row'))[1]!;
+    const link = within(row).getByRole('link');
+    expect(link.getAttribute('href')).toMatch(/^#\/conversations\/s\d\?unit=usd$/);
+    fireEvent.click(link);
+    expect(await screen.findByRole('region', { name: 'Conversation totals' })).toBeTruthy();
+    const menu = within(screen.getByRole('navigation', { name: 'Sections' }));
+    expect(menu.getByRole('link', { name: 'Conversations' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Last 4 weeks' })).toBeNull();
+    const asked = rangeRequests(fetch);
+    const path = location.hash.split('?')[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Tokens' }));
+    await waitFor(() => expect(location.hash).toBe(path));
+    expect(screen.getByRole('region', { name: 'Conversation totals' })).toBeTruthy();
+    expect(rangeRequests(fetch)).toBe(asked);
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Conversations' }));
+    expect(await screen.findByRole('heading', { name: 'Conversations by size' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Conversations' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('opens a page straight from its address, asking for no range, and says when nothing is stored under it', async () => {
+    location.hash = '#/conversations/s1';
+    const fetch = serveConversations();
+    render(<App />);
+    expect(await screen.findByRole('region', { name: 'Conversation totals' })).toBeTruthy();
+    expect(rangeRequests(fetch)).toBe(0);
+    act(() => {
+      location.hash = '#/conversations/nope';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByText('No such conversation.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Conversation totals' })).toBeNull();
+  });
+
+  it('shows no title, path or branch on a conversation\'s page with Hide names on', async () => {
+    onTestFinished(() => localStorage.clear());
+    localStorage.setItem('cca-anonymize', 'on');
+    location.hash = '#/conversations/s1';
+    const records = input().records.map(record => ({ ...record, cwd: 'S:\\Dev\\hidden-app', gitBranch: 'hidden-branch' }));
+    serve(url => (url.startsWith('/api/conversation') ? Response.json(buildConversation(createRecordIndex(records), 's1', [], 'Hidden title')) : undefined));
+    render(<App />);
+    expect(await screen.findByRole('region', { name: 'Conversation totals' })).toBeTruthy();
+    fireEvent.focus(screen.getByText(/^Project \d+ · /));
+    expect(screen.getByRole('tooltip').textContent).toMatch(/^Project \d+$/);
+    expect(document.body.textContent).not.toMatch(/hidden|S:/i);
   });
 
   it('shows the status bar on every tab but Overview', async () => {
@@ -521,6 +585,20 @@ describe('app', () => {
       expect(await screen.findByRole('heading', { name: 'Weekly limit' })).toBeTruthy();
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview');
       expect(document.querySelector('.phone-back')).toBeTruthy();
+    });
+
+    it('heads a conversation\'s page with the way back to the list, its bar item marked and no range button', async () => {
+      narrowWindow(true);
+      location.hash = '#/conversations/s1';
+      serve(url => (url.startsWith('/api/conversation') ? Response.json(buildConversation(createRecordIndex(input().records), 's1', [], 'Fix it')) : undefined));
+      render(<App />);
+      expect(await screen.findByRole('region', { name: 'Conversation totals' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Fix it');
+      expect(document.querySelector('.phone-back')!.getAttribute('href')).toBe('#/conversations');
+      expect(document.querySelector('.phone-meta')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Last 4 weeks' })).toBeNull();
+      const bar = within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Conversations' });
+      expect([bar.getAttribute('aria-current'), bar.hasAttribute('data-on')]).toEqual(['true', true]);
     });
 
     it('opens Browse for #/browse: the two groups of views with their values, with the title and its bar item marked', async () => {
