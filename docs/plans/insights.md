@@ -1,6 +1,8 @@
 # B86 Insights, with B29 and B6
 
-Status: waiting for approval (it changes the parent, see below). Next: B86a.
+Status: approved. B86a's options are on the canvas page "Insights (B86)"
+(<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>). Next: the user chooses there and agrees to
+"Cards today".
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -13,7 +15,7 @@ cache was written again, what stays in the context, how heavy a conversation sta
 far above the user's usual. A conversation page gets a cache grade, and the phone's Summary names
 the week's biggest lever.
 
-## Changes to the parent (written into it, to approve with this plan)
+## Changes to the parent (written into it)
 
 - **One query** gains an exception: what Insights works out from single calls or whole conversations
   (cache writes by cause, carrying cost, first calls, tips, the feed, savings) and the overloads, which
@@ -63,14 +65,16 @@ the week's biggest lever.
   tokens: their carrying cost. A project of 100 calls or more whose cache hit is 3 points or more under
   "your usual": what the gap cost at the write price less the read price, for the costliest such
   project only. A tip shows from $1 and 0.5 % of the range's cost, largest first, and links to where it
-  can be looked at when such a place exists. With none: "Nothing stands out in this period." Check: core
-  tests per rule, on both sides of each limit; a view test.
+  cost most when such a place exists: the conversation, or the project's page. With none: "Nothing
+  stands out in this period." Check: core tests per rule, on both sides of each limit; a view test.
 - AC5 The feed lists the calls from $1 and the conversations from 20× the median cost of all stored
-  ones, costliest first, 10 a page. A row holds the name, project, time, reason and cost, and is one
-  link to the conversation's page. A conversation's cost sums its matching calls of the range, as in
-  Conversations; its reason is "N× your median". A call's reason is its cause of AC2, with the pause for
-  `idle`, when cache writes are its largest cost, else its largest kind of token. A call without a
-  session id is a plain row. Check: core and view tests.
+  ones, as two lists under one switch ("34 conversations", "47 calls"), each costliest first, 10 a
+  page: in one list the first pages would hold conversations alone, since no call passes $5. A row
+  holds the name, project, time, reason and cost, and is one link to the conversation's page. A
+  conversation's cost sums its matching calls of the range, as in Conversations; its reason is "N× your
+  median". A call's reason is its cause of AC2, with the pause for `idle`, when cache writes are its
+  largest cost, else its largest kind of token. A call without a session id is a plain row. Check: core
+  and view tests.
 - AC6 The baseline shows the median prompt of the conversations' first main calls per day (per weekly
   window past 62 days) and its change against the previous period, over conversations that start in the
   range; a day without one breaks the line. In API $ it is that prompt's cost. Check: core tests.
@@ -121,8 +125,10 @@ the week's biggest lever.
   Input from cache as its headline; Saved joins the savings; Cost on cache writes and Cache flushes
   become the cache writes by cause. Cost per message: Over $1 becomes the feed, which keeps the time,
   project and reason; the histogram goes. Where context grows becomes what stays in the context: tokens
-  added stay a column, screenshots move to its readout. Who spends it stays and follows the unit; its By
-  surface goes, since Tokens ranks entrypoints.
+  added stay a column, screenshots move to its readout, the share and the card's total go. The cache
+  chart's 90 % line becomes "your usual". Who spends it stays and follows the unit, its effort levels as
+  rows with amounts; its total and the levels' percentages go, and its By surface, since Tokens ranks
+  entrypoints.
 - **Cache writes** (`core/cacheWrites.ts`), kept with the record index like the conversation table:
   each call's cause, its extra cost and what a token in its context costs to read until the next cut.
   An extended index redoes only the conversations that changed. It replaces `detectFlushes`, whose
