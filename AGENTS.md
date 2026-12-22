@@ -36,7 +36,7 @@ considering work done.
 - `src/core/` — pure logic, no Node or DOM APIs, one file per concern. `buildSummary`
   builds the dashboard's view and `range.ts`/`ranged.ts` a history range's, both through
   `prepareSummary`; `recordIndex.ts` sorts and prices the records once, keeps that index
-  while the records are the same or only extended, and the what-if's savings per record object; `usageQuery.ts` sums a range's calls (measures × a dimension × a grain, under a filter), `usageQueries.ts` names each card's query and the views reading it, `daysCube.ts` sums every stored day, `conversations.ts` every stored conversation.
+  while the records are the same or only extended, and the what-if's savings per record object; `usageQuery.ts` sums a range's calls (measures × a dimension × a grain, under a filter), `usageQueries.ts` names each card's query and the views reading it, `daysCube.ts` sums every stored day, `conversations.ts` every stored conversation, `conversation.ts` one conversation call by call.
 - `src/collector/` — Node: transcript scan, endpoint client, data-dir store, lock, hook
   installer, `recordCache.ts` (parsed months kept between requests); entry `cli.ts`.
 - `src/server/` — `api.ts`, the Vite plugin serving `/api/*` in dev and preview and
@@ -187,8 +187,8 @@ considering work done.
 - The update check (`server/update.ts`): one anonymous GET to `registry.npmjs.org` at start, daily and
   on request, never twice in 10 s (global npm, Docker image only). Update now (`POST /api/update`) runs
   `npm install -g` of the version the check found, never one from the request; one at a time.
-- `GET /api/range` reads the stored data only: it never runs the collector or calls the endpoint, so any
-  number of tabs can ask without touching the rate limit; `view` picks whose queries `usage` answers, and `project`, `model`, `branch` (keys, repeatable) filter `usage` alone, as `page` (a project key, with `view=project`) narrows it to one project.
+- `GET /api/range` and `GET /api/conversation` read the stored data only: they never run the collector or call the endpoint, so any
+  number of tabs can ask without touching the rate limit; on `/range`, `view` picks whose queries `usage` answers, and `project`, `model`, `branch` (keys, repeatable) filter `usage` alone, as `page` (a project key, with `view=project`) narrows it to one project.
 - `core`, `collector` and `server` have no runtime import outside Node (`api.ts`
   imports Vite's types only): the image holds no `node_modules`.
 - Keep the `@/*` alias in sync across `tsconfig.json`, `vite.config.ts` and

@@ -9,7 +9,9 @@ import type { UsageView } from '../../core/usageQueries.ts';
 import type { UsageFilter } from '../../core/usageQuery.ts';
 import type { Mode } from './modes.ts';
 
+import { buildConversation } from '../../core/conversation.ts';
 import { buildRanged } from '../../core/ranged.ts';
+import { indexOf } from '../../core/recordIndex.ts';
 import { buildSummary } from '../../core/summary.ts';
 import { textKey } from '../../core/usageQuery.ts';
 import { widgetView } from '../../core/widget.ts';
@@ -168,10 +170,26 @@ const viewBuild = (view: UsageView, filtered?: UsageFilter, page?: string) => (r
 /** The project page timed: that of the costliest project, whose own filters are its models and branches. */
 const page = filter.projects?.[0];
 
+/** The session with the most calls and their number: the largest conversation page. */
+function longestConversation(): [id: string, calls: number] {
+  const calls = new Map<string, number>();
+  for (const { sessionId } of records) {
+    if (sessionId)
+      calls.set(sessionId, (calls.get(sessionId) ?? 0) + 1);
+  }
+  let longest: [string, number] = ['', 0];
+  for (const entry of calls) {
+    if (entry[1] > longest[1])
+      longest = entry;
+  }
+  return longest;
+}
+const [longest, longestCalls] = longestConversation();
+
 const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   // The widget route builds a whole summary before reading its two rows.
-  summary: rows => buildSummary({ ...input, records: rows }),
-  widget: rows => widgetView(buildSummary({ ...input, records: rows }), now),
+  'summary': rows => buildSummary({ ...input, records: rows }),
+  'widget': rows => widgetView(buildSummary({ ...input, records: rows }), now),
   // Each view's range, then `range`: that of a tab that reads no usage query (Weeks).
   [`activity ${RANGE_DAYS}d`]: viewBuild('activity'),
   [`activity ${RANGE_DAYS}d filtered`]: viewBuild('activity', filter),
@@ -184,6 +202,8 @@ const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   [`tokens ${RANGE_DAYS}d`]: viewBuild('tokens'),
   [`tokens ${RANGE_DAYS}d filtered`]: viewBuild('tokens', filter),
   [`range ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, range),
+  // As its route builds it, off the kept index.
+  'longest conversation': rows => buildConversation(indexOf(rows), longest, input.events ?? [], titles[longest]?.title),
 };
 const timed: Record<string, Record<Mode, { ms: number; result: unknown }>> = {};
 for (const [name, build] of Object.entries(builds)) {
@@ -191,6 +211,7 @@ for (const [name, build] of Object.entries(builds)) {
 }
 
 console.log(`${records.length} messages${extraMonths > 0 ? ` (${stored.size} stored, ${extraMonths} months added)` : ''}, median of ${RUNS} runs`);
+console.log(`The longest conversation has ${longestCalls} calls.`);
 const nameWidth = Math.max(...Object.keys(builds).map(name => name.length));
 console.log(`${'load'.padEnd(nameWidth)} ${loadMs.toFixed(0).padStart(6)} ms (once)`);
 console.log(`${''.padEnd(nameWidth)}${MODES.map(mode => mode.padStart(15)).join('')}`);

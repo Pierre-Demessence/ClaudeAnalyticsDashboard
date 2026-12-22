@@ -1,6 +1,6 @@
 # B85 Conversations, with B2
 
-Status: approved; B85a, B85b and B85c done. Next: B85d.
+Status: approved; B85a, B85b, B85c and B85d done. Next: B85e.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC12 for Projects, Conversations, their
@@ -185,8 +185,11 @@ flowchart LR
   in Tokens, of the cost in API $), so that it matches the unit of the figures and of the spread on
   screen; the alternative, as on the old card, is always the share of the cost. To always give the
   cost's, change `conversationRows` (`dashboard/conversationsData.ts`).
-- [ ] **B85d** `core/conversation.ts` and `GET /api/conversation` (AC7–AC9, AC15). Check: core and
+- [x] **B85d** `core/conversation.ts` and `GET /api/conversation` (AC7–AC9, AC15). Check: core and
   `api` tests. Visible after: nothing. Needs you: nothing.
+  Decided during the run: a subagent type has no number of runs as soon as one of its calls lacks an
+  agent id, rather than the number of ids it does have, which could be too low. To give the known
+  ids' number instead, change `buildConversation` (`core/conversation.ts`).
 - [ ] **B85e** Conversation page: page keys in `tabs.ts`, both shells' back link and highlight,
   chart and cards, its masker, the list's row links, `AGENTS.md`'s tabs and Hide names lines
   (AC7, AC10–AC13). Check: `tabs` and view tests; screenshots. Visible after: a conversation opens.

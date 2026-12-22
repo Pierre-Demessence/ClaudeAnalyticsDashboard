@@ -40,6 +40,8 @@ export interface RecordIndex {
   readonly records: readonly UsageRecord[];
   /** `saving` of the record at a position for each target its work could move to, worked out on first use and kept across builds. */
   savings: (position: number) => Savings;
+  /** Positions in `records` of every record of the session, oldest first. */
+  sessionPositions: (sessionId: string) => readonly number[];
   /** Every record of the session, oldest first. */
   sessionRecords: (sessionId: string) => readonly UsageRecord[];
   /**
@@ -196,6 +198,7 @@ function assemble(records: readonly UsageRecord[], order: number[] | undefined, 
     lowerBound,
     models: new Set(firstOf.keys()),
     records,
+    sessionPositions: positionsOf,
     times,
     between: (from, to) => (to <= from ? [] : records.slice(lowerBound(from), lowerBound(to))),
     costBetween: (from, to) => (to <= from ? 0 : cumulative[lowerBound(to)]! - cumulative[lowerBound(from)]!),

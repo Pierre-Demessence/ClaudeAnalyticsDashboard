@@ -13,9 +13,11 @@ import { collect } from '../collector/collect.ts';
 import { DEAD_LOCK_MS, waitForLock } from '../collector/lock.ts';
 import { recordCacheOf } from '../collector/recordCache.ts';
 import { claudeDir, dataDir, Store } from '../collector/store.ts';
+import { buildConversation } from '../core/conversation.ts';
 import { PLANS } from '../core/plans.ts';
 import { MAX_RANGE_MS } from '../core/range.ts';
 import { buildRanged } from '../core/ranged.ts';
+import { indexOf } from '../core/recordIndex.ts';
 import { buildSummary } from '../core/summary.ts';
 import { USAGE_VIEWS } from '../core/usageQueries.ts';
 import { MAX_FILTER_VALUE_LENGTH, MAX_FILTER_VALUES } from '../core/usageQuery.ts';
@@ -316,6 +318,19 @@ async function ranged(store: Store, timeZone: string, query: URLSearchParams) {
   return buildRanged((await loadInput(store, timeZone)).input, range, filter, { page, previous, view });
 }
 
+/** One conversation call by call, from the stored data only; `key` is its session id. */
+async function conversation(store: Store, query: URLSearchParams) {
+  const values = query.getAll('key');
+  const [key] = values;
+  if (values.length !== 1 || !key || key.length > MAX_FILTER_VALUE_LENGTH)
+    throw new HttpError(400, `key must be one session id of at most ${MAX_FILTER_VALUE_LENGTH} characters`);
+  const [records, events, titles] = await Promise.all([recordCacheOf(store).load(), store.loadEvents(), store.loadSessions()]);
+  const page = buildConversation(indexOf(records), key, [...events.values()], titles[key]?.title);
+  if (!page)
+    throw new HttpError(404, 'No such conversation.');
+  return page;
+}
+
 interface ApiOptions {
   /** How long a lock left unchanged has no live holder (`waitForLock`). */
   deadLockMs: number;
@@ -345,6 +360,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, l
     // Stored data only: the collector runs with `/summary`, which the dashboard reloads every few minutes.
     return send(res, 200, await ranged(store, timeZone, url.searchParams));
   }
+  if (req.method === 'GET' && url.pathname === '/conversation')
+    return send(res, 200, await conversation(store, url.searchParams));
   if (req.method === 'GET' && url.pathname === '/version' && versionInfo) {
     // A newer version is reported only while the check is on: turning it off hides the notice at once.
     const { updateCheck } = await store.loadSettings();

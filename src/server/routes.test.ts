@@ -342,6 +342,49 @@ describe('api routes', () => {
     });
   });
 
+  describe('conversation', () => {
+    const conversation = (query: string) => fetch(`${base}/conversation${query}`);
+
+    beforeAll(async () => {
+      const store = new Store(process.env.CCA_DATA_DIR!);
+      const call = (key: string, ts: string, cacheRead: number) => ({ cacheRead, cacheWrite1h: 0, cacheWrite5m: 0, input: 0, key, model: 'claude-opus-5-5', output: 10, project: 'p', sessionId: 'page-1', ts });
+      const calls = [call('c|1', '2021-03-01T10:00:00Z', 900), call('c|2', '2021-03-01T10:02:00Z', 100)];
+      await store.saveRecords(new Map(calls.map(record => [record.key, record])), ['2021-03']);
+      await store.saveSessions({ 'page-1': { title: 'Read the whole of it' } });
+      await store.saveEvents(new Map([['c-1', { key: 'c-1', kind: 'compaction', sessionId: 'page-1', ts: '2021-03-01T10:01:00Z' }]]));
+    });
+
+    it('serves one conversation whole, from the stored data, whatever range and filters are asked', async () => {
+      const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
+      await rm(statusFile, { force: true });
+      const response = await conversation('?key=page-1');
+      expect(response.status).toBe(200);
+      const page = await response.json() as Record<string, unknown>;
+      expect(page).toMatchObject({ compactions: [1], sessionId: 'page-1', title: 'Read the whole of it', totals: { calls: 2, output: 20 } });
+      expect(page.calls).toHaveLength(2);
+      expect(await (await conversation('?key=page-1&from=0&to=1&model=nothing')).json()).toEqual(page);
+      await expect(readFile(statusFile)).rejects.toThrow();
+    });
+
+    it('answers 404 for a session without a stored call', async () => {
+      for (const key of ['nothing', '__proto__', 'constructor']) {
+        const response = await conversation(`?key=${key}`);
+        expect(response.status, key).toBe(404);
+        expect(await response.json()).toEqual({ error: 'No such conversation.' });
+      }
+    });
+
+    it('answers 400 without one key of at most 200 characters', async () => {
+      for (const query of ['', '?key=', `?key=${'x'.repeat(201)}`, '?key=page-1&key=page-1'])
+        expect((await conversation(query)).status, query.slice(0, 40)).toBe(400);
+      expect((await conversation(`?key=${'x'.repeat(200)}`)).status).toBe(404);
+    });
+
+    it('takes GET alone', async () => {
+      expect((await post('/conversation?key=page-1', {})).status).toBe(404);
+    });
+  });
+
   describe('gET /version', () => {
     let versionBase: string;
     let closeVersion: () => void;
