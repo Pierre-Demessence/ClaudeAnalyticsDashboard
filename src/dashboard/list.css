@@ -1,0 +1,213 @@
+/* What the Projects and Conversations lists share: the card, the sortable table of a desktop and the rows of a phone. Tokens live in styles.css. */
+
+.list-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.list-card .card-head {
+  align-items: center;
+  min-height: 24px;
+  margin: 0;
+}
+
+/* A search that finds nothing. */
+.list-none {
+  margin: 0;
+  padding: 20px 0;
+  text-align: center;
+}
+
+/* The table's scroll box clips on both axes: room above it, the layout unmoved, for a column head's focus ring. */
+.list-card .cost-scroll {
+  margin-top: -4px;
+  padding-top: 4px;
+}
+
+/* Fixed widths for the figures; the name takes what they leave. */
+.list-table {
+  table-layout: fixed;
+}
+
+/* The sort buttons give the head its height. */
+.cost-table.list-table thead th {
+  padding-block: 0;
+}
+
+.cost-table.list-table tbody th {
+  max-width: none;
+}
+
+.cost-table.list-table .list-left {
+  text-align: left;
+}
+
+.cost-table.list-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-table .cost-name,
+.list-table .list-unit {
+  font-weight: 600;
+}
+
+/* A column head sorts by it: it reads as the head, not as a button. The arrow leads in a right-aligned column. */
+.list-table thead button {
+  flex-direction: row-reverse;
+  gap: 3px;
+  height: auto;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.list-table thead button:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.list-table thead button:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.list-table thead .list-left button {
+  flex-direction: row;
+}
+
+.list-table thead th[aria-sort] {
+  color: var(--text-primary);
+}
+
+/* A head that sorts nothing is as tall as one that does. */
+.list-head {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+
+/* A row that opens a page: the name's link stretches over the whole of it, and a chevron ends it. */
+.list-table tbody tr {
+  position: relative;
+}
+
+.list-table tbody tr:hover,
+.list-table tbody tr:focus-within {
+  background: var(--hover);
+}
+
+.row-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.row-link:focus-visible {
+  outline: 0;
+}
+
+.row-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Above the stretched link, for their tooltips: still inside it, so a click on them follows it. */
+.row-link .cost-name,
+.row-link .cost-place {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.list-table .row-open {
+  width: 24px;
+  padding-inline: 0;
+  color: var(--text-secondary);
+}
+
+.row-open svg {
+  vertical-align: middle;
+}
+
+/* The phone's rows: a name over a line of detail, then one figure. A row that opens a page is a link. */
+.list-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list-rows li > * {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 67px;
+  padding: 6px 2px;
+}
+
+.list-rows a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.list-rows a:active {
+  background: var(--hover);
+}
+
+.list-rows a svg {
+  flex: none;
+  color: var(--text-tertiary);
+}
+
+.list-rows li + li {
+  border-top: 1px solid var(--grid);
+}
+
+.list-main {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.list-title,
+.list-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-title {
+  font-weight: 600;
+}
+
+.list-sub {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.list-value {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .list-card .pager button {
+    width: 40px;
+    height: 40px;
+  }
+}

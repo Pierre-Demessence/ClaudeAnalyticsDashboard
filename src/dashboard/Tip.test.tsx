@@ -65,6 +65,13 @@ describe('tip', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  it('closes when another view opens, which takes the target away without a blur', () => {
+    renderTargets();
+    fireEvent.focus(screen.getByText('one'));
+    fireEvent(window, new HashChangeEvent('hashchange'));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('with whenClipped, shows only while the text is cut off', () => {
     render(<TipProvider><Clipped /></TipProvider>);
     const target = screen.getByText('Full na…');

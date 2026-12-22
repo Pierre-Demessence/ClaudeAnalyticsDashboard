@@ -131,6 +131,25 @@ label.filter-search input {
   font-size: 13px;
 }
 
+/* The browser draws its clear button in blue, a color no control here has. */
+.filter-search input::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+
+/* A search field of a phone page: the size of the buttons beside it, on the card's color. */
+.filter-search.phone-search {
+  height: 42px;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+/* Under 16px a phone's browser zooms the page to the field. */
+label.filter-search.phone-search input {
+  font-size: 16px;
+}
+
 .filter-empty {
   margin: 0;
   padding: 6px 8px;
@@ -262,12 +281,15 @@ label.filter-search input {
   text-align: center;
 }
 
-.phone-range .toggle {
+/* A conversation's page puts the unit on the line of where it ran, at the same size. */
+.phone-range .toggle,
+.conversation-place-row .toggle {
   margin-left: auto;
   border-radius: 12px;
 }
 
-.phone-range .toggle button {
+.phone-range .toggle button,
+.conversation-place-row .toggle button {
   height: 32px;
   padding: 0 9px;
   border-radius: 9px;

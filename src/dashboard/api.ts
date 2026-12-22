@@ -1,5 +1,7 @@
+import type { ConversationPage } from '@/core/conversation';
 import type { Range } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
+import type { SearchAnswer } from '@/core/search';
 import type { DashboardSummary } from '@/core/summary';
 import type { PlanPeriod, Status, VersionAnswer } from '@/core/types';
 import type { UsageView } from '@/core/usageQueries';
@@ -17,6 +19,16 @@ export interface ManualReading {
 
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+/** A request the server refused, with its status. */
+class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function request<T = Summary>(path: string, body?: unknown, params: readonly (readonly [string, string])[] = [], signal?: AbortSignal): Promise<T> {
   const query = new URLSearchParams([['tz', timeZone], ...params.map(([name, value]) => [name, value])]);
   const response = await fetch(`/api${path}?${query}`, body === undefined
@@ -24,7 +36,7 @@ async function request<T = Summary>(path: string, body?: unknown, params: readon
     : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' }, method: 'POST', signal });
   const json = await response.json() as T | { error?: string };
   if (!response.ok)
-    throw new Error((json && typeof json === 'object' && 'error' in json && json.error) || response.statusText);
+    throw new ApiError(response.status, (json && typeof json === 'object' && 'error' in json && json.error) || response.statusText);
   return json as T;
 }
 
@@ -36,6 +48,8 @@ export const loadStoredSummary = () => request('/summary', undefined, [['collect
 /** What a range is asked besides its bounds. */
 export interface RangeAsk {
   filter?: UsageFilter;
+  /** The project key of a project page, which `view: 'project'` takes. */
+  page?: string;
   /** The period the range's changes compare with. */
   previous?: Range;
   /** Whose usage queries to answer. */
@@ -43,10 +57,12 @@ export interface RangeAsk {
 }
 
 /** The history views over `range`, from the data already stored; `signal` abandons the request. */
-export function loadRange(range: Range, signal?: AbortSignal, { filter, previous, view }: RangeAsk = {}) {
+export function loadRange(range: Range, signal?: AbortSignal, { filter, page, previous, view }: RangeAsk = {}) {
   const params: [string, string][] = [['from', String(range.from)], ['to', String(range.to)]];
   if (view)
     params.push(['view', view]);
+  if (page !== undefined)
+    params.push(['page', page]);
   if (previous)
     params.push(['prevFrom', String(previous.from)], ['prevTo', String(previous.to)]);
   for (const [name, values] of [['project', filter?.projects], ['model', filter?.models], ['branch', filter?.branches]] as const) {
@@ -55,6 +71,22 @@ export function loadRange(range: Range, signal?: AbortSignal, { filter, previous
   }
   return request<RangedSummary>('/range', undefined, params, signal);
 }
+
+/** One conversation call by call, from the data already stored; undefined when the key is of none. */
+export async function loadConversation(key: string, signal?: AbortSignal): Promise<ConversationPage | undefined> {
+  try {
+    return await request<ConversationPage>('/conversation', undefined, [['key', key]], signal);
+  }
+  catch (error) {
+    // 400: a key the server refuses to look up, such as an over-long one typed into the address.
+    if (error instanceof ApiError && (error.status === 400 || error.status === 404))
+      return undefined;
+    throw error;
+  }
+}
+
+/** Every stored project and conversation, for Browse's search: what is typed in it is not sent. */
+export const loadSearch = (signal?: AbortSignal) => request<SearchAnswer>('/search', undefined, [], signal);
 
 /** Imports transcripts and calls the endpoint now, ignoring the throttle. */
 export const refreshNow = () => request('/collect', {});

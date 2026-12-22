@@ -1,0 +1,35 @@
+/* A page's head (PageHead.tsx): the way back above its name. Tokens live in styles.css. */
+
+/* It takes the row, the page's controls beside it. */
+.page-head {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -3px;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  max-width: 100%;
+}
+
+.page-heading h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

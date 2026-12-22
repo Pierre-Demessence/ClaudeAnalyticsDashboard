@@ -49,11 +49,18 @@
   text-decoration: none;
 }
 
+/* It wraps inside the header, a long project name included. */
 .phone-title h1 {
+  overflow-wrap: anywhere;
   font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
+}
+
+/* A conversation's name is a sentence of its own, not a short name: smaller. */
+.phone-title h1.phone-page-title {
+  font-size: 20px;
 }
 
 /* Refresh and My dashboard: square buttons of a touch size. */

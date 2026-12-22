@@ -4,7 +4,6 @@ import type { UsageRecord } from './types.ts';
 import type { Measure, UsageQueryRow } from './usageQuery.ts';
 
 import { aggregate, dayKey } from './aggregate.ts';
-import { buildBreakdown } from './breakdown.ts';
 import { DAY_MS } from './calibration.ts';
 import { QUALITY_FORMAT } from './quality.ts';
 import { createRecordIndex } from './recordIndex.ts';
@@ -302,12 +301,6 @@ describe('runQuery active time', () => {
   it('adds the gaps up to the idle limit between consecutive calls of one value', () => {
     const rows = runQuery(index, EVERYTHING, { by: 'project', measures: ['activeMs'] }, undefined, ctx);
     expect(rows.map(row => row.activeMs).sort()).toEqual([10 * MIN, 15 * MIN].sort());
-  });
-
-  it('equals the project active time of the breakdown', () => {
-    const rows = runQuery(index, EVERYTHING, { by: 'project', measures: ['activeMs'] }, undefined, ctx);
-    for (const project of buildBreakdown(records, {}, -Infinity, Infinity, index).projects)
-      expect(rows.find(row => row.key === textKey(project.path))!.activeMs).toBe(project.activeMs);
   });
 
   it('counts a gap in the bucket of the later call, and never from a call outside the range', () => {

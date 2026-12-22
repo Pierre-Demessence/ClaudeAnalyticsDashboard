@@ -36,6 +36,8 @@ export interface HistoryView {
   onChoose: (choice: RangeChoice) => void;
   /** Replaces the filters and the unit; the range stays. */
   onFilter?: (filters: PickedFilters) => void;
+  /** A project's page is open: it is one project, so it has no Project filter. */
+  projectPage?: boolean;
   /** What the user picked, per range group, kept while another tab is open: the links of the group's tabs carry it. */
   picked?: PickedRanges;
   /** The span of `choice`, now. */
@@ -70,7 +72,7 @@ export interface RangeData {
  * What tells two answers apart. The end of the previous period is left out: while the range includes now it moves
  * with it, and that answer replaces the one shown without dimming it.
  */
-const identityOf = (range: Range, { filter, previous, view }: RangeAsk) => JSON.stringify([range, view, filter, previous?.from]);
+const identityOf = (range: Range, { filter, page, previous, view }: RangeAsk) => JSON.stringify([range, view, page, filter, previous?.from]);
 
 /** An answer of `/api/range`, with what was asked. */
 interface Answer {
@@ -83,7 +85,8 @@ interface Answer {
  * The data of `range` from `/api/range`, masked the same way as the summary when
  * `anonymous`; the previous data stays until the answer arrives, and a range left
  * behind is aborted. Each view's last answer is kept, so that coming back to it
- * shows it at once while it is asked again. `asked` is what the request holds
+ * shows it at once while it is asked again; a project page's only for the same
+ * project. `asked` is what the request holds
  * besides the range. `reloadKey` fetches the same range
  * again when it changes: the caller gives one only while new messages can still
  * change the range. Nothing is fetched without a range.
@@ -119,7 +122,9 @@ export function useRangeData(range: Range | undefined, anonymous: boolean, reloa
     };
   }, [request, reloadKey]);
 
-  const answer = asked.view ? answers.byView[asked.view] : answers.last;
+  const kept = asked.view ? answers.byView[asked.view] : answers.last;
+  // Another project's page has nothing to show for this one.
+  const answer = kept && (asked.page === undefined || kept.asked.page === asked.page) ? kept : undefined;
   const ranged = useMemo(() => answer && (anonymous ? anonymizeRanged(answer.data) : answer.data), [anonymous, answer]);
 
   // A tab that reads no usage answers is served by the answer of any view and filter: both touch `usage` alone.
@@ -139,24 +144,29 @@ export function useRangeData(range: Range | undefined, anonymous: boolean, reloa
  * previous data stays until then, and each view's own is shown again at once. A range that includes
  * now is loaded again at each summary reload. `summary` is the one shown,
  * `anonymous` masks the ranged data the same way, and `tab` is the open tab:
- * nothing is fetched while it does not read a range.
+ * nothing is fetched while it does not read a range. `page` is the key of the
+ * page open within the tab: a project's follows the range and reads its own
+ * queries; a conversation's asks for no range, as it shows the whole of it.
  */
-export function useHistoryView(summary: Summary | undefined, anonymous: boolean, tab: TabId): HistoryView | undefined {
+export function useHistoryView(summary: Summary | undefined, anonymous: boolean, tab: TabId, page?: string): HistoryView | undefined {
   const [picked, onChoose] = useRangeChoice();
   const [filters, onFilter] = useFilterChoice();
 
   const group = rangeGroupOf(tab);
-  const choice = group && hasRange(tab) ? picked[group] ?? defaultChoice(tab) : undefined;
+  const projectPage = tab === 'projects' && page !== undefined;
+  const choice = group && hasRange(tab) && (page === undefined || projectPage) ? picked[group] ?? defaultChoice(tab) : undefined;
   const ctx = useMemo(() => summary && rangeContext(summary), [summary]);
   const range = useMemo(() => (choice && ctx ? resolveRange(choice, ctx) : undefined), [choice, ctx]);
   // Reloads with the summary only while new messages can still change the range.
   const reloadKey = range && ctx && includesNow(range, ctx.now) ? summary?.generatedAt : undefined;
   // Only a tab with the filters reads usage answers: another of the same name asks none.
-  const view = hasFilters(tab) ? USAGE_VIEWS.find(known => known === tab) : undefined;
+  let view = hasFilters(tab) ? USAGE_VIEWS.find(known => known === tab) : undefined;
+  if (projectPage)
+    view = 'project';
   const previous = view && choice && ctx ? previousRange(choice, ctx) : undefined;
   // The unit asks nothing of the server: an answer holds both the tokens and the cost.
   const { unit: _unit, ...filter } = filters;
-  const { error, history, loading } = useRangeData(range, anonymous, reloadKey, { filter: hasFilters(tab) ? filter : undefined, previous, view });
+  const { error, history, loading } = useRangeData(range, anonymous, reloadKey, { filter: hasFilters(tab) ? filter : undefined, page: projectPage ? page : undefined, previous, view });
 
   const [seen] = useState(() => new Map<string, SeenName>());
   useEffect(() => {
@@ -166,5 +176,5 @@ export function useHistoryView(summary: Summary | undefined, anonymous: boolean,
 
   if (!summary || !ctx)
     return undefined;
-  return { choice, ctx, error, filters, history, loading, onChoose, onFilter, picked, range, seen: anonymous ? undefined : seen };
+  return { choice, ctx, error, filters, history, loading, onChoose, onFilter, picked, projectPage, range, seen: anonymous ? undefined : seen };
 }

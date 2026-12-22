@@ -1,28 +1,35 @@
 import type { Dispatch, SetStateAction } from 'react';
 
 import { Combobox } from '@base-ui/react/combobox';
-import { ArrowDown, ArrowUp, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Search } from 'lucide-react';
 import { useState } from 'react';
 
 import type { Spread } from '@/core/spread';
-import type { ConversationListState, ConversationRow, Sort, SortId } from '@/dashboard/conversationsData';
+import type { ConversationListState, ConversationRow, SortId } from '@/dashboard/conversationsData';
 import type { HistoryView, LoadedView } from '@/dashboard/history';
+import type { Sort } from '@/dashboard/listSort';
+import type { Column } from '@/dashboard/SortHead';
 import type { Metric } from '@/dashboard/usageData';
 
 import { SIZE_EDGES, spreadOf } from '@/core/spread';
-import { cacheHitText, conversationRows, PHONE_SORTS, pickSort, shareText, SORT_LABELS, sortConversations, sortedFigure, sortWay } from '@/dashboard/conversationsData';
+import { conversationRows, PHONE_SORTS, shareText, SORT_LABELS, sortConversations, sortedFigure, sortWay } from '@/dashboard/conversationsData';
 import { clearFilters } from '@/dashboard/filtersData';
 import { formatClock, formatDuration, formatInteger, formatTokenCount, formatUsdAmount, formatWeekdayDate } from '@/dashboard/format';
+import { ListRows } from '@/dashboard/ListRows';
+import { pickSort } from '@/dashboard/listSort';
 import { Pager } from '@/dashboard/Pager';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { Sheet } from '@/dashboard/Sheet';
+import { SortHead } from '@/dashboard/SortHead';
+import { tabHref } from '@/dashboard/tabs';
 import { TrendTile } from '@/dashboard/TrendTile';
-import { formatAmount, metricOf } from '@/dashboard/usageData';
+import { cacheHitText, formatAmount, metricOf } from '@/dashboard/usageData';
 import { UsageEmpty } from '@/dashboard/UsageEmpty';
 import { usePage } from '@/dashboard/usePage';
 import { useTip } from '@/dashboard/useTip';
 import '@/dashboard/costs.css';
 import '@/dashboard/filters.css';
+import '@/dashboard/list.css';
 import '@/dashboard/conversations.css';
 
 const PER_PAGE = 20;
@@ -113,61 +120,72 @@ function SpreadTiles({ metric, spread }: { metric: Metric; spread: Spread }) {
   );
 }
 
+const column = (id: SortId, className: string, label = SORT_LABELS[id]): Column<SortId> => ({ id, className, label });
+
 /** The table's columns, and the classes that size and align them. */
-const COLUMNS: readonly { id: SortId; className: string; label?: string }[] = [
-  { id: 'name', className: 'conversation-name conversation-left', label: 'Conversation' },
-  { id: 'models', className: 'conversation-models conversation-left' },
-  { id: 'started', className: 'conversation-started conversation-left' },
-  { id: 'active', className: 'conversation-active' },
-  { id: 'calls', className: 'conversation-calls' },
-  { id: 'tokens', className: 'conversation-tokens' },
-  { id: 'cost', className: 'conversation-cost' },
-  { id: 'cache', className: 'conversation-cache' },
-  { id: 'subagents', className: 'conversation-subagents' },
+const COLUMNS: readonly Column<SortId>[] = [
+  column('name', 'conversation-name list-left', 'Conversation'),
+  column('models', 'conversation-models list-left'),
+  column('started', 'conversation-started list-left'),
+  column('active', 'conversation-active'),
+  column('calls', 'conversation-calls'),
+  column('tokens', 'conversation-tokens'),
+  column('cost', 'conversation-cost'),
+  column('cache', 'conversation-cache'),
+  column('subagents', 'conversation-subagents'),
 ];
 
 interface RowsProps {
+  href: PageHref;
   metric: Metric;
   rows: readonly ConversationRow[];
-  sort: Sort;
+  sort: Sort<SortId>;
 }
 
-function ConversationTable({ metric, onSort, rows, sort }: RowsProps & { onSort: (by: SortId) => void }) {
+/** A conversation's page, the list's range and filters kept for the way back. */
+type PageHref = (row: ConversationRow) => string;
+
+/**
+ * A row opens its page wherever it is clicked: the name's link stretches over it. Without `onSort` the rows keep the
+ * order given. A row without a path, on its project's page, gives its name instead, once cut off.
+ */
+export function ConversationTable({ href, metric, onSort, rows, sort }: RowsProps & { onSort?: (by: SortId) => void }) {
   const tip = useTip();
-  const Arrow = sort.up ? ArrowUp : ArrowDown;
+  const nameTip = ({ name, path }: ConversationRow, focusable?: boolean) => tip(path ?? name, { focusable, whenClipped: path === undefined });
+  // The keyboard reaches the link, not the name inside it: the link's focus shows the tooltip too.
+  const tipOnFocus = (row: ConversationRow) => {
+    const { onBlur, onFocus } = nameTip(row);
+    return { onBlur, onFocus };
+  };
   return (
     <div className="cost-scroll">
-      <table className="cost-table conversation-table">
-        <thead>
-          <tr>
-            {COLUMNS.map(({ id, className, label = SORT_LABELS[id] }) => (
-              <th aria-sort={sort.by === id ? (sort.up ? 'ascending' : 'descending') : undefined} className={className} key={id} scope="col">
-                <button onClick={() => onSort(id)} type="button">
-                  {label}
-                  {sort.by === id && <Arrow aria-hidden="true" size={12} />}
-                </button>
-              </th>
-            ))}
-          </tr>
-        </thead>
+      <table className="cost-table list-table conversation-table">
+        <SortHead columns={COLUMNS} end={<td aria-hidden="true" className="row-open" />} onSort={onSort} sort={sort} />
         <tbody>
           {rows.map(row => (
             <tr key={row.id}>
-              <th className="conversation-left" scope="row">
-                <span className="cost-name" {...tip(row.path)}>{row.name}</span>
-                {row.place && <small className="cost-place" {...tip(row.place, { whenClipped: true })}>{row.place}</small>}
+              <th className="list-left" scope="row">
+                <a className="row-link" href={href(row)} {...tipOnFocus(row)}>
+                  <span className="cost-name" {...nameTip(row, false)}>{row.name}</span>
+                  {row.place && <small className="cost-place" {...tip(row.place, { focusable: false, whenClipped: true })}>{row.place}</small>}
+                </a>
               </th>
-              <td className="conversation-models conversation-left secondary" {...tip(row.models, { focusable: false, whenClipped: true })}>{row.models}</td>
-              <td className="conversation-left secondary">
+              {/* Above the row's link for its tooltip, so it holds one of its own, for the pointer alone. */}
+              <td className="conversation-models list-left secondary" {...tip(row.models, { focusable: false, whenClipped: true })}>
+                {row.models}
+                <a aria-hidden="true" href={href(row)} tabIndex={-1} />
+              </td>
+              <td className="list-left secondary">
                 {formatWeekdayDate(row.started)}
                 <span className="conversation-time">{`, ${formatClock(row.started)}`}</span>
               </td>
               <td>{formatDuration(row.activeMs)}</td>
               <td>{formatInteger(row.calls)}</td>
-              <td className={metric === 'tokens' ? 'conversation-unit' : undefined}>{formatTokenCount(row.tokens)}</td>
-              <td className={metric === 'cost' ? 'conversation-unit' : undefined}>{formatUsdAmount(row.cost)}</td>
+              <td className={metric === 'tokens' ? 'list-unit' : undefined}>{formatTokenCount(row.tokens)}</td>
+              <td className={metric === 'cost' ? 'list-unit' : undefined}>{formatUsdAmount(row.cost)}</td>
               <td>{cacheHitText(row)}</td>
               <td>{shareText(row.subagents, '—')}</td>
+              <td aria-hidden="true" className="row-open"><ChevronRight size={16} /></td>
             </tr>
           ))}
         </tbody>
@@ -176,26 +194,24 @@ function ConversationTable({ metric, onSort, rows, sort }: RowsProps & { onSort:
   );
 }
 
-function ConversationRows({ metric, rows, sort }: RowsProps) {
-  const tip = useTip();
+/** A tap on a row opens its page, which gives the project's path. `where` names where a titled one ran, before its day. */
+export function ConversationRows({ href, metric, rows, sort, where = row => row.project }: RowsProps & { where?: (row: ConversationRow) => string }) {
   return (
-    <ul className="conversation-list">
-      {rows.map(row => (
-        <li key={row.id}>
-          <span className="conversation-main">
-            <span className="conversation-title" {...tip(row.path)}>{row.name}</span>
-            {/* Without a title the name already says where it ran. */}
-            <span className="conversation-sub">{row.place ? `${row.project} · ${formatWeekdayDate(row.started)}` : formatWeekdayDate(row.started)}</span>
-          </span>
-          <span className="conversation-value">{sortedFigure(row, sort.by, metric)}</span>
-        </li>
-      ))}
-    </ul>
+    <ListRows
+      rows={rows.map(row => ({
+        id: row.id,
+        name: row.name,
+        href: href(row),
+        // Without a title the name already says where it ran.
+        sub: row.place ? `${where(row)} · ${formatWeekdayDate(row.started)}` : formatWeekdayDate(row.started),
+        value: sortedFigure(row, sort.by, metric),
+      }))}
+    />
   );
 }
 
 /** The phone's "Sort by": a row per order, the picked one turning round when picked again. */
-function SortSheet({ onClose, onSort, open, sort }: { onClose: () => void; onSort: (by: SortId) => void; open: boolean; sort: Sort }) {
+function SortSheet({ onClose, onSort, open, sort }: { onClose: () => void; onSort: (by: SortId) => void; open: boolean; sort: Sort<SortId> }) {
   const Arrow = sort.up ? ArrowUp : ArrowDown;
   return (
     <Sheet heading={{}} label="Sort by" onClose={onClose} open={open} title="Sort by">
@@ -231,7 +247,7 @@ function ConversationList({ list, onList, phone, view }: Props & { view: LoadedV
 
   const query = list.query.trim();
   const found = query ? rows.filter(row => contains(row.name, query)) : rows;
-  const sort = list.sort ?? { by: metric, up: false };
+  const sort: Sort<SortId> = list.sort ?? { by: metric, up: false };
   const sorted = sortConversations(found, sort);
   const resetKey = JSON.stringify([view.range.from, view.range.to, view.filters]);
   const { end, page, pages, setPage, start } = usePage(sorted.length, PER_PAGE, resetKey, [list.page, next => onList(previous => ({ ...previous, page: next }))]);
@@ -249,15 +265,16 @@ function ConversationList({ list, onList, phone, view }: Props & { view: LoadedV
   const count = `${formatInteger(rows.length)} ${rows.length === 1 ? 'conversation' : 'conversations'}`;
   const shown = sorted.slice(start, end);
   const Arrow = sort.up ? ArrowUp : ArrowDown;
+  const href: PageHref = row => tabHref('conversations', view.picked, view.filters, row.id);
 
   const search = (
-    <label className="filter-search">
+    <label className={phone ? 'filter-search phone-search' : 'filter-search'}>
       <Search aria-hidden="true" size={phone ? 16 : 14} />
       <input aria-label="Search conversations" onChange={e => change({ query: e.target.value })} placeholder="Search conversations" type="search" value={list.query} />
     </label>
   );
   const card = (
-    <section className="card conversation-card">
+    <section className="card list-card conversation-card">
       <div className="card-head">
         <h2>{query ? `${formatInteger(found.length)} of ${count}` : count}</h2>
         {!phone && (
@@ -268,10 +285,10 @@ function ConversationList({ list, onList, phone, view }: Props & { view: LoadedV
         )}
       </div>
       {found.length === 0
-        ? <p className="empty conversation-none">No match</p>
+        ? <p className="empty list-none">No match</p>
         : phone
-          ? <ConversationRows metric={metric} rows={shown} sort={sort} />
-          : <ConversationTable metric={metric} onSort={onSort} rows={shown} sort={sort} />}
+          ? <ConversationRows href={href} metric={metric} rows={shown} sort={sort} />
+          : <ConversationTable href={href} metric={metric} onSort={onSort} rows={shown} sort={sort} />}
       {pages > 1 && (
         <div className="card-foot">
           <span>{`${formatInteger(start + 1)}–${formatInteger(end)} of ${formatInteger(sorted.length)}`}</span>

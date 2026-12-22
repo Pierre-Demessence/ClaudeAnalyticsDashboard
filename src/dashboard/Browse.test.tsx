@@ -1,7 +1,10 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { ListedConversation } from '@/core/conversations';
 import type { PlanFitInput } from '@/core/planFit';
+import type { ListedProject, SearchAnswer } from '@/core/search';
 import type { UsageRecord } from '@/core/types';
 import type { WeekRow } from '@/core/weekHistory';
 import type { Summary } from '@/dashboard/api';
@@ -65,11 +68,21 @@ function withWeeks(data: Summary, hits: number, total: number): Summary {
   return { ...data, weekHistory: { ...data.weekHistory, weeks } };
 }
 
+/** Browse with its search field held as the app holds it. */
+function Searching({ data, onQuery }: { data: SearchAnswer; onQuery?: (query: string) => void }) {
+  const [query, setQuery] = useState('');
+  const change = (next: string) => {
+    setQuery(next);
+    onQuery?.(next);
+  };
+  return <Browse onQuery={change} picked={{ usage: { back: 0, kind: 'preset', preset: '12months' } }} query={query} search={{ answer: data }} summary={summary()} />;
+}
+
 const rowOf = (name: string) => screen.getByRole('link', { name: new RegExp(`^${name}`) });
 const valueOf = (name: string) => rowOf(name).querySelector('.browse-value')?.textContent;
 
 function renderBrowse(data: Summary, picked?: Parameters<typeof Browse>[0]['picked']) {
-  return render(<Browse picked={picked} summary={data} />);
+  return render(<Browse onQuery={vi.fn()} picked={picked} query="" search={{}} summary={data} />);
 }
 
 describe('browse', () => {
@@ -94,10 +107,112 @@ describe('browse', () => {
     expect(rowOf('Plans').getAttribute('href')).toBe('#/plans');
   });
 
-  it('gives Projects, Tools and Insights no value', () => {
+  it('gives Tools and Insights no value', () => {
     renderBrowse(withWeeks(withPlanFit(summary()), 2, 12));
-    for (const name of ['Projects', 'Tools', 'Insights'])
+    for (const name of ['Tools', 'Insights'])
       expect(valueOf(name)).toBeUndefined();
+  });
+
+  it('counts the projects of the last 4 weeks on Projects, and says nothing without one', () => {
+    const data = summary();
+    renderBrowse({ ...data, usage: { ...data.usage, projects: 12 } });
+    expect(valueOf('Projects')).toBe('12');
+    cleanup();
+    renderBrowse({ ...data, usage: { ...data.usage, projects: 0 } });
+    expect(valueOf('Projects')).toBeUndefined();
+  });
+
+  describe('search', () => {
+    const now = Date.parse('2026-10-08T12:00:00');
+    const at = (day: number, time = '09:00') => Date.parse(`2026-10-0${day}T${time}:00`);
+    const project = (name: string, i: number): ListedProject => ({ name, conversations: i, key: `key-${name}`, last: at(8 - i), path: `s:\\Dev\\${name}`, tokens: 1_000_000 * (i + 1) });
+    const conversation = (sessionId: string, title: string | undefined, last: number): ListedConversation => ({ branch: 'main', last, project: { name: 'app', path: 's:\\Dev\\app' }, sessionId, tokens: 87_000, ...title === undefined ? {} : { title } });
+    const answer: SearchAnswer = {
+      projects: ['ecs', 'engine', 'recipes', 'website', 'Éditeur'].map(project),
+      conversations: [
+        conversation('s0', 'Rename the export button', at(8, '11:17')),
+        conversation('s1', undefined, at(7)),
+        ...Array.from({ length: 11 }, (_, i) => conversation(`r${i}`, `Review ${i}`, at(6))),
+      ],
+    };
+
+    beforeEach(() => vi.useFakeTimers({ now, toFake: ['Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    const field = () => screen.getByRole('searchbox', { name: 'Search projects and conversations' });
+    const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+    const listOf = (heading: string) => screen.getByRole('heading', { name: heading }).closest('section')!;
+    const rowsOf = (heading: string) => within(listOf(heading)).getAllByRole('link').map(link => [link.querySelector('.list-title')!.textContent, link.querySelector('.list-sub')!.textContent, link.querySelector('.list-value')!.textContent]);
+
+    const searching = (onQuery?: (query: string) => void) => <Searching data={answer} onQuery={onQuery} />;
+
+    it('asks for what it searches as soon as the field is used', () => {
+      const onQuery = vi.fn();
+      render(searching(onQuery));
+      expect(onQuery).not.toHaveBeenCalled();
+      fireEvent.focus(field());
+      expect(onQuery).toHaveBeenCalledWith('');
+    });
+
+    it('lists the views while the field is empty or blank, and no result', () => {
+      render(searching());
+      for (const text of ['', '   ']) {
+        type(text);
+        expect(screen.getByRole('link', { name: /^Tokens/ })).toBeTruthy();
+        expect(screen.queryByRole('heading', { name: 'Conversations' })).toBeNull();
+      }
+    });
+
+    it('lists the projects then the conversations in place of the views, 3 and 10 of them, with how many more match', () => {
+      render(searching());
+      type('e');
+      expect(screen.queryByRole('link', { name: /^Tokens/ })).toBeNull();
+      expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Projects', 'Conversations']);
+      expect(rowsOf('Projects')).toEqual([
+        ['ecs', '0 conversations · today', '1.00m'],
+        ['engine', '1 conversation · Wed 7 Oct', '2.00m'],
+        ['recipes', '2 conversations · Tue 6 Oct', '3.00m'],
+      ]);
+      expect(within(listOf('Projects')).getByText('2 more match')).toBeTruthy();
+      expect(rowsOf('Conversations')).toHaveLength(10);
+      // `s1` has no title and no "e" where it ran: 12 of the 13 match.
+      expect(within(listOf('Conversations')).getByText('2 more match')).toBeTruthy();
+      expect(rowsOf('Conversations')[0]).toEqual(['Rename the export button', 'app · today, 11:17', '87.0k']);
+    });
+
+    it('matches any part of the shown name, case and accents ignored', () => {
+      render(searching());
+      type('EDIT');
+      expect(rowsOf('Projects').map(([name]) => name)).toEqual(['Éditeur']);
+      expect(screen.queryByRole('heading', { name: 'Conversations' })).toBeNull();
+      // A conversation without a title shows where it ran, and is found by it.
+      type('app · ma');
+      expect(rowsOf('Conversations')).toEqual([['app · main', 'Wed 7 Oct', '87.0k']]);
+      expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull();
+      expect(screen.queryByText(/more match/)).toBeNull();
+    });
+
+    it('opens each result\'s page, the range kept', () => {
+      render(searching());
+      type('ecs');
+      expect(within(listOf('Projects')).getByRole('link').getAttribute('href')).toBe('#/projects/key-ecs?range=12months');
+      type('export');
+      expect(within(listOf('Conversations')).getByRole('link').getAttribute('href')).toBe('#/conversations/s0?range=12months');
+    });
+
+    it('says when nothing matches', () => {
+      render(searching());
+      type('zzz');
+      expect(screen.getByText('No match')).toBeTruthy();
+      expect(screen.queryAllByRole('link')).toEqual([]);
+    });
+
+    it('says it is loading, then why it could not', () => {
+      const { rerender } = render(<Browse onQuery={vi.fn()} query="e" search={{}} summary={summary()} />);
+      expect(screen.getByRole('status').textContent).toContain('Loading');
+      rerender(<Browse onQuery={vi.fn()} query="e" search={{ error: 'Offline' }} summary={summary()} />);
+      expect(screen.getByRole('alert').textContent).toContain('Offline');
+    });
   });
 
   describe('tokens and activity', () => {
@@ -231,6 +346,6 @@ describe('browse', () => {
 
   it('has the values as data, for the views that have one', () => {
     const data = withWeeks(withPlanFit(summary()), 1, 4);
-    expect(Object.keys(browseValues(data, NOW)).sort()).toEqual(['activity', 'overview', 'plans', 'sessions', 'tokens', 'weeks']);
+    expect(Object.keys(browseValues(data, NOW)).sort()).toEqual(['activity', 'overview', 'plans', 'projects', 'sessions', 'tokens', 'weeks']);
   });
 });

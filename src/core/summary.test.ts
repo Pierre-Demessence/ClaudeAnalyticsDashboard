@@ -977,9 +977,9 @@ describe('buildSummary', () => {
       titles: { s1: { title: 'Daily work' } },
     };
     // The week starts 14 Oct 20:00: records of 15–19 Oct.
-    const week = buildRanged(input, { from: Date.parse('2026-10-14T20:00:00Z'), to: Date.parse(RESET) });
+    const week = buildRanged(input, { from: Date.parse('2026-10-14T20:00:00Z'), to: Date.parse(RESET) }, undefined, { view: 'conversations' });
     expect(week.breakdown.total).toEqual({ conversations: 1, cost: 100, messages: 5 });
-    expect(week.breakdown.conversations[0]?.title).toBe('Daily work');
+    expect(week.usage.conversationList![0]!.name).toBe('Daily work');
     // Message costs share the Breakdown's range: 5 messages of $20.
     expect(week.activity.messageCost.bins.reduce((a, b) => a + b)).toBe(5);
     expect(week.activity.messageCost.outlierCount).toBe(5);

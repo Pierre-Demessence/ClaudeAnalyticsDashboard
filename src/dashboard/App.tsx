@@ -10,6 +10,8 @@ import { anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
 import { addReading, deleteReading, loadStoredSummary, loadSummary, refreshNow, saveSettings } from '@/dashboard/api';
 import { Browse } from '@/dashboard/Browse';
 import { Calibration } from '@/dashboard/Calibration';
+import { ConversationPage } from '@/dashboard/ConversationPage';
+import { conversationName, conversationPlace } from '@/dashboard/conversationPageData';
 import { Conversations } from '@/dashboard/Conversations';
 import { NEW_LIST } from '@/dashboard/conversationsData';
 import { FilterRow } from '@/dashboard/Filters';
@@ -19,13 +21,15 @@ import { Overview } from '@/dashboard/Overview';
 import { PhoneShell } from '@/dashboard/PhoneShell';
 import { Plans } from '@/dashboard/Plans';
 import { DEFAULT_WHAT_IF } from '@/dashboard/plansData';
+import { ProjectPage } from '@/dashboard/ProjectPage';
 import { Projects } from '@/dashboard/Projects';
+import { isMissingProject, NEW_PROJECT_LIST } from '@/dashboard/projectsData';
 import { Sessions } from '@/dashboard/Sessions';
 import { SettingsDialog } from '@/dashboard/SettingsDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
 import { StatusBar } from '@/dashboard/StatusBar';
 import { SummaryView } from '@/dashboard/Summary';
-import { hasFilters, hasRange, useView } from '@/dashboard/tabs';
+import { hasFilters, hasRange, tabHref, usePageKey, useView } from '@/dashboard/tabs';
 import { useTheme } from '@/dashboard/theme';
 import { TipProvider } from '@/dashboard/Tip';
 import { TitleRow } from '@/dashboard/TitleRow';
@@ -34,7 +38,9 @@ import { Tokens } from '@/dashboard/Tokens';
 import { Tools } from '@/dashboard/Tools';
 import { UpdateDialog } from '@/dashboard/UpdateDialog';
 import { UpdateBar } from '@/dashboard/UpdateNotice';
+import { useConversation } from '@/dashboard/useConversation';
 import { usePhone } from '@/dashboard/usePhone';
+import { useSearch } from '@/dashboard/useSearch';
 import { useUpdate } from '@/dashboard/useUpdate';
 import { Weeks } from '@/dashboard/Weeks';
 import '@/dashboard/shell.css';
@@ -55,12 +61,22 @@ export function App() {
   const [whatIf, setWhatIf] = useState<WhatIfState>(DEFAULT_WHAT_IF);
   if (tab !== 'plans' && whatIf !== DEFAULT_WHAT_IF)
     setWhatIf(DEFAULT_WHAT_IF);
-  // The Conversations list's search, sort and page live here: they outlive the tab.
+  // The lists' search, sort and page live here: they outlive their tabs.
   const [conversationList, setConversationList] = useState(NEW_LIST);
+  const [projectList, setProjectList] = useState(NEW_PROJECT_LIST);
+  // So does Browse's search; undefined until its field is used.
+  const [browseQuery, setBrowseQuery] = useState<string>();
   const { choose: chooseTheme, theme } = useTheme();
   const { anonymous, toggle: toggleAnonymous } = useAnonymize();
   const shown = useMemo(() => summary && (anonymous ? anonymizeSummary(summary) : summary), [anonymous, summary]);
-  const view = useHistoryView(shown, anonymous, tab);
+  // A page within a tab heads itself, without the tab's title row. A conversation's has no filters and no range; a
+  // project's follows both.
+  const pageKey = usePageKey();
+  const onPage = pageKey !== undefined;
+  const projectKey = tab === 'projects' ? pageKey : undefined;
+  const view = useHistoryView(shown, anonymous, tab, pageKey);
+  const conversation = useConversation(tab === 'conversations' ? pageKey : undefined, anonymous, summary?.generatedAt);
+  const search = useSearch(open === 'browse' && browseQuery !== undefined, anonymous, summary?.generatedAt);
   const { closeDialog: closeUpdate, dialogOpen: updateOpen, install, view: update } = useUpdate(summary);
 
   // Overlapping requests (auto-reload during a save) may finish out of order: only the latest one counts.
@@ -126,8 +142,8 @@ export function App() {
       {shown && view
         ? (
             <>
-              {open === 'summary' && <SummaryView filters={view.filters} summary={shown} />}
-              {open === 'browse' && <Browse filters={view.filters} picked={view.picked} summary={shown} />}
+              {open === 'summary' && <SummaryView filters={view.filters} picked={view.picked} summary={shown} />}
+              {open === 'browse' && <Browse filters={view.filters} onQuery={setBrowseQuery} picked={view.picked} query={browseQuery ?? ''} search={search} summary={shown} />}
               {open === 'overview' && <Overview phone={phone} summary={shown} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}
               {tab === 'sessions' && <Sessions anonymous={anonymous} summary={shown} />}
@@ -143,8 +159,12 @@ export function App() {
               )}
               {tab === 'tokens' && <Tokens view={view} />}
               {tab === 'activity' && <Activity view={view} />}
-              {tab === 'projects' && <Projects view={view} />}
-              {tab === 'conversations' && <Conversations list={conversationList} onList={setConversationList} phone={phone} view={view} />}
+              {tab === 'projects' && (projectKey === undefined
+                ? <Projects list={projectList} onList={setProjectList} phone={phone} view={view} />
+                : <ProjectPage key={projectKey} pageKey={projectKey} phone={phone} view={view} />)}
+              {tab === 'conversations' && (pageKey === undefined
+                ? <Conversations list={conversationList} onList={setConversationList} phone={phone} view={view} />
+                : <ConversationPage key={pageKey} phone={phone} state={conversation} view={view} />)}
               {tab === 'tools' && <Tools view={view} />}
               {tab === 'insights' && <Insights view={view} />}
             </>
@@ -152,6 +172,28 @@ export function App() {
         : !error && <p className="empty">Loading…</p>}
     </>
   );
+
+  const { page } = conversation;
+  const project = view?.history?.project;
+  // A project's page keeps the range and the filters; no project by that key, nothing for them to pick from.
+  const projectControls = view !== undefined && projectKey !== undefined && !isMissingProject(projectKey, view);
+  // What the phone's header says on a page: the way back to the list, as it was left, and what the page is about.
+  let phonePage;
+  if (projectKey !== undefined) {
+    phonePage = {
+      back: tabHref('projects', view?.picked, view?.filters),
+      path: project && project.path !== project.name ? project.path : undefined,
+      title: project?.name ?? 'Project',
+    };
+  }
+  else if (onPage) {
+    phonePage = {
+      back: tabHref('conversations', view?.picked, view?.filters),
+      path: page && !conversationPlace(page) ? page.project.path : undefined,
+      sentence: true,
+      title: page ? conversationName(page) : 'Conversation',
+    };
+  }
 
   return (
     <TipProvider>
@@ -166,12 +208,13 @@ export function App() {
                 onRefresh={refresh}
                 onToggleAnonymous={toggleAnonymous}
                 filters={view?.filters}
+                page={phonePage}
                 picked={view?.picked}
                 summary={shown}
                 tab={open}
                 theme={theme}
                 update={update}
-                view={hasRange(tab) ? view : undefined}
+                view={hasRange(tab) && (!onPage || projectControls) ? view : undefined}
               >
                 {body}
               </PhoneShell>
@@ -182,6 +225,7 @@ export function App() {
                   anonymous={anonymous}
                   onChooseTheme={chooseTheme}
                   onOpenSettings={() => setSettingsOpen(true)}
+                  onPage={onPage}
                   onToggleAnonymous={toggleAnonymous}
                   filters={view?.filters}
                   picked={view?.picked}
@@ -194,8 +238,8 @@ export function App() {
                   {update.latest && update.noticeShown && <UpdateBar latest={update.latest} onClose={update.onCloseNotice} onUpdate={update.onOpenDialog} />}
                   {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
                   <main>
-                    <TitleRow busy={busy} onRefresh={refresh} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} />
-                    {view && hasFilters(tab) && <FilterRow view={view} />}
+                    {!onPage && <TitleRow busy={busy} onRefresh={refresh} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} />}
+                    {view && hasFilters(tab) && !onPage && <FilterRow view={view} />}
                     {body}
                   </main>
                 </div>

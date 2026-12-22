@@ -1,14 +1,12 @@
-/* The Conversations tab: the spread of sizes, the list's table and the phone's rows and sort. Tokens live in styles.css. */
+/* The Conversations tab: the spread of sizes, the list's columns and row links, and the phone's search and sort. What it shares with Projects is in list.css; tokens live in styles.css. */
 
-.spread-card,
-.conversation-card {
+.spread-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.spread-card .card-head,
-.conversation-card .card-head {
+.spread-card .card-head {
   align-items: center;
   min-height: 24px;
   margin: 0;
@@ -119,45 +117,19 @@
   max-width: 100%;
 }
 
-/* The browser draws its clear button in blue, a color no control here has. */
-.filter-search input::-webkit-search-cancel-button {
-  filter: grayscale(1);
-}
-
-/* The table's scroll box clips on both axes: room above it, the layout unmoved, for a column head's focus ring. */
-.conversation-card .cost-scroll {
-  margin-top: -4px;
-  padding-top: 4px;
-}
-
-.conversation-none {
-  margin: 0;
-  padding: 20px 0;
-  text-align: center;
-}
-
-/* Fixed widths for the figures; the name takes what they leave. */
 .conversation-table {
-  min-width: 840px;
-  table-layout: fixed;
+  min-width: 864px;
 }
 
-/* The sort buttons give the head its height. */
-.cost-table.conversation-table thead th {
-  padding-block: 0;
+/* Above the row's link for its tooltip. */
+.conversation-table td.conversation-models {
+  position: relative;
+  z-index: 1;
 }
 
-.cost-table.conversation-table tbody th {
-  max-width: none;
-}
-
-.cost-table.conversation-table .conversation-left {
-  text-align: left;
-}
-
-.cost-table.conversation-table td {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.conversation-models a {
+  position: absolute;
+  inset: 0;
 }
 
 .conversation-table .conversation-models,
@@ -189,49 +161,8 @@
   width: 94px;
 }
 
-.conversation-table .cost-name {
-  font-weight: 600;
-}
-
-.conversation-table .conversation-unit {
-  font-weight: 600;
-}
-
 .conversation-table .cost-place {
   line-height: 1.4;
-}
-
-/* A column head sorts by it: it reads as the head, not as a button. The arrow leads in a right-aligned column. */
-.conversation-table thead button {
-  flex-direction: row-reverse;
-  gap: 3px;
-  height: auto;
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  box-shadow: none;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-}
-
-.conversation-table thead button:hover:not(:disabled) {
-  color: var(--text-primary);
-}
-
-.conversation-table thead button:active:not(:disabled) {
-  transform: none;
-  box-shadow: none;
-}
-
-.conversation-table thead .conversation-left button {
-  flex-direction: row;
-}
-
-.conversation-table thead th[aria-sort] {
-  color: var(--text-primary);
 }
 
 /* Where the whole table would squeeze the titles: no Models, and the day without its time. */
@@ -265,16 +196,6 @@
 
 .conversation-find .filter-search {
   flex: 1 1 auto;
-  height: 42px;
-  min-width: 0;
-  padding: 0 12px;
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-
-/* Under 16px a phone's browser zooms the page to the field. */
-.conversation-find label.filter-search input {
-  font-size: 16px;
 }
 
 .conversation-sort {
@@ -283,59 +204,6 @@
   height: 42px;
   border-radius: 12px;
   font-size: 13.5px;
-}
-
-.conversation-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.conversation-list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 67px;
-  padding: 6px 2px;
-}
-
-.conversation-list li + li {
-  border-top: 1px solid var(--grid);
-}
-
-.conversation-main {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.35;
-}
-
-.conversation-title,
-.conversation-sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.conversation-title {
-  font-weight: 600;
-}
-
-.conversation-sub {
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.conversation-value {
-  flex: none;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.conversation-phone .pager button {
-  width: 40px;
-  height: 40px;
 }
 
 .sheet-item.sort-item {

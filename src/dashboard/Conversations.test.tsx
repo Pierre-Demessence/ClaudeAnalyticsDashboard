@@ -58,7 +58,7 @@ const renderTab = (view: HistoryView, phone = false) => render(<Tab phone={phone
 const listCard = () => screen.getByRole('table').closest('section')!;
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);
 const names = () => bodyRows().map(row => row.querySelector('th span')!.textContent);
-const cells = (row: HTMLElement) => [...row.querySelectorAll('td')].map(cell => cell.textContent);
+const cells = (row: HTMLElement) => [...row.querySelectorAll('td:not(.row-open)')].map(cell => cell.textContent);
 const headings = () => screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
 const column = (name: string) => screen.getByRole('columnheader', { name });
 const search = (text: string) => fireEvent.change(screen.getByRole('searchbox', { name: 'Search conversations' }), { target: { value: text } });
@@ -108,6 +108,25 @@ describe('conversations tab', () => {
       fireEvent.focus(screen.getByText('Build the tab'));
       // The drive letter is lower-cased where projects are told apart.
       expect(screen.getByRole('tooltip').textContent).toBe('s:\\Dev\\app');
+    });
+
+    it('makes each row one link to its page, the list\'s filters kept', () => {
+      renderTab(viewOf(records, { unit: 'usd' }));
+      const links = bodyRows().map(row => within(row).getAllByRole('link'));
+      expect(links.map(row => row.map(link => link.getAttribute('href')))).toEqual([['#/conversations/s1?unit=usd'], ['#/conversations/s2?unit=usd']]);
+      fireEvent.focus(links[0]![0]!);
+      expect(screen.getByRole('tooltip').textContent).toBe('s:\\Dev\\app');
+    });
+
+    it('links the models too, which stand above the row\'s link for their tooltip', () => {
+      renderTab(viewOf(records, { unit: 'usd' }));
+      const cell = bodyRows()[0]!.querySelector('.conversation-models')!;
+      const link = cell.querySelector('a')!;
+      expect(link.getAttribute('href')).toBe('#/conversations/s1?unit=usd');
+      // For the pointer alone: the keyboard and screen readers keep one link a row, and still read the models.
+      expect(link.getAttribute('aria-hidden')).toBe('true');
+      expect(link.tabIndex).toBe(-1);
+      expect(cell.textContent).toBe('Opus, Haiku');
     });
 
     it('shows twenty a page', () => {
@@ -246,7 +265,7 @@ describe('conversations tab', () => {
   });
 
   describe('on a phone', () => {
-    const rows = () => [...document.querySelectorAll('.conversation-list li')].map(row => [...row.querySelectorAll('.conversation-title, .conversation-sub, .conversation-value')].map(part => part.textContent));
+    const rows = () => [...document.querySelectorAll('.list-rows li')].map(row => [...row.querySelectorAll('.list-title, .list-sub, .list-value')].map(part => part.textContent));
 
     it('shows the spread as three figures and a row per conversation', () => {
       renderTab(viewOf(records), true);
@@ -258,6 +277,7 @@ describe('conversations tab', () => {
       expect(other![2]).toBe('4.00m');
       expect(titled![0]).toBe('Build the tab');
       expect(titled![1]).toMatch(/^app · \w{3}/);
+      expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['#/conversations/s2', '#/conversations/s1']);
     });
 
     it('sorts from the sheet, the row showing the sorted figure', () => {

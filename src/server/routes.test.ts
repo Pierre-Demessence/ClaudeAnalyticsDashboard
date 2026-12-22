@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { SearchAnswer } from '../core/search.ts';
 import type { UpdateChecker, Updater } from './update.ts';
 
 import { acquireLock } from '../collector/lock.ts';
@@ -210,14 +211,14 @@ describe('api routes', () => {
     expect((await post('/settings', { throttleMinutes: 15 })).status).toBe(200);
   });
 
-  it('titles the conversations of the breakdown', async () => {
+  it('titles the conversations of the list', async () => {
     const store = new Store(process.env.CCA_DATA_DIR!);
     const ts = new Date(Date.now() - 60_000).toISOString();
     const record = { cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, input: 0, key: 'm1|r1', model: 'claude-opus-5-5', output: 1000, project: 'p', sessionId: 's1', ts };
     await store.saveRecords(new Map([[record.key, record]]), [ts.slice(0, 7)]);
     await store.saveSessions({ s1: { title: 'Plan the Breakdown tab' } });
-    const view = await (await fetch(`${base}/range?from=${Date.now() - 86_400_000}&to=${Date.now() + 86_400_000}`)).json() as { breakdown: { conversations: { title?: string }[] } };
-    expect(view.breakdown.conversations[0]?.title).toBe('Plan the Breakdown tab');
+    const view = await (await fetch(`${base}/range?from=${Date.now() - 86_400_000}&to=${Date.now() + 86_400_000}&view=conversations`)).json() as { usage: { conversationList: { name?: string }[] } };
+    expect(view.usage.conversationList[0]?.name).toBe('Plan the Breakdown tab');
   });
 
   it('marks the 5-hour window of a stored rate-limit hit', async () => {
@@ -382,6 +383,32 @@ describe('api routes', () => {
 
     it('takes GET alone', async () => {
       expect((await post('/conversation?key=page-1', {})).status).toBe(404);
+    });
+  });
+
+  describe('search', () => {
+    const search = (query = '') => fetch(`${base}/search${query}`);
+
+    it('names every stored project and conversation, from the stored data', async () => {
+      const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
+      await rm(statusFile, { force: true });
+      const response = await search('?tz=Europe/Paris');
+      expect(response.status).toBe(200);
+      const answer = await response.json() as SearchAnswer;
+      // The conversation stored in 2021 above, older than any range.
+      expect(answer.conversations).toContainEqual(expect.objectContaining({ sessionId: 'page-1', title: 'Read the whole of it' }));
+      expect(answer.projects).toContainEqual(expect.objectContaining({ name: 'p', key: textKey('p') }));
+      await expect(readFile(statusFile)).rejects.toThrow();
+    });
+
+    it('answers 400 for any parameter but the time zone, a typed text included', async () => {
+      for (const query of ['?q=read', '?query=', '?from=1&to=2', '?tz=UTC&key=page-1'])
+        expect((await search(query)).status, query).toBe(400);
+      expect((await search()).status).toBe(200);
+    });
+
+    it('takes GET alone', async () => {
+      expect((await post('/search', {})).status).toBe(404);
     });
   });
 

@@ -5,7 +5,7 @@ import type { VerdictKind } from '@/dashboard/verdict';
 import { bestPlan, evaluatePlans } from '@/core/planFit';
 import { PLAN_LABELS } from '@/core/plans';
 import { streaks } from '@/dashboard/activityData';
-import { formatReadingPercent, formatTokenCount } from '@/dashboard/format';
+import { formatInteger, formatReadingPercent, formatTokenCount } from '@/dashboard/format';
 import { sessionStatus, statusNumber, weeklyStatus } from '@/dashboard/limitStatusData';
 import { canCompare, FIT_LABEL } from '@/dashboard/plansData';
 import { tokensOf } from '@/dashboard/usageData';
@@ -18,8 +18,8 @@ export interface BrowseValue {
 }
 
 /**
- * The views' values, as the views and the status bar say them; a view without a value is absent. Projects, Tools and
- * Insights have none.
+ * The views' values, as the views and the status bar say them; a view without a value is absent. Tools and Insights
+ * have none.
  */
 export function browseValues(summary: Summary, now: number): Partial<Record<TabId, BrowseValue>> {
   const values: Partial<Record<TabId, BrowseValue>> = {};
@@ -54,7 +54,9 @@ export function browseValues(summary: Summary, now: number): Partial<Record<TabI
   if (summary.calibration)
     values.calibration = { text: `Fit ±${formatReadingPercent(summary.calibration.rmse)}` };
 
-  // Both over every call, as Tokens on "Last 4 weeks" and Activity read them without a filter.
+  // All three over every call, as Tokens and Projects on "Last 4 weeks" and Activity read them without a filter.
+  if (summary.usage.projects)
+    values.projects = { text: formatInteger(summary.usage.projects) };
   const [fourWeeks] = summary.usage.fourWeeks;
   if (fourWeeks)
     values.tokens = { text: `${formatTokenCount(tokensOf(fourWeeks))} in 4 weeks` };

@@ -1,4 +1,4 @@
-/* The phone's Summary: the Limits card, the weekly and 5-hour use stacked, whose parts (labels, meter, chip) are the status bar's, in shell.css; and the This week card. */
+/* The phone's Summary: the Limits card, the weekly and 5-hour use stacked, whose parts (labels, meter, chip) are the status bar's, in shell.css; the This week card; and Recent conversations, whose rows are a list's (list.css). */
 
 .summary-limits {
   display: flex;
@@ -56,7 +56,8 @@
   font-weight: 700;
 }
 
-.summary-week .summary-head {
+.summary-week .summary-head,
+.summary-recent .summary-head {
   margin-bottom: 14px;
 }
 

@@ -6,6 +6,7 @@ import type { Summary } from '@/dashboard/api';
 
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
 import { buildSummary } from '@/core/summary';
+import { formatClock, formatLastDay } from '@/dashboard/format';
 import { StatusBar } from '@/dashboard/StatusBar';
 import { SummaryView } from '@/dashboard/Summary';
 import { TipProvider } from '@/dashboard/Tip';
@@ -226,6 +227,41 @@ describe('summary, this week', () => {
     expect(within(card).getByText('No calls this week yet.')).toBeTruthy();
     expect(card.querySelector('.tile')).toBeNull();
     expect(within(card).getByRole('link', { name: 'Tokens' })).toBeTruthy();
+  });
+
+  const recentCard = () => screen.queryByRole('heading', { name: 'Recent conversations' })?.closest('section');
+  const recentRows = () => within(recentCard()!).getAllByRole('link').slice(1).map(link => [link.querySelector('.list-title')!.textContent, link.querySelector('.list-sub')!.textContent, link.querySelector('.list-value')!.textContent]);
+
+  it('lists the three latest conversations by last call under it, each over all its calls', () => {
+    const data = weekSummary([...earlier, ...thisWeek, call('2026-10-08T09:30:00Z', 100, 0, 'b')]);
+    const recent = data.usage.recent.map(conversation => (conversation.sessionId === 'd' ? { ...conversation, title: 'Fix the picker' } : conversation));
+    renderWeek({ ...data, usage: { ...data.usage, recent } });
+    // The dates are written in the tests' own time zone, as the app writes them in the browser's.
+    const when = (ts: string) => formatLastDay(Date.parse(ts), THURSDAY, `today, ${formatClock(ts)}`);
+    expect(recentRows()).toEqual([
+      ['p', when('2026-10-08T09:30:00Z'), '2.00m'],
+      ['Fix the picker', `p · ${when('2026-10-07T10:00:00Z')}`, '1.00m'],
+      ['p', when('2026-10-06T10:00:00Z'), '3.00m'],
+    ]);
+    const card = recentCard()!;
+    expect(screen.getByRole('heading', { name: 'This week' }).compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('links each to its page, and All to the list without the filters', () => {
+    renderWeek(weekSummary(thisWeek), { projects: ['abc'], unit: 'usd' });
+    const links = within(recentCard()!).getAllByRole('link');
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['#/conversations?unit=usd', '#/conversations/d?project=abc&unit=usd', '#/conversations/c?project=abc&unit=usd']);
+    expect(links[0]!.getAttribute('aria-label')).toBe('All conversations');
+  });
+
+  it('links All to the list\'s default range, whatever period is picked, since the rows are the latest calls', () => {
+    render(<TipProvider><SummaryView picked={{ usage: { back: 1, kind: 'preset', preset: 'week' } }} summary={weekSummary(thisWeek)} /></TipProvider>);
+    expect(within(recentCard()!).getByRole('link', { name: 'All conversations' }).getAttribute('href')).toBe('#/conversations');
+  });
+
+  it('has no card without a conversation', () => {
+    renderWeek(weekSummary([]));
+    expect(recentCard()).toBeUndefined();
   });
 
   it('links Tokens on This week without the filters, in the unit picked', () => {

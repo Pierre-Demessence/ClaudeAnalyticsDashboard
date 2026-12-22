@@ -7,7 +7,7 @@ import { useState } from 'react';
 import type { FilterKind, FilterOption, PickedText } from '@/dashboard/filtersData';
 import type { HistoryView } from '@/dashboard/history';
 
-import { clearFilters, FILTER_KINDS, filterOptions, firstOf, NOT_IN_RANGE, pickedCount, pickedText } from '@/dashboard/filtersData';
+import { clearFilters, filterKinds, filterOptions, firstOf, NOT_IN_RANGE, pickedCount, pickedText } from '@/dashboard/filtersData';
 import { formatTokenCount } from '@/dashboard/format';
 import { Sheet } from '@/dashboard/Sheet';
 import { Toggle } from '@/dashboard/Toggle';
@@ -43,7 +43,7 @@ interface PickerProps {
 /** A filter's options and what a Combobox over them needs; `first` are listed on top. */
 function pickerOf({ kind, search, view }: PickerProps, first: readonly string[]) {
   const picked = pickedOf(view, kind);
-  const options = filterOptions(kind, view.history?.usage, picked, view.seen);
+  const options = filterOptions(kind, view.history?.usage, picked, view.seen, view.projectPage);
   const byKey = new Map(options?.map(option => [option.key, option]));
   return {
     byKey,
@@ -168,8 +168,8 @@ function FilterMenu(props: PickerProps) {
 export function FilterRow({ view }: { view: HistoryView }) {
   return (
     <div className="filter-row">
-      {FILTER_KINDS.map(filter => <FilterMenu key={filter.kind} view={view} {...filter} />)}
-      {pickedCount(view.filters) > 0 && <button className="filter-link" onClick={() => clearFilters(view)} type="button">Clear all</button>}
+      {filterKinds(view.projectPage).map(filter => <FilterMenu key={filter.kind} view={view} {...filter} />)}
+      {pickedCount(view.filters, view.projectPage) > 0 && <button className="filter-link" onClick={() => clearFilters(view)} type="button">Clear all</button>}
       <span className="filter-spacer" />
       <UnitToggle view={view} />
     </div>
@@ -199,7 +199,7 @@ function SheetList(props: PickerProps) {
 }
 
 interface FilterSheetProps {
-  /** The filter whose list shows; absent for the three filters. */
+  /** The filter whose list shows; absent for the view's filters. */
   kind?: FilterKind;
   open: boolean;
   stayOpenIn?: RefObject<HTMLElement | null>;
@@ -210,8 +210,9 @@ interface FilterSheetProps {
 
 /** The phone's Filters sheet: a row per filter, each opening its list. */
 export function FilterSheet({ kind, onClose, onKind, open, stayOpenIn, view }: FilterSheetProps) {
-  const shown = FILTER_KINDS.find(filter => filter.kind === kind);
-  const set = shown ? view?.filters?.[shown.kind]?.length : pickedCount(view?.filters);
+  const kinds = filterKinds(view?.projectPage);
+  const shown = kinds.find(filter => filter.kind === kind);
+  const set = shown ? view?.filters?.[shown.kind]?.length : pickedCount(view?.filters, view?.projectPage);
   return (
     <Sheet
       heading={{
@@ -228,12 +229,12 @@ export function FilterSheet({ kind, onClose, onKind, open, stayOpenIn, view }: F
     >
       {view && (shown
         ? <SheetList key={shown.kind} view={view} {...shown} />
-        : FILTER_KINDS.map(({ kind: id, label }) => {
+        : kinds.map(({ kind: id, label }) => {
             const picked = pickedOf(view, id);
             return (
               <button className="sheet-item filter-kind" data-set={picked.length > 0 ? '' : undefined} key={id} onClick={() => onKind(id)} type="button">
                 <span>{label}</span>
-                <Picked {...pickedText(filterOptions(id, view.history?.usage, picked, view.seen), picked)} />
+                <Picked {...pickedText(filterOptions(id, view.history?.usage, picked, view.seen, view.projectPage), picked)} />
                 <ChevronRight aria-hidden="true" size={16} />
               </button>
             );

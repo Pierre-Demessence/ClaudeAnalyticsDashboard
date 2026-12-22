@@ -17,6 +17,8 @@ interface Props {
   picked?: PickedRanges;
   summary?: Summary;
   tab: TabId;
+  /** A page within the tab is open: its entry stays highlighted, no longer as the page shown. */
+  onPage?: boolean;
   theme: Theme;
   update?: UpdateView;
   onChooseTheme: (theme: Theme) => void;
@@ -25,7 +27,8 @@ interface Props {
 }
 
 /** The brand, the tabs and the user menu: a sticky column on a wide window, a row of tabs on a narrow one. */
-export function SideMenu({ anonymous, filters, onChooseTheme, onOpenSettings, onToggleAnonymous, picked, summary, tab, theme, update }: Props) {
+export function SideMenu({ anonymous, filters, onChooseTheme, onOpenSettings, onPage, onToggleAnonymous, picked, summary, tab, theme, update }: Props) {
+  const current = onPage ? 'true' : 'page';
   return (
     <aside className="side-menu">
       <p className="brand">{brand.name}</p>
@@ -36,7 +39,7 @@ export function SideMenu({ anonymous, filters, onChooseTheme, onOpenSettings, on
             {TABS.filter(t => t.group === group.id).map(({ id, label }) => {
               const Icon = TAB_ICONS[id];
               return (
-                <a aria-current={id === tab ? 'page' : undefined} href={tabHref(id, picked, filters)} key={id}>
+                <a aria-current={id === tab ? current : undefined} href={tabHref(id, picked, filters)} key={id}>
                   <Icon aria-hidden="true" size={18} />
                   {label}
                 </a>

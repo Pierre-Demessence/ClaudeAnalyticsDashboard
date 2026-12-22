@@ -1,0 +1,34 @@
+/* The Projects tab's columns. What it shares with Conversations is in list.css. */
+
+.project-table {
+  min-width: 804px;
+}
+
+/* The chosen board's row height, under the body's line height. */
+.project-table tbody tr > * {
+  line-height: 1.4;
+}
+
+.project-table .project-conversations {
+  width: 124px;
+}
+
+.project-table .project-days {
+  width: 108px;
+}
+
+.project-table .project-tokens {
+  width: 92px;
+}
+
+.project-table .project-cost {
+  width: 84px;
+}
+
+.project-table .project-cache {
+  width: 92px;
+}
+
+.project-table .project-last {
+  width: 126px;
+}

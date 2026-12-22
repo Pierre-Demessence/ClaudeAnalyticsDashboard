@@ -126,7 +126,7 @@ flowchart LR
   Prompts tile. Visible after: Tokens and Activity as their boards draw them. Needs you:
   choose the boards and agree to any card dropped (stops the run); look at it on your data
   (at the end).
-- [ ] **B85** Conversations, with B2 (`docs/plans/conversations.md`). AC1–AC3, AC5–AC12:
+- [x] **B85** Conversations, with B2 (`docs/plans/conversations.md`). AC1–AC3, AC5–AC12:
   every conversation searchable, sortable and filtered; a conversation page (tokens per call
   over time, main agent vs subagents, compactions, tools, cache); a project page; "vs your
   usual" badges; the spread of conversations (median, p90, share of the top 10 %); Summary's

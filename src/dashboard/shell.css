@@ -101,7 +101,7 @@
   color: var(--text-primary);
 }
 
-.side-nav a[aria-current='page'] {
+.side-nav a[aria-current] {
   border-color: var(--border);
   background: var(--nav-active);
   box-shadow: 0 2px 0 var(--edge);

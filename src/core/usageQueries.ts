@@ -1,3 +1,4 @@
+import type { ListedConversation } from './conversations.ts';
 import type { DayMeasure } from './daysCube.ts';
 import type { Range } from './range.ts';
 import type { RecordIndex } from './recordIndex.ts';
@@ -5,6 +6,7 @@ import type { Measure, QueryContext, UsageFilter, UsageQuery, UsageQueryRow } fr
 
 import { dayKey, startOfDay } from './aggregate.ts';
 import { HOUR_MS } from './calibration.ts';
+import { latestConversations } from './conversations.ts';
 import { daysCube, runDaysQuery } from './daysCube.ts';
 import { addDays, DAILY_RANGE_MAX_DAYS, previousRange, rangeDays, resolveRange } from './range.ts';
 import { matchingCalls, runQuery } from './usageQuery.ts';
@@ -149,6 +151,9 @@ export function runNamedQueries(index: RecordIndex, range: Range, ctx: QueryCont
   return answers;
 }
 
+/** The conversations Summary lists. */
+const RECENT_CONVERSATIONS = 3;
+
 /** What the phone's Summary and Browse say about the usage: over every call, whatever is picked. */
 export interface SummaryUsage {
   /** Every stored local day with a call, oldest first: the streaks read it. */
@@ -157,8 +162,12 @@ export interface SummaryUsage {
   fourWeeks: UsageQueryRow[];
   /** The period the week's changes compare with; absent while nothing of the week has elapsed. */
   previous?: Range;
+  /** How many projects have a call in the "Last 4 weeks" preset. */
+  projects: number;
   /** The weekly window in progress, as the "This week" preset has it. */
   range: Range;
+  /** The latest conversations by last call, latest first. */
+  recent: ListedConversation[];
   /** The answers of `SUMMARY_QUERIES` over `range`. */
   week: UsageAnswers;
 }
@@ -187,11 +196,14 @@ export function summaryUsage(index: RecordIndex, now: number, ctx: QueryContext)
   const at = { ...ctx, now };
   const range = resolveRange(thisWeek, at);
   const previous = previousRange(thisWeek, at);
+  const fourWeeks = resolveRange({ ...thisWeek, preset: '4weeks' }, at);
   return {
     days: callDays(index, ctx.timeZone),
-    fourWeeks: runQuery(index, resolveRange({ ...thisWeek, preset: '4weeks' }, at), { measures: TOKENS }, undefined, ctx),
+    fourWeeks: runQuery(index, fourWeeks, { measures: TOKENS }, undefined, ctx),
     previous,
+    projects: runQuery(index, fourWeeks, { by: 'project', measures: [] }, undefined, ctx).length,
     range,
+    recent: latestConversations(index, RECENT_CONVERSATIONS, ctx.titles),
     week: runNamedQueries(index, range, ctx, undefined, { previous, queries: SUMMARY_QUERIES }),
   };
 }

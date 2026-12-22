@@ -1,6 +1,9 @@
 import { useCallback, useState } from 'react';
 
+import type { ConversationPage } from '@/core/conversation';
+import type { ListedConversation } from '@/core/conversations';
 import type { RangedSummary } from '@/core/ranged';
+import type { SearchAnswer } from '@/core/search';
 import type { UsageQueryName } from '@/core/usageQueries';
 import type { Dimension, UsageQueryRow } from '@/core/usageQuery';
 import type { Summary } from '@/dashboard/api';
@@ -69,20 +72,27 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
     return masked;
   };
 
+  // A conversation as Summary and the search list it.
+  const listed = (item: ListedConversation): ListedConversation => ({
+    ...item,
+    project: mask(item.project),
+    ...(item.branch === undefined ? {} : { branch: branch(item.branch) }),
+    ...(item.title === undefined ? {} : { title: conversation(item.sessionId) }),
+  });
+
   return {
+    listed,
+    project: mask,
     projectPage: (page: RangedSummary['project']): RangedSummary['project'] => page && mask(page),
     activity: (activity: RangedSummary['activity']): RangedSummary['activity'] => ({
       ...activity,
       messageCost: { ...activity.messageCost, outliers: maskAll(activity.messageCost.outliers) },
     }),
-    breakdown: (breakdown: RangedSummary['breakdown']): RangedSummary['breakdown'] => ({
-      ...breakdown,
-      projects: breakdown.projects.map(p => ({ ...mask(p), branches: p.branches.map(b => ({ ...b, branch: branch(b.branch) })) })),
-      conversations: breakdown.conversations.map(c => ({
-        ...mask(c),
-        branch: c.branch === undefined ? undefined : branch(c.branch),
-        title: c.title === undefined ? undefined : conversation(c.sessionId),
-      })),
+    conversationPage: (page: ConversationPage): ConversationPage => ({
+      ...page,
+      project: mask(page.project),
+      ...(page.branch === undefined ? {} : { branch: branch(page.branch) }),
+      ...(page.title === undefined ? {} : { title: conversation(page.sessionId) }),
     }),
     sessions: (sessions: RangedSummary['sessions']): RangedSummary['sessions'] => ({
       ...sessions,
@@ -117,9 +127,20 @@ export function anonymizeSummary(summary: Summary): Summary {
     ...summary,
     // Node file errors quote absolute paths (user name, project folders).
     status: { ...summary.status, lastError: undefined },
+    // Its queries take no `by`: the recent conversations alone carry names.
+    usage: { ...summary.usage, recent: summary.usage.recent.map(masks.listed) },
     weekHistory: masks.weekHistory(summary.weekHistory),
   };
 }
+
+/** The same masking, with the same labels, for what Browse's search names. */
+export function anonymizeSearch({ conversations, projects }: SearchAnswer): SearchAnswer {
+  const masks = masker();
+  return { conversations: conversations.map(masks.listed), projects: projects.map(masks.project) };
+}
+
+/** The same masking, with the same labels, for a conversation's page. */
+export const anonymizeConversation = (page: ConversationPage): ConversationPage => masker().conversationPage(page);
 
 /** The same masking, with the same labels, for the views of a range. */
 export function anonymizeRanged(ranged: RangedSummary, queries?: MaskedQueries): RangedSummary {
@@ -127,7 +148,6 @@ export function anonymizeRanged(ranged: RangedSummary, queries?: MaskedQueries):
   return {
     ...ranged,
     activity: masks.activity(ranged.activity),
-    breakdown: masks.breakdown(ranged.breakdown),
     project: masks.projectPage(ranged.project),
     sessions: masks.sessions(ranged.sessions),
     usage: masks.usage(ranged.usage),

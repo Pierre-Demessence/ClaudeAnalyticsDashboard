@@ -38,7 +38,7 @@ function ActivityTiles({ metric, stats, today }: { metric: Metric; stats: Activi
   ];
   return (
     <section aria-label="Activity totals" className="trend-row">
-      <div className="trend-grid activity-tiles">
+      <div className="trend-grid five-tiles">
         {tiles.map(tile => <TrendTile className="card" foot={tile.foot ?? ''} key={tile.label} label={tile.label} value={tile.value} />)}
       </div>
     </section>

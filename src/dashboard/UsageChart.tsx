@@ -7,8 +7,8 @@ import type { Family } from '@/core/family';
 import type { LoadedView } from '@/dashboard/history';
 import type { Bucket, Period } from '@/dashboard/usageData';
 
-import { dayKey } from '@/core/aggregate';
 import { familyOf } from '@/core/family';
+import { saveCsv } from '@/dashboard/csv';
 import { formatDay, formatTokens, formatUsdAmount } from '@/dashboard/format';
 import { Legend, Swatch } from '@/dashboard/Legend';
 import { SERIES } from '@/dashboard/models';
@@ -54,17 +54,6 @@ export function UpgradeTick({ x1, y1, y2 }: { x1?: number; x2?: number; y1?: num
   return <line className="upgrade-tick" x1={x1} x2={x1} y1={axis} y2={axis + UPGRADE_TICK} />;
 }
 
-/** Hands `text` to the browser as a file to save. */
-function saveFile(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.download = name;
-  link.href = url;
-  link.click();
-  // Not at once: some browsers read the address after the click returns.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
 /**
  * Tokens or API dollars per day, or per weekly window over a long range, by model family, with the Claude Code upgrades
  * marked by a tick under their bar (the version is in the bar's tooltip) and the figures as a CSV download.
@@ -82,7 +71,7 @@ export function UsageChart({ view }: { view: LoadedView }) {
   const hasUpgrade = data.some(bucket => bucket.upgrade);
   const title = `${metric === 'cost' ? 'API $' : 'Tokens'} per ${period}`;
   const { timeZone } = view.ctx;
-  const download = () => saveFile(`claude-usage-${dayKey(range.from, timeZone)}-${dayKey(range.to - 1, timeZone)}.csv`, usageCsv(rows, period, timeZone));
+  const download = () => saveCsv('usage', range, timeZone, usageCsv(rows, period, timeZone));
 
   return (
     <section className="card usage-chart-card">

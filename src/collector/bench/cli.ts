@@ -12,8 +12,8 @@ import type { Mode } from './modes.ts';
 import { buildConversation } from '../../core/conversation.ts';
 import { buildRanged } from '../../core/ranged.ts';
 import { indexOf } from '../../core/recordIndex.ts';
+import { buildSearch } from '../../core/search.ts';
 import { buildSummary } from '../../core/summary.ts';
-import { textKey } from '../../core/usageQuery.ts';
 import { widgetView } from '../../core/widget.ts';
 import { dataDir, Store } from '../store.ts';
 import { afterWrite, copyRecords, differingBuilds, MODES } from './modes.ts';
@@ -156,11 +156,16 @@ const previous = { from: range.from - RANGE_DAYS * DAY_MS, to: range.from };
 
 /** The range's costliest project and that project's costliest model, as the filter a view picking them sends. */
 function costliestFilter(): UsageFilter {
-  const [project] = buildRanged(input, range).breakdown.projects.toSorted((a, b) => b.cost - a.cost);
+  // A row per project and model.
+  const rows = buildRanged(input, range, undefined, { view: 'tokens' }).usage.byProject!;
+  const costs = new Map<string, number>();
+  for (const row of rows)
+    costs.set(row.key!, (costs.get(row.key!) ?? 0) + (row.cost ?? 0));
+  const [project] = [...costs].toSorted(([, a], [, b]) => b - a);
   if (!project)
     return {};
-  const [model] = Object.entries(project.byModel).toSorted(([, a], [, b]) => b - a);
-  return { models: model ? [model[0]] : [], projects: [textKey(project.path)] };
+  const [model] = rows.filter(row => row.key === project[0]).toSorted((a, b) => (b.cost ?? 0) - (a.cost ?? 0));
+  return { models: model ? [model.splitKey!] : [], projects: [project[0]] };
 }
 const filter = costliestFilter();
 
@@ -202,8 +207,9 @@ const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   [`tokens ${RANGE_DAYS}d`]: viewBuild('tokens'),
   [`tokens ${RANGE_DAYS}d filtered`]: viewBuild('tokens', filter),
   [`range ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, range),
-  // As its route builds it, off the kept index.
+  // As their routes build them, off the kept index.
   'longest conversation': rows => buildConversation(indexOf(rows), longest, input.events ?? [], titles[longest]?.title),
+  'search': rows => buildSearch(indexOf(rows), titles),
 };
 const timed: Record<string, Record<Mode, { ms: number; result: unknown }>> = {};
 for (const [name, build] of Object.entries(builds)) {

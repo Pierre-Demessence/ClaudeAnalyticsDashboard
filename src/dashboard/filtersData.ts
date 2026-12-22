@@ -8,7 +8,7 @@ import { tokensOf } from '@/dashboard/usageData';
 export type FilterKind = 'branches' | 'models' | 'projects';
 
 /** The filters in the order shown; `search` words the search field of a list long enough to need one. */
-export const FILTER_KINDS: readonly { kind: FilterKind; label: string; search?: string }[] = [
+const FILTER_KINDS: readonly { kind: FilterKind; label: string; search?: string }[] = [
   { kind: 'projects', label: 'Project', search: 'Search projects' },
   { kind: 'models', label: 'Model' },
   { kind: 'branches', label: 'Branch', search: 'Search branches' },
@@ -50,11 +50,15 @@ export function rememberNames(seen: Map<string, SeenName>, usage: UsageAnswers):
   }
 }
 
+/** The filters of a view: a project page is one project, so it has no Project filter. */
+export const filterKinds = (projectPage = false) => (projectPage ? FILTER_KINDS.filter(({ kind }) => kind !== 'projects') : FILTER_KINDS);
+
 /**
  * A filter's options: the range's values by tokens, then the picked values it lacks, named from `seen`. A call without
- * a branch gives no option. Undefined while the range's values have not arrived.
+ * a branch gives no option. Undefined while the range's values have not arrived. On a project page the range's
+ * branches are all the page's, so none names its project.
  */
-export function filterOptions(kind: FilterKind, usage: UsageAnswers | undefined, picked: readonly string[], seen?: ReadonlyMap<string, SeenName>): FilterOption[] | undefined {
+export function filterOptions(kind: FilterKind, usage: UsageAnswers | undefined, picked: readonly string[], seen?: ReadonlyMap<string, SeenName>, projectPage = false): FilterOption[] | undefined {
   const rows = usage?.[OPTION_QUERIES[kind]];
   if (!rows)
     return undefined;
@@ -64,7 +68,7 @@ export function filterOptions(kind: FilterKind, usage: UsageAnswers | undefined,
       name: kind === 'models' ? modelLabel(row.key!) : row.name,
       key: row.key!,
       path: row.path,
-      project: kind === 'branches' ? row.projectName : undefined,
+      project: kind === 'branches' && !projectPage ? row.projectName : undefined,
       tokens: tokensOf(row),
     }))
     .sort((a, b) => b.tokens - a.tokens || (a.name ?? '').localeCompare(b.name ?? ''));
@@ -99,8 +103,11 @@ export function pickedText(options: readonly FilterOption[] | undefined, picked:
   return picked.length > 1 ? { name, more: `+${picked.length - 1}` } : { name };
 }
 
-/** Drops every filter; the unit stays. */
-export const clearFilters = (view: HistoryView) => view.onFilter?.({ unit: view.filters?.unit });
+/** Drops every filter the view shows; the unit stays, and on a project page the Project filter it carries. */
+export function clearFilters({ filters, onFilter, projectPage }: Pick<HistoryView, 'filters' | 'onFilter' | 'projectPage'>) {
+  const unit = filters?.unit;
+  onFilter?.(projectPage ? { projects: filters?.projects, unit } : { unit });
+}
 
-/** How many values are picked, over all the filters. */
-export const pickedCount = (filters: PickedFilters | undefined) => FILTER_KINDS.reduce((count, { kind }) => count + (filters?.[kind]?.length ?? 0), 0);
+/** How many values are picked, over all the filters a view shows. */
+export const pickedCount = (filters: PickedFilters | undefined, projectPage = false) => filterKinds(projectPage).reduce((count, { kind }) => count + (filters?.[kind]?.length ?? 0), 0);

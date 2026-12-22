@@ -94,3 +94,18 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+
+/* Five figures: two a row with the last across both, three with it across two, then one row. */
+.five-tiles > :last-child {
+  grid-column: span 2;
+}
+
+@container (min-width: 900px) {
+  .trend-grid.five-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .five-tiles > :last-child {
+    grid-column: auto;
+  }
+}

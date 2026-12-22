@@ -126,7 +126,7 @@ describe('useHistoryView', () => {
 
   it('asks a tab without usage answers for no view and no previous period', async () => {
     const fetch = serve();
-    const { result } = renderHook(() => useHistoryView(summary, false, 'projects'));
+    const { result } = renderHook(() => useHistoryView(summary, false, 'tools'));
     await waitFor(() => expect(result.current!.loading).toBe(false));
     expect([...new URL(fetch.mock.calls[0]![0], 'http://localhost').searchParams.keys()].sort()).toEqual(['from', 'to', 'tz']);
   });
@@ -134,7 +134,7 @@ describe('useHistoryView', () => {
   it('fetches another view\'s answers, without showing those of the view left, and keeps them for a tab that reads none', async () => {
     location.hash = '#/tokens?range=3months';
     const fetch = serve();
-    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'activity' | 'projects' | 'tokens' } });
+    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'activity' | 'tokens' | 'tools' } });
     await waitFor(() => expect(result.current!.loading).toBe(false));
     expect(result.current!.history!.usage).toHaveProperty('totals');
 
@@ -145,7 +145,7 @@ describe('useHistoryView', () => {
     expect(result.current!.history!.usage).toHaveProperty('days');
     expect(fetch).toHaveBeenCalledTimes(2);
 
-    rerender({ tab: 'projects' });
+    rerender({ tab: 'tools' });
     // The answer held serves a tab that reads no usage while its own is fetched.
     expect(result.current!.history).toBeDefined();
     expect(result.current!.loading).toBe(false);
@@ -185,6 +185,32 @@ describe('useHistoryView', () => {
     expect(result.current!.loading).toBe(true);
     await waitFor(() => expect(result.current!.loading).toBe(false));
     expect(result.current!.history!.breakdown.total.messages).toBe(3);
+  });
+
+  it('asks a project\'s page for its project under the range, and never shows another\'s answer', async () => {
+    location.hash = '#/projects/a?range=3months';
+    const fetch = serve();
+    const { rerender, result } = renderHook(({ page }) => useHistoryView(summary, false, 'projects', page), { initialProps: { page: 'a' as string | undefined } });
+    expect(result.current).toMatchObject({ choice: { preset: '3months' }, projectPage: true });
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect([asked(fetch, 0).get('view'), asked(fetch, 0).get('page'), asked(fetch, 0).has('prevFrom')]).toEqual(['project', 'a', true]);
+
+    rerender({ page: 'b' });
+    expect(result.current!.history).toBeUndefined();
+    expect(result.current!.loading).toBe(true);
+    await waitFor(() => expect(result.current!.history).toBeDefined());
+
+    rerender({ page: undefined });
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect(result.current!.projectPage).toBe(false);
+    expect([asked(fetch, 2).get('view'), asked(fetch, 2).has('page')]).toEqual(['projects', false]);
+  });
+
+  it('asks for no range on a conversation\'s page', () => {
+    const fetch = serve();
+    const { result } = renderHook(() => useHistoryView(summary, false, 'conversations', 's1'));
+    expect(result.current!.range).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('restores the filters and the unit from the hash, and asks for the filters only', async () => {
@@ -252,13 +278,13 @@ describe('useHistoryView', () => {
   it('asks a tab without filters for none, keeps them, and does not dim the answer it holds', async () => {
     location.hash = '#/tokens?range=3months&model=claude-opus-5-5';
     const fetch = serve();
-    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'projects' | 'tokens' } });
+    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'tokens' | 'tools' } });
     await waitFor(() => expect(result.current!.loading).toBe(false));
     act(() => {
-      location.hash = '#/projects?range=3months';
+      location.hash = '#/tools?range=3months';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    rerender({ tab: 'projects' });
+    rerender({ tab: 'tools' });
     expect(result.current!.loading).toBe(false);
     expect(result.current!.history).toBeDefined();
     expect(result.current!.filters).toEqual({ models: ['claude-opus-5-5'] });
@@ -289,7 +315,7 @@ describe('useHistoryView', () => {
     await waitFor(() => expect(result.current!.loading).toBe(false));
     const json = JSON.stringify(result.current!.history);
     expect(json).not.toContain('secret');
-    expect(result.current!.history!.breakdown.projects[0]!.name).toBe('Project 1');
+    expect(result.current!.history!.usage.byProject![0]!.name).toBe('Project 1');
   });
 
   it('reports a failed fetch and stops loading', async () => {

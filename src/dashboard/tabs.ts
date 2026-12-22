@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { PresetId, RangeChoice } from '@/core/range';
 import type { UsageFilter } from '@/core/usageQuery';
@@ -72,7 +72,7 @@ export const rangeGroupOf = (id: ViewId): RangeGroup | undefined => (hasRange(id
 export const defaultChoice = (id: HistoryTabId): RangeChoice => ({ back: 0, kind: 'preset', preset: DEFAULT_PRESETS[GROUPS[id]] });
 
 /** The history tabs the filters and the unit apply to; their links and hashes carry both. */
-export const FILTER_TABS = ['tokens', 'activity', 'conversations'] as const satisfies readonly HistoryTabId[];
+export const FILTER_TABS = ['tokens', 'activity', 'projects', 'conversations'] as const satisfies readonly HistoryTabId[];
 
 /** The filters and the unit picked, one set for every filter tab. */
 export interface PickedFilters extends UsageFilter {
@@ -97,12 +97,19 @@ function formatFilterQuery(filters: PickedFilters): string {
   return params.toString();
 }
 
-/** `#/<id>`, followed by the range its group picked, for a history tab, and by the filters and the unit, for a filter tab. */
-export function tabHref(id: ViewId, picked?: PickedRanges, filters?: PickedFilters): string {
+/** The tabs whose rows open a page, at `#/<id>/<key>`. */
+const PAGE_TABS: readonly string[] = ['conversations', 'projects'];
+
+/**
+ * `#/<id>`, followed by the range its group picked, for a history tab, and by the filters and the unit, for a filter
+ * tab. With `page`, the link of the page that the key opens under the tab.
+ */
+export function tabHref(id: ViewId, picked?: PickedRanges, filters?: PickedFilters, page?: string): string {
   const group = rangeGroupOf(id);
   const range = group && picked?.[group];
+  const path = page === undefined ? id : `${id}/${encodeURIComponent(page)}`;
   const query = [range && formatRangeQuery(range), filters && hasFilters(id) && formatFilterQuery(filters)].filter(Boolean).join('&');
-  return query ? `#/${id}?${query}` : `#/${id}`;
+  return query ? `#/${path}?${query}` : `#/${path}`;
 }
 
 /** The path and the query of a hash, without the `#/` and the `?`. */
@@ -111,7 +118,31 @@ function splitHash(hash: string): { path: string; query: string } {
   return { path, query };
 }
 
-/** The tab named by a `#/<id>` hash, whatever follows a `?`; Overview for anything else (the range code reads tabs only). `#/costs`, the old Costs tab's link, opens Tokens. */
+/** A key as the hash writes it; a hand-typed one that does not decode stays as it is. */
+function decodeKey(key: string): string {
+  try {
+    return decodeURIComponent(key);
+  }
+  catch {
+    return key;
+  }
+}
+
+/** The view's name in the hash's path and, under a tab with pages, the key of the page opened. */
+function viewPath(hash: string): { id: string; page?: string } {
+  const { path } = splitHash(hash);
+  const slash = path.indexOf('/');
+  const id = path.slice(0, slash);
+  if (slash < 0 || !PAGE_TABS.includes(id))
+    return { id: path };
+  const key = path.slice(slash + 1);
+  return key ? { id, page: decodeKey(key) } : { id };
+}
+
+/** The key of the page the hash opens; undefined on a tab itself. */
+export const pageFromHash = (hash: string): string | undefined => viewPath(hash).page;
+
+/** The tab named by a `#/<id>` hash, its pages included, whatever follows a `?`; Overview for anything else (the range code reads tabs only). `#/costs`, the old Costs tab's link, opens Tokens. */
 export function tabFromHash(hash: string): TabId {
   const view = viewFromHash(hash, false);
   return view === 'summary' || view === 'browse' ? 'overview' : view;
@@ -140,23 +171,29 @@ export function filtersFromHash(hash: string): PickedFilters {
 
 /** What a hash opens: Summary or Browse on a phone for `#/summary` and `#/browse`, else the tab it names; with no view in the hash, or an unknown one, the device's landing: Summary on a phone, Overview on a desktop. */
 export function viewFromHash(hash: string, phone: boolean): ViewId {
-  const path = splitHash(hash).path;
+  const path = viewPath(hash).id;
   if (phone && (path === 'summary' || path === 'browse'))
     return path;
   const id = path === 'costs' ? 'tokens' : path;
   return TABS.find(tab => tab.id === id)?.id ?? (phone ? 'summary' : 'overview');
 }
 
-/** Active view, kept in the URL hash so the back button and bookmarks work. */
-export function useView(phone: boolean): ViewId {
-  const [hash, setHash] = useState(() => location.hash);
-  useEffect(() => {
-    const onChange = () => setHash(location.hash);
-    window.addEventListener('hashchange', onChange);
-    return () => window.removeEventListener('hashchange', onChange);
-  }, []);
-  return viewFromHash(hash, phone);
+function onHashChange(changed: () => void): () => void {
+  window.addEventListener('hashchange', changed);
+  return () => window.removeEventListener('hashchange', changed);
 }
+
+/**
+ * The URL's hash, kept up to date. Read at render, so the view and the page key agree: a browser renders between two
+ * listeners of one change, and a state of each would pair a tab with the page of another.
+ */
+const useHash = (): string => useSyncExternalStore(onHashChange, () => location.hash);
+
+/** Active view, kept in the URL hash so the back button and bookmarks work. */
+export const useView = (phone: boolean): ViewId => viewFromHash(useHash(), phone);
+
+/** The key of the open page, kept in the URL hash like the view. */
+export const usePageKey = (): string | undefined => pageFromHash(useHash());
 
 /** `picked` with the open tab's group read from `hash`; the other group is untouched. */
 function pickedFromHash(picked: PickedRanges, hash: string): PickedRanges {
@@ -186,7 +223,7 @@ function writeHash({ filters, range }: { filters?: PickedFilters; range?: RangeC
   if (!group)
     return;
   const written = range ?? rangeFromHash(location.hash);
-  location.hash = tabHref(tab, written && { [group]: written }, filters ?? filtersFromHash(location.hash)).slice(1);
+  location.hash = tabHref(tab, written && { [group]: written }, filters ?? filtersFromHash(location.hash), pageFromHash(location.hash)).slice(1);
 }
 
 /**

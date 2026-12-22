@@ -61,6 +61,32 @@
   --rank-name: min(230px, 40%);
 }
 
+.rank-branches {
+  --rank-name: min(160px, 40%);
+}
+
+/* A line that opens a page: one link, its highlight reaching past the card's text, with a chevron at its end. */
+.rank-projects .rank-row {
+  grid-template-columns: minmax(72px, var(--rank-name)) minmax(40px, 1fr) 64px 16px;
+}
+
+.rank-link {
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rank-link:hover,
+.rank-link:focus-visible {
+  background: var(--hover);
+}
+
+.rank-link > svg {
+  color: var(--text-tertiary);
+}
+
 .rank-name {
   min-width: 0;
   overflow: hidden;

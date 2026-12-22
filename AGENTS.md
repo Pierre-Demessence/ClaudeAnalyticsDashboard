@@ -80,7 +80,7 @@ considering work done.
   history tabs (`HISTORY_TABS`) keep a range per group (Weeks its own, the rest shared), in the hash's query (`?range=<preset>[&back=<n>]`
   or `?from=YYYY-MM-DD&to=YYYY-MM-DD`; none = the group's preset, `DEFAULT_PRESETS`); they read `HistoryView` (`dashboard/history.ts`),
   wrap their content in `RangeFrame` (it renders once the range's data is there), and page long lists with `Pager`/`usePage`.
-  `FILTER_TABS` also keep filters (keys, never names) and unit in that query: build links to them with `tabHref(id, picked, filters)`.
+  `FILTER_TABS` also keep filters (keys, never names) and unit in that query: build links to them with `tabHref(id, picked, filters)`. A tab's pages (`PAGE_TABS`) add a key to the path, before that query: `#/projects/<project key>` follows the range and filters; `#/conversations/<session id>` takes the unit alone and asks for no range.
 - Two shells, by width (`usePhone`, 768 px): the side menu (landing Overview), or `PhoneShell` (landing
   Summary) with its bar of Summary, Conversations and Browse, and `Sheet` bottom sheets. A table wider than a phone goes in `TableScroll`.
 - Theme: `data-theme` on `<html>`. Dark variables exist twice in `styles.css`
@@ -93,7 +93,7 @@ considering work done.
   drawers, toasts and switches use Base UI (`@base-ui/react`), styled with our own CSS.
 - Cards side by side go in `CardGrid`/`Cell` (`dashboard/CardGrid.tsx`, 12 columns,
   spans 4/6/8/12), never a bespoke grid; pair cards of similar height, since a row is
-  as tall as its tallest cell.
+  as tall as its tallest cell. Lists share `SortHead.tsx`, `listSort.ts`, `list.css` and `csv.ts`.
 - Icons: Lucide (`lucide-react`), `aria-hidden` next to their text; never text symbols
   (✓ ! ▲ ⓘ) or emoji.
 - Charts: each model family has a fixed color slot (`dashboard/models.ts`), drawn solid.
@@ -106,10 +106,10 @@ considering work done.
   words) on what the number means, never how it is computed, one line per subject.
   Labels, headers and subtitles get none. A readout is a bold title (the date or name)
   and the values the mark does not show, never a value already on screen.
-- Hide names (the user menu's switch) masks project names, paths, branches and
-  conversation titles in one place: `anonymizeSummary` (`dashboard/anonymize.ts`, applied in
-  `App.tsx`) and `anonymizeRanged` (applied in `useHistoryView`). A new field showing
-  one is added there, and views read it from the summary or the history view only. `summary.usage` is not masked: its queries take no `by`.
+- Hide names (the user menu's switch) masks project names, paths, branches and conversation titles in one
+  place: `anonymizeSummary` (`dashboard/anonymize.ts`, applied in `App.tsx`), `anonymizeRanged` (`useHistoryView`),
+  `anonymizeConversation` (`useConversation`) and `anonymizeSearch` (`useSearch`). A new field showing one is added
+  there, and views read it from those four only. Of `summary.usage`, only `recent` is masked: its queries take no `by`.
 - Claude Design (maintainer only): one canvas, "Claude Code Analytics redesign"
   (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>); a new design is a page in it,
   never a new artifact. Contributors show UI changes with screenshots in the PR.
@@ -187,8 +187,8 @@ considering work done.
 - The update check (`server/update.ts`): one anonymous GET to `registry.npmjs.org` at start, daily and
   on request, never twice in 10 s (global npm, Docker image only). Update now (`POST /api/update`) runs
   `npm install -g` of the version the check found, never one from the request; one at a time.
-- `GET /api/range` and `GET /api/conversation` read the stored data only: they never run the collector or call the endpoint, so any
-  number of tabs can ask without touching the rate limit; on `/range`, `view` picks whose queries `usage` answers, and `project`, `model`, `branch` (keys, repeatable) filter `usage` alone, as `page` (a project key, with `view=project`) narrows it to one project.
+- `GET /api/range`, `/api/conversation` and `/api/search` read the stored data only: they never run the collector or call the endpoint, so any
+  number of tabs can ask without touching the rate limit; `/search` takes no parameter but `tz`, so what is typed in it is never sent; on `/range`, `view` picks whose queries `usage` answers, and `project`, `model`, `branch` (keys, repeatable) filter `usage` alone, as `page` (a project key, with `view=project`) narrows it to one project.
 - `core`, `collector` and `server` have no runtime import outside Node (`api.ts`
   imports Vite's types only): the image holds no `node_modules`.
 - Keep the `@/*` alias in sync across `tsconfig.json`, `vite.config.ts` and

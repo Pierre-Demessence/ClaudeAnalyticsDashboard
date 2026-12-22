@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { PlanFitInput } from '@/core/planFit';
 import type { SummaryInput } from '@/core/summary';
@@ -7,7 +7,10 @@ import type { UsageView } from '@/core/usageQueries';
 import type { Summary } from '@/dashboard/api';
 
 import { DAY_MS } from '@/core/calibration';
+import { buildConversation } from '@/core/conversation';
 import { buildRanged } from '@/core/ranged';
+import { createRecordIndex } from '@/core/recordIndex';
+import { buildSearch } from '@/core/search';
 import { buildSummary } from '@/core/summary';
 import { App } from '@/dashboard/App';
 import { formatTokenCount } from '@/dashboard/format';
@@ -73,7 +76,7 @@ function serve(extra: (url: string) => Response | undefined = () => undefined) {
     if (!url.startsWith('/api/range'))
       return Response.json(summary());
     const params = new URL(url, 'http://localhost').searchParams;
-    return Response.json(buildRanged(input(), { from: Number(params.get('from')), to: Number(params.get('to')) }, undefined, { view: (params.get('view') as null | UsageView) ?? undefined }));
+    return Response.json(buildRanged(input(), { from: Number(params.get('from')), to: Number(params.get('to')) }, undefined, { page: params.get('page') ?? undefined, view: (params.get('view') as null | UsageView) ?? undefined }));
   });
   vi.stubGlobal('fetch', fetch);
   return fetch;
@@ -155,7 +158,7 @@ describe('app', () => {
     expect(screen.getByRole('button', { name: 'Last 12 months' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('carries the filters and the unit in the menu\'s links to Tokens, Activity and Conversations, and in no other', async () => {
+  it('carries the filters and the unit in the menu\'s links to Tokens, Activity, Projects and Conversations, and in no other', async () => {
     location.hash = '#/tokens?range=3months&model=claude-opus-5-5&unit=usd';
     serve();
     render(<App />);
@@ -169,11 +172,12 @@ describe('app', () => {
     expect(href('Tokens')).toBe('#/tokens?range=3months&model=claude-opus-5-5&unit=usd');
     expect(href('Activity')).toBe('#/activity?range=3months&model=claude-opus-5-5&unit=usd');
     expect(href('Conversations')).toBe('#/conversations?range=3months&model=claude-opus-5-5&unit=usd');
-    expect(href('Projects')).toBe('#/projects?range=3months');
+    expect(href('Projects')).toBe('#/projects?range=3months&model=claude-opus-5-5&unit=usd');
+    expect(href('Tools')).toBe('#/tools?range=3months');
     expect(href('Weeks')).toBe('#/weeks');
   });
 
-  it('has the filter row on Tokens, Activity and Conversations only, writing what is picked into the hash and the request', async () => {
+  it('has the filter row on Tokens, Activity, Projects and Conversations only, writing what is picked into the hash and the request', async () => {
     location.hash = '#/tokens';
     const fetch = serve();
     render(<App />);
@@ -182,13 +186,156 @@ describe('app', () => {
     const asked = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/range')).map(([url]) => new URL(url, 'http://localhost').searchParams.get('model'));
     await waitFor(() => expect(asked().at(-1)).toBe('claude-haiku-4-5-20251001'));
     expect(location.hash).toBe('#/tokens?model=claude-haiku-4-5-20251001');
-    for (const [hash, buttons] of [['#/activity', 3], ['#/conversations', 3], ['#/projects', 0]] as const) {
+    for (const [hash, buttons] of [['#/activity', 3], ['#/conversations', 3], ['#/projects', 3], ['#/tools', 0]] as const) {
       act(() => {
         location.hash = hash;
         dispatchEvent(new HashChangeEvent('hashchange'));
       });
       expect(screen.queryAllByRole('combobox', { name: /^(Project|Model|Branch) / }), hash).toHaveLength(buttons);
     }
+  });
+
+  /** Answers `/api/conversation` like the server too. */
+  const serveConversations = () => serve((url) => {
+    if (!url.startsWith('/api/conversation'))
+      return undefined;
+    const key = new URL(url, 'http://localhost').searchParams.get('key')!;
+    const page = buildConversation(createRecordIndex(input().records), key, []);
+    return page ? Response.json(page) : Response.json({ error: 'No such conversation' }, { status: 404 });
+  });
+
+  const rangeRequests = (fetch: { mock: { calls: unknown[][] } }) => fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/range')).length;
+
+  it('opens a conversation\'s page from its row, the menu still on Conversations, and goes back to the list', async () => {
+    location.hash = '#/conversations?unit=usd';
+    const fetch = serveConversations();
+    render(<App />);
+    const row = (await screen.findAllByRole('row'))[1]!;
+    const link = within(row).getByRole('link');
+    expect(link.getAttribute('href')).toMatch(/^#\/conversations\/s\d\?unit=usd$/);
+    fireEvent.click(link);
+    expect(await screen.findByRole('region', { name: 'Conversation totals' })).toBeTruthy();
+    const menu = within(screen.getByRole('navigation', { name: 'Sections' }));
+    expect(menu.getByRole('link', { name: 'Conversations' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Last 4 weeks' })).toBeNull();
+    const asked = rangeRequests(fetch);
+    const path = location.hash.split('?')[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Tokens' }));
+    await waitFor(() => expect(location.hash).toBe(path));
+    expect(screen.getByRole('region', { name: 'Conversation totals' })).toBeTruthy();
+    expect(rangeRequests(fetch)).toBe(asked);
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Conversations' }));
+    expect(await screen.findByRole('heading', { name: 'Conversations by size' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Conversations' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('opens a page straight from its address, asking for no range, and says when nothing is stored under it', async () => {
+    location.hash = '#/conversations/s1';
+    const fetch = serveConversations();
+    render(<App />);
+    expect(await screen.findByRole('region', { name: 'Conversation totals' })).toBeTruthy();
+    expect(rangeRequests(fetch)).toBe(0);
+    act(() => {
+      location.hash = '#/conversations/nope';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByText('No such conversation.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Conversation totals' })).toBeNull();
+  });
+
+  it('shows no title, path or branch on a conversation\'s page with Hide names on', async () => {
+    onTestFinished(() => localStorage.clear());
+    localStorage.setItem('cca-anonymize', 'on');
+    location.hash = '#/conversations/s1';
+    const records = input().records.map(record => ({ ...record, cwd: 'S:\\Dev\\hidden-app', gitBranch: 'hidden-branch' }));
+    serve(url => (url.startsWith('/api/conversation') ? Response.json(buildConversation(createRecordIndex(records), 's1', [], 'Hidden title')) : undefined));
+    render(<App />);
+    expect(await screen.findByRole('region', { name: 'Conversation totals' })).toBeTruthy();
+    fireEvent.focus(screen.getByText(/^Project \d+ · /));
+    expect(screen.getByRole('tooltip').textContent).toMatch(/^Project \d+$/);
+    expect(document.body.textContent).not.toMatch(/hidden|S:/i);
+  });
+
+  it('opens a project\'s page from its row, with the range and filters but no Project one, and goes back to the list', async () => {
+    location.hash = '#/projects?range=12months';
+    const fetch = serve();
+    render(<App />);
+    const link = within((await screen.findAllByRole('row'))[1]!).getByRole('link');
+    fireEvent.click(link);
+    expect(await screen.findByRole('region', { name: 'Project totals' })).toBeTruthy();
+    const asked = new URL(String(fetch.mock.calls.findLast(([url]) => url.startsWith('/api/range'))![0]), 'http://localhost').searchParams;
+    expect([asked.get('view'), asked.get('page')]).toEqual(['project', location.hash.split(/[/?]/)[2]]);
+    const menu = within(screen.getByRole('navigation', { name: 'Sections' }));
+    expect(menu.getByRole('link', { name: 'Projects' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Last 12 months' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByRole('combobox').map(box => box.getAttribute('aria-label'))).toEqual(['Model All', 'Branch All']);
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Projects' }));
+    expect(await screen.findByRole('columnheader', { name: 'Last active' })).toBeTruthy();
+    expect(location.hash).toBe('#/projects?range=12months');
+  });
+
+  it('heads a project\'s page in the phone\'s header, with the range and the filters under it', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    location.hash = '#/projects';
+    // In a directory, so that the project has a path to give.
+    const records = input().records.map(record => ({ ...record, cwd: 'S:\\Dev\\app' }));
+    serve((url) => {
+      if (!url.startsWith('/api/range'))
+        return undefined;
+      const params = new URL(url, 'http://localhost').searchParams;
+      const range = { from: Number(params.get('from')), to: Number(params.get('to')) };
+      return Response.json(buildRanged({ ...input(), records }, range, undefined, { page: params.get('page') ?? undefined, view: (params.get('view') as null | UsageView) ?? undefined }));
+    });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Projects', level: 1 });
+    const link = (await screen.findAllByRole('link')).find(item => item.getAttribute('href')!.startsWith('#/projects/'))!;
+    act(() => {
+      location.hash = link.getAttribute('href')!;
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByRole('region', { name: 'Project totals' })).toBeTruthy();
+    const name = screen.getByRole('heading', { level: 1 });
+    expect(name.textContent).toBe('app');
+    fireEvent.focus(name);
+    expect(screen.getByRole('tooltip').textContent).toBe('s:\\Dev\\app');
+    fireEvent.blur(name);
+    expect(screen.getByRole('link', { name: 'Projects' }).getAttribute('href')).toBe('#/projects');
+    expect(screen.getByRole('button', { name: /^Filters/ })).toBeTruthy();
+    act(() => {
+      location.hash = '#/projects/nothing';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByText('No such project.')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Project');
+    expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
+  });
+
+  it('asks what Browse searches once its field is used, sends nothing typed and keeps the text on the way back', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    onTestFinished(() => localStorage.clear());
+    localStorage.setItem('cca-anonymize', 'on');
+    location.hash = '#/browse';
+    const fetch = serve(url => (url.startsWith('/api/search') ? Response.json(buildSearch(createRecordIndex(input().records), { s0: { title: 'Hidden title' } })) : undefined));
+    render(<App />);
+    const field = await screen.findByRole('searchbox');
+    const asked = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/search')).map(([url]) => [...new URL(url, 'http://localhost').searchParams.keys()]);
+    expect(asked()).toEqual([]);
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'conversation' } });
+    // Matched on the name shown: with Hide names on, the label and not the title.
+    expect(await screen.findByRole('heading', { name: 'Conversations' })).toBeTruthy();
+    expect(asked().every(keys => keys.join() === 'tz')).toBe(true);
+    expect(document.body.textContent).not.toMatch(/hidden/i);
+    const result = screen.getAllByRole('link').find(link => link.getAttribute('href')!.startsWith('#/conversations/'))!;
+    const go = (hash: string) => act(() => {
+      location.hash = hash;
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    go(result.getAttribute('href')!);
+    go('#/browse');
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('conversation');
+    expect(screen.getByRole('heading', { name: 'Conversations' })).toBeTruthy();
   });
 
   it('shows the status bar on every tab but Overview', async () => {
@@ -214,12 +361,12 @@ describe('app', () => {
     serve();
     render(<App />);
     await screen.findByRole('heading', { name: 'Weekly limit' });
-    // Projects' By project is the full table; Tokens' is the ranking of its largest.
+    // Projects lists every project; Tokens' By project ranks the largest.
     const cards = {
       activity: ['Past 12 months', 'When you work'],
       conversations: ['Conversations by size', '2 conversations'],
       insights: ['Where context grows', 'Cost per message', 'Cache efficiency', 'Who spends it'],
-      projects: ['By project'],
+      projects: ['1 project'],
       sessions: ['By day', 'Session list'],
       tokens: ['Tokens per day', 'By model', 'Value for the price', 'By project', 'By branch'],
       tools: ['By skill or command', 'Where output goes'],
@@ -523,6 +670,20 @@ describe('app', () => {
       expect(document.querySelector('.phone-back')).toBeTruthy();
     });
 
+    it('heads a conversation\'s page with the way back to the list, its bar item marked and no range button', async () => {
+      narrowWindow(true);
+      location.hash = '#/conversations/s1';
+      serve(url => (url.startsWith('/api/conversation') ? Response.json(buildConversation(createRecordIndex(input().records), 's1', [], 'Fix it')) : undefined));
+      render(<App />);
+      expect(await screen.findByRole('region', { name: 'Conversation totals' })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Fix it');
+      expect(document.querySelector('.phone-back')!.getAttribute('href')).toBe('#/conversations');
+      expect(document.querySelector('.phone-meta')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Last 4 weeks' })).toBeNull();
+      const bar = within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Conversations' });
+      expect([bar.getAttribute('aria-current'), bar.hasAttribute('data-on')]).toEqual(['true', true]);
+    });
+
     it('opens Browse for #/browse: the two groups of views with their values, with the title and its bar item marked', async () => {
       narrowWindow(true);
       location.hash = '#/browse';
@@ -565,7 +726,7 @@ describe('app', () => {
         dispatchEvent(new HashChangeEvent('hashchange'));
       });
       expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href')))
-        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects', '#/tools', '#/insights']);
+        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects?project=p1&unit=usd', '#/tools', '#/insights']);
     });
 
     it('shows Overview on a desktop for #/browse', async () => {
