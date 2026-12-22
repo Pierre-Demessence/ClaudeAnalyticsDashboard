@@ -1112,3 +1112,15 @@ Rejected: learning the multiplier from the readings (the Opus and Sonnet 5.6 mod
 first offer began, and readings cannot separate the two, B96), and dropping an offer's weeks from the
 fits and the plan comparison (two or three weeks without a fit of their own, and Plans would lose
 them for 12 weeks).
+
+## "Your usual" is everything stored, not what is on screen
+
+The figures a conversation or a project is read beside cover every stored call, whatever range and
+filters are picked (`usualFigures`, `core/conversations.ts`): "N× your median" is against the median
+tokens or cost of all stored conversations, and "your usual" cache hit, on both pages, is the share
+read from the cache over all stored calls. A conversation page has no range or filters to follow, and
+a baseline that followed them would change with each pick; on a project page, whose filter is the
+project itself, it would be the very figure it is read beside. It is a median since a few very long
+conversations lift an average far above the typical one. Rejected: the picked range and filters; the
+project's own history, which cannot show that a project caches worse than the others; and the last
+4 weeks, which move with every light or heavy month.

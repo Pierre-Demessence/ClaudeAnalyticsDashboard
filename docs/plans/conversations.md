@@ -1,6 +1,6 @@
 # B85 Conversations, with B2
 
-Status: approved; B85a through B85h done. Next: B85i.
+Status: approved; B85a through B85i done. Finished, waiting for the user's review.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC12 for Projects, Conversations, their
@@ -235,7 +235,7 @@ flowchart LR
   without the filters or the period picked elsewhere, since the card's three rows are the latest of
   every call. The alternatives are to keep what was picked, or All time, which also holds rows older
   than 4 weeks. To change it, edit `RecentCard` (`dashboard/Summary.tsx`).
-- [ ] **B85i** README; the decision on what "your usual" covers; B2 and B85 out of the backlog,
+- [x] **B85i** README; the decision on what "your usual" covers; B2 and B85 out of the backlog,
   the roadmap entry out, the parent's line ticked, this plan deleted. Visible after: the README.
   Needs you: look at Projects, Conversations, a page of each, Summary and Browse on your data (at
   the end).
