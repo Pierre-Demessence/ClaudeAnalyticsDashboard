@@ -123,7 +123,7 @@ export function App() {
       {shown && view
         ? (
             <>
-              {open === 'summary' && <SummaryView summary={shown} />}
+              {open === 'summary' && <SummaryView filters={view.filters} summary={shown} />}
               {open === 'browse' && <Browse filters={view.filters} picked={view.picked} summary={shown} />}
               {open === 'overview' && <Overview phone={phone} summary={shown} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}

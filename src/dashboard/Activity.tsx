@@ -7,7 +7,7 @@ import { CalendarCard, HoursCard } from '@/dashboard/ActivityCards';
 import { activityStats, hourGrid, hourSpan, yearCalendar } from '@/dashboard/activityData';
 import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { clearFilters } from '@/dashboard/filtersData';
-import { formatDay, formatWeekdayDay } from '@/dashboard/format';
+import { formatDay, formatDayCount, formatWeekdayDay } from '@/dashboard/format';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { TrendTile } from '@/dashboard/TrendTile';
 import { formatAmount, metricOf } from '@/dashboard/usageData';
@@ -16,8 +16,6 @@ import '@/dashboard/activity.css';
 
 /** Monday first, in full: "on Tuesdays". */
 const WEEKDAY_PLURALS = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
-
-const dayCount = (count: number) => (count === 1 ? '1 day' : `${count} days`);
 
 /** "28 Sept – 20 Oct"; a year other than today's is named, once when both ends share it. */
 function streakDates({ from, to }: Streak, today: string): string {
@@ -33,8 +31,8 @@ function ActivityTiles({ metric, stats, today }: { metric: Metric; stats: Activi
   const { activeDays, busiestDay, busiestHour, current, longest, rangeDays } = stats;
   const tiles = [
     { foot: `of ${rangeDays}`, label: 'Active days', value: String(activeDays) },
-    { foot: current && `since ${formatWeekdayDay(current.from)}`, label: 'Current streak', value: dayCount(current?.days ?? 0) },
-    { foot: longest && streakDates(longest, today), label: 'Longest streak', value: dayCount(longest?.days ?? 0) },
+    { foot: current && `since ${formatWeekdayDay(current.from)}`, label: 'Current streak', value: formatDayCount(current?.days ?? 0) },
+    { foot: longest && streakDates(longest, today), label: 'Longest streak', value: formatDayCount(longest?.days ?? 0) },
     { foot: busiestDay && formatWeekdayDay(busiestDay.day), label: 'Busiest day', value: busiestDay ? formatAmount(metric)(busiestDay.amount) : '—' },
     { foot: busiestHour && `on ${WEEKDAY_PLURALS[busiestHour.weekday]}`, label: 'Busiest hour', value: busiestHour ? hourSpan(busiestHour.hour) : '—' },
   ];

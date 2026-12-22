@@ -4,8 +4,9 @@ import type { RecordIndex } from './recordIndex.ts';
 import type { Measure, QueryContext, UsageFilter, UsageQuery, UsageQueryRow } from './usageQuery.ts';
 
 import { dayKey, startOfDay } from './aggregate.ts';
+import { HOUR_MS } from './calibration.ts';
 import { daysCube, runDaysQuery } from './daysCube.ts';
-import { addDays, DAILY_RANGE_MAX_DAYS, rangeDays } from './range.ts';
+import { addDays, DAILY_RANGE_MAX_DAYS, previousRange, rangeDays, resolveRange } from './range.ts';
 import { matchingCalls, runQuery } from './usageQuery.ts';
 
 /** The views that read usage queries; `/api/range` answers one at a time. */
@@ -77,6 +78,15 @@ export const USAGE_QUERIES = {
 
 export type UsageQueryName = keyof typeof USAGE_QUERIES;
 
+const SUMMARY_MEASURES = [...TOKENS, 'conversations'] as const;
+
+/** What the phone's Summary reads over the weekly window in progress: the Tokens tiles' queries, on the measures its own tiles show. */
+const SUMMARY_QUERIES = {
+  previousTotals: { query: { measures: SUMMARY_MEASURES }, span: 'previous' },
+  tilesByDay: { query: { grain: 'day', measures: SUMMARY_MEASURES } },
+  totals: { query: { measures: SUMMARY_MEASURES } },
+} satisfies Partial<Record<UsageQueryName, NamedQuery>>;
+
 /** One answer per named query of the view that applies to the range. */
 export type UsageAnswers = Partial<Record<UsageQueryName, UsageQueryRow[]>>;
 
@@ -117,4 +127,51 @@ export function runNamedQueries(index: RecordIndex, range: Range, ctx: QueryCont
       : runQuery(index, span, named.query, filter, ctx, matchedIn(span));
   }
   return answers;
+}
+
+/** What the phone's Summary and Browse say about the usage: over every call, whatever is picked. */
+export interface SummaryUsage {
+  /** Every stored local day with a call, oldest first: the streaks read it. */
+  days: string[];
+  /** The sum of the "Last 4 weeks" preset: one row, none without a call. */
+  fourWeeks: UsageQueryRow[];
+  /** The period the week's changes compare with; absent while nothing of the week has elapsed. */
+  previous?: Range;
+  /** The weekly window in progress, as the "This week" preset has it. */
+  range: Range;
+  /** The answers of `SUMMARY_QUERIES` over `range`. */
+  week: UsageAnswers;
+}
+
+/**
+ * Every local day holding a call, found by jumping from one day to the next: the days table (`daysCube.ts`) would read
+ * every record, which the summary, built for the widget too, has no other use for.
+ */
+function callDays(index: RecordIndex, timeZone: string): string[] {
+  const days: string[] = [];
+  for (let i = 0; i < index.records.length;) {
+    const day = dayKey(index.times[i]!, timeZone);
+    if (day === days.at(-1)) {
+      i++;
+      continue;
+    }
+    days.push(day);
+    // Around a clock change east of UTC, `startOfDay` is an hour off: land before midnight and step over the rest.
+    i = Math.max(i + 1, index.lowerBound(startOfDay(addDays(day, 1), timeZone) - 2 * HOUR_MS));
+  }
+  return days;
+}
+
+export function summaryUsage(index: RecordIndex, now: number, ctx: QueryContext): SummaryUsage {
+  const thisWeek = { back: 0, kind: 'preset', preset: 'week' } as const;
+  const at = { ...ctx, now };
+  const range = resolveRange(thisWeek, at);
+  const previous = previousRange(thisWeek, at);
+  return {
+    days: callDays(index, ctx.timeZone),
+    fourWeeks: runQuery(index, resolveRange({ ...thisWeek, preset: '4weeks' }, at), { measures: TOKENS }, undefined, ctx),
+    previous,
+    range,
+    week: runNamedQueries(index, range, ctx, undefined, { previous, queries: SUMMARY_QUERIES }),
+  };
 }

@@ -2,6 +2,7 @@ import type { Range, RangeContext } from '@/core/range';
 import type { UsageQueryRow } from '@/core/usageQuery';
 import type { Metric } from '@/dashboard/usageData';
 
+import { dayKey } from '@/core/aggregate';
 import { addDays, resolveRange } from '@/core/range';
 import { formatWeekday } from '@/dashboard/format';
 import { amountOf, bucketStarts } from '@/dashboard/usageData';
@@ -40,17 +41,33 @@ export interface Streak {
   to: string;
 }
 
-export interface ActivityStats {
+export interface Streaks {
+  /** The streak that reaches today, or yesterday while today has no call. */
+  current?: Streak;
+  /** The longest of all the stored days, the latest of equals. */
+  longest?: Streak;
+}
+
+/** The streaks of the stored days with a call, given oldest first. */
+export function streaks(days: readonly string[], { now, timeZone }: Pick<RangeContext, 'now' | 'timeZone'>): Streaks {
+  let run: Streak | undefined;
+  let longest: Streak | undefined;
+  for (const day of days) {
+    run = run && addDays(run.to, 1) === day ? { days: run.days + 1, from: run.from, to: day } : { days: 1, from: day, to: day };
+    if (!longest || run.days >= longest.days)
+      longest = run;
+  }
+  const yesterday = addDays(dayKey(now, timeZone), -1);
+  return { current: run && run.to >= yesterday ? run : undefined, longest };
+}
+
+export interface ActivityStats extends Streaks {
   /** Days of the range with a call. */
   activeDays: number;
   /** The range's day with the most tokens or API dollars, the latest of equals. */
   busiestDay?: { amount: number; day: string };
   /** The weekday hour with the highest average. */
   busiestHour?: { hour: number; weekday: number };
-  /** The streak that reaches today, or yesterday while today has no call. */
-  current?: Streak;
-  /** The longest of all the stored days, the latest of equals. */
-  longest?: Streak;
   /** The range's days up to today. */
   rangeDays: number;
 }
@@ -61,8 +78,6 @@ export function activityStats(days: readonly UsageQueryRow[], grid: readonly (re
   const inRange = new Set(starts);
   let activeDays = 0;
   let busiestDay: ActivityStats['busiestDay'];
-  let run: Streak | undefined;
-  let longest: Streak | undefined;
   for (const row of days) {
     const day = row.bucket!;
     if (inRange.has(day)) {
@@ -71,9 +86,6 @@ export function activityStats(days: readonly UsageQueryRow[], grid: readonly (re
       if (!busiestDay || amount >= busiestDay.amount)
         busiestDay = { amount, day };
     }
-    run = run && addDays(run.to, 1) === day ? { days: run.days + 1, from: run.from, to: day } : { days: 1, from: day, to: day };
-    if (!longest || run.days >= longest.days)
-      longest = run;
   }
 
   let busiestHour: ActivityStats['busiestHour'];
@@ -85,8 +97,7 @@ export function activityStats(days: readonly UsageQueryRow[], grid: readonly (re
     }
   }));
 
-  const yesterday = addDays(bucketStarts({ from: ctx.now, to: ctx.now + 1 }, ctx, 'day', [])[0]!, -1);
-  return { activeDays, busiestDay, busiestHour, current: run && run.to >= yesterday ? run : undefined, longest, rangeDays: starts.length };
+  return { activeDays, busiestDay, busiestHour, ...streaks(days.map(row => row.bucket!), ctx), rangeDays: starts.length };
 }
 
 export interface YearCalendar {

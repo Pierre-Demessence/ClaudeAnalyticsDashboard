@@ -1,19 +1,55 @@
 import { ChevronRight } from 'lucide-react';
 
 import type { Summary } from '@/dashboard/api';
+import type { PickedFilters, PickedRanges } from '@/dashboard/tabs';
 
+import { streaks } from '@/dashboard/activityData';
+import { formatDayCount, formatInteger, formatTokenCount } from '@/dashboard/format';
+import { rangeContext } from '@/dashboard/history';
 import { MiniMeter, Projection, SessionResets, StaleMark, StatusPill } from '@/dashboard/LimitStatus';
 import { NO_READING, sessionMeterLabel, sessionStatus, statusNumber, weeklyMeterLabel, weeklyStatus } from '@/dashboard/limitStatusData';
-import { ThisWeekCard } from '@/dashboard/ThisWeekCard';
+import { tabHref } from '@/dashboard/tabs';
+import { weekTiles } from '@/dashboard/tokensData';
+import { TrendTile } from '@/dashboard/TrendTile';
 import { useNow } from '@/dashboard/useNow';
 import '@/dashboard/summary.css';
 
+const THIS_WEEK: PickedRanges = { usage: { back: 0, kind: 'preset', preset: 'week' } };
+
+/** The weekly window in progress: its tokens, output and conversations against the week before, and the streak. */
+function WeekCard({ summary, unit }: { summary: Summary; unit: PickedFilters['unit'] }) {
+  const now = useNow();
+  const { days, previous, range, week } = summary.usage;
+  const { current, longest } = streaks(days, { now, timeZone: summary.timeZone });
+  return (
+    <section className="card summary-week">
+      <div className="summary-head">
+        <h2>This week</h2>
+        {/* The figures cover every call: the link drops the filters, so that Tokens reads the same ones. */}
+        <a className="summary-link" href={tabHref('tokens', THIS_WEEK, { unit })}>
+          Tokens
+          <ChevronRight aria-hidden="true" size={16} />
+        </a>
+      </div>
+      {week.totals?.length
+        ? (
+            <div className="tile-grid">
+              {weekTiles({ ctx: rangeContext(summary), previous, range, usage: week }).map(tile => (
+                <TrendTile change={tile.change} key={tile.id} label={tile.label} spark={tile.spark} value={tile.id === 'conversations' ? formatInteger(tile.value) : formatTokenCount(tile.value)} />
+              ))}
+              <TrendTile foot={`longest ${longest?.days ?? 0}`} label="Streak" value={formatDayCount(current?.days ?? 0)} />
+            </div>
+          )
+        : <p className="empty">No calls this week yet.</p>}
+    </section>
+  );
+}
+
 /** The phone's landing page: the limits stacked in one card, then the week in progress. */
-export function SummaryView({ summary }: { summary: Summary }) {
+export function SummaryView({ filters, summary }: { filters?: PickedFilters; summary: Summary }) {
   const now = useNow();
   const weekly = weeklyStatus(summary.current, now);
   const session = summary.fiveHourSession && sessionStatus(summary.fiveHourSession);
-  const thisWeek = summary.weekHistory.weeks.find(week => week.inProgress);
 
   return (
     <>
@@ -54,7 +90,7 @@ export function SummaryView({ summary }: { summary: Summary }) {
           </div>
         )}
       </section>
-      <ThisWeekCard activeMs={summary.current?.activeMs} row={thisWeek} />
+      <WeekCard summary={summary} unit={filters?.unit} />
     </>
   );
 }

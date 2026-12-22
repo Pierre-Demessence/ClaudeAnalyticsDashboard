@@ -1,4 +1,4 @@
-/* The phone's Summary: the Limits card, the weekly and 5-hour use stacked. Its parts (labels, meter, chip) are the status bar's, in shell.css. */
+/* The phone's Summary: the Limits card, the weekly and 5-hour use stacked, whose parts (labels, meter, chip) are the status bar's, in shell.css; and the This week card. */
 
 .summary-limits {
   display: flex;
@@ -54,6 +54,24 @@
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+}
+
+.summary-week .summary-head {
+  margin-bottom: 14px;
+}
+
+/* The week's tiles sit on the card's inner color, their figures a step smaller than a Tokens tile's. */
+.summary-week .tile.trend-tile {
+  padding: 10px 12px 9px;
+}
+
+.summary-week .tile-value {
+  font-size: 20px;
+}
+
+.summary-week .empty {
+  margin: 0;
+  padding: 12px 0 8px;
 }
 
 /* The projection reads as plain text beside the number: the chip under the bar carries the verdict's color. */

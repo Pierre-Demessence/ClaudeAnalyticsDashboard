@@ -74,7 +74,7 @@ considering work done.
 - A step of the summary bounded to a time span reads `RecordIndex` slices (`between`,
   `sessionsTouching`), never every record; the costly per-record parts are computed for
   the windows shown only, the 5-hour windows from the oldest a view reads (`sessionWindowsFrom`).
-  Check a refactor with `npm run bench -- --out` (the kept mode's), two files compared byte for byte. A usage card reads a named query (`usageQueries.ts`, `ranged.usage`), never its own pass over records.
+  Check a refactor with `npm run bench -- --out` (the kept mode's), two files compared byte for byte. A usage card reads a named query (`usageQueries.ts`, `ranged.usage`; `summary.usage` for Summary and Browse), never its own pass over records.
 - Tabs are `#/<id>` hash links (`dashboard/tabs.ts`); a new tab is one entry in `TABS` (its `group`: `limits` or
   `usage`) plus its branch in `App.tsx`; Summary is a phone page outside `TABS` (`ViewId`, `viewFromHash`). The
   history tabs (`HISTORY_TABS`) keep a range per group (Weeks its own, the rest shared), in the hash's query (`?range=<preset>[&back=<n>]`

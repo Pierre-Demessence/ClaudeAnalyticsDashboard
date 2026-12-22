@@ -1,6 +1,6 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: approved; B84a through B84g done. Next: B84h.
+Status: approved; B84a through B84h done. Next: B84i.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
@@ -230,8 +230,11 @@ and Browse says how much and how steadily the user worked.
   Decided during the run: a name too long for its filter is cut off on the desktop button, with a
   tooltip, and wraps in the phone sheet, where a tap on the row opens the list. The alternative is
   cutting it off in the sheet too (`dashboard/filters.css`).
-- [ ] **B84h** Summary's This week and Browse's Tokens and Activity values (AC1, AC12). Visible
+- [x] **B84h** Summary's This week and Browse's Tokens and Activity values (AC1, AC12). Visible
   after: the phone's Summary and Browse. Needs you: nothing.
+  Decided during the run: Browse's Tokens row has no value when the last 4 weeks hold no call, and
+  Activity's none while no streak runs, as the other rows do without data. The alternative is "0 in
+  4 weeks" and "0-day streak" (`dashboard/browseData.ts`).
 - [ ] **B84i** README pictures `tokens-*` and `activity-*` retaken from a copy of the maintainer's
   data dir in a temp `CCA_DATA_DIR`, Hide names on (B93); README text, `AGENTS.md`'s tabs and Hide
   names lines; B84, B10 and B93 deleted and B8 cut to its side-by-side half in the backlog, the

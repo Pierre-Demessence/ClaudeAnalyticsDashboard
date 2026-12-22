@@ -35,6 +35,8 @@ export const formatPercentPerDay = (value: number) => `${(value < 10 ? percentFi
 /** A room left per day rounded down to what `formatPercentPerDay` shows, so the advice errs on the safe side. */
 export const floorPercentPerDay = (value: number) => (value < 10 ? Math.floor(value * 10) / 10 : Math.floor(value));
 export const formatInteger = (value: number) => integer.format(value);
+/** "1 day", "12 days". */
+export const formatDayCount = (count: number) => (count === 1 ? '1 day' : `${count} days`);
 export const formatUsd = (value: number) => usd.format(value);
 /** Whole dollars in running text: "$46". */
 export const formatDollars = (value: number) => `$${Math.round(value)}`;

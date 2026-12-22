@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UsageRecord } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
@@ -83,12 +83,6 @@ describe('summary', () => {
     expect(within(card).getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('#/overview');
     expect(screen.getByRole('heading', { name: 'This week' })).toBeTruthy();
     expect(card.compareDocumentPosition(screen.getByRole('heading', { name: 'This week' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText('Messages')).toBeTruthy();
-  });
-
-  it('says the week has no messages yet, as Overview does', () => {
-    renderSummary({ ...summary(), weekHistory: { ...summary().weekHistory, weeks: [] } });
-    expect(screen.getByText('No messages this week yet.')).toBeTruthy();
   });
 
   it('shows the weekly number, projection and chip, and the 5-hour number and reset', () => {
@@ -162,5 +156,81 @@ describe('summary', () => {
     const card = renderSummary(summary({ fiveHour: null }));
     expect(card.textContent).not.toContain('5-hour');
     expect(within(card).queryByRole('img', { name: /^5-hour/ })).toBeNull();
+  });
+});
+
+describe('summary, this week', () => {
+  /** Thursday noon, in a weekly window running from Monday 5 Oct 00:00 to Monday 12 Oct. */
+  const THURSDAY = Date.parse('2026-10-08T12:00:00Z');
+
+  beforeEach(() => vi.useFakeTimers({ now: THURSDAY, toFake: ['Date'] }));
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  const call = (ts: string, output: number, cacheRead: number, sessionId: string): UsageRecord => ({ cacheRead, cacheWrite1h: 0, cacheWrite5m: 0, input: 0, key: ts, model: 'claude-opus-5-5', output, project: 'p', sessionId, ts });
+
+  const earlier = [
+    // Three days in a row, the longest streak.
+    call('2026-09-14T10:00:00Z', 1, 0, 'a'),
+    call('2026-09-15T10:00:00Z', 1, 0, 'a'),
+    call('2026-09-16T10:00:00Z', 1, 0, 'a'),
+    // The week before, inside the three and a half days elapsed in this one.
+    call('2026-09-29T10:00:00Z', 1_000_000, 1_000_000, 'b'),
+  ];
+  const thisWeek = [
+    call('2026-10-06T10:00:00Z', 1_000_000, 2_000_000, 'c'),
+    call('2026-10-07T10:00:00Z', 500_000, 500_000, 'd'),
+  ];
+
+  const weekSummary = (calls: UsageRecord[]): Summary => ({
+    ...buildSummary({
+      endpointEnabled: true,
+      now: THURSDAY,
+      planHistory: [],
+      records: calls,
+      snapshots: [{ source: 'endpoint', ts: '2026-10-08T11:00:00Z', weekly: 30, weeklyResetsAt: '2026-10-12T00:00:00Z' }],
+      timeZone: 'UTC',
+    }),
+    status: {},
+  });
+
+  const renderWeek = (data: Summary, filters?: Parameters<typeof SummaryView>[0]['filters']) => {
+    render(<TipProvider><SummaryView filters={filters} summary={data} /></TipProvider>);
+    return screen.getByRole('heading', { name: 'This week' }).closest('section')!;
+  };
+  const tileTexts = (card: Element) => Array.from(card.querySelectorAll('.tile'), tile => [tile.querySelector('.tile-label')!.textContent, tile.querySelector('.tile-value')!.textContent, tile.querySelector('.trend-change')!.textContent]);
+
+  it('shows its tokens, output and conversations against the same span of the week before, and the streak', () => {
+    const card = renderWeek(weekSummary([...earlier, ...thisWeek]));
+    expect(tileTexts(card)).toEqual([
+      ['Tokens', '4.00m', 'Up 100%'],
+      ['Output', '1.50m', 'Up 50%'],
+      ['Conversations', '2', 'Up 100%'],
+      ['Streak', '2 days', 'longest 3'],
+    ]);
+    expect(card.querySelectorAll('.sparkline')).toHaveLength(3);
+  });
+
+  it('shows no change when the week before starts before the first stored call', () => {
+    const card = renderWeek(weekSummary(thisWeek));
+    expect(tileTexts(card).map(([, , change]) => change)).toEqual(['', '', '', 'longest 2']);
+  });
+
+  it('says there is no call yet this week', () => {
+    const card = renderWeek(weekSummary(earlier));
+    expect(within(card).getByText('No calls this week yet.')).toBeTruthy();
+    expect(card.querySelector('.tile')).toBeNull();
+    expect(within(card).getByRole('link', { name: 'Tokens' })).toBeTruthy();
+  });
+
+  it('links Tokens on This week without the filters, in the unit picked', () => {
+    const card = renderWeek(weekSummary(thisWeek), { projects: ['abc'], unit: 'usd' });
+    expect(within(card).getByRole('link', { name: 'Tokens' }).getAttribute('href')).toBe('#/tokens?range=week&unit=usd');
+    // Its own figures stay in tokens.
+    expect(tileTexts(card)[0]![1]).toBe('4.00m');
+    cleanup();
+    expect(within(renderWeek(weekSummary(thisWeek))).getByRole('link', { name: 'Tokens' }).getAttribute('href')).toBe('#/tokens?range=week');
   });
 });
