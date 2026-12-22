@@ -161,6 +161,13 @@ describe('buildSummary', () => {
     expect(summary).toMatchObject({ detected: 'max5', planSource: 'manual' });
   });
 
+  it('lists the models counted at an older one\'s price, apart from the ones without any', () => {
+    const models = ['claude-opus-5-7', 'claude-haiku-4-5-20251001', 'claude-mystery-1'];
+    const summary = buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records: [...records, ...models.map(model => rec(NOW - DAY_MS, model))], snapshots: [], timeZone: 'UTC' });
+    expect(summary.borrowedPrices).toEqual([{ model: 'claude-opus-5-7', pricedAs: 'claude-opus-5' }]);
+    expect(summary.unknownModels).toEqual(['claude-mystery-1']);
+  });
+
   it('reports the raw detection even when it matches the plan, and no source without history', () => {
     const detected = buildSummary({
       endpointEnabled: true,

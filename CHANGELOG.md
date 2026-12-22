@@ -17,6 +17,7 @@ Noteworthy changes for users. The format follows
 - Tokens' chart marks Claude Code upgrades on its weekly bars too.
 - Tokens ranks the period's tokens by model, project, branch, entrypoint and Claude Code version.
 - Activity shows your active days, current and longest streak, busiest day and hour, and a calendar of the past 12 months.
+- Calibration says when a model newer than the price list is counted at an older model's price.
 
 ### Changed
 
@@ -35,6 +36,7 @@ Noteworthy changes for users. The format follows
 
 ### Fixed
 
+- Opus 5.6 and Sonnet 5.6 are counted at their own prices; they were priced too high.
 - When the weekly % falls partway mid-week and then keeps rising, the Weekly limit forecast no longer jumps far above 100%.
 - In the first weeks after a plan change, the Weekly limit forecast no longer follows how much you worked on the old plan. After an upgrade it ran well below where the week ended.
 

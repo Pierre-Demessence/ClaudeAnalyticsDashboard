@@ -1,6 +1,6 @@
 # B95 Limits stay right through a usage offer, and the 5.6 models are priced
 
-Status: approved, to be built in a worktree. Next: B95.1.
+Status: approved, to be built in a worktree. Next: B95.2.
 
 ## Goal
 
@@ -121,7 +121,7 @@ stay on the rate the week had, since the Weeks and Sessions tabs compare them wi
 
 ## Checklist
 
-- [ ] **B95.1 Price the 5.6 models**
+- [x] **B95.1 Price the 5.6 models**
   - Add both models to `PRICES`, make them the Opus and Sonnet of `NEWEST_MODEL`, update the "checked"
     date. Failing test first (AC1).
   - Report a price borrowed from an older model (AC10): the model keeps that price, since a rough cost beats

@@ -6,6 +6,7 @@ import type { Summary } from '@/dashboard/api';
 import { WEEK_MS } from '@/core/calibration';
 import { PLAN_LABELS, WEEKLY_MULTIPLIERS } from '@/core/plans';
 import { CollectionFacts } from '@/dashboard/CollectionFacts';
+import { modelLabel } from '@/dashboard/models';
 import { Tile } from '@/dashboard/Tile';
 import { InfoTip } from '@/dashboard/Tip';
 import '@/dashboard/calibration.css';
@@ -22,9 +23,11 @@ function multiplierSentence(plan: Plan, from: Plan): string {
 
 /** The fit that turns API-equivalent cost into a % of the limit, then what the last collector run did. */
 export function FitCard({ summary }: { summary: Summary }) {
-  const { calibration, current, fiveHourCalibration, generatedAt, plan, unknownModels } = summary;
+  const { borrowedPrices, calibration, current, fiveHourCalibration, generatedAt, plan, unknownModels } = summary;
   const weekCalibration = current?.weekCalibration;
   const weeks = calibration ? Math.ceil((Date.parse(generatedAt) - Date.parse(calibration.from)) / WEEK_MS) : 0;
+  // A model and its dated id read the same: one line for both.
+  const borrowed = [...new Set(borrowedPrices.map(({ model, pricedAs }) => `No price for ${modelLabel(model)} yet: counted as ${modelLabel(pricedAs)}.`))];
   return (
     <section className="card cal-card">
       <div className="card-head">
@@ -80,6 +83,12 @@ export function FitCard({ summary }: { summary: Summary }) {
           )
         : <p className="note">Needs at least 3 readings of 5% or more on the current plan.</p>}
       <CollectionFacts summary={summary} />
+      {borrowed.map(text => (
+        <p className="status-bad" key={text}>
+          <CircleAlert aria-hidden="true" className="icon-inline" size={16} />
+          {text}
+        </p>
+      ))}
       {unknownModels.length > 0 && (
         <p className="status-bad">
           <CircleAlert aria-hidden="true" className="icon-inline" size={16} />

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { UsageRecord } from './types.ts';
 
-import { costParts, messageCost, priceFor, saving } from './pricing.ts';
+import { borrowedPriceOf, costParts, messageCost, priceFor, saving } from './pricing.ts';
 
 const base: UsageRecord = {
   cacheRead: 1_000_000,
@@ -27,6 +27,12 @@ describe('priceFor', () => {
     expect(priceFor('claude-fable-5-2')).toEqual({ cacheRead: 0.2, input: 8, output: 40 });
   });
 
+  it.each(['opus', 'sonnet'])('prices the 5.6 %s as the 5.5 one, every token kind included', (family) => {
+    const parts = costParts({ ...base, model: `claude-${family}-5-6` });
+    expect(parts).toBeDefined();
+    expect(parts).toEqual(costParts({ ...base, model: `claude-${family}-5-5` }));
+  });
+
   it('returns undefined for unknown models', () => {
     expect(priceFor('claude-unknown-9')).toBeUndefined();
     expect(priceFor('claude-unknown-9')).toBeUndefined();
@@ -34,6 +40,19 @@ describe('priceFor', () => {
 
   it('returns the same answer on repeated calls', () => {
     expect(priceFor('claude-opus-5-5')).toBe(priceFor('claude-opus-5-5'));
+  });
+});
+
+describe('borrowedPriceOf', () => {
+  it('names the older model whose price a newer one takes', () => {
+    expect(borrowedPriceOf('claude-opus-5-7')).toBe('claude-opus-5');
+    expect(borrowedPriceOf('claude-opus-5-7-20270301')).toBe('claude-opus-5');
+  });
+
+  it('is undefined for an exact name, a dated one and one nothing matches', () => {
+    expect(borrowedPriceOf('claude-opus-5-6')).toBeUndefined();
+    expect(borrowedPriceOf('claude-haiku-4-5-20251001')).toBeUndefined();
+    expect(borrowedPriceOf('claude-unknown-9')).toBeUndefined();
   });
 });
 

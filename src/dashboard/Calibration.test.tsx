@@ -103,6 +103,18 @@ describe('calibration tab', () => {
       expect(screen.queryByText(/\(from /)).toBeNull();
     });
 
+    it('names the older price a new model is counted at, once per model, and keeps $0 for one without any', () => {
+      renderTab();
+      expect(screen.queryByText(/No price for/)).toBeNull();
+      cleanup();
+      renderTab(summary({
+        borrowedPrices: [{ model: 'claude-opus-5-7', pricedAs: 'claude-opus-5' }, { model: 'claude-opus-5-7-20270301', pricedAs: 'claude-opus-5' }],
+        unknownModels: ['claude-mystery-1'],
+      }));
+      expect(screen.getAllByText('No price for Opus 5.7 yet: counted as Opus 5.')).toHaveLength(1);
+      expect(screen.getByText('No price for claude-mystery-1: counted as $0.')).toBeTruthy();
+    });
+
     it('shows the fit of the current week under the pooled one, only when it has one', () => {
       const base = summary();
       const own = { ...fit, k: 0.123, n: 3, rmse: 0.4 };

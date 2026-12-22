@@ -28,7 +28,7 @@ import { weekPacing } from './pacing.ts';
 import { subscriptionStartOf } from './planCost.ts';
 import { buildPlanFitInput } from './planFit.ts';
 import { convertPercent, planAt, planChanges, planFromSubscription } from './plans.ts';
-import { priceFor } from './pricing.ts';
+import { borrowedPriceOf, priceFor } from './pricing.ts';
 import { addDays } from './range.ts';
 import { indexOf } from './recordIndex.ts';
 import { endedPartPercent, fiveHourRestartAt, partCreditOf, partStartOf, windowParts } from './restarts.ts';
@@ -130,6 +130,8 @@ export interface CurrentWeek {
 }
 
 export interface DashboardSummary {
+  /** Models newer than the price list, each with the older model whose price its cost uses. */
+  borrowedPrices: { model: string; pricedAs: string }[];
   calibration?: Calibration;
   /** The current weekly window, from its reading or, without one yet, from the last known reset. */
   current?: CurrentWeek;
@@ -504,7 +506,12 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   const latest = snapshots.at(-1);
 
   const detected = latest && planFromSubscription(latest.subscriptionType, latest.rateLimitTier);
-  const unknownModels = [...index.models].filter(model => !priceFor(model)).sort();
+  const models = [...index.models].sort();
+  const unknownModels = models.filter(model => !priceFor(model));
+  const borrowedPrices = models.flatMap((model) => {
+    const pricedAs = borrowedPriceOf(model);
+    return pricedAs === undefined ? [] : [{ model, pricedAs }];
+  });
 
   const weekHistory = buildWeekHistory({
     calibrationK: calibration?.k,
@@ -532,6 +539,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   const fitWindows = weekHistory.weeks.length > 0 ? sessionWindowsFrom(oldestWeek - FIVE_HOURS_MS) : [];
 
   return {
+    borrowedPrices,
     calibration,
     current,
     detected,

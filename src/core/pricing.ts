@@ -8,7 +8,7 @@ export interface ModelPrice {
   output: number;
 }
 
-// Anthropic API list prices (checked 2026-12-07). Matched by longest prefix so
+// Anthropic API list prices (checked 2026-12-22). Matched by longest prefix so
 // dated ids like `claude-haiku-4-5-20251001` resolve.
 const PRICES: Record<string, ModelPrice> = {
   'claude-fable-5': { cacheRead: 1, input: 10, output: 50 },
@@ -21,9 +21,11 @@ const PRICES: Record<string, ModelPrice> = {
   'claude-opus-4-8': { cacheRead: 0.5, input: 5, output: 25 },
   'claude-opus-5': { cacheRead: 0.5, input: 5, output: 25 },
   'claude-opus-5-5': { cacheRead: 0.2, input: 4, output: 20 },
+  'claude-opus-5-6': { cacheRead: 0.2, input: 4, output: 20 },
   'claude-sonnet-4-6': { cacheRead: 0.3, input: 3, output: 15 },
   'claude-sonnet-5': { cacheRead: 0.2, input: 2, output: 10 },
   'claude-sonnet-5-5': { cacheRead: 0.1, input: 2, output: 10 },
+  'claude-sonnet-5-6': { cacheRead: 0.1, input: 2, output: 10 },
 };
 
 /**
@@ -70,6 +72,18 @@ function prefixOf(model: string): string | undefined {
 export function priceFor(model: string): ModelPrice | undefined {
   const prefix = prefixOf(model);
   return prefix === undefined ? undefined : PRICES[prefix];
+}
+
+/** What may follow a model's name in its id without making it another model: the release date. */
+const DATE_SUFFIX = /^-\d{8}$/;
+
+/**
+ * The older model whose price a model without one of its own is counted at (`claude-opus-5-7` at
+ * `claude-opus-5`'s); undefined when the price is the model's own, or when it has none at all.
+ */
+export function borrowedPriceOf(model: string): string | undefined {
+  const prefix = prefixOf(model);
+  return prefix === undefined || prefix === model || DATE_SUFFIX.test(model.slice(prefix.length)) ? undefined : prefix;
 }
 
 /** The price a message was billed at: its model's, or the higher one its long prompt pays. */
@@ -132,8 +146,8 @@ export function costAt(record: UsageRecord, model: string): number | undefined {
 const NEWEST_MODEL: Record<NamedFamily, string> = {
   fable: 'claude-fable-5-2',
   haiku: 'claude-haiku-5-5',
-  opus: 'claude-opus-5-5',
-  sonnet: 'claude-sonnet-5-5',
+  opus: 'claude-opus-5-6',
+  sonnet: 'claude-sonnet-5-6',
 };
 
 /**
