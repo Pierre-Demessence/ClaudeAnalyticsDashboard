@@ -28,7 +28,7 @@ function summary(overrides: Partial<Summary> = {}): Summary {
   };
 }
 
-/** Weekly windows ending 1..n weeks ago, each with a reading of `weekly(i)` % over $100 of usage. */
+/** Weekly windows ending 1..n weeks ago, each with a reading of `weekly(i)` % over $100 of usage. No usage offer: the windows follow the real clock and would fall in one. */
 function driftSummary(weekly: (i: number) => number, weeks = 6): Summary {
   const resetOf = (i: number) => NOW - i * WEEK_MS + DAY;
   // One more record, a week before the oldest window: the windows must not start before the first message.
@@ -48,7 +48,7 @@ function driftSummary(weekly: (i: number) => number, weeks = 6): Summary {
     const i = weeks - n;
     return { source: 'endpoint' as const, ts: new Date(resetOf(i) - DAY + 3_600_000).toISOString(), weekly: weekly(i), weeklyResetsAt: new Date(resetOf(i)).toISOString() };
   });
-  return { ...buildSummary({ endpointEnabled: true, now: NOW, planHistory: [], records, snapshots, timeZone: 'UTC' }), status: {} };
+  return { ...buildSummary({ endpointEnabled: true, now: NOW, offers: [], planHistory: [], records, snapshots, timeZone: 'UTC' }), status: {} };
 }
 
 function renderTab(data = summary(), busy = false) {
@@ -126,6 +126,14 @@ describe('calibration tab', () => {
       expect(screen.queryByText('This week')).toBeNull();
     });
 
+    it.each([['with a fit', fit], ['without a fit', undefined]])('shows the usage offer running, with its end, and no row without one, %s', (_, calibration) => {
+      renderTab(summary({ calibration, offer: { multiplier: 2, to: new Date(2027, 0, 4, 1).toISOString() } }));
+      expect(screen.getByText('Offer').nextElementSibling!.textContent).toBe('2× usage until 4 Jan, 01:00');
+      cleanup();
+      renderTab(summary({ calibration, offer: undefined }));
+      expect(screen.queryByText('Offer')).toBeNull();
+    });
+
     it('shows the figure per $100 and the typical error as tiles, with the facts under them', () => {
       renderTab(summary({ calibration: { ...fit, k: 0.084, n: 38, rmse: 2.1 }, fiveHourCalibration: { ...fit, k: 0.12, rmse: 3 }, plan: 'max5' }));
       expect(screen.getByText('Max plan')).toBeTruthy();
@@ -146,6 +154,18 @@ describe('calibration tab', () => {
       expect(screen.getByText(/usual 10\.0%/)).toBeTruthy();
       expect(screen.getByText(/costs 100% more of the limit/)).toBeTruthy();
       expect(screen.getByText('more than 15% off')).toBeTruthy();
+    });
+
+    it('says in the tip of a week in a usage offer that it counts at the normal rate, and in no other', () => {
+      const data = driftSummary(() => 10, 2);
+      const drift = data.limits.drift.map((w, i) => (i === 1 ? { ...w, offer: 2 } : { ...w, offer: undefined }));
+      const { container } = render(<TipProvider><Calibration {...{ busy: false, onAddReading: vi.fn(), onDeleteReading: vi.fn(), onSaveSettings: vi.fn(), summary: { ...data, limits: { ...data.limits, drift } } }} /></TipProvider>);
+      const bars = container.querySelectorAll('.drift-col');
+      fireEvent.focus(bars[0]!);
+      expect(screen.getByRole('tooltip').textContent).not.toContain('usage, counted');
+      fireEvent.blur(bars[0]!);
+      fireEvent.focus(bars[1]!);
+      expect(screen.getByRole('tooltip').textContent).toContain('2× usage, counted at the normal rate');
     });
 
     it('says in the tip of a week that restarted where its count begins', () => {

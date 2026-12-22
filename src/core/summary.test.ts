@@ -99,6 +99,118 @@ describe('buildSummary', () => {
     });
   });
 
+  describe('through a usage offer', () => {
+    const HALF = 0.5;
+    /** $20 an hour from 4 weeks back: a week has $3360. */
+    const start = Date.parse(RESET) - 4 * 7 * DAY_MS;
+    const hourly = Array.from({ length: (NOW - start) / HOUR_MS }, (_, i) => rec(start + i * HOUR_MS));
+    // From the middle of the last finished week to the middle of the 5-hour window running now.
+    const offer = { from: Date.parse(RESET) - 10 * DAY_MS, multiplier: 2, to: NOW - 2 * HOUR_MS };
+    const offers = [offer];
+    const weight = (ms: number, until = offer.to) => (ms >= offer.from && ms < until ? HALF : 1);
+    const used = (k: number, from: number, to: number, until?: number) => hourly.reduce((sum, r) => {
+      const ms = Date.parse(r.ts);
+      return ms >= from && ms < to ? sum + 20 * k * weight(ms, until) : sum;
+    }, 0);
+    const K = 0.02;
+    const K5 = 0.6;
+    const readingsUntil = (until: number) => Array.from({ length: Math.floor((NOW - HOUR_MS - start) / (10 * HOUR_MS)) + 1 }, (_, i) => NOW - HOUR_MS - i * 10 * HOUR_MS).reverse().map((ts) => {
+      const weekFrom = start + Math.floor((ts - start) / (7 * DAY_MS)) * 7 * DAY_MS;
+      const fiveFrom = ts - 3 * HOUR_MS;
+      return snap(ts, used(K, weekFrom, ts, until), new Date(weekFrom + 7 * DAY_MS).toISOString(), { fiveHour: used(K5, fiveFrom, ts, until), fiveHourResetsAt: new Date(fiveFrom + 5 * HOUR_MS).toISOString() });
+    });
+    const readings = readingsUntil(offer.to);
+    const input: SummaryInput = { endpointEnabled: true, now: NOW, offers, planHistory: [], records: hourly, snapshots: readings, timeZone: 'UTC' };
+    /** The same with an offer still running. */
+    const running: SummaryInput = { ...input, offers: [{ ...offer, to: NOW + DAY_MS }], snapshots: readingsUntil(NOW + DAY_MS) };
+    const summary = buildSummary(input);
+
+    it('fits the true rates, pooled, on the 5-hour limit and of the week alone', () => {
+      expect(summary.calibration!.k).toBeCloseTo(K, 10);
+      expect(summary.fiveHourCalibration!.k).toBeCloseTo(K5, 10);
+      expect(summary.current!.weekCalibration!.k).toBeCloseTo(K, 10);
+      expect(buildSummary({ ...input, offers: [] }).calibration!.k).toBeLessThan(K * 0.9);
+    });
+
+    it('adds the usage since a reading at the rate of its time', () => {
+      // The last reading is an hour old and the offer ended an hour before it: one message, in full.
+      expect(summary.current!.estimatedNow! - summary.current!.weekly).toBeCloseTo(20 * K, 8);
+      expect(summary.fiveHourSession!.estimatedNow! - summary.fiveHourSession!.percent).toBeCloseTo(20 * K5, 8);
+      const { current, fiveHourSession } = buildSummary(running);
+      expect(current!.estimatedNow! - current!.weekly).toBeCloseTo(20 * K * HALF, 8);
+      expect(fiveHourSession!.estimatedNow! - fiveHourSession!.percent).toBeCloseTo(20 * K5 * HALF, 8);
+    });
+
+    it('counts the offer in a week and a session estimated from transcripts', () => {
+      const lastWeekEnd = Date.parse(RESET) - 7 * DAY_MS;
+      const sparse = { ...input, snapshots: readings.filter(s => Date.parse(s.weeklyResetsAt) !== lastWeekEnd) };
+      const week = buildSummary(sparse).weekHistory.weeks.find(w => Date.parse(w.end) === lastWeekEnd)!;
+      expect(week).toMatchObject({ cost: 20 * 168, percent: expect.closeTo(used(K, lastWeekEnd - 7 * DAY_MS, lastWeekEnd), 6), source: 'estimated' });
+      const estimated = prepareSummary(input).sessionWindowsFrom(-Infinity).filter(w => w.peakEstimated && !w.capped && w.messages > 0);
+      expect(estimated.some(w => weight(Date.parse(w.start)) === HALF)).toBe(true);
+      for (const w of estimated)
+        expect(w.peak).toBeCloseTo(used(K5, Date.parse(w.start), Date.parse(w.end)), 6);
+    });
+
+    it('counts the offer in the end of a week read early', () => {
+      const lastWeekEnd = Date.parse(RESET) - 7 * DAY_MS;
+      const early = readings.filter(s => Date.parse(s.ts) < lastWeekEnd - 2 * DAY_MS || Date.parse(s.ts) >= lastWeekEnd);
+      const week = prepareSummary({ ...input, snapshots: early }).weeks.find(w => Date.parse(w.resetsAt) === lastWeekEnd);
+      expect(week).toMatchObject({ estimated: true, percent: expect.closeTo(used(K, lastWeekEnd - 7 * DAY_MS, lastWeekEnd), 6) });
+    });
+
+    it('counts the offer in a running week without a reading', () => {
+      const weekFrom = Date.parse(RESET) - 7 * DAY_MS;
+      const { current } = buildSummary({ ...input, snapshots: readings.filter(s => Date.parse(s.ts) < weekFrom) });
+      expect(current).toMatchObject({ estimatedNow: expect.closeTo(used(K, weekFrom, NOW), 6), withoutReading: true });
+    });
+
+    it('counts the offer in a part without a reading, before an upgrade', () => {
+      const weekFrom = Date.parse(RESET) - 7 * DAY_MS;
+      const upgrade = weekFrom + 2 * DAY_MS;
+      const planHistory: PlanPeriod[] = [{ from: new Date(start).toISOString(), plan: 'pro', source: 'manual' }, { from: new Date(upgrade).toISOString(), plan: 'max5', source: 'manual' }];
+      const snapshots = readings
+        .filter(s => Date.parse(s.ts) < weekFrom || Date.parse(s.ts) >= upgrade)
+        .map(s => (Date.parse(s.ts) < upgrade ? s : { ...s, weekly: used(K / 5, upgrade, Date.parse(s.ts)) }));
+      const { parts } = buildSummary({ ...input, planHistory, snapshots }).current!;
+      expect(parts![0]).toMatchObject({ estimated: true, percent: expect.closeTo(used(K, weekFrom, upgrade), 6), plan: 'pro' });
+    });
+
+    it('counts the offer in a model cap since its reading', () => {
+      // A free message 5 minutes after each: active time for a pace.
+      const records = hourly.flatMap(r => [r, { ...rec(Date.parse(r.ts) + 5 * 60_000), output: 0 }]);
+      // The message since the reading takes 0.8 points of the cap in full and 0.4 at half.
+      const capped = (from: SummaryInput) => from.snapshots.map((s, i, all) => (i === all.length - 1 ? { ...s, modelCaps: [{ allowance: 50, model: 'Opus', percent: 99.4 }] } : s));
+      const opusLeft = (from: SummaryInput) => buildSummary({ ...from, records, snapshots: capped(from) }).current!.activeLeftByFamily!.find(f => f.family === 'opus')!;
+      expect(opusLeft(input)).toMatchObject({ cap: true, ms: 0 });
+      expect(opusLeft(running).ms).toBeGreaterThan(0);
+    });
+
+    it('names the offer only while it runs', () => {
+      expect(summary.offer).toBeUndefined();
+      expect(buildSummary({ ...input, now: offer.to - 1 }).offer).toEqual({ multiplier: 2, to: new Date(offer.to).toISOString() });
+      expect(buildSummary({ ...input, now: offer.to }).offer).toBeUndefined();
+    });
+
+    it('keeps every amount spent the same with and without it', () => {
+      const range = { from: start, to: NOW };
+      const spend = (given: SummaryInput['offers']) => {
+        const { limits, planFit, weekHistory } = buildSummary({ ...input, offers: given });
+        const { breakdown, planCost, sessions, usage } = buildRanged({ ...input, offers: given }, range, undefined, { view: 'tokens' });
+        return {
+          breakdown,
+          drift: limits.drift.map(w => w.cost),
+          fit: planFit.weeks.map(w => w.cost),
+          planCost,
+          sessions: sessions.windows.map(w => [w.start, w.cost, w.projects]),
+          usage,
+          weeks: weekHistory.weeks.map(w => [w.cost, w.days, w.projects]),
+        };
+      };
+      expect(spend(offers)).toEqual(spend([]));
+    });
+  });
+
   it('lists the completed weeks', () => {
     const snapshots = [
       snap(Date.parse('2026-10-07T19:00:00Z'), 40, '2026-10-07T20:00:00.000Z'),

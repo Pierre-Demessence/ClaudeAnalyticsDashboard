@@ -40,9 +40,9 @@ export interface FamilyPace {
  * for the family of its session's main thread (its latest main message, else the
  * first one in range, else its own): the subagent's time and cost are part of the
  * work done on that model, and its messages keep the timeline active while the
- * main thread waits for it.
+ * main thread waits for it. `weightOf` scales a message's cost by its time, for limit dollars in place of dollars.
  */
-export function activeByFamily(records: readonly UsageRecord[], from: number, to: number): Map<Family, FamilyActivity> {
+export function activeByFamily(records: readonly UsageRecord[], from: number, to: number, weightOf: (ms: number) => number = () => 1): Map<Family, FamilyActivity> {
   const points = records
     .map(r => ({ ms: Date.parse(r.ts), record: r }))
     .filter(p => p.ms >= from && p.ms < to);
@@ -66,7 +66,7 @@ export function activeByFamily(records: readonly UsageRecord[], from: number, to
     const gap = i > 0 ? ms - points[i - 1]!.ms : Infinity;
     if (gap <= IDLE_GAP_MS)
       activity.activeMs += gap;
-    activity.cost += messageCost(record).cost;
+    activity.cost += messageCost(record).cost * weightOf(ms);
     activity.tokens += record.input + record.output + record.cacheRead + record.cacheWrite1h + record.cacheWrite5m;
     // An unpriced id (a model newer than the price table) must not replace a priced one: the price stands for the family.
     if (family === own && (priceFor(record.model) || !priceFor(activity.model)))

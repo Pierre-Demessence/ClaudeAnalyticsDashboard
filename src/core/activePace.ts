@@ -52,8 +52,8 @@ export function activeLeftByFamily({ caps, k, paces, until, used }: { caps?: rea
 }
 
 /**
- * The caps as they stand now: each reading plus its model's cost since (`since`, per family), at `k` % of the
- * week per dollar, like the weekly % the time left starts from. A cap of unknown size cannot take it.
+ * The caps as they stand now: each reading plus its model's cost since (`since`, per family, in limit dollars),
+ * at `k` % of the week per dollar, like the weekly % the time left starts from. A cap of unknown size cannot take it.
  */
 export function capsNow(caps: readonly ModelCap[], since: ReadonlyMap<Family, { cost: number }>, k: number): ModelCap[] {
   return caps.map((cap) => {

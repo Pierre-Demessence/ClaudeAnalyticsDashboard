@@ -1,11 +1,13 @@
 import type { Family } from './family.ts';
 import type { WindowForecast } from './forecast.ts';
+import type { Offer } from './offers.ts';
 import type { DashboardSummary, SummaryInput } from './summary.ts';
 import type { Plan, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
 import { DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibrationPoints, HOUR_MS, WEEK_MS } from './calibration.ts';
 import { familyOf } from './family.ts';
 import { TIGHT_FROM } from './forecast.ts';
+import { limitCost, limitWeight } from './offers.ts';
 import { buildPlanFitInput } from './planFit.ts';
 import { convertWeekly, FIVE_HOUR_MULTIPLIERS, planAt, planChangeWithin, PLANS } from './plans.ts';
 import { createRecordIndex } from './recordIndex.ts';
@@ -97,6 +99,8 @@ export interface BacktestInput {
   /** 5-hour % from which a window counts as a limit hit. */
   limitThreshold: number;
   now: number;
+  /** The usage offers; every known one by default. */
+  offers?: readonly Offer[];
   planHistory: readonly PlanPeriod[];
   records: readonly UsageRecord[];
   snapshots: readonly Snapshot[];
@@ -351,6 +355,7 @@ export function runBacktest(input: BacktestInput): BacktestReport {
       endpointEnabled: true,
       limitThreshold: input.limitThreshold,
       now: at,
+      offers: input.offers,
       planHistory,
       records: records.slice(0, upperBound(recordTimes, at)),
       snapshots: snapshots.slice(0, upperBound(snapshotTimes, at)),
@@ -463,12 +468,12 @@ const claudeCodePercent = (s: Snapshot) => s.weekly * (s.claudeCodeShare ?? 100)
  * Claude Code's %. Not the final %: capped weeks end at 100 % whatever the ratio, but
  * their readings before the cap still count. Read-only.
  */
-export function runRatioBacktest(input: Pick<BacktestInput, 'now' | 'planHistory' | 'records' | 'snapshots' | 'stepMs' | 'timeZone' | 'weeks'>): RatioSample[] {
+export function runRatioBacktest(input: Pick<BacktestInput, 'now' | 'offers' | 'planHistory' | 'records' | 'snapshots' | 'stepMs' | 'timeZone' | 'weeks'>): RatioSample[] {
   const { now, planHistory, timeZone } = input;
   const step = input.stepMs ?? DEFAULT_RATIO_STEP_MS;
   const records = [...input.records].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
   const recordTimes = records.map(r => Date.parse(r.ts));
-  const { costBetween } = createRecordIndex(records);
+  const limitCostBetween = limitCost(createRecordIndex(records).costBetween, input.offers);
   const snapshots = snapResets([...input.snapshots].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)));
   const snapshotTimes = snapshots.map(s => Date.parse(s.ts));
   const parts = windowParts(snapshots, planHistory);
@@ -486,6 +491,7 @@ export function runRatioBacktest(input: Pick<BacktestInput, 'now' | 'planHistory
     const { calibration, current } = prepareSummary({
       endpointEnabled: true,
       now: at,
+      offers: input.offers,
       planHistory,
       records: records.slice(0, upperBound(recordTimes, at)),
       snapshots: snapshots.slice(0, seen),
@@ -509,7 +515,7 @@ export function runRatioBacktest(input: Pick<BacktestInput, 'now' | 'planHistory
       // Past half the horizon: after a pause the last reading within it can come minutes after the origin. A part belongs to one week; a credit in between hides the rise.
       const target = snapshots.slice(upperBound(snapshotTimes, t0 + horizonMs / 2), upperBound(snapshotTimes, t0 + horizonMs)).findLast(s =>
         startOf(s) === part && creditOf(s) === credit && planAt(planHistory, s.ts) === plan && s.weekly < 100);
-      const cost = target ? costBetween(t0, Date.parse(target.ts)) : 0;
+      const cost = target ? limitCostBetween(t0, Date.parse(target.ts)) : 0;
       // No cost in between: every ratio predicts no rise, which says nothing about them.
       if (!target || cost === 0)
         continue;
@@ -697,7 +703,7 @@ export function runDemandBacktest(input: Omit<BacktestInput, 'stepMs' | 'summari
 export interface HitWindow {
   /** `cost` split by model family: limits need not scale with API price alike for every model. */
   byFamily: Partial<Record<Family, number>>;
-  /** API-equivalent dollars from the window's start to its first hit, or to its end without one. */
+  /** API-equivalent dollars from the window's start to its first hit, or to its end without one, as the limit counts them (`limitCost`). */
   cost: number;
   /** ISO; the first rate-limit hit, absent for a window that did not hit. */
   hitAt?: string;
@@ -743,13 +749,13 @@ export interface HitReport {
  */
 export function runHitBacktest(input: Omit<BacktestInput, 'stepMs' | 'summarize' | 'weeks'> & Pick<SummaryInput, 'events'>): HitReport {
   const { planHistory } = input;
-  const { costBetween, first, index, sessionHits, sessionWindowsFrom, snapshots } = prepareSummary({ ...input, endpointEnabled: true });
+  const { first, index, limitCostBetween, sessionHits, sessionWindowsFrom, snapshots } = prepareSummary({ ...input, endpointEnabled: true });
   const sessionWindows = sessionWindowsFrom(-Infinity);
   const byFamily = (from: number, to: number) => {
     const costs: Partial<Record<Family, number>> = {};
     for (let i = index.lowerBound(from), end = index.lowerBound(to); i < end; i++) {
       const family = familyOf(index.records[i]!.model);
-      costs[family] = (costs[family] ?? 0) + index.costs[i]!;
+      costs[family] = (costs[family] ?? 0) + index.costs[i]! * limitWeight(index.times[i]!, input.offers);
     }
     return costs;
   };
@@ -781,11 +787,11 @@ export function runHitBacktest(input: Omit<BacktestInput, 'stepMs' | 'summarize'
     if (hitAt !== undefined) {
       const peak = readPeakOf(fromReset ? Date.parse(resetsAt) : Date.parse(span.end));
       starts.add(start);
-      windows.push({ byFamily: byFamily(start, hitAt), cost: costBetween(start, hitAt), hitAt: new Date(hitAt).toISOString(), ...peak !== undefined && { peak }, plan, start: new Date(start).toISOString() });
+      windows.push({ byFamily: byFamily(start, hitAt), cost: limitCostBetween(start, hitAt), hitAt: new Date(hitAt).toISOString(), ...peak !== undefined && { peak }, plan, start: new Date(start).toISOString() });
     }
     else if (span.source === 'reading' && span.peak !== undefined && span.peak < 100) {
       starts.add(start);
-      windows.push({ byFamily: byFamily(start, end), cost: span.cost, peak: span.peak, plan, start: span.start });
+      windows.push({ byFamily: byFamily(start, end), cost: limitCostBetween(start, end), peak: span.peak, plan, start: span.start });
     }
   }
 
@@ -797,7 +803,7 @@ export function runHitBacktest(input: Omit<BacktestInput, 'stepMs' | 'summarize'
     const missCosts = own.filter(w => !w.hitAt).map(w => w.cost);
     const m = median(hitCosts);
     const floor = missCosts.length > 0 ? Math.max(...missCosts) : undefined;
-    const fit = fitRatio(fiveHourCalibrationPoints(snapshots.filter(s => planAt(planHistory, s.ts) === plan), costBetween, first), input.now);
+    const fit = fitRatio(fiveHourCalibrationPoints(snapshots.filter(s => planAt(planHistory, s.ts) === plan), limitCostBetween, first), input.now);
     return [{
       ...fit && { calibrated: 100 / fit.k, k: fit.k },
       ...m !== undefined && { capacity: Math.max(m, floor ?? 0), median: m },
@@ -835,7 +841,7 @@ export function formatHitReport(report: HitReport): string {
       mix(w),
     ].join('  ');
   });
-  lines.push('', 'Capacity of a 5-hour window, in API-equivalent dollars:');
+  lines.push('', 'Capacity of a 5-hour window, in API-equivalent dollars (a usage offer\'s count at the normal rate):');
   for (const p of report.plans) {
     const versus = p.capacity !== undefined && p.calibrated !== undefined ? ` (hits / calibration ${(p.capacity / p.calibrated).toFixed(2)}x)` : '';
     lines.push(`${p.plan.padEnd(5)}  ${p.hits} hits, median ${dollars(p.median)}; highest of ${p.misses} windows below 100% ${dollars(p.floor)}; capacity ${dollars(p.capacity)}; calibration ${dollars(p.calibrated)}${versus}`);

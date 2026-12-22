@@ -145,6 +145,15 @@ describe('final percent', () => {
     expect(weeks({ calibrationK: 10, records }).weeks[0]!.percent).toBe(100);
   });
 
+  it('counts a usage offer in the % and the pressure point of an estimated window, not in its cost', () => {
+    // $20 a day for 5 days, the first 2 at 2×: 4 × $20 of limit dollars.
+    const records = [0, 1, 2, 3, 4].map(day => rec(weekStart(1) + day * DAY_MS));
+    const offers = [{ from: weekStart(1), multiplier: 2, to: weekStart(1) + 2 * DAY_MS }];
+    const [row] = weeks({ calibrationK: 1.2, offers, records }).weeks;
+    expect(row).toMatchObject({ cost: 100, percent: 96, planPercent: 96, pressureAt: iso(weekStart(1) + 4 * DAY_MS), pressurePercent: 96 });
+    expect(weeks({ calibrationK: 1.2, offers: [], records }).weeks[0]).toMatchObject({ cost: 100, percent: 100, pressureAt: iso(weekStart(1) + 3 * DAY_MS) });
+  });
+
   it('marks an estimated window that started before the oldest transcript with where the transcripts start', () => {
     // The transcripts start on day 3 of the window 2 weeks back; the window after it is seen whole.
     const first = weekStart(2) + 3 * DAY_MS;

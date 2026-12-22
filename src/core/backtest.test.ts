@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BacktestSample, DemandSample, HitReport, PlanWeekSample, RatioSample } from './backtest.ts';
+import type { Offer } from './offers.ts';
 import type { SummaryInput } from './summary.ts';
 import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 
@@ -388,8 +389,9 @@ describe('runRatioBacktest', () => {
     const ts = start + (i + 1) * 6 * HOUR_MS;
     return snap(ts, Math.min(100, k * costBetween(start, ts)), reset);
   });
-  const run = (snapshots: Snapshot[]) => runRatioBacktest({
+  const run = (snapshots: Snapshot[], offers?: Offer[]) => runRatioBacktest({
     now: reset2,
+    offers,
     planHistory: [{ from: new Date(T0 - DAY_MS).toISOString(), plan: 'max5', source: 'manual' }],
     records,
     snapshots,
@@ -425,6 +427,19 @@ describe('runRatioBacktest', () => {
     for (const s of first)
       expect(s.error).toBeCloseTo(0, 6);
     expect(new Set(ofWeek(reset2, 'own').map(s => s.horizonMs))).toEqual(new Set([6 * HOUR_MS, DAY_MS]));
+  });
+
+  it('predicts the rise through a usage offer, which counts the cost at half', () => {
+    const offers = [{ from: reset1 + 2 * DAY_MS, multiplier: 2, to: reset1 + 5 * DAY_MS }];
+    const second = readings(reset1, reset2, kSecond).map((s) => {
+      const ts = Date.parse(s.ts);
+      const half = costBetween(offers[0]!.from, Math.max(offers[0]!.from, Math.min(ts, offers[0]!.to))) / 2;
+      return { ...s, weekly: kSecond * (costBetween(reset1, ts) - half) };
+    });
+    const own = run([...readings(T0, reset1, kFirst), ...second], offers).filter(s => s.resetsAt === reset2 && s.name === 'own');
+    expect(own.some(s => s.at > offers[0]!.from && s.at < offers[0]!.to)).toBe(true);
+    for (const s of own)
+      expect(s.error).toBeCloseTo(0, 6);
   });
 
   it('keeps the own ratio across a credit, and scores no rise across it', () => {
@@ -621,8 +636,8 @@ describe('runHitBacktest', () => {
   const messages = (start: number, count: number) => Array.from({ length: count }, (_, i) => rec(start + (i + 1) * MINUTE));
   const reading = (ts: number, fiveHour: number, start: number) => snap(ts, 1, T0 + 2 * WEEK_MS, { fiveHour, fiveHourResetsAt: new Date(start + FIVE_HOURS_MS).toISOString() });
   const hit = (ts: number, start: number): ApiEvent => ({ key: `hit ${ts}`, kind: 'limit', limitType: 'five_hour', resetsAt: new Date(start + FIVE_HOURS_MS).toISOString(), ts: new Date(ts).toISOString() });
-  const run = (records: UsageRecord[], snapshots: Snapshot[], events: ApiEvent[], planHistory: PlanPeriod[] = []) =>
-    runHitBacktest({ events, limitThreshold: 95, now: NOW, planHistory, records: [rec(T0 - DAY_MS), ...records], snapshots, timeZone: 'UTC', weekLimitThreshold: 98 });
+  const run = (records: UsageRecord[], snapshots: Snapshot[], events: ApiEvent[], planHistory: PlanPeriod[] = [], offers?: Offer[]) =>
+    runHitBacktest({ events, limitThreshold: 95, now: NOW, offers, planHistory, records: [rec(T0 - DAY_MS), ...records], snapshots, timeZone: 'UTC', weekLimitThreshold: 98 });
 
   it('takes the median cost to the first hit, floored by the costliest window read below 100 %', () => {
     const report = run([
@@ -655,6 +670,21 @@ describe('runHitBacktest', () => {
     expect(pro!.median! / unit).toBeCloseTo(10);
     expect(pro!.floor! / unit).toBeCloseTo(11);
     expect(pro!.capacity! / unit).toBeCloseTo(11);
+  });
+
+  it('counts the windows of a usage offer in limit dollars, so the capacity stays the normal one', () => {
+    const offers = [{ from: dayStart(1), multiplier: 2, to: dayStart(3) }];
+    const report = run(
+      [...messages(dayStart(1), 20), ...messages(dayStart(2), 16), ...messages(dayStart(4), 10)],
+      // 8, 12 and 16 messages, each half a unit: 10 % per unit.
+      [[8.5, 40], [12.5, 60], [60, 80]].map(([minutes, percent]) => reading(dayStart(2) + minutes! * MINUTE, percent!, dayStart(2))),
+      [hit(dayStart(1) + 2 * HOUR_MS, dayStart(1)), hit(dayStart(4) + 2 * HOUR_MS, dayStart(4))],
+      [],
+      offers,
+    );
+    expect(report.plans[0]!.calibrated! / unit).toBeCloseTo(10);
+    expect(report.windows.map(w => Math.round(w.cost / unit))).toEqual([10, 8, 10]);
+    expect(report.windows[0]!.byFamily.opus).toBeCloseTo(10 * unit);
   });
 
   it('splits the windows by plan, leaves out one across a plan change, and sets each plan\'s calibration beside them', () => {

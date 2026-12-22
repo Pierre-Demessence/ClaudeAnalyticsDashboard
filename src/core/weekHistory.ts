@@ -1,3 +1,4 @@
+import type { Offer } from './offers.ts';
 import type { Range } from './range.ts';
 import type { RecordIndex } from './recordIndex.ts';
 import type { PartPercent } from './restarts.ts';
@@ -8,6 +9,7 @@ import type { ApiEvent, Plan, PlanPeriod, Snapshot, UsageRecord } from './types.
 
 import { sessionProjects } from './breakdown.ts';
 import { DAY_MS, FIVE_HOURS_MS, HOUR_MS, WEEK_MS } from './calibration.ts';
+import { limitWeight } from './offers.ts';
 import { convertWeekly, PLAN_PRICES, planAt, planChangeWithin } from './plans.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { addSavings, shiftsOf } from './shifts.ts';
@@ -80,7 +82,7 @@ export interface WeekRow {
   planChange?: true;
   /** Final weekly %, on `plan`: what the Weeks tab shows, a Pro week at its limit as 100%. */
   planPercent?: number;
-  /** ISO; the first reading of the week at `PRESSURE_PERCENT`, or for a week estimated from transcripts the message at which `k × cost so far` reaches it. */
+  /** ISO; the first reading of the week at `PRESSURE_PERCENT`, or for a week estimated from transcripts the message at which `k ×` the limit dollars so far reaches it. */
   pressureAt?: string;
   /** The weekly % at `pressureAt`, on the current plan. */
   pressurePercent?: number;
@@ -128,6 +130,8 @@ export interface WeekHistoryInput {
   /** The weekly window now, as in `CurrentWeek`. */
   current?: { estimatedNow?: number; parts?: readonly PartPercent[]; resetsAt: string; weekly: number; withoutReading?: true };
   now: number;
+  /** The usage offers, which a week estimated from transcripts counts; every known one by default. */
+  offers?: readonly Offer[];
   /** The plan the percents are shown on. */
   plan: Plan;
   /** Marks the windows holding a plan change. */
@@ -154,15 +158,15 @@ interface Building {
   messages: number;
   projects: Map<string, { name: string; path: string; cost: number }>;
   savings: Savings;
-  /** Time and cost of each message. */
-  spend: { cost: number; ms: number }[];
+  /** Time of each message, and its cost as the limit counts it (`limitCost` in `offers.ts`). */
+  spend: { limitDollars: number; ms: number }[];
 }
 
-/** The message at which `k × cost so far` reaches `PRESSURE_PERCENT`. */
-function pressureByCost(spend: readonly { cost: number; ms: number }[], k: number): { at: string; percent: number } | undefined {
+/** The message at which `k ×` the limit dollars so far reaches `PRESSURE_PERCENT`. */
+function pressureByCost(spend: Building['spend'], k: number): { at: string; percent: number } | undefined {
   let total = 0;
-  for (const { cost, ms } of [...spend].sort((a, b) => a.ms - b.ms)) {
-    total += cost;
+  for (const { limitDollars, ms } of [...spend].sort((a, b) => a.ms - b.ms)) {
+    total += limitDollars;
     if (k * total >= PRESSURE_PERCENT)
       return { at: new Date(ms).toISOString(), percent: Math.min(100, k * total) };
   }
@@ -211,7 +215,7 @@ function unusedValueOf(week: WeekRow, subscriptionStart: number | undefined): { 
 
 /** The weekly windows starting in a range, or the last 12: final %, cost per day, sessions and projects. */
 export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
-  const { calibrationK, current, hits = [], now, plan, planHistory, range, records, sessionWindowsFrom, shares, snapshots, subscriptionStart, weekLimitThreshold, weekStartOf } = input;
+  const { calibrationK, current, hits = [], now, offers, plan, planHistory, range, records, sessionWindowsFrom, shares, snapshots, subscriptionStart, weekLimitThreshold, weekStartOf } = input;
   const index = input.index ?? createRecordIndex(records);
 
   const starts = new Set<number>(snapshots.map(s => Date.parse(s.weeklyResetsAt) - WEEK_MS));
@@ -242,7 +246,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       week.cost += cost;
       addSavings(week.savings, index, i);
       week.messages++;
-      week.spend.push({ cost, ms });
+      week.spend.push({ limitDollars: cost * limitWeight(ms, offers), ms });
       week.days[Math.min(6, Math.floor((ms - start) / DAY_MS))]! += cost;
       const project = projectOf(index.records[i]!);
       const entry = week.projects.get(project.path) ?? { ...project, cost: 0 };
@@ -299,7 +303,7 @@ export function buildWeekHistory(input: WeekHistoryInput): WeekHistory {
       // plan it ran on. Without readings it has no parts: that is the plan it started on (`plan` without a history).
       const ranOn = planHistory.length > 0 ? planAt(planHistory, new Date(start).toISOString()) : plan;
       const k = convertWeekly(calibrationK, plan, ranOn);
-      planPercent = Math.min(100, k * week.cost);
+      planPercent = Math.min(100, k * week.spend.reduce((sum, { limitDollars }) => sum + limitDollars, 0));
       ownPlan = ranOn;
       percent = convertWeekly(planPercent, ranOn, plan);
       percentEstimated = true;

@@ -15,6 +15,7 @@ const date = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' })
 const weekdayDate = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', weekday: 'short' });
 const time = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
 const localDay = new Intl.DateTimeFormat('en-CA');
+const dayTime = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', hour: '2-digit', minute: '2-digit', month: 'short' });
 const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
 const month = new Intl.DateTimeFormat(LOCALE, { month: 'short' });
 const relative = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
@@ -44,6 +45,9 @@ export const formatTokens = (value: number) => compact.format(value);
 /** A headline token count, to three figures ("3.21m", "24.8m"); under a thousand, the number itself. */
 export const formatTokenCount = (value: number) => (value < 1000 ? integer.format(value) : compactFigures.format(value));
 export const formatDateTime = (value: string | number) => dateTime.format(new Date(value));
+/** "4 Jan, 01:00". */
+export const formatDayTime = (value: string | number) => dayTime.format(new Date(value));
+
 /** "Fri". */
 export const formatWeekday = (value: string | number) => weekday.format(new Date(value));
 

@@ -72,6 +72,12 @@ export function DriftCard({ summary }: { summary: Summary }) {
                             {`${window.ratio.toFixed(1)}% of the weekly limit per $100`}
                             <br />
                             {`${formatUsd(window.cost)} of usage, Claude Code ${Math.round(window.claudeCode)}% of the weekly %`}
+                            {window.offer && (
+                              <>
+                                <br />
+                                {`${window.offer}× usage, counted at the normal rate`}
+                              </>
+                            )}
                             {window.from && (
                               <>
                                 <br />

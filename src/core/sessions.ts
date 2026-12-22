@@ -1,3 +1,4 @@
+import type { Offer } from './offers.ts';
 import type { Range } from './range.ts';
 import type { RecordIndex } from './recordIndex.ts';
 import type { Savings, Shifts } from './shifts.ts';
@@ -6,6 +7,7 @@ import type { ApiEvent, PlanPeriod, Snapshot, UsageRecord } from './types.ts';
 import { dayKey, startOfDay } from './aggregate.ts';
 import { sessionProjects } from './breakdown.ts';
 import { DAY_MS, FIVE_HOURS_MS } from './calibration.ts';
+import { limitWeight } from './offers.ts';
 import { convertPercent, planAt } from './plans.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { addSavings, shiftsOf } from './shifts.ts';
@@ -34,7 +36,7 @@ export interface FiveHourWindow {
   /** ISO times of the rate-limit hits seen in the transcripts during the window; absent without any. */
   limitHits?: string[];
   messages: number;
-  /** Highest 5-hour % read in the window, or `k × cost` when `peakEstimated`; 100 when a rate limit blocked it. */
+  /** Highest 5-hour % read in the window, or `k ×` its limit dollars when `peakEstimated`; 100 when a rate limit blocked it. */
   peak?: number;
   peakEstimated?: true;
   /** By cost, highest first. */
@@ -65,6 +67,8 @@ export interface SessionsInput {
   k?: number;
   limitThreshold: number;
   now: number;
+  /** The usage offers, which an estimated peak counts; every known one by default. */
+  offers?: readonly Offer[];
   /** Puts an estimated peak on the plan its window ran on, as a reading is; `k` is on the plan active at `now`. */
   planHistory?: readonly PlanPeriod[];
   /** The span to list; the last 7 local days when absent. */
@@ -79,6 +83,8 @@ interface Building {
   capPercent?: number;
   cost: number;
   end: number;
+  /** `cost` as the limit counts it (`limitCost` in `offers.ts`). */
+  limitDollars: number;
   messages: number;
   peak?: number;
   source: FiveHourWindow['source'];
@@ -86,7 +92,7 @@ interface Building {
 }
 
 function newWindow(start: number, end: number, source: Building['source']): Building {
-  return { cost: 0, end, messages: 0, source, start };
+  return { cost: 0, end, limitDollars: 0, messages: 0, source, start };
 }
 
 /** `SessionsInput` without the time zone: `fiveHourWindows` is not cut to the last 7 local days. */
@@ -159,7 +165,7 @@ function windowOfHit(windows: readonly Building[], hit: ApiEvent): Building | un
  * With `from`, only the windows starting at or after `restartPoint` (at or before `from`) are built and listed,
  * and they are the full build's: a caller that reads the windows from a time asks for it, and skips the older messages.
  */
-export function fiveHourSpans({ from = -Infinity, hits = [], index, k, limitThreshold, now, planHistory = [], records, snapshots }: FiveHourWindowsInput & Indexed & { from?: number }): FiveHourSpan[] {
+export function fiveHourSpans({ from = -Infinity, hits = [], index, k, limitThreshold, now, offers, planHistory = [], records, snapshots }: FiveHourWindowsInput & Indexed & { from?: number }): FiveHourSpan[] {
   const { costs, times } = index ?? createRecordIndex(records);
   const anchored = new Map<number, Building>();
   for (const snapshot of snapshots) {
@@ -211,6 +217,7 @@ export function fiveHourSpans({ from = -Infinity, hits = [], index, k, limitThre
       window = open;
     }
     window.cost += costs[i]!;
+    window.limitDollars += costs[i]! * limitWeight(ms, offers);
     window.messages++;
   }
 
@@ -234,7 +241,7 @@ export function fiveHourSpans({ from = -Infinity, hits = [], index, k, limitThre
   // `k` reads a cost on the current plan; a window that ran on another plan reads its % on that one, up to its limit.
   const kPlan = planAt(planHistory, new Date(now).toISOString());
   const estimate = (w: Building) => {
-    const percent = k === undefined ? undefined : convertPercent(k * w.cost, kPlan, planAt(planHistory, new Date(w.end - 1).toISOString()), 'fiveHour');
+    const percent = k === undefined ? undefined : convertPercent(k * w.limitDollars, kPlan, planAt(planHistory, new Date(w.end - 1).toISOString()), 'fiveHour');
     return percent === undefined ? undefined : Math.min(100, percent);
   };
   return past

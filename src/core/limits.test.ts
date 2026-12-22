@@ -50,6 +50,28 @@ describe('buildLimits drift', () => {
     expect(drift.map(w => w.resetsAt)).toEqual([reset(3), reset(6)]);
   });
 
+  describe('through a usage offer', () => {
+    // Half of week 9 and all of week 10, at 2×: the same $100 reads 30 % at the normal rate.
+    const offers = [{ from: windowStartOfWeek(9) + 3 * DAY_MS, multiplier: 2, to: FIRST_RESET + 10 * WEEK_MS }];
+    const weeks = [6, 7, 8].map(i => reading(i, 30)).concat(reading(9, 22.5), reading(10, 15));
+
+    it('keeps the ratio at the normal rate and the cost in plain dollars, and says which weeks it touched', () => {
+      const { drift, shift, usual } = limits(weeks, { offers });
+      expect(usual).toBeCloseTo(30);
+      for (const window of drift)
+        expect(window).toMatchObject({ cost: expect.closeTo(100), ratio: expect.closeTo(30) });
+      expect(drift.map(window => window.offer)).toEqual([undefined, undefined, undefined, 2, 2]);
+      expect(shift).toBeUndefined();
+    });
+
+    it('would raise the alert without it, and leaves a week alone whose readings stop before it', () => {
+      expect(limits(weeks, { offers: [] }).shift).toBeDefined();
+      const [window] = limits([reading(9, 5, { ts: new Date(windowStartOfWeek(9) + 3 * DAY_MS).toISOString() })].map(s => ({ ...s, weekly: 15 })), { offers }).drift;
+      expect(window).toMatchObject({ ratio: 30 });
+      expect(window!.offer).toBeUndefined();
+    });
+  });
+
   describe('in a window whose usage restarted', () => {
     const upgrade = new Date(windowStartOfWeek(5) + 2 * DAY_MS).toISOString();
     const planHistory: PlanPeriod[] = [

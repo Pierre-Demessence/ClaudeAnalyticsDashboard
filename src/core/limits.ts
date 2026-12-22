@@ -1,6 +1,8 @@
+import type { Offer } from './offers.ts';
 import type { Plan, PlanPeriod, Snapshot } from './types.ts';
 
 import { WEEK_MS } from './calibration.ts';
+import { limitCost, OFFERS, offerWithin } from './offers.ts';
 import { partCreditOf, windowParts } from './restarts.ts';
 import { median } from './stats.ts';
 
@@ -24,7 +26,9 @@ export interface DriftWindow {
   current?: true;
   /** ISO start of the first part counted, when the window restarted and it is not the window's own start. */
   from?: string;
-  /** % of the weekly limit per $100 of Claude Code usage. */
+  /** The multiplier of the usage offer part of the usage counted fell in; `ratio` is at the normal rate all the same. */
+  offer?: number;
+  /** % of the weekly limit per $100 of Claude Code usage, at the normal rate. */
   ratio: number;
   resetsAt: string;
 }
@@ -52,6 +56,8 @@ export interface LimitsInput {
   /** Time of the first imported message: earlier windows have incomplete costs. */
   dataStart: number;
   now: number;
+  /** The usage offers; every known one by default. */
+  offers?: readonly Offer[];
   plan: Plan;
   planHistory: readonly PlanPeriod[];
   /** Sorted by time. */
@@ -66,8 +72,9 @@ export const isOff = (ratio: number, usual: number): boolean => Math.abs(ratio -
  * over their cost added up, each cost from its own part's start. A credit's points
  * count as used, as in the calibration.
  */
-export function driftWindows({ costBetween, dataStart, now, plan, planHistory, snapshots }: LimitsInput, onPlan: Plan = plan): DriftWindow[] {
+export function driftWindows({ costBetween, dataStart, now, offers = OFFERS, plan, planHistory, snapshots }: LimitsInput, onPlan: Plan = plan): DriftWindow[] {
   const windows = windowParts(snapshots, planHistory);
+  const limitCostBetween = limitCost(costBetween, offers);
   const creditOf = partCreditOf(windows);
   return [...windows]
     .sort(([a], [b]) => a - b)
@@ -76,20 +83,27 @@ export function driftWindows({ costBetween, dataStart, now, plan, planHistory, s
       let weekly = 0;
       let usage = 0;
       let cost = 0;
+      let limitDollars = 0;
+      let offer: Offer | undefined;
       for (const part of counted) {
         const last = part.readings.at(-1)!;
+        const lastAt = Date.parse(last.ts);
         const used = last.weekly + creditOf(last);
         weekly += used;
         usage += used * (last.claudeCodeShare ?? 100) / 100;
-        cost += costBetween(part.start, Date.parse(last.ts));
+        cost += costBetween(part.start, lastAt);
+        limitDollars += limitCostBetween(part.start, lastAt);
+        offer ??= offerWithin(part.start, lastAt, offers);
       }
       // All claude.ai usage: Claude Code's cost says nothing about the limit.
       if (weekly < MIN_PERCENT_FOR_DRIFT || cost <= 0)
         return [];
-      const window: DriftWindow = { claudeCode: usage / weekly * 100, cost, ratio: usage / cost * 100, resetsAt: counted[0]!.readings[0]!.weeklyResetsAt };
+      const window: DriftWindow = { claudeCode: usage / weekly * 100, cost, ratio: usage / limitDollars * 100, resetsAt: counted[0]!.readings[0]!.weeklyResetsAt };
       const from = counted[0]!.start;
       if (from > reset - WEEK_MS)
         window.from = new Date(from).toISOString();
+      if (offer)
+        window.offer = offer.multiplier;
       if (reset > now)
         window.current = true;
       return [window];

@@ -1,6 +1,6 @@
 # B95 Limits stay right through a usage offer, and the 5.6 models are priced
 
-Status: approved, to be built in a worktree. Next: B95.2.
+Status: approved, to be built in a worktree. Next: B95.3.
 
 ## Goal
 
@@ -132,7 +132,7 @@ stay on the rate the week had, since the Weeks and Sessions tabs compare them wi
   - Visible after: costs that include Opus 5.6 or Sonnet 5.6 drop, past days included. The warning shows
     only once a model newer than the price list is used.
   - Needs you: nothing.
-- [ ] **B95.2 Count past usage at the offer's rate**
+- [x] **B95.2 Count past usage at the offer's rate**
   - `offers.ts` with its tests (edges, a span across both ends, no offer, the inverse), then every place
     under "Past usage" and the Calibration card and drift tooltip texts (AC2, AC5, AC7, AC8, AC9).
   - Check: tests; `npm run bench -- --now 2026-12-21T18:00:00Z --out <file>` gives the same file before

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Snapshot } from './types.ts';
 
 import { calibrationPoints, fitRatio, fiveHourCalibrationPoints } from './calibration.ts';
+import { limitCost } from './offers.ts';
 
 const DAY = 86_400_000;
 
@@ -48,6 +49,41 @@ describe('calibrationPoints', () => {
     const creditOf = (s: Snapshot) => (s.weekly === 40 ? 20 : 2);
     const points = calibrationPoints([snap('2026-10-02T00:00:00Z', 40, 50), snap('2026-10-03T00:00:00Z', 4)], () => 5, 0, undefined, creditOf);
     expect(points.map(p => p.usage)).toEqual([30, 6]);
+  });
+});
+
+describe('the fits through a usage offer', () => {
+  const HOUR = 3_600_000;
+  const offers = [{ from: Date.parse('2026-10-04T10:00:00Z'), multiplier: 2, to: Date.parse('2026-10-10T10:00:00Z') }];
+  const plain = (from: number, to: number) => (to - from) / HOUR; // $1 an hour
+  const costBetween = limitCost(plain, offers);
+  // The % Anthropic shows at a true rate of `k`: each hour counts by the offer it is in.
+  const percent = (k: number, from: number, to: number) => {
+    let sum = 0;
+    for (let ms = from; ms < to; ms += HOUR)
+      sum += k * (ms >= offers[0]!.from && ms < offers[0]!.to ? 0.5 : 1);
+    return sum;
+  };
+  // Before, during, across and after the offer.
+  const resets = ['2026-10-04T08:00:00.000Z', '2026-10-06T20:00:00.000Z', '2026-10-13T20:00:00.000Z', '2026-10-20T20:00:00.000Z'].map(iso => Date.parse(iso));
+
+  it('returns the true weekly rate', () => {
+    const snapshots = resets.flatMap(reset => [30, 90, 150].map((hours): Snapshot => {
+      const start = reset - 7 * DAY;
+      return { source: 'endpoint', ts: new Date(start + hours * HOUR).toISOString(), weekly: percent(0.4, start, start + hours * HOUR), weeklyResetsAt: new Date(reset).toISOString() };
+    }));
+    const now = resets.at(-1)!;
+    expect(fitRatio(calibrationPoints(snapshots, costBetween), now)).toMatchObject({ k: expect.closeTo(0.4, 10), rmse: expect.closeTo(0, 10) });
+    expect(fitRatio(calibrationPoints(snapshots, plain), now)!.k).toBeLessThan(0.38);
+  });
+
+  it('returns the true 5-hour rate', () => {
+    // Windows before the offer, over its start, inside it, over its end and after it.
+    const snapshots = ['2026-10-03T10:00:00Z', '2026-10-04T08:00:00Z', '2026-10-06T10:00:00Z', '2026-10-10T07:00:00Z', '2026-10-12T10:00:00Z'].map((iso): Snapshot => {
+      const start = Date.parse(iso);
+      return { fiveHour: percent(6, start, start + 4 * HOUR), fiveHourResetsAt: new Date(start + 5 * HOUR).toISOString(), source: 'endpoint', ts: new Date(start + 4 * HOUR).toISOString(), weekly: 1, weeklyResetsAt: new Date(resets[1]!).toISOString() };
+    });
+    expect(fitRatio(fiveHourCalibrationPoints(snapshots, costBetween), resets.at(-1)!)).toMatchObject({ k: expect.closeTo(6, 10), n: 5, rmse: expect.closeTo(0, 10) });
   });
 });
 

@@ -5,6 +5,7 @@ import type { ForecastInput, WindowForecast } from './forecast.ts';
 import type { Limits } from './limits.ts';
 import type { ModelRatio } from './modelRatio.ts';
 import type { MultiplierCheck } from './multipliers.ts';
+import type { CostBetween, Offer } from './offers.ts';
 import type { WeekPacing } from './pacing.ts';
 import type { PlanFitInput } from './planFit.ts';
 import type { LimitWindow } from './plans.ts';
@@ -24,6 +25,7 @@ import { forecastWindow } from './forecast.ts';
 import { buildLimits } from './limits.ts';
 import { modelRatios } from './modelRatio.ts';
 import { buildMultipliers } from './multipliers.ts';
+import { limitCost, limitWeight, offerAt } from './offers.ts';
 import { weekPacing } from './pacing.ts';
 import { subscriptionStartOf } from './planCost.ts';
 import { buildPlanFitInput } from './planFit.ts';
@@ -65,6 +67,8 @@ export interface SummaryInput {
   /** 5-hour % from which a window counts as having hit the limit; 95 by default. */
   limitThreshold?: number;
   now: number;
+  /** The usage offers; every known one (`OFFERS`) by default. */
+  offers?: readonly Offer[];
   planHistory: readonly PlanPeriod[];
   /** Never changed in place after a build has read it, except by `push`: the index is kept for the same array (`indexOf`). */
   records: readonly UsageRecord[];
@@ -155,6 +159,8 @@ export interface DashboardSummary {
   multipliers: MultiplierCheck[];
   /** Ultra without any 5-hour reading in the last week: verified accounts have no 5-hour limit. */
   noFiveHourLimit: boolean;
+  /** The usage offer running now; `to` is an ISO time. */
+  offer?: { multiplier: number; to: string };
   plan: Plan;
   /** The last weeks and 5-hour sessions on the current plan, for the Plans tab. */
   planFit: PlanFitInput;
@@ -191,13 +197,16 @@ function fiveHourStillValid(snapshot: Snapshot, now: number): boolean {
 export interface PreparedSummary {
   calibration?: Calibration;
   current?: CurrentWeek;
-  costBetween: (from: number, to: number) => number;
+  /** Plain dollars, for every amount shown. */
+  costBetween: CostBetween;
   /** Time of the first stored message, or `now` without any. */
   first: number;
   fiveHourCalibration?: Calibration;
   fiveHourSession?: FiveHourSession;
   /** The records sorted and priced once: every step of the summary and of a range reads from it. */
   index: RecordIndex;
+  /** The same usage in limit dollars, which count the usage offers: what a `k` (% per dollar) multiplies. */
+  limitCostBetween: CostBetween;
   limitThreshold: number;
   /** Ultra without any 5-hour reading in the last week: verified accounts have no such limit. */
   noFiveHourLimit: boolean;
@@ -263,12 +272,13 @@ function currentModelCaps(snapshots: readonly Snapshot[], latest: Snapshot, star
 
 /** The part of the summary that does not depend on a range. */
 export function prepareSummary(input: SummaryInput): PreparedSummary {
-  const { now, planHistory, records, timeZone } = input;
+  const { now, offers, planHistory, records, timeZone } = input;
   const snapshots = snapResets([...input.snapshots].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts)));
   const nowIso = new Date(now).toISOString();
   const plan = planAt(planHistory, nowIso);
   const index = indexOf(records);
   const costBetween = index.costBetween;
+  const limitCostBetween = limitCost(costBetween, offers);
   const latest = snapshots.at(-1);
 
   const first = Math.min(now, index.times[0] ?? now);
@@ -280,8 +290,8 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
   const startOf = partStartOf(parts);
   const creditOf = partCreditOf(parts);
   const onPlan = (which: Plan) => snapshots.filter(s => planAt(planHistory, s.ts) === which);
-  const fitOn = (which: Plan) => fitRatio(calibrationPoints(onPlan(which), costBetween, first, startOf, creditOf), now);
-  const fiveHourFitOn = (which: Plan) => fitRatio(fiveHourCalibrationPoints(onPlan(which), costBetween, first), now);
+  const fitOn = (which: Plan) => fitRatio(calibrationPoints(onPlan(which), limitCostBetween, first, startOf, creditOf), now);
+  const fiveHourFitOn = (which: Plan) => fitRatio(fiveHourCalibrationPoints(onPlan(which), limitCostBetween, first), now);
   const calibration = fitOn(plan) ?? borrowedFit(fitOn, plan, planHistory, 'week');
   // Ultra's 5-hour limit exists only where readings show it (an account not verified yet); the Plans tab's hypothetical Ultra is the verified one.
   const noFiveHourLimit = plan === 'max20' && latest !== undefined && !snapshots.some(s => s.fiveHour !== undefined && now - Date.parse(s.ts) < WEEK_MS && planAt(planHistory, s.ts) === 'max20');
@@ -321,7 +331,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
   let windowsBuilt: { from: number; spans: FiveHourSpan[] } | undefined;
   const sessionWindowsFrom = (from: number) => {
     if (!windowsBuilt || from < windowsBuilt.from)
-      windowsBuilt = { from, spans: fiveHourSpans({ from, hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, planHistory, records, snapshots }) };
+      windowsBuilt = { from, spans: fiveHourSpans({ from, hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, offers, planHistory, records, snapshots }) };
     return windowsBuilt.spans;
   };
   // The 5-hour forecast learns from the sessions under the current plan too: a smaller plan's limit cut its sessions short.
@@ -333,7 +343,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
   const activePace = activeHourlyPace(typicalRecords, now - TYPICAL_DAYS * DAY_MS, now, typicalActivity);
   const paceByFamily = familyPaces(typicalRecords, now - TYPICAL_DAYS * DAY_MS, now, typicalActivity);
 
-  const weeks = weeklyShares(snapshots, costBetween, calibration && { k: calibration.k, plan }, planHistory, now);
+  const weeks = weeklyShares(snapshots, limitCostBetween, calibration && { k: calibration.k, plan }, planHistory, now);
   const typicalBase = typicalWeek(weeks, plan);
 
   let current: CurrentWeek | undefined;
@@ -347,7 +357,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
       if (latest.fiveHourResetsAt) {
         const k = fiveHourCalibration?.k;
         // A 5-hour window moves fast: always add the usage since the reading when calibrated.
-        const sinceFiveHour = k !== undefined ? k * costBetween(readAt, now) : 0;
+        const sinceFiveHour = k !== undefined ? k * limitCostBetween(readAt, now) : 0;
         fiveHourSession.estimatedNow = sinceFiveHour > 0 ? Math.min(100, fiveHour + sinceFiveHour) : undefined;
         const asOf = k !== undefined ? now : readAt;
         const resetsAt = Date.parse(latest.fiveHourResetsAt);
@@ -386,7 +396,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
     // with enough readings of its own, the week uses its own ratio rather than the pooled one.
     const weekCalibration = withoutReading
       ? undefined
-      : fitRatio(calibrationPoints(running.readings.filter(s => planAt(planHistory, s.ts) === plan), costBetween, first, startOf, creditOf), now);
+      : fitRatio(calibrationPoints(running.readings.filter(s => planAt(planHistory, s.ts) === plan), limitCostBetween, first, startOf, creditOf), now);
     const weekK = (weekCalibration ?? calibration)?.k;
 
     let used: number | undefined;
@@ -396,7 +406,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
     if (!withoutReading) {
       used = latest.weekly;
       // A stale reading misses the usage since; with a calibration, add it back from transcripts.
-      const sinceReading = weekK !== undefined ? weekK * costBetween(readAt, now) : 0;
+      const sinceReading = weekK !== undefined ? weekK * limitCostBetween(readAt, now) : 0;
       if (sinceReading > 0)
         projectedFrom = Math.min(100, latest.weekly + sinceReading);
       if (now - readAt > STALE_READING_MS)
@@ -404,7 +414,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
     }
     else {
       // No Claude Code usage this week is a known 0 %; other usage needs a calibration to become a %.
-      const sinceStart = costBetween(windowFrom, now);
+      const sinceStart = limitCostBetween(windowFrom, now);
       if (sinceStart === 0 || calibration)
         used = 0;
       if (sinceStart > 0 && calibration)
@@ -437,7 +447,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
       // `from` holds the usage since the reading: so do the caps, else the cap would outlast its model's use.
       const capsRead = modelCaps ? Date.parse(modelCaps.readAt) : now;
       const caps = modelCaps && weekK !== undefined
-        ? capsNow(modelCaps.caps, activeByFamily(index.between(capsRead, now), capsRead, now), weekK)
+        ? capsNow(modelCaps.caps, activeByFamily(index.between(capsRead, now), capsRead, now, ms => limitWeight(ms, offers)), weekK)
         : modelCaps?.caps;
       current = {
         activeLeftByFamily: activeLeftByFamily({ caps, k: weekK, paces: paceByFamily, until: resetsAt - now, used: from }),
@@ -463,7 +473,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
         }),
         parts: restarted
           ? [
-              ...weekParts.slice(0, -1).map(part => endedPartPercent(part, costBetween, calibration && { k: calibration.k, plan })),
+              ...weekParts.slice(0, -1).map(part => endedPartPercent(part, limitCostBetween, calibration && { k: calibration.k, plan })),
               { ...(estimatedNow !== undefined && { estimated: true as const }), percent: estimatedNow ?? used, plan: running.plan, start: new Date(running.start).toISOString() },
             ]
           : undefined,
@@ -480,6 +490,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
     fiveHourCalibration,
     fiveHourSession,
     index,
+    limitCostBetween,
     limitThreshold,
     noFiveHourLimit,
     paceByFamily,
@@ -499,7 +510,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
 
 /** Everything the dashboard shows, computed from collector data. */
 export function buildSummary(input: SummaryInput): DashboardSummary {
-  const { now, planHistory, records, timeZone } = input;
+  const { now, offers, planHistory, records, timeZone } = input;
   const nowIso = new Date(now).toISOString();
   const prepared = prepareSummary(input);
   const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, index, limitThreshold, noFiveHourLimit, paceByFamily, plan, recordWeekStarts, resets, sessionWindowsFrom, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
@@ -519,6 +530,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     hits: weekHits,
     index,
     now,
+    offers,
     plan,
     planHistory,
     records,
@@ -531,7 +543,8 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     weekStartOf,
   });
 
-  const limitsInput = { costBetween, dataStart: first, now, plan, planHistory, snapshots };
+  const offer = offerAt(now, offers);
+  const limitsInput = { costBetween, dataStart: first, now, offers, plan, planHistory, snapshots };
   // The plan fit reads the windows of the weeks shown, and only their shifts.
   let oldestWeek = Infinity;
   for (const week of weekHistory.weeks)
@@ -553,6 +566,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     modelRatios: modelRatios(index.between(now - TYPICAL_DAYS * DAY_MS, now), now - TYPICAL_DAYS * DAY_MS, now, timeZone, paceByFamily),
     multipliers: buildMultipliers(limitsInput),
     noFiveHourLimit,
+    offer: offer && { multiplier: offer.multiplier, to: new Date(offer.to).toISOString() },
     plan,
     planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, plan, planHistory, sessionWindows: withShifts(fitWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
     planHistory,

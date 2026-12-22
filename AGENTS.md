@@ -71,6 +71,7 @@ considering work done.
   Tests must not depend on object key order.
 - `import-x/no-unresolved` checks every import, including the `@/` alias.
 - Console output and top-level `await` are only allowed in `cli.ts` files.
+- Usage offers (`core/offers.ts`): a `k` is at the normal rate, so past usage takes limit dollars (`limitCostBetween`) and a forecast weighs the hours (`limitMs`), never both.
 - A step of the summary bounded to a time span reads `RecordIndex` slices (`between`,
   `sessionsTouching`), never every record; the costly per-record parts are computed for
   the windows shown only, the 5-hour windows from the oldest a view reads (`sessionWindowsFrom`).

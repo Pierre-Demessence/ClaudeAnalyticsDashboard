@@ -57,6 +57,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
     hits: weekHits,
     index,
     now,
+    offers: input.offers,
     plan,
     planHistory: input.planHistory,
     range,
