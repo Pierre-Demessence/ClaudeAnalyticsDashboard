@@ -58,7 +58,7 @@ export function Tokens({ view }: { view: HistoryView }) {
                 </CardGrid>
                 <CardGrid>
                   <Cell span={6}>
-                    <ProjectRankCard picked={loaded.picked} rows={usage.byProject ?? []} />
+                    <ProjectRankCard filters={loaded.filters} picked={loaded.picked} rows={usage.byProject ?? []} />
                   </Cell>
                   <Cell span={6}>
                     <SplitRankCard usage={usage} />

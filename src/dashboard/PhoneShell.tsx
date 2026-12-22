@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 
 import type { Summary } from '@/dashboard/api';
 import type { HistoryView } from '@/dashboard/history';
-import type { PickedRanges, ViewId } from '@/dashboard/tabs';
+import type { PickedFilters, PickedRanges, ViewId } from '@/dashboard/tabs';
 import type { Theme } from '@/dashboard/theme';
 import type { UpdateView } from '@/dashboard/useUpdate';
 
@@ -44,6 +44,8 @@ interface Props {
   update?: UpdateView;
   /** The ranges picked so far, carried by the bar's Conversations link from any view. */
   picked?: PickedRanges;
+  /** The filters and unit picked, carried by the bar's links to filter tabs. */
+  filters?: PickedFilters;
   /** The open history tab's range; absent on a tab without one. */
   view?: HistoryView;
   onChooseTheme: (theme: Theme) => void;
@@ -138,7 +140,7 @@ function PhoneRange({ onOpen, view }: { onOpen: () => void; view: HistoryView })
 }
 
 /** The layout under 768 px: a large title with Refresh and My dashboard, a bottom bar of Summary, Conversations and Browse, and sheets for My dashboard and the range. */
-export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, picked, summary, tab, theme, update, view }: Props) {
+export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, picked, summary, tab, theme, update, view }: Props) {
   const [sheet, setSheet] = useState<SheetId>();
   const barRef = useRef<HTMLElement>(null);
   const close = () => setSheet(undefined);
@@ -170,7 +172,7 @@ export function PhoneShell({ anonymous, busy, children, onChooseTheme, onOpenSet
               aria-current={id === tab ? 'page' : id === barOn ? 'true' : undefined}
               className="phone-tab"
               data-on={id === barOn ? '' : undefined}
-              href={tabHref(id, picked)}
+              href={tabHref(id, picked, filters)}
               key={id}
               onClick={close}
             >

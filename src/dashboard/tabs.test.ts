@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { defaultChoice, hasRange, HISTORY_TABS, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useRangeChoice, useView, viewFromHash } from '@/dashboard/tabs';
+import { defaultChoice, FILTER_TABS, filtersFromHash, hasFilters, hasRange, HISTORY_TABS, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useFilterChoice, useRangeChoice, useView, viewFromHash } from '@/dashboard/tabs';
 
 describe('tabs', () => {
   it('lists the eleven tabs in the menu\'s order, in its two groups', () => {
@@ -107,6 +107,110 @@ describe('tabHref', () => {
     expect(tabHref('calibration', { usage, weeks })).toBe('#/calibration');
     expect(tabHref('tokens')).toBe('#/tokens');
     expect(tabHref('tokens', {})).toBe('#/tokens');
+  });
+});
+
+describe('filters in the hash', () => {
+  const filters = { branches: ['b1'], models: ['claude-opus-5-5', 'claude-haiku-5-5'], projects: ['p1', 'p2'], unit: 'usd' } as const;
+  const query = 'project=p1&project=p2&branch=b1&model=claude-opus-5-5&model=claude-haiku-5-5&unit=usd';
+
+  it('are carried by the links to Tokens and Activity only, after the range', () => {
+    const picked = { usage: { back: 0, kind: 'preset', preset: 'week' } } as const;
+    expect(TABS.filter(t => hasFilters(t.id)).map(t => t.id)).toEqual([...FILTER_TABS]);
+    expect(FILTER_TABS).toEqual(['tokens', 'activity']);
+    expect(tabHref('tokens', picked, filters)).toBe(`#/tokens?range=week&${query}`);
+    expect(tabHref('activity', undefined, filters)).toBe(`#/activity?${query}`);
+    expect(tabHref('projects', picked, filters)).toBe('#/projects?range=week');
+    expect(tabHref('weeks', {}, filters)).toBe('#/weeks');
+    expect(tabHref('overview', picked, filters)).toBe('#/overview');
+    expect(tabHref('browse', picked, filters)).toBe('#/browse');
+    expect(tabHref('tokens', {}, {})).toBe('#/tokens');
+    expect(tabHref('tokens', {}, { models: [] })).toBe('#/tokens');
+  });
+
+  it('are read back from the hash, whatever characters they hold', () => {
+    expect(filtersFromHash(`#/tokens?range=week&${query}`)).toEqual(filters);
+    const odd = { models: ['a b&c=d?e#f'] };
+    expect(filtersFromHash(tabHref('tokens', {}, odd))).toEqual(odd);
+    expect(filtersFromHash('#/tokens?range=week')).toEqual({});
+  });
+
+  it('leave out what the server would refuse, repeats and an unknown unit', () => {
+    expect(filtersFromHash(`#/tokens?model=&model=${'x'.repeat(201)}&model=${'y'.repeat(200)}&project=p1&project=p1&unit=eur`))
+      .toEqual({ models: ['y'.repeat(200)], projects: ['p1'] });
+    const many = Array.from({ length: 101 }, (_, i) => `branch=b${i}`).join('&');
+    expect(filtersFromHash(`#/tokens?${many}`).branches).toHaveLength(100);
+  });
+});
+
+describe('useFilterChoice', () => {
+  const change = (hash: string) => act(() => {
+    location.hash = hash;
+    dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+  const fire = () => act(() => void dispatchEvent(new HashChangeEvent('hashchange')));
+
+  afterEach(() => {
+    location.hash = '';
+  });
+
+  it('restores the filters and the unit from the hash, and again on the way back to it', () => {
+    location.hash = '#/tokens?model=m1&unit=usd';
+    const { result } = renderHook(() => useFilterChoice());
+    expect(result.current[0]).toEqual({ models: ['m1'], unit: 'usd' });
+    change('#/tokens?model=m2');
+    expect(result.current[0]).toEqual({ models: ['m2'] });
+    change('#/tokens?model=m1&unit=usd');
+    expect(result.current[0]).toEqual({ models: ['m1'], unit: 'usd' });
+  });
+
+  it('keeps them while a tab without filters is open, and drops them on a filter tab that names none', () => {
+    location.hash = '#/activity?project=p1';
+    const { result } = renderHook(() => useFilterChoice());
+    for (const hash of ['#/projects?range=week', '#/weeks', '#/overview', '#/browse', '#/summary']) {
+      change(hash);
+      expect(result.current[0], hash).toEqual({ projects: ['p1'] });
+    }
+    change('#/tokens?range=week');
+    expect(result.current[0]).toEqual({});
+  });
+
+  it('writes them into the open tab\'s hash and keeps the range', () => {
+    location.hash = '#/activity?range=3months';
+    const { result } = renderHook(() => useFilterChoice());
+    act(() => result.current[1]({ projects: ['p1'], unit: 'usd' }));
+    expect(location.hash).toBe('#/activity?range=3months&project=p1&unit=usd');
+    fire();
+    expect(result.current[0]).toEqual({ projects: ['p1'], unit: 'usd' });
+    act(() => result.current[1]({}));
+    expect(location.hash).toBe('#/activity?range=3months');
+    fire();
+    expect(result.current[0]).toEqual({});
+  });
+
+  it('names no range while the hash has none', () => {
+    location.hash = '#/tokens';
+    const { result } = renderHook(() => useFilterChoice());
+    act(() => result.current[1]({ unit: 'usd' }));
+    expect(location.hash).toBe('#/tokens?unit=usd');
+  });
+
+  it('writes none into a tab without filters', () => {
+    const { result } = renderHook(() => useFilterChoice());
+    for (const hash of ['#/plans', '#/projects?range=week']) {
+      location.hash = hash;
+      act(() => result.current[1]({ unit: 'usd' }));
+      expect(location.hash).toBe(hash);
+    }
+  });
+
+  it('are kept by a chosen range', () => {
+    location.hash = '#/tokens?range=week&branch=b1&unit=usd';
+    const { result } = renderHook(() => useRangeChoice());
+    act(() => result.current[1]({ back: 0, kind: 'preset', preset: 'all' }));
+    expect(location.hash).toBe('#/tokens?range=all&branch=b1&unit=usd');
+    act(() => result.current[1]({ from: '2026-09-01', kind: 'custom', to: '2026-09-30' }));
+    expect(location.hash).toBe('#/tokens?from=2026-09-01&to=2026-09-30&branch=b1&unit=usd');
   });
 });
 

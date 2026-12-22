@@ -123,7 +123,7 @@ export function App() {
         ? (
             <>
               {open === 'summary' && <SummaryView summary={shown} />}
-              {open === 'browse' && <Browse picked={view.picked} summary={shown} />}
+              {open === 'browse' && <Browse filters={view.filters} picked={view.picked} summary={shown} />}
               {open === 'overview' && <Overview phone={phone} summary={shown} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}
               {tab === 'sessions' && <Sessions anonymous={anonymous} summary={shown} />}
@@ -161,6 +161,7 @@ export function App() {
                 onOpenSettings={() => setSettingsOpen(true)}
                 onRefresh={refresh}
                 onToggleAnonymous={toggleAnonymous}
+                filters={view?.filters}
                 picked={view?.picked}
                 summary={shown}
                 tab={open}
@@ -178,6 +179,7 @@ export function App() {
                   onChooseTheme={chooseTheme}
                   onOpenSettings={() => setSettingsOpen(true)}
                   onToggleAnonymous={toggleAnonymous}
+                  filters={view?.filters}
                   picked={view?.picked}
                   summary={shown}
                   tab={tab}

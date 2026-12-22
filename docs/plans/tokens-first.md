@@ -1,6 +1,6 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: approved; B84a through B84e done. Next: B84f.
+Status: approved; B84a through B84f done. Next: B84g.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
@@ -203,7 +203,7 @@ and Browse says how much and how steadily the user worked.
   only "No usage in this period." as Tokens does, so the calendar and the streaks, which do not
   depend on the range, are hidden with the rest. The alternative is keeping the calendar and the two
   streak tiles there (`dashboard/Activity.tsx`).
-- [ ] **B84f** Filters and unit in the hash and state, links and range writer (AC7). Visible after:
+- [x] **B84f** Filters and unit in the hash and state, links and range writer (AC7). Visible after:
   nothing (no control yet). Needs you: nothing.
 - [ ] **B84g** The desktop filter row, the phone Filters sheet and the unit switch on Tokens and
   Activity; options, empty state, Value for the price hidden under a filter, Hide names (AC5, AC6,

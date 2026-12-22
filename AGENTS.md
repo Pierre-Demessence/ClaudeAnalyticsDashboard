@@ -80,6 +80,7 @@ considering work done.
   history tabs (`HISTORY_TABS`) keep a range per group (Weeks its own, the rest shared), in the hash's query (`?range=<preset>[&back=<n>]`
   or `?from=YYYY-MM-DD&to=YYYY-MM-DD`; none = the group's preset, `DEFAULT_PRESETS`); they read `HistoryView` (`dashboard/history.ts`),
   wrap their content in `RangeFrame` (it renders once the range's data is there), and page long lists with `Pager`/`usePage`.
+  `FILTER_TABS` also keep filters and unit in that query: build links to them with `tabHref(id, picked, filters)`.
 - Two shells, by width (`usePhone`, 768 px): the side menu (landing Overview), or `PhoneShell` (landing
   Summary) with its bar of Summary, Conversations and Browse, and `Sheet` bottom sheets. A table wider than a phone goes in `TableScroll`.
 - Theme: `data-theme` on `<html>`. Dark variables exist twice in `styles.css`

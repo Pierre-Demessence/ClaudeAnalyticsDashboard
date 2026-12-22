@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 
 import type { Summary } from '@/dashboard/api';
-import type { PickedRanges } from '@/dashboard/tabs';
+import type { PickedFilters, PickedRanges } from '@/dashboard/tabs';
 
 import { browseValues } from '@/dashboard/browseData';
 import { TAB_ICONS } from '@/dashboard/tabIcons';
@@ -10,13 +10,15 @@ import { useNow } from '@/dashboard/useNow';
 import '@/dashboard/browse.css';
 
 interface Props {
+  /** The filters and unit picked, carried by the links of the filter tabs. */
+  filters?: PickedFilters;
   /** The usage links carry the range picked so far. */
   picked?: PickedRanges;
   summary: Summary;
 }
 
 /** The phone's list of the views, in their two groups, each row with what that view says now. */
-export function Browse({ picked, summary }: Props) {
+export function Browse({ filters, picked, summary }: Props) {
   const now = useNow();
   const values = browseValues(summary, now);
   return (
@@ -30,7 +32,7 @@ export function Browse({ picked, summary }: Props) {
               const Icon = TAB_ICONS[id];
               const value = values[id];
               return (
-                <a className="sheet-item browse-row" href={tabHref(id, picked)} key={id}>
+                <a className="sheet-item browse-row" href={tabHref(id, picked, filters)} key={id}>
                   <Icon aria-hidden="true" size={20} />
                   {name}
                   {value && <span className="sheet-item-value browse-value" data-kind={value.kind}>{value.text}</span>}

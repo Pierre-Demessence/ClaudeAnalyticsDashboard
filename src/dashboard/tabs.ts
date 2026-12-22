@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { PresetId, RangeChoice } from '@/core/range';
+import type { UsageFilter } from '@/core/usageQuery';
 
 import { formatRangeQuery, parseRangeQuery } from '@/core/range';
+import { MAX_FILTER_VALUE_LENGTH, MAX_FILTER_VALUES } from '@/core/usageQuery';
 
 export const TABS = [
   { id: 'overview', group: 'limits', label: 'Overview' },
@@ -69,11 +71,38 @@ export const rangeGroupOf = (id: ViewId): RangeGroup | undefined => (hasRange(id
 /** What a history tab shows while the hash names no range. */
 export const defaultChoice = (id: HistoryTabId): RangeChoice => ({ back: 0, kind: 'preset', preset: DEFAULT_PRESETS[GROUPS[id]] });
 
-/** `#/<id>`, followed by the range its group picked, for a history tab. */
-export function tabHref(id: ViewId, picked?: PickedRanges): string {
+/** The history tabs the filters and the unit apply to; their links and hashes carry both. */
+export const FILTER_TABS = ['tokens', 'activity'] as const satisfies readonly HistoryTabId[];
+
+/** The filters and the unit picked, one set for every filter tab. */
+export interface PickedFilters extends UsageFilter {
+  /** `usd`: usage at API prices; absent: in tokens. */
+  unit?: 'usd';
+}
+
+export const hasFilters = (id: ViewId): boolean => (FILTER_TABS as readonly ViewId[]).includes(id);
+
+/** The hash's query parameter of each filter. */
+const FILTER_PARAMS = [['project', 'projects'], ['branch', 'branches'], ['model', 'models']] as const;
+
+/** The hash query of the filters and the unit, without the `?`; empty for none. */
+function formatFilterQuery(filters: PickedFilters): string {
+  const params = new URLSearchParams();
+  for (const [name, kind] of FILTER_PARAMS) {
+    for (const value of filters[kind] ?? [])
+      params.append(name, value);
+  }
+  if (filters.unit)
+    params.set('unit', filters.unit);
+  return params.toString();
+}
+
+/** `#/<id>`, followed by the range its group picked, for a history tab, and by the filters and the unit, for a filter tab. */
+export function tabHref(id: ViewId, picked?: PickedRanges, filters?: PickedFilters): string {
   const group = rangeGroupOf(id);
   const range = group && picked?.[group];
-  return range ? `#/${id}?${formatRangeQuery(range)}` : `#/${id}`;
+  const query = [range && formatRangeQuery(range), filters && hasFilters(id) && formatFilterQuery(filters)].filter(Boolean).join('&');
+  return query ? `#/${id}?${query}` : `#/${id}`;
 }
 
 /** The path and the query of a hash, without the `#/` and the `?`. */
@@ -91,6 +120,22 @@ export function tabFromHash(hash: string): TabId {
 /** The range named by the hash's query; undefined for none or an invalid one. */
 export function rangeFromHash(hash: string): RangeChoice | undefined {
   return parseRangeQuery(splitHash(hash).query);
+}
+
+/** The filters and the unit named by the hash's query. A value the server would refuse is left out, so that an edited link still loads. */
+export function filtersFromHash(hash: string): PickedFilters {
+  const params = new URLSearchParams(splitHash(hash).query);
+  const filters: PickedFilters = {};
+  for (const [name, kind] of FILTER_PARAMS) {
+    const values = [...new Set(params.getAll(name))]
+      .filter(value => value !== '' && value.length <= MAX_FILTER_VALUE_LENGTH)
+      .slice(0, MAX_FILTER_VALUES);
+    if (values.length > 0)
+      filters[kind] = values;
+  }
+  if (params.get('unit') === 'usd')
+    filters.unit = 'usd';
+  return filters;
 }
 
 /** What a hash opens: Summary or Browse on a phone for `#/summary` and `#/browse`, else the tab it names; with no view in the hash, or an unknown one, the device's landing: Summary on a phone, Overview on a desktop. */
@@ -126,6 +171,24 @@ function pickedFromHash(picked: PickedRanges, hash: string): PickedRanges {
   return { ...picked, [group]: choice };
 }
 
+/** `filters` as `hash` names them when it opens a filter tab; any other tab has none in its hash and leaves them. */
+function filtersPickedFrom(filters: PickedFilters, hash: string): PickedFilters {
+  return hasFilters(tabFromHash(hash)) ? filtersFromHash(hash) : filters;
+}
+
+/**
+ * Writes a new range or new filters into the open tab's hash, keeping what is not given. The hashchange event is
+ * what updates the states, so the back button follows the same path.
+ */
+function writeHash({ filters, range }: { filters?: PickedFilters; range?: RangeChoice }): void {
+  const tab = tabFromHash(location.hash);
+  const group = rangeGroupOf(tab);
+  if (!group)
+    return;
+  const written = range ?? rangeFromHash(location.hash);
+  location.hash = tabHref(tab, written && { [group]: written }, filters ?? filtersFromHash(location.hash)).slice(1);
+}
+
 /**
  * The history ranges, one per group (`usage`, `weeks`), kept in the hash's query
  * (`#/tokens?range=week`) so back, reload and bookmarks restore them. Choosing a
@@ -141,12 +204,24 @@ export function useRangeChoice(): [PickedRanges, (choice: RangeChoice) => void] 
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
-  const choose = useCallback((next: RangeChoice) => {
-    const tab = tabFromHash(location.hash);
-    const group = rangeGroupOf(tab);
-    // A hashchange event is what updates the state, so the back button follows the same path.
-    if (group)
-      location.hash = tabHref(tab, { [group]: next }).slice(1);
-  }, []);
+  const choose = useCallback((range: RangeChoice) => writeHash({ range }), []);
   return [picked, choose];
+}
+
+/**
+ * The filters and the unit, kept in the hash's query beside the range
+ * (`#/tokens?range=week&project=<key>&unit=usd`) so back, reload and bookmarks restore
+ * them. Changing them writes them into the current tab's hash, and the links of the
+ * filter tabs carry them from there; another tab has none in its hash, so what was
+ * picked is kept while it is open.
+ */
+export function useFilterChoice(): [PickedFilters, (filters: PickedFilters) => void] {
+  const [filters, setFilters] = useState(() => filtersPickedFrom({}, location.hash));
+  useEffect(() => {
+    const onChange = () => setFilters(previous => filtersPickedFrom(previous, location.hash));
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
+  const choose = useCallback((next: PickedFilters) => writeHash({ filters: next }), []);
+  return [filters, choose];
 }

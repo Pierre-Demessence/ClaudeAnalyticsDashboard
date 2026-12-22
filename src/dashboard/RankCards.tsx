@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import type { UsageAnswers } from '@/core/usageQueries';
 import type { UsageQueryRow } from '@/core/usageQuery';
-import type { PickedRanges } from '@/dashboard/tabs';
+import type { PickedFilters, PickedRanges } from '@/dashboard/tabs';
 import type { RankRow } from '@/dashboard/tokensData';
 
 import { ModelBar } from '@/dashboard/CostBars';
@@ -69,13 +69,13 @@ export function ModelRankCard({ rows }: { rows: readonly UsageQueryRow[] }) {
   );
 }
 
-/** The largest projects, with the way to all of them; `picked` carries the range there. */
-export function ProjectRankCard({ picked, rows }: { picked?: PickedRanges; rows: readonly UsageQueryRow[] }) {
+/** The largest projects, with the way to all of them; `picked` carries the range there, and `filters` go with it. */
+export function ProjectRankCard({ filters, picked, rows }: { filters?: PickedFilters; picked?: PickedRanges; rows: readonly UsageQueryRow[] }) {
   return (
     <RankCard
       className="rank-projects"
       head={(
-        <a className="summary-link" href={tabHref('projects', picked)}>
+        <a className="summary-link" href={tabHref('projects', picked, filters)}>
           All projects
           <ChevronRight aria-hidden="true" size={14} />
         </a>
