@@ -1,7 +1,6 @@
 # B85 Conversations, with B2
 
-Status: B85a's boards are drawn and wait for the user's choice (page "Conversations (B85)" of the
-canvas, <https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>); next: record the choice, then B85b.
+Status: approved; B85a done. Next: B85b.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC12 for Projects, Conversations, their
@@ -52,7 +51,11 @@ flowchart LR
   conversation and going back, and are not in the address. Check: view tests.
 - AC4 The spread shows the median, the p90 and the top 10 %'s share of the range's conversations
   under the filters, in the unit, whatever the search. Under 10 conversations p90 and the share
-  read "—". Check: core tests.
+  read "—". The phone shows them as three tiles. The desktop shows them in the header of
+  Conversations by size, a pair of bars per size (% of the conversations, % of the tokens or cost)
+  under the same filters: under 1m, 1–3m, 3–10m, 10–30m, 30–100m and over 100m tokens; in API $,
+  under $0.50, $0.50–2, $2–5, $5–20, $20–50 and over $50. Check: core tests, a value on an edge
+  included; view tests.
 - AC5 Projects lists every project with a call in the range that matches the filters: name (path
   on hover or tap), conversations, active days, tokens, cost, cache hit, last active, with a CSV
   download of the same rows. Its columns sort as Conversations' do; a phone row holds the name,
@@ -73,10 +76,12 @@ flowchart LR
 - AC9 "N× your median" shows on Tokens and Cost from 2× the median of all stored conversations; a
   cache hit sits beside the share over every stored call. Neither depends on the range or the
   filters, and a tooltip on the badge says the median is over all conversations. Check: core tests.
-- AC10 The chart draws one bar per call up to about one bar per 3 px of plot (350 bars at 1920 px, 140 at
-  1280 px and 95 at 390 px in lanes; 520, 300 and 115 for a chart of its own); past it, a bar holds
-  consecutive calls at their average per call, and its readout names them. Check: a test of the
-  grouping; screenshots of the longest conversation.
+- AC10 The chart draws a row of bars per agent, all rows on one scale, each on the row that holds
+  its name, model, calls, tokens and cost; a conversation without subagents has one plain chart. A
+  bar is one call up to about one bar per 3 px of plot (rows: 350 bars at 1920 px, 140 at 1280 px,
+  95 at 390 px; the plain chart: 520, 300, 115); past it, a bar holds consecutive calls at their
+  average per call, and its readout names them. Check: a test of the grouping; screenshots of the
+  longest conversation.
 - AC11 Each row that opens a page is one link; a page has a back link to its list, and Projects or
   Conversations stays highlighted in the desktop menu (on the phone bar: Browse or Conversations).
   Back, reload and a bookmark restore the page, and a change of range, filter or unit stays on it
@@ -91,7 +96,8 @@ flowchart LR
   search finds projects and conversations of all time, matched as in AC3: nothing while the field
   is empty, then projects and conversations, latest first, up to 3 projects and 10
   conversations, each list then saying how many more match. Its Projects row counts the
-  projects with a call in the last 4 weeks. Summary and Browse stay in tokens, over every call. Check: `Summary`, `Browse` and `browseData` tests.
+  projects with a call in the last 4 weeks. Summary and Browse stay in tokens, over every call.
+  Check: `Summary`, `Browse` and `browseData` tests.
 - AC15 `/api/range`, `/api/conversation` and `/api/search` read the stored data only, keep the
   loopback rules and refuse an invalid parameter (parent AC6). Check: `api` tests.
 - AC16 `npm run bench` times Projects, Conversations and a project page: the filtered 28-day range
@@ -113,12 +119,14 @@ flowchart LR
   tell the main agent from a subagent on the same model (color is the model family's). One answer
   each, as they redraw drawn content: the phone's Projects list, Browse's search results, the
   empty and unknown states. The Tokens board's By project rows are drawn as links.
-- **Options** (B85a). The list's spread: A three figures above the list (recommended: AC4's figures
-  at a glance, the list high on the page), B a chart by size, C one sentence. The agents: A main
-  agent above the line and subagents below, B one lane per agent with its figures on one shared
-  scale (recommended: each agent has its name, model, totals and calls on one row, five types
-  included), C one chart with a row of marks per agent. The fixed answers are in the page's note.
-- **Cards today** (proposed). By project: the model bar, the share and the active time go; the
+- **Chosen boards** (B85a), on the canvas page "Conversations (B85)"
+  (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>): the list's option B on desktop (`CvListB`,
+  desktop frames) and A on the phone (`CvListA`, phone frames), the conversation page's option B
+  (`CvWhoB`), `CvDesk`, `CvPhones` and `CvStates`. The page's note lists the agreed fixed answers.
+  Pictures: `.design/conversations/boards/` (`desk-*` at 1920 px or 1280 px, `phone-*` at 390 px,
+  `card-byproject-*`, light and dark, each state the items need), from `python pics.py`, then
+  `bash r.sh boards pics-<n>.json` in that folder (needs `playwright-core`).
+- **Cards today** (agreed at B85a). By project: the model bar, the share and the active time go; the
   branches move to the page's By branch. Most expensive conversations: Messages reads Calls, the
   subagent share stays in the list and is detailed on the page, the skills move to the page.
 - **Figures.** Cache hit = cache read / (input + cache write + cache read). A conversation belongs
@@ -161,7 +169,7 @@ flowchart LR
 
 ## Checklist
 
-- [ ] **B85a** Boards and options as "Boards" says; ask the user to choose and to agree to "Cards
+- [x] **B85a** Boards and options as "Boards" says; ask the user to choose and to agree to "Cards
   today"; record here the chosen boards, the picture paths (`.design/conversations/boards/`), the
   bars per width (AC10) and the search result counts (AC14). Check: the `claude-design` skill's
   board checks. Visible after: the canvas page only. Needs you: choose the boards and options, and
