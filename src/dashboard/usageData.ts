@@ -74,6 +74,9 @@ export function labelledStarts(starts: readonly string[], period: Period): strin
 /** The local day a bucket starts on: a weekly window is keyed by its start's instant once readings give reset times. */
 const startDay = (start: string, timeZone: string) => (start.includes('T') ? dayKey(Date.parse(start), timeZone) : start);
 
+/** What a bucket's readout is titled: its day, or the first day of its weekly window. */
+export const bucketLabel = (start: string, period: Period) => (period === 'week' ? `from ${formatDay(start)}` : formatDay(start));
+
 /** One bar per bucket of `rows`, and an empty one for each of `starts` without a row. */
 export function toBuckets(rows: readonly UsageQueryRow[], metric: Metric, period: Period, upgrades: Activity['upgrades'], timeZone: string, starts: readonly string[] = []): Bucket[] {
   const buckets = new Map<string, Bucket>();
@@ -82,7 +85,7 @@ export function toBuckets(rows: readonly UsageQueryRow[], metric: Metric, period
     if (!bucket) {
       bucket = {
         bucket: start,
-        label: period === 'week' ? `from ${formatDay(start)}` : formatDay(start),
+        label: bucketLabel(start, period),
         total: 0,
         values: {},
       };

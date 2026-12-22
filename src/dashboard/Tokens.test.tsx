@@ -12,7 +12,7 @@ import { DAY_MS, HOUR_MS } from '@/core/calibration';
 import { previousRange, resolveRange } from '@/core/range';
 import { buildRanged } from '@/core/ranged';
 import { anonymizeRanged } from '@/dashboard/anonymize';
-import { formatTokenCount, formatUsd } from '@/dashboard/format';
+import { formatDay, formatTokenCount, formatUsd } from '@/dashboard/format';
 import { viewOver } from '@/dashboard/rangeTesting';
 import { TipProvider } from '@/dashboard/Tip';
 import { Tokens } from '@/dashboard/Tokens';
@@ -141,6 +141,23 @@ describe('tokens tab', () => {
         expect(tileTexts()[i]![2]).toBe('0%');
         expect(tiles()[i]!.querySelector('.trend-change svg')!.classList).toContain('lucide-arrow-right');
       }
+    });
+
+    it('names the day and its figure under the pointer on a trend line', () => {
+      renderTokens(compared);
+      const tips = [...tiles()[0]!.querySelectorAll('.sparkline-at')].map(tipOf);
+      expect(tips.filter(text => !text.endsWith('\n0'))).toEqual([`${formatDay(dayKey(NOW - HOUR_MS, 'UTC'))}\n${formatTokenCount(3000)}`]);
+    });
+
+    it('splits a trend line of two days in two halves', () => {
+      renderTokens(compared, { from: dayKey(NOW - DAY_MS, 'UTC'), kind: 'custom', to: dayKey(NOW, 'UTC') });
+      const zones = [...tiles()[0]!.querySelectorAll<HTMLElement>('.sparkline-at')];
+      expect(zones.map(zone => [zone.style.left, zone.style.width])).toEqual([['0%', '50%'], ['50%', '50%']]);
+    });
+
+    it('names a weekly window on the trend line of a long range', () => {
+      renderTokens([...compared, rec(100 * DAY_MS)], ALL);
+      expect(tipOf(tiles()[4]!.querySelector('.sparkline-at')!)).toMatch(/^from .+\n\d+$/);
     });
 
     it('shows no change for All time', () => {

@@ -148,10 +148,9 @@ and Browse says how much and how steadily the user worked.
   view, both decision edits (AC3, AC4, AC13, AC14). Check: `usageQuery`, `usageQueries`, `range`,
   `ranged`, `recordIndex`, `api`, `history`, `anonymize` tests; the bench. Visible after: nothing
   (no view reads them yet). Needs you: nothing.
-  Decided during the run: opening Tokens or Activity after another history tab shows "Loading…" for
-  about half a second on a 4-week range instead of appearing at once, because the server answers one
-  view's figures at a time. The alternative is keeping each view's last answer in the page, so that
-  switching back is instant (`useRangeData` in `dashboard/history.ts`).
+  Decided at the review: each view's last answer stays in the page, so that coming back to Tokens or
+  Activity is instant; only the first opening shows "Loading…" (`useRangeData` in
+  `dashboard/history.ts`).
   - Bench: about 208,000 messages, median of 5, in ms: new data / after a write / kept.
   - Bench: `summary` 594 / 439 / 340 before B84b, 639 / 388 / 281 after.
   - Bench: Tokens 28 days 732 / 704 / 561, filtered 663 / 624 / 497.
@@ -161,6 +160,8 @@ and Browse says how much and how steadily the user worked.
 - [x] **B84c** Tokens' tiles and Tokens per day with the CSV, in tokens; the old tiles and Daily
   usage go (AC1, AC2, AC4, AC11). Visible after: the new head of Tokens, in tokens only until
   B84g. Needs you: nothing.
+  Decided at the review: a tile's trend line names the day or week and its figure under the pointer
+  or a tap, on Tokens and on Summary.
   Decided during the run: the CSV's columns are `date` (`week_start` past 62 days), `model` (the
   full model id), `input`, `output`, `cache_read`, `cache_write` and `api_cost_usd`, and a day or
   model without calls has no line, so a spreadsheet gets raw counts and nothing to filter out. The

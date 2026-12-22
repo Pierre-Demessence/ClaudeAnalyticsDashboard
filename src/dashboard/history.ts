@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { Range, RangeChoice, RangeContext } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
+import type { UsageView } from '@/core/usageQueries';
 import type { RangeAsk, Summary } from '@/dashboard/api';
 import type { SeenName } from '@/dashboard/filtersData';
 import type { PickedFilters, PickedRanges, TabId } from '@/dashboard/tabs';
@@ -71,16 +72,25 @@ export interface RangeData {
  */
 const identityOf = (range: Range, { filter, previous, view }: RangeAsk) => JSON.stringify([range, view, filter, previous?.from]);
 
+/** An answer of `/api/range`, with what was asked. */
+interface Answer {
+  asked: RangeAsk;
+  data: RangedSummary;
+  range: Range;
+}
+
 /**
  * The data of `range` from `/api/range`, masked the same way as the summary when
- * `anonymous`; the previous data stays until the answer arrives, unless it holds
- * another view's usage answers, and a range left behind is aborted. `asked` is
- * what the request holds besides the range. `reloadKey` fetches the same range
+ * `anonymous`; the previous data stays until the answer arrives, and a range left
+ * behind is aborted. Each view's last answer is kept, so that coming back to it
+ * shows it at once while it is asked again. `asked` is what the request holds
+ * besides the range. `reloadKey` fetches the same range
  * again when it changes: the caller gives one only while new messages can still
  * change the range. Nothing is fetched without a range.
  */
 export function useRangeData(range: Range | undefined, anonymous: boolean, reloadKey?: string, asked: RangeAsk = {}): RangeData {
-  const [answer, setAnswer] = useState<{ asked: RangeAsk; data: RangedSummary; range: Range }>();
+  // `last` serves the tabs that read no usage answers: any view's answer does.
+  const [answers, setAnswers] = useState<{ byView: Partial<Record<UsageView, Answer>>; last?: Answer }>({ byView: {} });
   const [failure, setFailure] = useState<{ identity: string; message: string }>();
 
   const identity = range && identityOf(range, asked);
@@ -94,7 +104,8 @@ export function useRangeData(range: Range | undefined, anonymous: boolean, reloa
     const controller = new AbortController();
     loadRange(wanted, controller.signal, ask).then((data) => {
       if (!cancelled) {
-        setAnswer({ asked: ask, data, range: wanted });
+        const got = { asked: ask, data, range: wanted };
+        setAnswers(({ byView }) => ({ byView: ask.view ? { ...byView, [ask.view]: got } : byView, last: got }));
         setFailure(undefined);
       }
     }, (e: unknown) => {
@@ -108,6 +119,7 @@ export function useRangeData(range: Range | undefined, anonymous: boolean, reloa
     };
   }, [request, reloadKey]);
 
+  const answer = asked.view ? answers.byView[asked.view] : answers.last;
   const ranged = useMemo(() => answer && (anonymous ? anonymizeRanged(answer.data) : answer.data), [anonymous, answer]);
 
   // A tab that reads no usage answers is served by the answer of any view and filter: both touch `usage` alone.
@@ -115,7 +127,7 @@ export function useRangeData(range: Range | undefined, anonymous: boolean, reloa
 
   return {
     error: failure && failure.identity === identity ? failure.message : undefined,
-    history: range && (!asked.view || answer?.asked.view === asked.view) ? ranged : undefined,
+    history: range ? ranged : undefined,
     loading: range !== undefined && held !== identity && failure?.identity !== identity,
   };
 }
@@ -124,7 +136,7 @@ export function useRangeData(range: Range | undefined, anonymous: boolean, reloa
  * The history tabs' data. A history tab reads the range its group picked in the
  * hash or, without one, the group's preset, and `/api/range` answers, with the
  * usage queries of the tab's view, under the picked filters on a filter tab; the
- * previous data stays until then, except another view's. A range that includes
+ * previous data stays until then, and each view's own is shown again at once. A range that includes
  * now is loaded again at each summary reload. `summary` is the one shown,
  * `anonymous` masks the ranged data the same way, and `tab` is the open tab:
  * nothing is fetched while it does not read a range.

@@ -16,11 +16,7 @@ import { ValueCard } from '@/dashboard/ValueCard';
 import '@/dashboard/tokens.css';
 
 /** Conversations and prompts are counts; the rest are tokens, or their cost. */
-function tileText({ id, value }: TokensTile, metric: Metric): string {
-  if (value === undefined)
-    return '—';
-  return id === 'conversations' || id === 'prompts' ? formatInteger(value) : formatAmount(metric)(value);
-}
+const tileFormat = (id: TokensTile['id'], metric: Metric) => (id === 'conversations' || id === 'prompts' ? formatInteger : formatAmount(metric));
 
 /** The period's usage by kind of token, its conversations and its prompts, each against the previous period. */
 function TokenTiles({ view }: { view: LoadedView }) {
@@ -29,9 +25,10 @@ function TokenTiles({ view }: { view: LoadedView }) {
   return (
     <section aria-label="Period totals" className="trend-row">
       <div className="trend-grid">
-        {tokensTiles({ ctx: view.ctx, metric, previous, range, usage }).map(tile => (
-          <TrendTile change={tile.change} className="card" key={tile.id} label={tile.label} spark={tile.spark} value={tileText(tile, metric)} />
-        ))}
+        {tokensTiles({ ctx: view.ctx, metric, previous, range, usage }).map((tile) => {
+          const format = tileFormat(tile.id, metric);
+          return <TrendTile change={tile.change} className="card" format={format} key={tile.id} label={tile.label} spark={tile.spark} sparkLabels={tile.sparkLabels} value={tile.value === undefined ? '—' : format(tile.value)} />;
+        })}
       </div>
     </section>
   );

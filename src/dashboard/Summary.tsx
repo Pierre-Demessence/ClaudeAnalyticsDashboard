@@ -34,9 +34,10 @@ function WeekCard({ summary, unit }: { summary: Summary; unit: PickedFilters['un
       {week.totals?.length
         ? (
             <div className="tile-grid">
-              {weekTiles({ ctx: rangeContext(summary), previous, range, usage: week }).map(tile => (
-                <TrendTile change={tile.change} key={tile.id} label={tile.label} spark={tile.spark} value={tile.id === 'conversations' ? formatInteger(tile.value) : formatTokenCount(tile.value)} />
-              ))}
+              {weekTiles({ ctx: rangeContext(summary), previous, range, usage: week }).map((tile) => {
+                const format = tile.id === 'conversations' ? formatInteger : formatTokenCount;
+                return <TrendTile change={tile.change} format={format} key={tile.id} label={tile.label} spark={tile.spark} sparkLabels={tile.sparkLabels} value={format(tile.value)} />;
+              })}
               <TrendTile foot={`longest ${longest?.days ?? 0}`} label="Streak" value={formatDayCount(current?.days ?? 0)} />
             </div>
           )

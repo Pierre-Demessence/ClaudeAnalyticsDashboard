@@ -5,21 +5,12 @@ import type { Metric } from '@/dashboard/usageData';
 
 import { clock, hourSpan, WEEKDAYS } from '@/dashboard/activityData';
 import { formatDay, formatMonth, formatWeekdayDay } from '@/dashboard/format';
+import { Readout } from '@/dashboard/Readout';
 import { formatAmount, heatStep } from '@/dashboard/usageData';
 import { useTip } from '@/dashboard/useTip';
 import '@/dashboard/activity.css';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-
-/** A readout: the day or hour in bold, then what the shade does not say. */
-function readout(title: string, value: string) {
-  return (
-    <>
-      <strong>{title}</strong>
-      {`\n${value}`}
-    </>
-  );
-}
 
 /** The key of the four shades, under each grid. */
 function HeatKey() {
@@ -54,7 +45,7 @@ export function CalendarCard({ calendar, metric }: { calendar: YearCalendar; met
           <div className="year-inner">
             <div className="year-grid">
               {cells.map((cell, i) => (cell
-                ? <span className={`activity-cell activity-level-${heatStep(cell.amount, max)}`} key={cell.day} {...tip(readout(formatWeekdayDay(cell.day), cell.amount > 0 ? amountText(cell.amount) : 'No usage'), { focusable: false })} />
+                ? <span className={`activity-cell activity-level-${heatStep(cell.amount, max)}`} key={cell.day} {...tip(<Readout title={formatWeekdayDay(cell.day)} value={cell.amount > 0 ? amountText(cell.amount) : 'No usage'} />, { focusable: false })} />
                 // eslint-disable-next-line react/no-array-index-key -- a blank is its place in the first week
                 : <span key={i} />))}
             </div>
@@ -89,7 +80,7 @@ export function HoursCard({ busiest, grid, metric }: { busiest?: string; grid: r
           <div className="hours-row" key={WEEKDAYS[weekday]}>
             <span className="hours-day">{WEEKDAYS[weekday]}</span>
             <div className="hours-cells">
-              {HOURS.map(hour => <span className={`activity-cell activity-level-${heatStep(row[hour]!, max)}`} key={hour} {...tip(readout(`${WEEKDAYS[weekday]} ${hourSpan(hour)}`, hourText(row[hour]!)), { focusable: false })} />)}
+              {HOURS.map(hour => <span className={`activity-cell activity-level-${heatStep(row[hour]!, max)}`} key={hour} {...tip(<Readout title={`${WEEKDAYS[weekday]} ${hourSpan(hour)}`} value={hourText(row[hour]!)} />, { focusable: false })} />)}
             </div>
           </div>
         ))}

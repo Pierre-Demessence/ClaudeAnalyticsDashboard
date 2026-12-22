@@ -151,8 +151,41 @@ describe('useHistoryView', () => {
     expect(result.current!.loading).toBe(false);
   });
 
+  it('shows a view\'s last answer at once on coming back to it, while it asks again', async () => {
+    location.hash = '#/tokens';
+    const fetch = serve();
+    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'projects' | 'tokens' } });
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    const tokens = result.current!.history!;
+
+    rerender({ tab: 'projects' });
+    await waitFor(() => expect(result.current!.history!.usage).not.toHaveProperty('totals'));
+    rerender({ tab: 'tokens' });
+    expect(result.current!.history).toBe(tokens);
+    expect(result.current!.loading).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
   const asked = (fetch: ReturnType<typeof serve>, call: number) => new URL(fetch.mock.calls[call]![0], 'http://localhost').searchParams;
   const hashChanged = () => act(() => void dispatchEvent(new HashChangeEvent('hashchange')));
+
+  it('shows a view\'s last answer as loading after the range changed on another tab', async () => {
+    location.hash = '#/tokens?range=3months';
+    serve();
+    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'projects' | 'tokens' } });
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    const three = result.current!.history!;
+
+    rerender({ tab: 'projects' });
+    act(() => result.current!.onChoose({ back: 0, kind: 'preset', preset: 'all' }));
+    await hashChanged();
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    rerender({ tab: 'tokens' });
+    expect(result.current!.history).toBe(three);
+    expect(result.current!.loading).toBe(true);
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect(result.current!.history!.breakdown.total.messages).toBe(3);
+  });
 
   it('restores the filters and the unit from the hash, and asks for the filters only', async () => {
     location.hash = '#/activity?project=p1&project=p2&branch=b1&model=m1&unit=usd';

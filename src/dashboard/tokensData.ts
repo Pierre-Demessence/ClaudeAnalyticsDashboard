@@ -6,7 +6,7 @@ import type { Metric } from '@/dashboard/usageData';
 
 import { familySplit, percentOf } from '@/dashboard/costSplit';
 import { formatDay, formatWeekday } from '@/dashboard/format';
-import { amountOf, bucketStarts, tokensOf } from '@/dashboard/usageData';
+import { amountOf, bucketLabel, bucketStarts, tokensOf } from '@/dashboard/usageData';
 
 /** The tiles of Tokens, in the order shown. */
 const TILES = [
@@ -28,6 +28,8 @@ export interface TokensTile {
   label: string;
   /** One figure per day or weekly window of the range so far; absent with the value. */
   spark?: number[];
+  /** The day or weekly window of each of `spark`, for its readout. */
+  sparkLabels?: string[];
   /** Absent when unknown: Prompts over calls read without the fields it needs. */
   value?: number;
 }
@@ -44,7 +46,9 @@ interface TilesPeriod {
 function periodFigures({ ctx, previous, range, usage }: TilesPeriod) {
   const rows = usage.tilesByDay ?? usage.tilesByWeek ?? [];
   const byStart = new Map(rows.map(row => [row.bucket, row]));
-  const starts = bucketStarts(range, ctx, usage.tilesByDay ? 'day' : 'week', rows);
+  const period = usage.tilesByDay ? 'day' : 'week';
+  const starts = bucketStarts(range, ctx, period, rows);
+  const sparkLabels = starts.map(start => bucketLabel(start, period));
   const total = usage.totals?.[0];
   // A period reaching back before the first stored call would compare with usage nobody recorded.
   const before = previous && ctx.firstMessage !== undefined && previous.from >= ctx.firstMessage ? usage.previousTotals?.[0] : undefined;
@@ -56,7 +60,7 @@ function periodFigures({ ctx, previous, range, usage }: TilesPeriod) {
       const row = byStart.get(start);
       return row ? read(row) : 0;
     });
-    return { change: base > 0 ? (value - base) / base * 100 : undefined, spark, value };
+    return { change: base > 0 ? (value - base) / base * 100 : undefined, spark, sparkLabels, value };
   };
   return { before, figure, total };
 }

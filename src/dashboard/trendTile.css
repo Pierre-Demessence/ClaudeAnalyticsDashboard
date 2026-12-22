@@ -30,6 +30,30 @@
   min-height: 19px;
 }
 
+.sparkline-box {
+  position: relative;
+  display: block;
+}
+
+/* The part of the line that answers for one day or week, and the dot it puts on the line. */
+.sparkline-at {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+
+.sparkline-at[aria-describedby]::after {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--series-1);
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
 .sparkline {
   display: block;
   overflow: visible;

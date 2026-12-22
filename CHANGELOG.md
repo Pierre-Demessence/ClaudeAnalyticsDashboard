@@ -12,7 +12,7 @@ Noteworthy changes for users. The format follows
 - The By project table, now on the Projects view, shows each project's active time.
 - On a phone, a Summary view shows the weekly and 5-hour use, then this week's tokens, output, conversations and your streak.
 - On a phone, a Browse view lists the Limits and Usage views with their current values ("62% · cap likely", "1.72bn in 4 weeks", "12-day streak").
-- Tokens opens on input, output, cache read, cache write, conversations and prompts, each with its change against the previous period and a trend line.
+- Tokens opens on input, output, cache read, cache write, conversations and prompts, each with its change against the previous period and a trend line that names a day under the pointer or a tap.
 - A button on Tokens' daily chart downloads the range as a CSV file: tokens and API cost per day and model.
 - Tokens' chart marks Claude Code upgrades on its weekly bars too.
 - Tokens ranks the period's tokens by model, project, branch, entrypoint and Claude Code version.
@@ -35,7 +35,7 @@ Noteworthy changes for users. The format follows
 - On a phone, the dashboard opens on Summary, and the bottom bar holds Summary, Conversations and Browse in place of Overview, Tokens, Activity, Weeks and More. Every other view opens from Browse and has a Browse link above its title.
 - Weeks keeps its own date range: picking one on a usage view no longer changes it, nor the other way round. The usage views open on Last 4 weeks instead of This week.
 - With months of history stored, pages and the taskbar widget answer faster between collector runs.
-- Switching to Tokens or Activity from another view can show Loading… for a moment.
+- Tokens and Activity can show Loading… for a moment the first time you open them.
 
 ### Fixed
 

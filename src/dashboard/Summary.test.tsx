@@ -211,6 +211,9 @@ describe('summary, this week', () => {
       ['Streak', '2 days', 'longest 3'],
     ]);
     expect(card.querySelectorAll('.sparkline')).toHaveLength(3);
+    // A count of conversations reads as one, not as tokens.
+    fireEvent.focus(card.querySelectorAll('.tile')[2]!.querySelector('.sparkline-at')!);
+    expect(screen.getByRole('tooltip').textContent).toMatch(/\n\d+$/);
   });
 
   it('shows no change when the week before starts before the first stored call', () => {
