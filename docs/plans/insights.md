@@ -1,8 +1,6 @@
 # B86 Insights, with B29 and B6
 
-Status: approved. B86a's options are on the canvas page "Insights (B86)"
-(<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>). Next: the user chooses there and agrees to
-"Cards today".
+Status: approved; boards chosen. Next: B86b.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -51,8 +49,10 @@ the week's biggest lever.
   no longer read, `model` (another model than the previous call), `idle` (a pause longer than the
   cache's life: 1 hour once the chain wrote a 1-hour cache, else 5 minutes) or `unexplained`; anything
   else is `growth`, as is a call in no chain (without a session id, or a subagent's without an agent
-  id). The card gives each cause's calls and cost, which sum to the cost of all cache writes. Check:
-  core tests, one per cause, each edge, and the sum.
+  id). The card gives each cause's calls and cost, which sum to the cost of all cache writes, and on
+  desktop the cost per day (per bucket of the cache hit) of what was new to the cache (`first`,
+  `compaction`, `growth`) and of what was written again (the others). Check: core tests, one per cause,
+  each edge, and both sums.
 - AC3 What a rewrite cost for nothing is the tokens written again at the write price less the read
   price (`extraCost`), for `model`, `idle` and `unexplained` only. A conversation's grade is that
   amount over its cost: A under 2 %, B under 5 %, C under 10 %, D under 20 %, else F; none under $0.50.
@@ -116,12 +116,18 @@ the week's biggest lever.
 
 ## Design
 
-- **Boards** (B86a), on a new page of the canvas. A round of 3–4 options answers three questions:
-  how the page opens (tips against figures), how the causes of the cache writes sit with the cache hit
-  over time, and how the grade shows (a letter, or the share lost) on the conversation page. The
-  phone gets options of its own. One answer each: the feed, the baseline, what stays in the context,
-  Who spends it, Summary's lever, Browse's row, the overload line and the empty states.
-- **Cards today** (to agree at B86a). Cache efficiency: the chart stays as the cache hit over time, with
+- **Boards** (B86a): canvas page "Insights (B86)" (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>),
+  board `InChosen` and the ones titled Chosen; the page's note holds the fixed answers. Chosen: the page
+  opens with the tips as a list, the figures under it; the causes sit in one card with the cache hit and
+  the cache writes per day on desktop, in a card of their own without the day columns on the phone; the
+  grade is a letter beside the conversation's cache hit, "7% of the cost lost" under it, and a tooltip
+  says what lost means. Pictures: `.design/insights/boards/<name>-light.png` and `-dark.png`: `desk`,
+  `desk-usd` (the calls, an overload), `desk-1280`, `desk-1280-five-tips`, `desk-no-tip`,
+  `desk-no-match`, `desk-no-usage`, `phone`, `phone-usd`, `phone-no-match`, `phone-no-usage`,
+  `phone-summary`, `phone-browse`, `grade-a`, `-c`, `-f`, `-none` and the same as `phone-grade-…`,
+  `tooltips`, `feed-empty`. Not in git: `bash r.sh boards p0.json` (then `p1`, `p2`) in
+  `.design/insights` renders them again.
+- **Cards today**, agreed. Cache efficiency: the chart stays as the cache hit over time, with
   Input from cache as its headline; Saved joins the savings; Cost on cache writes and Cache flushes
   become the cache writes by cause. Cost per message: Over $1 becomes the feed, which keeps the time,
   project and reason; the histogram goes. Where context grows becomes what stays in the context: tokens
@@ -135,10 +141,11 @@ the week's biggest lever.
   idle test compared with the median write: both find about the same (265 rewrites, $164, against 289,
   $171). Records and events are two files, so a read between their saves can miss a compaction: a
   conversation whose stored compactions changed is worked out again.
-- **Section** (`core/insights.ts`): `RangedSummary.insights` with causes, baseline, feed, savings, tips,
-  carrying cost and overloads. `insights` joins `USAGE_VIEWS`; Who spends it and the cache hit per
-  bucket are named queries, with two new dimensions, `agent` and `effort`. A result's later reads
-  count even past the range's end: the range picks what was added, not when it was read.
+- **Section** (`core/insights.ts`): `RangedSummary.insights` with causes (in total and per bucket),
+  baseline, feed, savings, tips, carrying cost and overloads. `insights` joins `USAGE_VIEWS`; Who
+  spends it and the cache hit per bucket are named queries, with two new dimensions, `agent` and
+  `effort`. A result's later reads count even past the range's end: the range picks what was added, not
+  when it was read.
 - **Result sizes.** A record sums a call's results per tool, so "over 10,000 tokens" is the average of
   that tool's results in the call: one large result among small ones is missed.
 - **Tips on Summary.** `summaryUsage` runs the tip rules on this week and the last 4 weeks; the texts
@@ -151,7 +158,7 @@ the week's biggest lever.
 
 ## Checklist
 
-- [ ] **B86a** Boards and options as "Boards" says, with real figures at real sizes; ask the user to
+- [x] **B86a** Boards and options as "Boards" says, with real figures at real sizes; ask the user to
   choose and to agree to "Cards today"; record here the chosen boards and the picture paths
   (`.design/insights/boards/`). Check: the `claude-design` skill's board checks. Visible after: the
   canvas page only. Needs you: choose the boards and agree to what is moved or dropped (stops the run).
