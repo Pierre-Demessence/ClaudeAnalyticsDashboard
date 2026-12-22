@@ -43,6 +43,7 @@ Noteworthy changes for users. The format follows
 - When the weekly % falls partway mid-week and then keeps rising, the Weekly limit forecast no longer jumps far above 100%.
 - In the first weeks after a plan change, the Weekly limit forecast no longer follows how much you worked on the old plan. After an upgrade it ran well below where the week ended.
 - On a phone, going Back with the range list open no longer leaves it on screen, empty.
+- With Hide names on, a project, branch or conversation keeps the same label on every view.
 
 ## [0.6.5]
 

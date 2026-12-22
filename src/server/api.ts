@@ -287,17 +287,33 @@ function viewOf(query: URLSearchParams): UsageView | undefined {
   return view;
 }
 
+/** The project key of a project page: `view=project` takes exactly one, and no other view any. */
+function pageOf(query: URLSearchParams, view: UsageView | undefined): string | undefined {
+  const values = query.getAll('page');
+  if (view !== 'project') {
+    if (values.length > 0)
+      throw new HttpError(400, 'page goes with view=project');
+    return undefined;
+  }
+  const [value] = values;
+  if (values.length !== 1 || !value || value.length > MAX_FILTER_VALUE_LENGTH)
+    throw new HttpError(400, `view=project takes one page, a project key of at most ${MAX_FILTER_VALUE_LENGTH} characters`);
+  return value;
+}
+
 /**
  * The history tabs' numbers over `from`–`to` (ms, `to` excluded), from the stored data only. `view` picks the usage
  * queries answered and `prevFrom`–`prevTo` (both or neither) the period they compare with; `project`, `model` and
- * `branch` (keys, each repeatable) filter the `usage` section alone.
+ * `branch` (keys, each repeatable) filter the `usage` section alone, and `page` (a project key) narrows it to a
+ * project page's project.
  */
 async function ranged(store: Store, timeZone: string, query: URLSearchParams) {
   const range = spanOf(query, 'from', 'to');
   const previous = query.has('prevFrom') || query.has('prevTo') ? spanOf(query, 'prevFrom', 'prevTo') : undefined;
   const view = viewOf(query);
+  const page = pageOf(query, view);
   const filter = { branches: filterValues(query, 'branch'), models: filterValues(query, 'model'), projects: filterValues(query, 'project') };
-  return buildRanged((await loadInput(store, timeZone)).input, range, filter, { previous, view });
+  return buildRanged((await loadInput(store, timeZone)).input, range, filter, { page, previous, view });
 }
 
 interface ApiOptions {

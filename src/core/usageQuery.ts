@@ -6,16 +6,19 @@ import { IDLE_GAP_MS } from './activeTime.ts';
 import { localTimeOf } from './activity.ts';
 import { dayKey } from './aggregate.ts';
 import { sessionProjects } from './breakdown.ts';
+import { conversationTable } from './conversations.ts';
 import { costParts } from './pricing.ts';
 import { hasQualityFields } from './quality.ts';
 import { weekBucketer, weekValidUntil } from './weekWindows.ts';
 
 /**
- * What a row adds up. `conversations`, `prompts` and `activeMs` are the ones that are not a plain sum over calls:
- * `prompts` counts the distinct turns the user started (main-thread calls without `auto`), and `uncovered` the calls
- * read without the quality fields, whose turns are unknown. The `cost…` kinds split `cost` by token kind.
+ * What a row adds up. `conversations`, `prompts`, `activeMs`, `activeDays`, `firstCall` and `lastCall` are the ones
+ * that are not a plain sum over calls: `prompts` counts the distinct turns the user started (main-thread calls
+ * without `auto`), `activeDays` the local days with a call, and `firstCall` and `lastCall` are times (ms).
+ * `uncovered` counts the calls read without the quality fields, whose turns are unknown. The `cost…` kinds split
+ * `cost` by token kind; the `subagent…` ones are the part of subagents' calls.
  */
-export type Measure = 'activeMs' | 'cacheRead' | 'cacheWrite' | 'calls' | 'conversations' | 'cost' | 'costCacheRead' | 'costCacheWrite' | 'costInput' | 'costOutput' | 'input' | 'output' | 'prompts' | 'uncovered';
+export type Measure = 'activeDays' | 'activeMs' | 'cacheRead' | 'cacheWrite' | 'calls' | 'conversations' | 'cost' | 'costCacheRead' | 'costCacheWrite' | 'costInput' | 'costOutput' | 'firstCall' | 'input' | 'lastCall' | 'output' | 'prompts' | 'subagentCost' | 'subagentTokens' | 'uncovered';
 
 /** What a call is told apart by; each call has one value of each. */
 export type Dimension = 'branch' | 'conversation' | 'entrypoint' | 'model' | 'project' | 'version';
@@ -60,10 +63,14 @@ export interface QueryContext {
  * The names are those the dimension shows, never part of the key.
  */
 export interface UsageQueryRow extends Partial<Record<Measure, number>> {
+  /** The branch most of a conversation's stored calls ran on, the range and the filters aside; absent when none ran on one. */
+  branch?: string;
   /** Day (`YYYY-MM-DD`), weekday hour or the weekly window's start; absent without a grain. */
   bucket?: string;
   /** The value of the dimension: a model, entrypoint or version as it is, or a key (`textKey`) of a project or branch, or a conversation's session id. */
   key?: string;
+  /** The models of a conversation's calls summed here, sorted by id. */
+  models?: string[];
   /** A project's, a branch's or a conversation's title; absent when it has none. */
   name?: string;
   /** A project's path. */
@@ -124,6 +131,9 @@ export function branchKey(path: string, branch: string): string {
 
 /** A row being filled, with what its non-sum measures need. */
 interface Accumulator {
+  days?: Set<string>;
+  /** A conversation's models. */
+  models?: Set<string>;
   prompts?: Set<string>;
   row: UsageQueryRow;
   sessions?: Set<string>;
@@ -166,7 +176,9 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
   const [wantActive, wantCacheRead, wantCacheWrite, wantCalls, wantCost, wantInput, wantOutput, wantUncovered] = (['activeMs', 'cacheRead', 'cacheWrite', 'calls', 'cost', 'input', 'output', 'uncovered'] as const).map(measure => asked.has(measure));
   const [wantCostCacheRead, wantCostCacheWrite, wantCostInput, wantCostOutput] = (['costCacheRead', 'costCacheWrite', 'costInput', 'costOutput'] as const).map(measure => asked.has(measure));
   const wantParts = wantCostCacheRead || wantCostCacheWrite || wantCostInput || wantCostOutput;
+  const [wantFirst, wantLast, wantSubagentCost, wantSubagentTokens] = (['firstCall', 'lastCall', 'subagentCost', 'subagentTokens'] as const).map(measure => asked.has(measure));
   const projectFor = sessionProjects(index);
+  const conversations = by === 'conversation' ? conversationTable(index).sessions : undefined;
 
   const valueOf = (dimension: Dimension): ((record: UsageRecord) => string) => ({
     branch: (record: UsageRecord) => (record.gitBranch ? branchKey(projectFor(record).path, record.gitBranch) : ''),
@@ -190,7 +202,8 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
     if (by === 'branch')
       return { name: record.gitBranch, projectName, projectPath };
     const title = ctx.titles[key]?.title;
-    return title === undefined ? { projectName, projectPath } : { name: title, projectName, projectPath };
+    const branch = conversations!.get(key)?.branch;
+    return { ...branch === undefined ? {} : { branch }, ...title === undefined ? {} : { name: title }, projectName, projectPath };
   };
 
   const hourBucket = () => {
@@ -245,7 +258,10 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
         const row: UsageQueryRow = { ...(runBucket === undefined ? {} : { bucket: runBucket }), ...(by ? { key, ...names(record, key) } : {}), ...(splitOf ? { splitKey } : {}) };
         for (const measure of asked)
           row[measure] = 0;
-        accumulator = { prompts: asked.has('prompts') ? new Set() : undefined, row, sessions: asked.has('conversations') ? new Set() : undefined };
+        // The calls come in time order, so the one that opens a row is its first.
+        if (wantFirst)
+          row.firstCall = ms;
+        accumulator = { days: asked.has('activeDays') ? new Set() : undefined, models: by === 'conversation' && key ? new Set() : undefined, prompts: asked.has('prompts') ? new Set() : undefined, row, sessions: asked.has('conversations') ? new Set() : undefined };
         rows.set(id, accumulator);
       }
       run.set(value, accumulator);
@@ -280,6 +296,16 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
       if (wantCostCacheWrite)
         row.costCacheWrite! += parts.cacheWrite5m + parts.cacheWrite1h;
     }
+    if (wantLast)
+      row.lastCall = ms;
+    if (record.sidechain) {
+      if (wantSubagentCost)
+        row.subagentCost! += index.costs[i]!;
+      if (wantSubagentTokens)
+        row.subagentTokens! += record.input + record.output + record.cacheRead + record.cacheWrite5m + record.cacheWrite1h;
+    }
+    accumulator.days?.add(dayKey(ms, ctx.timeZone));
+    accumulator.models?.add(record.model);
     if (record.sessionId)
       accumulator.sessions?.add(record.sessionId);
     if (record.promptId && !record.sidechain && !record.auto)
@@ -294,7 +320,11 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
   }
 
   return [...rows.values()]
-    .map(({ prompts, row, sessions }) => {
+    .map(({ days, models, prompts, row, sessions }) => {
+      if (days)
+        row.activeDays = days.size;
+      if (models)
+        row.models = [...models].sort();
       if (sessions)
         row.conversations = sessions.size;
       if (prompts)

@@ -151,7 +151,8 @@ export function useHistoryView(summary: Summary | undefined, anonymous: boolean,
   const range = useMemo(() => (choice && ctx ? resolveRange(choice, ctx) : undefined), [choice, ctx]);
   // Reloads with the summary only while new messages can still change the range.
   const reloadKey = range && ctx && includesNow(range, ctx.now) ? summary?.generatedAt : undefined;
-  const view = USAGE_VIEWS.find(known => known === tab);
+  // Only a tab with the filters reads usage answers: another of the same name asks none.
+  const view = hasFilters(tab) ? USAGE_VIEWS.find(known => known === tab) : undefined;
   const previous = view && choice && ctx ? previousRange(choice, ctx) : undefined;
   // The unit asks nothing of the server: an answer holds both the tokens and the cost.
   const { unit: _unit, ...filter } = filters;

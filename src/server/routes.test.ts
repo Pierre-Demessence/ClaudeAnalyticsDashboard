@@ -12,6 +12,7 @@ import type { UpdateChecker, Updater } from './update.ts';
 
 import { acquireLock } from '../collector/lock.ts';
 import { Store } from '../collector/store.ts';
+import { textKey } from '../core/usageQuery.ts';
 import { createApiMiddleware } from './api.ts';
 import { UpdateError } from './update.ts';
 
@@ -283,6 +284,32 @@ describe('api routes', () => {
       expect(await usageOf('&view=tokens')).not.toHaveProperty('days');
       expect(await usageOf('&view=activity')).toHaveProperty('days');
       expect(await usageOf('&view=activity')).not.toHaveProperty('totals');
+    });
+
+    it('answers a project page over the page\'s project, without a name for an unknown key', async () => {
+      const now = Date.now();
+      // An older call with input, so the usual cache hit has a value: 3 of its 4 input tokens read from the cache.
+      const old = { cacheRead: 3, cacheWrite1h: 0, cacheWrite5m: 0, input: 1, key: 'old|1', model: 'claude-opus-5-5', output: 1, project: 'p', ts: '2020-01-10T10:00:00Z' };
+      await new Store(process.env.CCA_DATA_DIR!).saveRecords(new Map([[old.key, old]]), ['2020-01']);
+      interface View { project?: { name: string; path: string; usualCacheHit?: number }; usage: { totals: { calls: number }[] } }
+      const pageOf = async (key: string, from = now - day, to = now + day) => await (await range(from, to, `&view=project&page=${key}`)).json() as View;
+      const known = await pageOf(textKey('p'));
+      expect(known.project).toEqual({ name: 'p', path: 'p', usualCacheHit: 0.75 });
+      expect(known.usage.totals).toMatchObject([{ calls: 1 }]);
+      // A range without a call of the project still names it.
+      const quiet = await pageOf(textKey('p'), 0, day);
+      expect(quiet.project).toEqual(known.project);
+      expect(quiet.usage.totals).toEqual([]);
+      const unknown = await pageOf('nothing');
+      expect(unknown).not.toHaveProperty('project');
+      expect(unknown.usage.totals).toEqual([]);
+    });
+
+    it('answers 400 for a project page without one page key, and for a page on another view', async () => {
+      for (const extra of ['&view=project', '&view=project&page=', `&view=project&page=${'x'.repeat(201)}`, '&view=project&page=a&page=b', '&page=a', '&view=tokens&page=a'])
+        expect((await range(0, day, extra)).status, extra.slice(0, 40)).toBe(400);
+      for (const extra of [`&view=project&page=${'x'.repeat(200)}`, '&view=projects', '&view=conversations'])
+        expect((await range(0, day, extra)).status, extra.slice(0, 40)).toBe(200);
     });
 
     it('compares with the period of prevFrom and prevTo', async () => {

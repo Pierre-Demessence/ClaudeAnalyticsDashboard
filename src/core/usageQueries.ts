@@ -10,7 +10,7 @@ import { addDays, DAILY_RANGE_MAX_DAYS, previousRange, rangeDays, resolveRange }
 import { matchingCalls, runQuery } from './usageQuery.ts';
 
 /** The views that read usage queries; `/api/range` answers one at a time. */
-export const USAGE_VIEWS = ['activity', 'tokens'] as const;
+export const USAGE_VIEWS = ['activity', 'conversations', 'project', 'projects', 'tokens'] as const;
 
 export type UsageView = typeof USAGE_VIEWS[number];
 
@@ -36,9 +36,12 @@ const TOKENS = ['cacheRead', 'cacheWrite', 'input', 'output'] as const satisfies
 const TOKENS_AND_COST = [...TOKENS, 'calls', 'cost'] as const;
 /** What the Tokens tiles read, in either unit. */
 const TILES = [...TOKENS_AND_COST, 'conversations', 'costCacheRead', 'costCacheWrite', 'costInput', 'costOutput', 'prompts', 'uncovered'] as const;
-const BOTH_VIEWS = USAGE_VIEWS;
+/** The views with a Project filter: a project page is one project, so it has none. */
+const PROJECT_FILTER_VIEWS = ['activity', 'conversations', 'projects', 'tokens'] as const;
 const TOKENS_VIEW = ['tokens'] as const;
 const ACTIVITY_VIEW = ['activity'] as const;
+/** A project page shows the Tokens tiles' and chart's figures over its own calls. */
+const TOKENS_AND_PROJECT = ['project', 'tokens'] as const;
 
 const byDay = (range: Range) => rangeDays(range) <= DAILY_RANGE_MAX_DAYS;
 
@@ -53,16 +56,16 @@ function wholeDays({ from, to }: Range, timeZone: string): Range {
 /** Each usage card's query by name: a card reads its answer, never its own pass over the records. */
 export const USAGE_QUERIES = {
   /** The Tokens chart's bars per day and model; ranges too long for a bar per day have none. */
-  chartByDay: { query: { by: 'model', grain: 'day', measures: TOKENS_AND_COST }, views: TOKENS_VIEW, when: byDay },
+  chartByDay: { query: { by: 'model', grain: 'day', measures: TOKENS_AND_COST }, views: TOKENS_AND_PROJECT, when: byDay },
   /** The Tokens chart's bars per weekly window and model. */
-  chartByWeek: { query: { by: 'model', grain: 'week', measures: TOKENS_AND_COST }, views: TOKENS_VIEW },
+  chartByWeek: { query: { by: 'model', grain: 'week', measures: TOKENS_AND_COST }, views: TOKENS_AND_PROJECT },
   /** The Tokens tiles' sums, those of the period their change compares with, and their sparklines. */
-  previousTotals: { query: { measures: TILES }, span: 'previous', views: TOKENS_VIEW },
-  tilesByDay: { query: { grain: 'day', measures: TILES }, views: TOKENS_VIEW, when: byDay },
-  tilesByWeek: { query: { grain: 'week', measures: TILES }, views: TOKENS_VIEW, when: range => !byDay(range) },
-  totals: { query: { measures: TILES }, views: TOKENS_VIEW },
+  previousTotals: { query: { measures: TILES }, span: 'previous', views: TOKENS_AND_PROJECT },
+  tilesByDay: { query: { grain: 'day', measures: TILES }, views: TOKENS_AND_PROJECT, when: byDay },
+  tilesByWeek: { query: { grain: 'week', measures: TILES }, views: TOKENS_AND_PROJECT, when: range => !byDay(range) },
+  totals: { query: { measures: TILES }, views: TOKENS_AND_PROJECT },
   /** The rankings, each row split by model for its bar. */
-  byBranch: { query: { by: 'branch', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_VIEW },
+  byBranch: { query: { by: 'branch', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_AND_PROJECT },
   byEntrypoint: { query: { by: 'entrypoint', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_VIEW },
   byProject: { query: { by: 'project', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_VIEW },
   byVersion: { query: { by: 'version', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_VIEW },
@@ -70,10 +73,17 @@ export const USAGE_QUERIES = {
   days: { query: { measures: [...TOKENS, 'calls', 'cost'] }, span: 'stored', views: ACTIVITY_VIEW },
   /** Activity's hour grid and busiest hour. */
   hours: { query: { grain: 'hour', measures: TOKENS_AND_COST }, span: 'days', views: ACTIVITY_VIEW },
+  /** Every conversation with a call in the range: the Conversations list, and a project page's largest. */
+  conversationList: { query: { by: 'conversation', measures: [...TOKENS, 'activeMs', 'calls', 'cost', 'firstCall', 'lastCall', 'subagentCost', 'subagentTokens'] }, views: ['conversations', 'project'] },
+  /** The Projects list. */
+  projectList: { query: { by: 'project', measures: [...TOKENS, 'activeDays', 'conversations', 'cost', 'lastCall'] }, views: ['projects'] },
+  /** A project page's active days, and its last call with the branch it ran on. */
+  activeDays: { query: { measures: ['activeDays'] }, views: ['project'] },
+  lastByBranch: { query: { by: 'branch', measures: ['lastCall'] }, views: ['project'] },
   /** The values the filters offer. */
-  branchOptions: { query: { by: 'branch', measures: TOKENS }, unfiltered: true, views: BOTH_VIEWS },
-  modelOptions: { query: { by: 'model', measures: TOKENS }, unfiltered: true, views: BOTH_VIEWS },
-  projectOptions: { query: { by: 'project', measures: TOKENS }, unfiltered: true, views: BOTH_VIEWS },
+  branchOptions: { query: { by: 'branch', measures: TOKENS }, unfiltered: true, views: USAGE_VIEWS },
+  modelOptions: { query: { by: 'model', measures: TOKENS }, unfiltered: true, views: USAGE_VIEWS },
+  projectOptions: { query: { by: 'project', measures: TOKENS }, unfiltered: true, views: PROJECT_FILTER_VIEWS },
 } satisfies Record<string, NamedQuery>;
 
 export type UsageQueryName = keyof typeof USAGE_QUERIES;
@@ -91,6 +101,11 @@ const SUMMARY_QUERIES = {
 export type UsageAnswers = Partial<Record<UsageQueryName, UsageQueryRow[]>>;
 
 export interface NamedQueryOptions {
+  /**
+   * The key of the project a project page is about: every answer holds its calls alone, the options included, and
+   * the filter's own projects are left aside.
+   */
+  page?: string;
   /** The period the range's changes compare with; the queries over it have no answer without it. */
   previous?: Range;
   /** The list asked, `USAGE_QUERIES` unless a test brings its own. */
@@ -103,28 +118,33 @@ export interface NamedQueryOptions {
  * The answers of the view's named queries that apply to `range`, under `filter` except for the queries marked
  * `unfiltered`.
  */
-export function runNamedQueries(index: RecordIndex, range: Range, ctx: QueryContext, filter?: UsageFilter, { previous, queries = USAGE_QUERIES, view }: NamedQueryOptions = {}): UsageAnswers {
+export function runNamedQueries(index: RecordIndex, range: Range, ctx: QueryContext, filter?: UsageFilter, { page, previous, queries = USAGE_QUERIES, view }: NamedQueryOptions = {}): UsageAnswers {
   const answers: UsageAnswers = {};
+  const picked = page === undefined ? filter : { ...filter, projects: [page] };
+  // What an `unfiltered` query still keeps to: a page's project.
+  const whole = page === undefined ? undefined : { projects: [page] };
   // The calls of a span that match the filter, found once for every query that reads them.
   const matched = new Map<Range, number[] | undefined>();
   const matchedIn = (span: Range) => {
     if (!matched.has(span))
-      matched.set(span, matchingCalls(index, span, filter));
+      matched.set(span, matchingCalls(index, span, picked));
     return matched.get(span);
   };
   for (const [name, named] of Object.entries(queries) as [UsageQueryName, NamedQuery][]) {
     if ((view ? !named.views?.includes(view) : named.views?.length) || (named.when && !named.when(range)))
       continue;
     if (named.span === 'stored') {
-      answers[name] = runDaysQuery(daysCube(index, ctx.timeZone), named.query.measures, named.unfiltered ? undefined : filter);
+      answers[name] = runDaysQuery(daysCube(index, ctx.timeZone), named.query.measures, named.unfiltered ? whole : picked);
       continue;
     }
     const span = named.span === 'previous' ? previous : named.span === 'days' ? wholeDays(range, ctx.timeZone) : range;
     if (!span)
       continue;
-    answers[name] = named.unfiltered
-      ? runQuery(index, span, named.query, undefined, ctx)
-      : runQuery(index, span, named.query, filter, ctx, matchedIn(span));
+    const rows = named.unfiltered
+      ? runQuery(index, span, named.query, whole, ctx)
+      : runQuery(index, span, named.query, picked, ctx, matchedIn(span));
+    // A call without a session id belongs to no conversation.
+    answers[name] = named.query.by === 'conversation' ? rows.filter(row => row.key) : rows;
   }
   return answers;
 }

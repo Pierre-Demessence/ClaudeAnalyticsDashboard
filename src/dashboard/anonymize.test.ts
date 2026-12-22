@@ -6,6 +6,7 @@ import type { Summary } from '@/dashboard/api';
 
 import { buildRanged } from '@/core/ranged';
 import { buildSummary } from '@/core/summary';
+import { projectKey } from '@/core/usageQuery';
 import { anonymizeRanged, anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
 
 function rec(ts: string, extra: Partial<UsageRecord> = {}): UsageRecord {
@@ -153,7 +154,7 @@ describe('anonymizeRanged', () => {
     });
   });
 
-  it.each(['activity', 'tokens'] as const)('masks the names in the usage answers of %s as in the breakdown', (view) => {
+  it.each(['activity', 'conversations', 'projects', 'tokens'] as const)('masks the names in the usage answers of %s as in the breakdown', (view) => {
     const range = { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') };
     const real = buildRanged(input, range, undefined, { previous: range, view });
     expect(JSON.stringify(real.usage)).toContain('secret-branch');
@@ -166,6 +167,52 @@ describe('anonymizeRanged', () => {
     expect(masked.usage.projectOptions!.map(row => row.name)).toEqual(expect.arrayContaining(masked.breakdown.projects.map(p => p.name)));
     const branches = masked.breakdown.projects.flatMap(p => p.branches.map(b => `${p.name} ${b.branch}`));
     expect(masked.usage.branchOptions!.map(row => `${row.projectName} ${row.name}`).sort()).toEqual(branches.sort());
+  });
+
+  describe('a project page', () => {
+    const range = { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') };
+    const paged = () => buildRanged(input, range, undefined, { page: projectKey('s:\\Dev\\secret-app'), previous: range, view: 'project' });
+
+    it('masks the page\'s project, its conversations and its branches', () => {
+      const real = paged();
+      expect(real.project).toMatchObject({ name: 'secret-app' });
+      expect(real.usage.conversationList![0]).toMatchObject({ branch: 'feat/secret-branch' });
+      const masked = anonymizeRanged(real);
+      const json = JSON.stringify(masked);
+      for (const secret of ['secret-app', 'other-repo', 'secret-branch', 'secret parser', 'payroll', 'Dev'])
+        expect(json).not.toContain(secret);
+      expect(masked.project!.name).toMatch(/^Project \d+$/);
+      expect(masked.project!.path).toBe(masked.project!.name);
+      expect(masked.project!.usualCacheHit).toBe(real.project!.usualCacheHit);
+      // The branch a conversation is under reads as its option does.
+      expect(masked.usage.branchOptions!.map(row => row.name)).toContain(masked.usage.conversationList![0]!.branch);
+    });
+
+    it('reads a project and a conversation as every other answer does, whichever is masked first', () => {
+      const [conversationsOfOther, projectsFirst] = [
+        anonymizeRanged(buildRanged(input, range, { projects: [projectKey('s:\\Dev\\other-repo')] }, { view: 'conversations' })),
+        anonymizeRanged(buildRanged(input, range, undefined, { view: 'projects' })),
+      ];
+      const page = anonymizeRanged(paged());
+      const all = anonymizeRanged(buildRanged(input, range, undefined, { view: 'conversations' }));
+      const nameOfKey = (rows: { key?: string; name?: string }[], key: string) => rows.find(row => row.key === key)!.name;
+      const app = projectKey('s:\\Dev\\secret-app');
+      expect(nameOfKey(projectsFirst.usage.projectList!, app)).toBe(page.project!.name);
+      expect(nameOfKey(projectsFirst.usage.projectList!, app)).not.toBe(nameOfKey(projectsFirst.usage.projectList!, projectKey('s:\\Dev\\other-repo')));
+      expect(nameOfKey(all.usage.conversationList!, 's2')).toBe(nameOfKey(conversationsOfOther.usage.conversationList!, 's2'));
+      expect(nameOfKey(all.usage.conversationList!, 's1')).toBe(nameOfKey(page.usage.conversationList!, 's1'));
+      // A range or a summary holding one call alone would number its names from 1, so labels handed out per answer
+      // would differ from those of the whole range.
+      for (const [i, key] of [app, projectKey('s:\\Dev\\other-repo')].entries()) {
+        const record = input.records[i]!;
+        const at = Date.parse(record.ts);
+        const alone = anonymizeRanged(buildRanged(input, { from: at, to: at + 60_000 }, undefined, { view: 'conversations' }));
+        expect(alone.usage.conversationList).toEqual([all.usage.conversationList!.find(row => row.key === record.sessionId)]);
+        const summary = anonymizeSummary({ ...buildSummary({ ...input, records: [record] }), status: {} });
+        const weeks = summary.weekHistory.weeks.flatMap(w => w.projects.map(p => p.name));
+        expect(weeks).toEqual([nameOfKey(projectsFirst.usage.projectList!, key)]);
+      }
+    });
   });
 
   it('names a value the same whatever the filters keep', () => {

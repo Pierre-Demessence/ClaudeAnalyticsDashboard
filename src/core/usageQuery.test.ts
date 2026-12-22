@@ -209,8 +209,9 @@ describe('runQuery dimensions', () => {
 
   it('keys a conversation by its session id, named by its title when it has one', () => {
     const rows = run('conversation');
-    expect(rows.find(row => row.key === 's1')).toEqual({ name: 'Fix the chart', calls: 2, key: 's1', projectName: 'app', projectPath: 's:\\Dev\\app' });
-    expect(rows.find(row => row.key === 's2')).toEqual({ calls: 1, key: 's2', projectName: 'other', projectPath: 's:\\Dev\\other' });
+    const models = ['claude-opus-5-5'];
+    expect(rows.find(row => row.key === 's1')).toEqual({ name: 'Fix the chart', branch: 'main', calls: 2, key: 's1', models, projectName: 'app', projectPath: 's:\\Dev\\app' });
+    expect(rows.find(row => row.key === 's2')).toEqual({ branch: 'main', calls: 1, key: 's2', models, projectName: 'other', projectPath: 's:\\Dev\\other' });
     expect(rows.find(row => row.key === '')).toEqual({ calls: 1, key: '' });
   });
 
@@ -245,6 +246,43 @@ describe('runQuery conversations', () => {
     ]);
     const lone = createRecordIndex([rec('2026-10-02T04:00:00Z')]);
     expect(runQuery(lone, EVERYTHING, { measures: ['calls', 'conversations'] }, undefined, ctx)).toEqual([{ calls: 1, conversations: 0 }]);
+  });
+});
+
+describe('runQuery list measures', () => {
+  const app = 'S:\\Dev\\app';
+  const records = [
+    rec('2026-10-01T10:00:00Z', { cwd: app, gitBranch: 'main', sessionId: 's1' }),
+    rec('2026-10-02T23:30:00Z', { cwd: app, gitBranch: 'feature', sessionId: 's1' }),
+    rec('2026-10-02T23:40:00Z', { cacheRead: 5, cacheWrite1h: 1, cacheWrite5m: 2, cwd: app, gitBranch: 'feature', input: 3, model: 'claude-sonnet-5-5', output: 4, sessionId: 's1', sidechain: true }),
+    rec('2026-10-04T10:00:00Z', { cwd: app, gitBranch: 'feature', sessionId: 's1' }),
+  ];
+  const index = createRecordIndex(records);
+  const measures: Measure[] = ['activeDays', 'firstCall', 'lastCall', 'subagentCost', 'subagentTokens'];
+
+  it('gives the first and last calls, the days with one and the subagents\' part of the calls of the range', () => {
+    const [row] = runQuery(index, range('2026-10-02T00:00:00Z', '2026-10-03T00:00:00Z'), { measures }, undefined, ctx);
+    expect(row).toEqual({
+      activeDays: 1,
+      firstCall: Date.parse('2026-10-02T23:30:00Z'),
+      lastCall: Date.parse('2026-10-02T23:40:00Z'),
+      subagentCost: index.costs[2],
+      subagentTokens: 15,
+    });
+  });
+
+  it('counts the active days in the time zone', () => {
+    const paris = runQuery(index, EVERYTHING, { measures: ['activeDays'] }, undefined, { ...ctx, timeZone: 'Europe/Paris' });
+    // 23:30 UTC on the 2nd is the 3rd in Paris.
+    expect(paris).toEqual([{ activeDays: 3 }]);
+    expect(runQuery(index, EVERYTHING, { by: 'model', measures: ['activeDays'] }, undefined, ctx).map(row => row.activeDays)).toEqual([3, 1]);
+  });
+
+  it('gives a conversation its models and the branch most of all its calls ran on, whatever the range and the filter', () => {
+    const [row] = runQuery(index, range('2026-10-01T00:00:00Z', '2026-10-02T00:00:00Z'), { by: 'conversation', measures: ['calls'] }, undefined, ctx);
+    expect(row).toMatchObject({ branch: 'feature', calls: 1, key: 's1', models: ['claude-opus-5-5'] });
+    const [all] = runQuery(index, EVERYTHING, { by: 'conversation', measures: ['calls'] }, undefined, ctx);
+    expect(all!.models).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5']);
   });
 });
 

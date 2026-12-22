@@ -163,7 +163,10 @@ function costliestFilter(): UsageFilter {
 const filter = costliestFilter();
 
 /** A view's range as the dashboard asks it: its usage queries and the period they compare with. */
-const viewBuild = (view: UsageView, filtered?: UsageFilter) => (rows: UsageRecord[]) => buildRanged({ ...input, records: rows }, range, filtered, { previous, view });
+const viewBuild = (view: UsageView, filtered?: UsageFilter, page?: string) => (rows: UsageRecord[]) => buildRanged({ ...input, records: rows }, range, filtered, { page, previous, view });
+
+/** The project page timed: that of the costliest project, whose own filters are its models and branches. */
+const page = filter.projects?.[0];
 
 const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   // The widget route builds a whole summary before reading its two rows.
@@ -172,6 +175,12 @@ const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   // Each view's range, then `range`: that of a tab that reads no usage query (Weeks).
   [`activity ${RANGE_DAYS}d`]: viewBuild('activity'),
   [`activity ${RANGE_DAYS}d filtered`]: viewBuild('activity', filter),
+  [`conversations ${RANGE_DAYS}d`]: viewBuild('conversations'),
+  [`conversations ${RANGE_DAYS}d filtered`]: viewBuild('conversations', filter),
+  [`project ${RANGE_DAYS}d`]: viewBuild('project', undefined, page),
+  [`project ${RANGE_DAYS}d filtered`]: viewBuild('project', { models: filter.models }, page),
+  [`projects ${RANGE_DAYS}d`]: viewBuild('projects'),
+  [`projects ${RANGE_DAYS}d filtered`]: viewBuild('projects', filter),
   [`tokens ${RANGE_DAYS}d`]: viewBuild('tokens'),
   [`tokens ${RANGE_DAYS}d filtered`]: viewBuild('tokens', filter),
   [`range ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, range),
@@ -182,10 +191,11 @@ for (const [name, build] of Object.entries(builds)) {
 }
 
 console.log(`${records.length} messages${extraMonths > 0 ? ` (${stored.size} stored, ${extraMonths} months added)` : ''}, median of ${RUNS} runs`);
-console.log(`${'load'.padEnd(21)} ${loadMs.toFixed(0).padStart(6)} ms (once)`);
-console.log(`${''.padEnd(21)}${MODES.map(mode => mode.padStart(15)).join('')}`);
+const nameWidth = Math.max(...Object.keys(builds).map(name => name.length));
+console.log(`${'load'.padEnd(nameWidth)} ${loadMs.toFixed(0).padStart(6)} ms (once)`);
+console.log(`${''.padEnd(nameWidth)}${MODES.map(mode => mode.padStart(15)).join('')}`);
 for (const name of Object.keys(builds))
-  console.log(`${name.padEnd(21)} ${MODES.map(mode => `${timed[name]![mode].ms.toFixed(0)} ms`.padStart(15)).join('')}`);
+  console.log(`${name.padEnd(nameWidth)} ${MODES.map(mode => `${timed[name]![mode].ms.toFixed(0)} ms`.padStart(15)).join('')}`);
 
 const differing = differingBuilds(Object.fromEntries(Object.entries(timed).map(([name, modes]) => [name, Object.fromEntries(MODES.map(mode => [mode, modes[mode].result])) as Record<Mode, unknown>])));
 if (differing.length > 0) {

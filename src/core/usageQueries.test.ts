@@ -5,6 +5,7 @@ import type { UsageRecord } from './types.ts';
 import { DAY_MS } from './calibration.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { runNamedQueries, summaryUsage } from './usageQueries.ts';
+import { textKey } from './usageQuery.ts';
 
 const START = Date.parse('2026-10-01T12:00:00Z');
 
@@ -110,6 +111,56 @@ describe('runNamedQueries', () => {
     const answers = runNamedQueries(index, long, ctx, undefined, TOKENS);
     expect(answers).not.toHaveProperty('chartByDay');
     expect(answers.chartByWeek).toHaveLength(2);
+  });
+});
+
+describe('runNamedQueries for the lists and a project page', () => {
+  const call = (hour: number, cwd: string, extra: Partial<UsageRecord> = {}): UsageRecord => ({ ...rec(START + hour * 3_600_000, 'claude-opus-5-5'), cwd, ...extra });
+  const APP = 'S:\\Dev\\app';
+  const OTHER = 'S:\\Dev\\other';
+  const lists = createRecordIndex([
+    call(0, APP, { gitBranch: 'main', sessionId: 'a' }),
+    call(1, APP, { gitBranch: 'fix', model: 'claude-sonnet-5-5', sessionId: 'b' }),
+    call(2, APP),
+    call(3, OTHER, { gitBranch: 'main', sessionId: 'c' }),
+  ]);
+  const range = { from: START - DAY_MS, to: START + DAY_MS };
+  const page = textKey('s:\\Dev\\app');
+
+  it('lists every conversation of the range, none for the calls without a session', () => {
+    const { conversationList, ...rest } = runNamedQueries(lists, range, ctx, undefined, { view: 'conversations' });
+    expect(conversationList!.map(row => row.key)).toEqual(['a', 'b', 'c']);
+    expect(conversationList![0]).toMatchObject({ branch: 'main', calls: 1, firstCall: START, lastCall: START, models: ['claude-opus-5-5'], subagentTokens: 0 });
+    // Without a title there is no name.
+    expect(conversationList![0]).not.toHaveProperty('name');
+    expect(Object.keys(rest).sort()).toEqual(['branchOptions', 'modelOptions', 'projectOptions']);
+  });
+
+  it('lists every project of the range with its conversations, active days and last call', () => {
+    const { projectList } = runNamedQueries(lists, range, ctx, undefined, { view: 'projects' });
+    expect(projectList!.map(row => [row.name, row.conversations, row.activeDays, row.lastCall]).sort()).toEqual([
+      ['app', 2, 1, START + 2 * 3_600_000],
+      ['other', 1, 1, START + 3 * 3_600_000],
+    ]);
+  });
+
+  it('keeps every answer of a project page to its project, the options included', () => {
+    const answers = runNamedQueries(lists, range, ctx, { projects: [textKey('s:\\Dev\\other')] }, { page, previous: range, view: 'project' });
+    expect(answers.totals![0]!.calls).toBe(3);
+    expect(answers.previousTotals![0]!.calls).toBe(3);
+    expect(answers.activeDays).toEqual([{ activeDays: 1 }]);
+    expect(answers.conversationList!.map(row => row.key)).toEqual(['a', 'b']);
+    expect(answers.lastByBranch!.map(row => [row.name, row.lastCall]).sort()).toEqual([[undefined, START + 2 * 3_600_000], ['fix', START + 3_600_000], ['main', START]].sort());
+    expect(answers.branchOptions!.filter(row => row.key).map(row => row.name).sort()).toEqual(['fix', 'main']);
+    expect(answers.modelOptions!.map(row => [row.key, row.input])).toEqual([['claude-opus-5-5', 4], ['claude-sonnet-5-5', 2]]);
+    expect(answers).not.toHaveProperty('projectOptions');
+  });
+
+  it('filters a project page by model and branch, its options left whole', () => {
+    const answers = runNamedQueries(lists, range, ctx, { models: ['claude-sonnet-5-5'] }, { page, view: 'project' });
+    expect(answers.totals![0]!.calls).toBe(1);
+    expect(answers.conversationList!.map(row => row.key)).toEqual(['b']);
+    expect(answers.modelOptions).toHaveLength(2);
   });
 });
 

@@ -1,6 +1,6 @@
 # B85 Conversations, with B2
 
-Status: approved; B85a done. Next: B85b.
+Status: approved; B85a and B85b done. Next: B85c.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC12 for Projects, Conversations, their
@@ -174,7 +174,7 @@ flowchart LR
   bars per width (AC10) and the search result counts (AC14). Check: the `claude-design` skill's
   board checks. Visible after: the canvas page only. Needs you: choose the boards and options, and
   agree to what is moved or dropped (stops the run).
-- [ ] **B85b** `core/conversations.ts`, `usageQuery.ts`, `usageQueries.ts`, `ranged.ts`,
+- [x] **B85b** `core/conversations.ts`, `usageQuery.ts`, `usageQueries.ts`, `ranged.ts`,
   `server/api.ts` (views, `page`), `dashboard/anonymize.ts` (registry), `collector/bench/cli.ts`
   (AC9's medians, AC12, AC15, AC16). Check: their tests; the bench. Visible after: nothing. Needs
   you: nothing.

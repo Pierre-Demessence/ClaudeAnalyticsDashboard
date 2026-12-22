@@ -22,14 +22,17 @@ function labeler(prefix: string) {
   };
 }
 
-/** What the masking reads of the named queries: the dimension whose names a row carries, and whether the filter leaves it whole. */
-type MaskedQueries = Record<string, { query: { by?: Dimension; measures?: readonly string[] }; unfiltered?: boolean }>;
+/** What the masking reads of the named queries: the dimension whose names a row carries. */
+type MaskedQueries = Record<string, { query: { by?: Dimension; measures?: readonly string[] } }>;
 
-/** The masking of each kind of section, sharing one set of labels so the same project reads the same everywhere. */
+// One set of labels for the life of the page, shared by every masker: a project (by its directory), a branch and a
+// conversation (by its session id) read the same in every answer, whichever came first.
+const project = labeler('Project');
+const conversation = labeler('Conversation');
+const branch = labeler('branch');
+
+/** The masking of each kind of section. */
 function masker(queries: MaskedQueries = USAGE_QUERIES) {
-  const project = labeler('Project');
-  const conversation = labeler('Conversation');
-  const branch = labeler('branch');
   // A project is identified by its directory; its name and path both become its label.
   const mask = <T extends { name: string; path: string }>(item: T): T => {
     const label = project(item.path);
@@ -60,11 +63,14 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
       }
       if (row.name !== undefined)
         masked.name = by === 'branch' ? branch(row.name) : conversation(row.key ?? row.name);
+      if (row.branch !== undefined)
+        masked.branch = branch(row.branch);
     }
     return masked;
   };
 
   return {
+    projectPage: (page: RangedSummary['project']): RangedSummary['project'] => page && mask(page),
     activity: (activity: RangedSummary['activity']): RangedSummary['activity'] => ({
       ...activity,
       messageCost: { ...activity.messageCost, outliers: maskAll(activity.messageCost.outliers) },
@@ -84,14 +90,7 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
     }),
     usage: (usage: RangedSummary['usage']): RangedSummary['usage'] => {
       const masked: RangedSummary['usage'] = {};
-      const entries = Object.entries(usage) as [UsageQueryName, UsageQueryRow[]][];
-      // Labels go by first appearance: the answers no filter narrows hand theirs out first, so that picking a value
-      // keeps them.
-      for (const [name, rows] of entries) {
-        if (queries[name]?.unfiltered)
-          rows.forEach(row => maskRow(queries[name]!.query.by, row));
-      }
-      for (const [name, rows] of entries) {
+      for (const [name, rows] of Object.entries(usage) as [UsageQueryName, UsageQueryRow[]][]) {
         // A name this client does not know (a newer server) has an unknown dimension: dropped rather than shown unmasked.
         const named = queries[name] as MaskedQueries[string] | undefined;
         if (named === undefined)
@@ -109,8 +108,8 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
 
 /**
  * A copy of `summary` without project names, directories, branches or
- * conversation titles. The same project reads the same in every view. Display
- * only: the API and the data dir keep the real values.
+ * conversation titles. Display only: the API and the data dir keep the real
+ * values.
  */
 export function anonymizeSummary(summary: Summary): Summary {
   const masks = masker();
@@ -122,17 +121,14 @@ export function anonymizeSummary(summary: Summary): Summary {
   };
 }
 
-/**
- * The same masking for the views of a range. Labels are handed out by first
- * appearance within what is masked, so a project can read differently here and
- * in the summary's own views.
- */
+/** The same masking, with the same labels, for the views of a range. */
 export function anonymizeRanged(ranged: RangedSummary, queries?: MaskedQueries): RangedSummary {
   const masks = masker(queries);
   return {
     ...ranged,
     activity: masks.activity(ranged.activity),
     breakdown: masks.breakdown(ranged.breakdown),
+    project: masks.projectPage(ranged.project),
     sessions: masks.sessions(ranged.sessions),
     usage: masks.usage(ranged.usage),
     weekHistory: masks.weekHistory(ranged.weekHistory),

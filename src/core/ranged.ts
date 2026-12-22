@@ -3,6 +3,7 @@ import type { Breakdown } from './breakdown.ts';
 import type { PlanCost } from './planCost.ts';
 import type { PlanFitInput } from './planFit.ts';
 import type { Range } from './range.ts';
+import type { RecordIndex } from './recordIndex.ts';
 import type { Sessions } from './sessions.ts';
 import type { SummaryInput } from './summary.ts';
 import type { NamedQueryOptions, UsageAnswers } from './usageQueries.ts';
@@ -13,12 +14,22 @@ import { buildActivity } from './activity.ts';
 import { dayKey } from './aggregate.ts';
 import { buildBreakdown } from './breakdown.ts';
 import { FIVE_HOURS_MS } from './calibration.ts';
+import { conversationTable, usualFigures } from './conversations.ts';
 import { planCost } from './planCost.ts';
 import { buildPlanFitInput } from './planFit.ts';
 import { buildSessions, withShifts } from './sessions.ts';
 import { prepareSummary } from './summary.ts';
 import { runNamedQueries } from './usageQueries.ts';
+import { projectKey } from './usageQuery.ts';
 import { buildWeekHistory } from './weekHistory.ts';
+
+/** The project a project page is about. */
+export interface ProjectPage {
+  name: string;
+  path: string;
+  /** Share of the input read from the cache over every stored call, what the project's is read beside. */
+  usualCacheHit?: number;
+}
 
 /** The views of the history tabs over one range. */
 export interface RangedSummary {
@@ -31,6 +42,8 @@ export interface RangedSummary {
   planFit: PlanFitInput;
   /** The period asked for the range's changes to compare with. */
   previous?: Range;
+  /** The project of the page asked; absent without one, and when no stored call is of a project with its key. */
+  project?: ProjectPage;
   range: Range;
   sessions: Sessions;
   /** The answer of each named usage query of the view asked that applies to the range (`usageQueries.ts`). */
@@ -38,11 +51,21 @@ export interface RangedSummary {
   weekHistory: WeekHistory;
 }
 
+/** Found among every stored project: a page keeps its project's name over a range without a call of it. */
+function projectPage(index: RecordIndex, key: string): ProjectPage | undefined {
+  for (const { name, path } of conversationTable(index).projects.values()) {
+    if (projectKey(path) === key)
+      return { name, path, usualCacheHit: usualFigures(index).cacheHit };
+  }
+  return undefined;
+}
+
 /**
- * What the history tabs show for a range. `asked` picks whose usage queries are answered and the period they compare
- * with; `filter` narrows `usage` only: every other section counts all calls.
+ * What the history tabs show for a range. `asked` picks whose usage queries are answered, the period they compare
+ * with and the project of a project page; `filter` and that page narrow `usage` only: every other section counts
+ * all calls.
  */
-export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFilter, asked?: Pick<NamedQueryOptions, 'previous' | 'view'>): RangedSummary {
+export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFilter, asked?: Pick<NamedQueryOptions, 'page' | 'previous' | 'view'>): RangedSummary {
   const { now, records, timeZone } = input;
   const { calibration, costBetween, current, first, fiveHourCalibration, index, limitThreshold, plan, recordWeekStarts, resets, sessionHits, sessionWindowsFrom, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepareSummary(input);
   // The range's sessions need the oldest windows of the three readers (a window ends after the range starts: it starts within 5 h of it), asked first so the weeks and the plan fit reuse the build.
@@ -80,6 +103,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
     planCost: planCost({ apiCost: breakdown.total.cost, firstMessage: records.length > 0 ? first : undefined, now, planHistory: input.planHistory, range, subscriptionStart, timeZone }),
     planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, offers: input.offers, plan, planHistory: input.planHistory, sessionWindows: withShifts(sessionWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
     previous: asked?.previous,
+    project: asked?.page === undefined ? undefined : projectPage(index, asked.page),
     range,
     sessions: buildSessions({ hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, planHistory: input.planHistory, range, records, snapshots, spans: sessionWindows, timeZone }),
     usage,
