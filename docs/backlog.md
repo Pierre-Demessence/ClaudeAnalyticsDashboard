@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B99
+Next ID: B100
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -62,6 +62,8 @@ Improvements to something that exists.
 - B21 The current week's pace without the limit on the Overview, next to the forecast (which predicts the real, capped % at reset).
 
 ### Taskbar widget
+
+- B99 The taskbar widget covers the last window buttons when the taskbar is full (`dock`, `widget/src/dock.rs`): shrink it to the free space, and let it float outside the taskbar. Plan: `docs/plans/widget-sizes.md`.
 
 ## Waiting for data
 
