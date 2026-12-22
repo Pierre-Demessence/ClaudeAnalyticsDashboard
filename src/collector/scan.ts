@@ -324,7 +324,7 @@ export async function scanTranscripts(claudeDir: string, records: Map<string, Us
         record.format = SCAN_FORMAT;
         if (prompt) {
           record.promptId = prompt.id;
-          // A subagent's call carries the turn, never its start: B84 counts prompts from main-thread calls.
+          // A subagent's call carries the turn, never its start: prompts are counted from main-thread calls.
           if (prompt.auto && !record.sidechain)
             record.auto = true;
         }
