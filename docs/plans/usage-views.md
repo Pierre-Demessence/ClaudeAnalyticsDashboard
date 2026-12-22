@@ -18,10 +18,10 @@ menu with Limits and Usage groups; the phone lands on Summary".
 
 ## Acceptance criteria
 
-- AC1 Every usage view (Tokens, Activity, Projects, Conversations, Tools, Insights) and every
-  project or conversation page shows one filter row (Project, Model, Branch) and one Tokens |
-  API $ switch; on the phone, a Filters button opens them in a sheet. The filters and the
-  unit are kept in the hash, carried between usage views like the range, and restored by
+- AC1 Every usage view (Tokens, Activity, Projects, Conversations, Tools, Insights) shows one
+  filter row (Project, Model, Branch) and one Tokens | API $ switch; a project page shows Model,
+  Branch and the switch, a conversation page the switch alone; on the phone, a Filters button
+  opens the filters in a sheet. The filters and the unit are kept in the hash, carried between usage views like the range, and restored by
   back, reload and a bookmark; limit views and 5-hour sessions ignore them. Check: `tabs` and
   `history` unit tests; a test per view that a filter changes its numbers.
 - AC2 With no unit picked, the charts, tiles and rankings of the usage views are in tokens;
@@ -73,7 +73,8 @@ menu with Limits and Usage groups; the phone lands on Summary".
   conversations, prompts, active time…) × a dimension (day, model, project, branch,
   entrypoint, version, tool…) × a grain, under the range and the filters, applied on the
   server. Cards read it instead of their own aggregation; `Breakdown`'s fixed top-N lists stay
-  until their card moves.
+  until their card moves. A conversation page (call by call) and Browse's search (names of all
+  time) have their own routes.
 - **Filters select calls.** A figure sums the calls that match; a conversation, a prompt or
   an active day counts when one of its calls matches. A project page is filtered by its
   project and follows the range; a conversation page shows the whole conversation, whatever
@@ -125,7 +126,7 @@ flowchart LR
   Prompts tile. Visible after: Tokens and Activity as their boards draw them. Needs you:
   choose the boards and agree to any card dropped (stops the run); look at it on your data
   (at the end).
-- [ ] **B85** Conversations, with B2 (`docs/plans/conversations.md`). AC1–AC3, AC6–AC12:
+- [ ] **B85** Conversations, with B2 (`docs/plans/conversations.md`). AC1–AC3, AC5–AC12:
   every conversation searchable, sortable and filtered; a conversation page (tokens per call
   over time, main agent vs subagents, compactions, tools, cache); a project page; "vs your
   usual" badges; the spread of conversations (median, p90, share of the top 10 %); Summary's
