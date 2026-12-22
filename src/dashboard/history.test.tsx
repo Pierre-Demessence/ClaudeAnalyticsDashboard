@@ -202,6 +202,20 @@ describe('useHistoryView', () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
+  it('keeps the names of the values shown, and hands none out with names hidden', async () => {
+    location.hash = '#/tokens?range=3months';
+    serve();
+    const { rerender, result } = renderHook(({ anonymous }) => useHistoryView(summary, anonymous, 'tokens'), { initialProps: { anonymous: false } });
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    const { name, key } = result.current!.history!.usage.projectOptions![0]!;
+    await waitFor(() => expect(result.current!.seen!.get(key!)?.name).toBe(name));
+
+    rerender({ anonymous: true });
+    expect(result.current!.seen).toBeUndefined();
+    rerender({ anonymous: false });
+    expect(result.current!.seen!.get(key!)?.name).toBe(name);
+  });
+
   it('asks a tab without filters for none, keeps them, and does not dim the answer it holds', async () => {
     location.hash = '#/tokens?range=3months&model=claude-opus-5-5';
     const fetch = serve();

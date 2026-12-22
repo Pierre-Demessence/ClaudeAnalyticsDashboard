@@ -1,10 +1,18 @@
+import { X } from 'lucide-react';
+
 import '@/dashboard/usageEmpty.css';
 
-/** A period with nothing to show: one card saying so, in place of the view's content. */
-export function UsageEmpty() {
+/** Nothing to show: one card saying why, in place of the view's content; with `onClear`, the filters are the reason. */
+export function UsageEmpty({ onClear }: { onClear?: () => void }) {
   return (
     <section className="card usage-empty">
-      <p className="empty">No usage in this period.</p>
+      <p className="empty">{onClear ? 'No usage matches these filters.' : 'No usage in this period.'}</p>
+      {onClear && (
+        <button onClick={onClear} type="button">
+          <X aria-hidden="true" size={14} />
+          Clear filters
+        </button>
+      )}
     </section>
   );
 }

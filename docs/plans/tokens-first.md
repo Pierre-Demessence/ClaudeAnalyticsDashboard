@@ -1,6 +1,6 @@
 # B84 Tokens first, with B8, B10 and B93
 
-Status: approved; B84a through B84f done. Next: B84g.
+Status: approved; B84a through B84g done. Next: B84h.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tokens, Activity,
@@ -205,9 +205,31 @@ and Browse says how much and how steadily the user worked.
   streak tiles there (`dashboard/Activity.tsx`).
 - [x] **B84f** Filters and unit in the hash and state, links and range writer (AC7). Visible after:
   nothing (no control yet). Needs you: nothing.
-- [ ] **B84g** The desktop filter row, the phone Filters sheet and the unit switch on Tokens and
+- [x] **B84g** The desktop filter row, the phone Filters sheet and the unit switch on Tokens and
   Activity; options, empty state, Value for the price hidden under a filter, Hide names (AC5, AC6,
   AC8, AC9). Visible after: filters and API $ on both views. Needs you: nothing.
+  Decided during the run: the Model filter lists each model ("Opus 5.5", "Opus 4.7"), where the
+  board lists families, so one version can be looked at alone. The alternative is one option per
+  family (`filterOptions` in `dashboard/filtersData.ts`).
+  Decided during the run: a value checked in an open list stays where it is and moves to the top the
+  next time the list opens, so nothing shifts under the pointer. The alternative is moving it at once
+  (`dashboard/Filters.tsx`).
+  Decided during the run: on a phone narrower than 390 px, the range button of Tokens and Activity
+  drops its calendar icon, as the board draws it, so the range, the filters and the unit stay on one
+  line. The alternative is keeping the icon and letting the unit switch wrap (`dashboard/filters.css`).
+  Decided during the run: on a phone, a filter's list shows "Clear" only with a value picked in that
+  filter, as the desktop menu does, where the board also draws it with none, so that no button does
+  nothing. The alternative is always showing it (`FilterSheet` in `dashboard/Filters.tsx`).
+  Decided during the run: in API $ the filters' options keep their token amounts, since they are
+  there to pick from and are ordered by tokens (AC8). The alternative is dollars, which needs the
+  cost in the three option queries (`core/usageQueries.ts`).
+  Decided during the run: a range with no usage at all reads "No usage in this period." even with
+  filters set, because the period, not the filters, leaves it empty. The alternative is "No usage
+  matches these filters." and Clear filters whenever a filter is set (`dashboard/Tokens.tsx`,
+  `dashboard/Activity.tsx`).
+  Decided during the run: a name too long for its filter is cut off on the desktop button, with a
+  tooltip, and wraps in the phone sheet, where a tap on the row opens the list. The alternative is
+  cutting it off in the sheet too (`dashboard/filters.css`).
 - [ ] **B84h** Summary's This week and Browse's Tokens and Activity values (AC1, AC12). Visible
   after: the phone's Summary and Browse. Needs you: nothing.
 - [ ] **B84i** README pictures `tokens-*` and `activity-*` retaken from a copy of the maintainer's

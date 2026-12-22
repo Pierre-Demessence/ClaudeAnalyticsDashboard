@@ -11,6 +11,7 @@ import { addReading, deleteReading, loadStoredSummary, loadSummary, refreshNow, 
 import { Browse } from '@/dashboard/Browse';
 import { Calibration } from '@/dashboard/Calibration';
 import { Conversations } from '@/dashboard/Conversations';
+import { FilterRow } from '@/dashboard/Filters';
 import { useHistoryView } from '@/dashboard/history';
 import { Insights } from '@/dashboard/Insights';
 import { Overview } from '@/dashboard/Overview';
@@ -23,7 +24,7 @@ import { SettingsDialog } from '@/dashboard/SettingsDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
 import { StatusBar } from '@/dashboard/StatusBar';
 import { SummaryView } from '@/dashboard/Summary';
-import { hasRange, useView } from '@/dashboard/tabs';
+import { hasFilters, hasRange, useView } from '@/dashboard/tabs';
 import { useTheme } from '@/dashboard/theme';
 import { TipProvider } from '@/dashboard/Tip';
 import { TitleRow } from '@/dashboard/TitleRow';
@@ -191,6 +192,7 @@ export function App() {
                   {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
                   <main>
                     <TitleRow busy={busy} onRefresh={refresh} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} />
+                    {view && hasFilters(tab) && <FilterRow view={view} />}
                     {body}
                   </main>
                 </div>

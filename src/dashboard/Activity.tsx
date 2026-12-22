@@ -1,13 +1,16 @@
 import type { ActivityStats, Streak } from '@/dashboard/activityData';
 import type { HistoryView, LoadedView } from '@/dashboard/history';
+import type { Metric } from '@/dashboard/usageData';
 
 import { dayKey } from '@/core/aggregate';
 import { CalendarCard, HoursCard } from '@/dashboard/ActivityCards';
 import { activityStats, hourGrid, hourSpan, yearCalendar } from '@/dashboard/activityData';
 import { CardGrid, Cell } from '@/dashboard/CardGrid';
-import { formatDay, formatTokenCount, formatWeekdayDay } from '@/dashboard/format';
+import { clearFilters } from '@/dashboard/filtersData';
+import { formatDay, formatWeekdayDay } from '@/dashboard/format';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { TrendTile } from '@/dashboard/TrendTile';
+import { formatAmount, metricOf } from '@/dashboard/usageData';
 import { UsageEmpty } from '@/dashboard/UsageEmpty';
 import '@/dashboard/activity.css';
 
@@ -26,13 +29,13 @@ function streakDates({ from, to }: Streak, today: string): string {
 }
 
 /** The days worked, the streaks and the busiest day and hour. */
-function ActivityTiles({ stats, today }: { stats: ActivityStats; today: string }) {
+function ActivityTiles({ metric, stats, today }: { metric: Metric; stats: ActivityStats; today: string }) {
   const { activeDays, busiestDay, busiestHour, current, longest, rangeDays } = stats;
   const tiles = [
     { foot: `of ${rangeDays}`, label: 'Active days', value: String(activeDays) },
     { foot: current && `since ${formatWeekdayDay(current.from)}`, label: 'Current streak', value: dayCount(current?.days ?? 0) },
     { foot: longest && streakDates(longest, today), label: 'Longest streak', value: dayCount(longest?.days ?? 0) },
-    { foot: busiestDay && formatWeekdayDay(busiestDay.day), label: 'Busiest day', value: busiestDay ? formatTokenCount(busiestDay.tokens) : '—' },
+    { foot: busiestDay && formatWeekdayDay(busiestDay.day), label: 'Busiest day', value: busiestDay ? formatAmount(metric)(busiestDay.amount) : '—' },
     { foot: busiestHour && `on ${WEEKDAY_PLURALS[busiestHour.weekday]}`, label: 'Busiest hour', value: busiestHour ? hourSpan(busiestHour.hour) : '—' },
   ];
   return (
@@ -46,19 +49,20 @@ function ActivityTiles({ stats, today }: { stats: ActivityStats; today: string }
 
 function ActivityContent({ view }: { view: LoadedView }) {
   const { range, usage } = view.history;
+  const metric = metricOf(view.filters?.unit);
   const days = usage.days ?? [];
-  const grid = hourGrid(usage.hours ?? [], range, view.ctx);
-  const stats = activityStats(days, grid, range, view.ctx);
+  const grid = hourGrid(usage.hours ?? [], range, view.ctx, metric);
+  const stats = activityStats(days, grid, range, view.ctx, metric);
   const { busiestHour } = stats;
   return (
     <>
-      <ActivityTiles stats={stats} today={dayKey(view.ctx.now, view.ctx.timeZone)} />
+      <ActivityTiles metric={metric} stats={stats} today={dayKey(view.ctx.now, view.ctx.timeZone)} />
       <CardGrid>
         <Cell span={12}>
-          <CalendarCard calendar={yearCalendar(days, view.ctx)} />
+          <CalendarCard calendar={yearCalendar(days, view.ctx, metric)} metric={metric} />
         </Cell>
         <Cell span={12}>
-          <HoursCard busiest={busiestHour && `${WEEKDAY_PLURALS[busiestHour.weekday]} ${hourSpan(busiestHour.hour)}`} grid={grid} />
+          <HoursCard busiest={busiestHour && `${WEEKDAY_PLURALS[busiestHour.weekday]} ${hourSpan(busiestHour.hour)}`} grid={grid} metric={metric} />
         </Cell>
       </CardGrid>
     </>
@@ -69,7 +73,15 @@ function ActivityContent({ view }: { view: LoadedView }) {
 export function Activity({ view }: { view: HistoryView }) {
   return (
     <RangeFrame view={view}>
-      {loaded => (loaded.history.breakdown.total.messages === 0 ? <UsageEmpty /> : <ActivityContent view={loaded} />)}
+      {(loaded) => {
+        const { breakdown, usage } = loaded.history;
+        if (breakdown.total.messages === 0)
+          return <UsageEmpty />;
+        // The period has usage and its hours none of it: the filters leave nothing.
+        if (usage.hours?.length === 0)
+          return <UsageEmpty onClear={() => clearFilters(loaded)} />;
+        return <ActivityContent view={loaded} />;
+      }}
     </RangeFrame>
   );
 }

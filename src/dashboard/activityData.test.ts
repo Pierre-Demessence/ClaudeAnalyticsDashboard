@@ -32,7 +32,7 @@ describe('activityStats', () => {
   });
 
   it('takes the busiest day of the range, the latest of equals', () => {
-    expect(stats([day('2026-11-20', 900), day('2026-12-01', 500), day('2026-12-03', 500), day('2026-12-04', 2)]).busiestDay).toEqual({ day: '2026-12-03', tokens: 500 });
+    expect(stats([day('2026-11-20', 900), day('2026-12-01', 500), day('2026-12-03', 500), day('2026-12-04', 2)]).busiestDay).toEqual({ amount: 500, day: '2026-12-03' });
     expect(stats([day('2026-11-20', 900)]).busiestDay).toBeUndefined();
   });
 
@@ -61,9 +61,9 @@ describe('yearCalendar', () => {
   it('holds the 12 months to today in weeks from Monday', () => {
     const calendar = yearCalendar([day('2025-12-09', 100), day('2025-12-10', 5), day('2026-12-09', 7)], ctx);
     // 10 Dec 2025 is a Wednesday: two blanks come before it.
-    expect(calendar.cells.slice(0, 3)).toEqual([undefined, undefined, { day: '2025-12-10', tokens: 5 }]);
+    expect(calendar.cells.slice(0, 3)).toEqual([undefined, undefined, { amount: 5, day: '2025-12-10' }]);
     expect(calendar.cells).toHaveLength(2 + 365);
-    expect(calendar.cells.at(-1)).toEqual({ day: '2026-12-09', tokens: 7 });
+    expect(calendar.cells.at(-1)).toEqual({ amount: 7, day: '2026-12-09' });
     expect(calendar.weeks).toBe(53);
     expect(calendar.total).toBe(12);
     // Stored days go back further than the calendar: the total is not "since" a day.

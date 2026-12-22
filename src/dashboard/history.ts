@@ -3,12 +3,14 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Range, RangeChoice, RangeContext } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
 import type { RangeAsk, Summary } from '@/dashboard/api';
+import type { SeenName } from '@/dashboard/filtersData';
 import type { PickedFilters, PickedRanges, TabId } from '@/dashboard/tabs';
 
 import { includesNow, previousRange, resolveRange } from '@/core/range';
 import { USAGE_VIEWS } from '@/core/usageQueries';
 import { anonymizeRanged } from '@/dashboard/anonymize';
 import { loadRange } from '@/dashboard/api';
+import { rememberNames } from '@/dashboard/filtersData';
 import { defaultChoice, hasFilters, hasRange, rangeGroupOf, useFilterChoice, useRangeChoice } from '@/dashboard/tabs';
 
 /** The data of a range: the sections the history tabs read. */
@@ -37,6 +39,8 @@ export interface HistoryView {
   picked?: PickedRanges;
   /** The span of `choice`, now. */
   range?: Range;
+  /** The names of the projects and branches shown so far, for the values picked that the range lacks; none with names hidden. */
+  seen?: ReadonlyMap<string, SeenName>;
 }
 
 /** What a history tab's content reads: a view whose range and data have arrived. */
@@ -141,7 +145,13 @@ export function useHistoryView(summary: Summary | undefined, anonymous: boolean,
   const { unit: _unit, ...filter } = filters;
   const { error, history, loading } = useRangeData(range, anonymous, reloadKey, { filter: hasFilters(tab) ? filter : undefined, previous, view });
 
+  const [seen] = useState(() => new Map<string, SeenName>());
+  useEffect(() => {
+    if (history && !anonymous)
+      rememberNames(seen, history.usage);
+  }, [anonymous, history, seen]);
+
   if (!summary || !ctx)
     return undefined;
-  return { choice, ctx, error, filters, history, loading, onChoose, onFilter, picked, range };
+  return { choice, ctx, error, filters, history, loading, onChoose, onFilter, picked, range, seen: anonymous ? undefined : seen };
 }

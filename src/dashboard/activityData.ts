@@ -1,9 +1,10 @@
 import type { Range, RangeContext } from '@/core/range';
 import type { UsageQueryRow } from '@/core/usageQuery';
+import type { Metric } from '@/dashboard/usageData';
 
 import { addDays, resolveRange } from '@/core/range';
 import { formatWeekday } from '@/dashboard/format';
-import { bucketStarts, tokensOf } from '@/dashboard/usageData';
+import { amountOf, bucketStarts } from '@/dashboard/usageData';
 
 /** Monday first, as the hour grid's rows and the calendar's run; 5 Jan 2026 is a Monday. */
 export const WEEKDAYS = Array.from({ length: 7 }, (_, i) => formatWeekday(new Date(2026, 0, 5 + i, 12).getTime()));
@@ -16,10 +17,10 @@ export const hourSpan = (hour: number) => `${clock(hour)}–${clock(hour + 1)}`;
 const weekdayOf = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 
 /**
- * The average tokens of each weekday (Monday first) and local hour: the sum over the range's days, divided by the
- * number of that weekday among them up to today, from the `hours` query's rows.
+ * The average tokens or API dollars of each weekday (Monday first) and local hour: the sum over the range's days,
+ * divided by the number of that weekday among them up to today, from the `hours` query's rows.
  */
-export function hourGrid(rows: readonly UsageQueryRow[], range: Range, ctx: RangeContext): number[][] {
+export function hourGrid(rows: readonly UsageQueryRow[], range: Range, ctx: RangeContext, metric: Metric = 'tokens'): number[][] {
   const weekdays = Array.from<number>({ length: 7 }).fill(0);
   for (const day of bucketStarts(range, ctx, 'day', []))
     weekdays[weekdayOf(day)]!++;
@@ -27,7 +28,7 @@ export function hourGrid(rows: readonly UsageQueryRow[], range: Range, ctx: Rang
   for (const row of rows) {
     const [weekday, hour] = row.bucket!.split('-').map(Number) as [number, number];
     // A call dated past "now" has a weekday the count may not hold yet.
-    grid[weekday]![hour] = tokensOf(row) / Math.max(1, weekdays[weekday]!);
+    grid[weekday]![hour] = amountOf(row, metric) / Math.max(1, weekdays[weekday]!);
   }
   return grid;
 }
@@ -42,8 +43,8 @@ export interface Streak {
 export interface ActivityStats {
   /** Days of the range with a call. */
   activeDays: number;
-  /** The range's day with the most tokens, the latest of equals. */
-  busiestDay?: { day: string; tokens: number };
+  /** The range's day with the most tokens or API dollars, the latest of equals. */
+  busiestDay?: { amount: number; day: string };
   /** The weekday hour with the highest average. */
   busiestHour?: { hour: number; weekday: number };
   /** The streak that reaches today, or yesterday while today has no call. */
@@ -55,7 +56,7 @@ export interface ActivityStats {
 }
 
 /** The figures over the grid: `days` are the rows of the `days` query, every stored day with a call, oldest first. */
-export function activityStats(days: readonly UsageQueryRow[], grid: readonly (readonly number[])[], range: Range, ctx: RangeContext): ActivityStats {
+export function activityStats(days: readonly UsageQueryRow[], grid: readonly (readonly number[])[], range: Range, ctx: RangeContext, metric: Metric = 'tokens'): ActivityStats {
   const starts = bucketStarts(range, ctx, 'day', []);
   const inRange = new Set(starts);
   let activeDays = 0;
@@ -66,9 +67,9 @@ export function activityStats(days: readonly UsageQueryRow[], grid: readonly (re
     const day = row.bucket!;
     if (inRange.has(day)) {
       activeDays++;
-      const tokens = tokensOf(row);
-      if (!busiestDay || tokens >= busiestDay.tokens)
-        busiestDay = { day, tokens };
+      const amount = amountOf(row, metric);
+      if (!busiestDay || amount >= busiestDay.amount)
+        busiestDay = { amount, day };
     }
     run = run && addDays(run.to, 1) === day ? { days: run.days + 1, from: run.from, to: day } : { days: 1, from: day, to: day };
     if (!longest || run.days >= longest.days)
@@ -90,7 +91,7 @@ export function activityStats(days: readonly UsageQueryRow[], grid: readonly (re
 
 export interface YearCalendar {
   /** A cell per day, a week at a time from Monday; absent for the days of the first week before the 12 months. */
-  cells: ({ day: string; tokens: number } | undefined)[];
+  cells: ({ amount: number; day: string } | undefined)[];
   /** The week each month is labelled at, with a day of that month. */
   months: { column: number; day: string }[];
   /** The first stored day, when the 12 months start before it. */
@@ -103,20 +104,20 @@ export interface YearCalendar {
 const LABEL_WEEKS = 3;
 
 /** The 12 months to today, as the "Last 12 months" range has them, from the rows of the `days` query. */
-export function yearCalendar(rows: readonly UsageQueryRow[], ctx: RangeContext): YearCalendar {
+export function yearCalendar(rows: readonly UsageQueryRow[], ctx: RangeContext, metric: Metric = 'tokens'): YearCalendar {
   const year = resolveRange({ back: 0, kind: 'preset', preset: '12months' }, ctx);
   const days = bucketStarts(year, ctx, 'day', []);
-  const tokens = new Map(rows.map(row => [row.bucket!, tokensOf(row)]));
+  const amounts = new Map(rows.map(row => [row.bucket!, amountOf(row, metric)]));
   const blanks = weekdayOf(days[0]!);
   const cells: YearCalendar['cells'] = Array.from({ length: blanks });
   const months: YearCalendar['months'] = [];
   let total = 0;
   days.forEach((day, i) => {
-    const value = tokens.get(day) ?? 0;
-    total += value;
+    const amount = amounts.get(day) ?? 0;
+    total += amount;
     if (i === 0 || day.endsWith('-01'))
       months.push({ column: Math.floor((blanks + i) / 7), day });
-    cells.push({ day, tokens: value });
+    cells.push({ amount, day });
   });
   if (months.length > 1 && months[1]!.column - months[0]!.column < LABEL_WEEKS)
     months.shift();

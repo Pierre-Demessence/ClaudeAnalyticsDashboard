@@ -22,8 +22,8 @@ function labeler(prefix: string) {
   };
 }
 
-/** What the masking reads of the named queries: the dimension whose names a row carries. */
-type MaskedQueries = Record<string, { query: { by?: Dimension; measures?: readonly string[] } }>;
+/** What the masking reads of the named queries: the dimension whose names a row carries, and whether the filter leaves it whole. */
+type MaskedQueries = Record<string, { query: { by?: Dimension; measures?: readonly string[] }; unfiltered?: boolean }>;
 
 /** The masking of each kind of section, sharing one set of labels so the same project reads the same everywhere. */
 function masker(queries: MaskedQueries = USAGE_QUERIES) {
@@ -84,7 +84,14 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
     }),
     usage: (usage: RangedSummary['usage']): RangedSummary['usage'] => {
       const masked: RangedSummary['usage'] = {};
-      for (const [name, rows] of Object.entries(usage) as [UsageQueryName, UsageQueryRow[]][]) {
+      const entries = Object.entries(usage) as [UsageQueryName, UsageQueryRow[]][];
+      // Labels go by first appearance: the answers no filter narrows hand theirs out first, so that picking a value
+      // keeps them.
+      for (const [name, rows] of entries) {
+        if (queries[name]?.unfiltered)
+          rows.forEach(row => maskRow(queries[name]!.query.by, row));
+      }
+      for (const [name, rows] of entries) {
         // A name this client does not know (a newer server) has an unknown dimension: dropped rather than shown unmasked.
         const named = queries[name] as MaskedQueries[string] | undefined;
         if (named === undefined)

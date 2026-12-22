@@ -1,6 +1,6 @@
 /* The Tokens, Tools and Insights tabs: the output and context tables (the cost-table rules of costs.css), the cache dots, the cost histogram and the spend split. Tokens and tiles live in styles.css. */
 
-/* Beside the daily chart: By model over Value for the price, the last one taking the height left. */
+/* Beside the daily chart: By model over Value for the price, the latter taking the height left. */
 .token-side {
   display: flex;
   flex-direction: column;
@@ -8,7 +8,7 @@
   min-width: 0;
 }
 
-.token-side > :last-child {
+.token-side > .value-card {
   flex-grow: 1;
 }
 

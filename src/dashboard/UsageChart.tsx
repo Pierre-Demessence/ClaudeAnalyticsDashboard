@@ -9,10 +9,10 @@ import type { Bucket, Period } from '@/dashboard/usageData';
 
 import { dayKey } from '@/core/aggregate';
 import { familyOf } from '@/core/family';
-import { formatDay, formatTokenCount, formatTokens } from '@/dashboard/format';
+import { formatDay, formatTokens, formatUsdAmount } from '@/dashboard/format';
 import { Legend, Swatch } from '@/dashboard/Legend';
 import { SERIES } from '@/dashboard/models';
-import { bucketStarts, labelledStarts, toBuckets, usageCsv } from '@/dashboard/usageData';
+import { bucketStarts, formatAmount, labelledStarts, metricOf, toBuckets, usageCsv } from '@/dashboard/usageData';
 
 /** Families in the bars' bottom-to-top order, then the total and any upgrade. */
 export function UsageTooltip({ active, format, payload }: Pick<TooltipContentProps<number, string>, 'active' | 'payload'> & { format: (value: number) => string }) {
@@ -66,8 +66,8 @@ function saveFile(name: string, text: string) {
 }
 
 /**
- * Tokens per day, or per weekly window over a long range, by model family, with the Claude Code upgrades marked by a
- * tick under their bar (the version is in the bar's tooltip) and the figures as a CSV download.
+ * Tokens or API dollars per day, or per weekly window over a long range, by model family, with the Claude Code upgrades
+ * marked by a tick under their bar (the version is in the bar's tooltip) and the figures as a CSV download.
  */
 export function UsageChart({ view }: { view: LoadedView }) {
   const { activity, range, usage } = view.history;
@@ -75,11 +75,12 @@ export function UsageChart({ view }: { view: LoadedView }) {
   const period: Period = usage.chartByDay ? 'day' : 'week';
   const rows = usage.chartByDay ?? usage.chartByWeek ?? [];
   const starts = bucketStarts(range, view.ctx, period, rows);
-  const data = toBuckets(rows, 'tokens', period, activity.upgrades, view.ctx.timeZone, starts);
+  const metric = metricOf(view.filters?.unit);
+  const data = toBuckets(rows, metric, period, activity.upgrades, view.ctx.timeZone, starts);
   const families = new Set<Family>(rows.map(row => familyOf(row.key ?? '')));
   const series = SERIES.filter(s => families.has(s.family));
   const hasUpgrade = data.some(bucket => bucket.upgrade);
-  const title = period === 'day' ? 'Tokens per day' : 'Tokens per week';
+  const title = `${metric === 'cost' ? 'API $' : 'Tokens'} per ${period}`;
   const { timeZone } = view.ctx;
   const download = () => saveFile(`claude-usage-${dayKey(range.from, timeZone)}-${dayKey(range.to - 1, timeZone)}.csv`, usageCsv(rows, period, timeZone));
 
@@ -103,9 +104,9 @@ export function UsageChart({ view }: { view: LoadedView }) {
                     {/* Tall enough to set the dates clear of the upgrade ticks. */}
                     <XAxis axisLine={false} dataKey="bucket" height={48} interval="preserveStartEnd" minTickGap={24} tick={{ fill: 'var(--text-secondary)', fontSize: 11.5 }} tickFormatter={formatDay} tickLine={false} tickMargin={18} ticks={labelledStarts(starts, period)} />
                     {/* The amounts line up with the title: they start at the card's left edge. */}
-                    <YAxis axisLine={false} tick={{ dx: -40, fill: 'var(--text-secondary)', fontSize: 11.5, textAnchor: 'start' }} tickCount={3} tickFormatter={formatTokens} tickLine={false} width={48} />
+                    <YAxis axisLine={false} tick={{ dx: -40, fill: 'var(--text-secondary)', fontSize: 11.5, textAnchor: 'start' }} tickCount={3} tickFormatter={metric === 'cost' ? formatUsdAmount : formatTokens} tickLine={false} width={48} />
                     <Tooltip
-                      content={props => <UsageTooltip active={props.active} format={formatTokenCount} payload={props.payload} />}
+                      content={props => <UsageTooltip active={props.active} format={formatAmount(metric)} payload={props.payload} />}
                       cursor={{ fill: 'var(--hover)' }}
                     />
                     {/* SERIES order: Opus at the bottom of each bar. */}

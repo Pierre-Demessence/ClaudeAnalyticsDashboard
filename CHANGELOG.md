@@ -17,6 +17,8 @@ Noteworthy changes for users. The format follows
 - Tokens' chart marks Claude Code upgrades on its weekly bars too.
 - Tokens ranks the period's tokens by model, project, branch, entrypoint and Claude Code version.
 - Activity shows your active days, current and longest streak, busiest day and hour, and a calendar of the past 12 months.
+- Tokens and Activity can be filtered by project, model and branch; on a phone, from a Filters button.
+- A Tokens | API $ switch shows Tokens and Activity in dollars at API prices.
 
 ### Changed
 
@@ -37,6 +39,7 @@ Noteworthy changes for users. The format follows
 
 - When the weekly % falls partway mid-week and then keeps rising, the Weekly limit forecast no longer jumps far above 100%.
 - In the first weeks after a plan change, the Weekly limit forecast no longer follows how much you worked on the old plan. After an upgrade it ran well below where the week ended.
+- On a phone, going Back with the range list open no longer leaves it on screen, empty.
 
 ## [0.6.5]
 

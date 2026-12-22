@@ -171,6 +171,24 @@ describe('app', () => {
     expect(href('Weeks')).toBe('#/weeks');
   });
 
+  it('has the filter row on Tokens and Activity only, writing what is picked into the hash and the request', async () => {
+    location.hash = '#/tokens';
+    const fetch = serve();
+    render(<App />);
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Model All' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Haiku/ }));
+    const asked = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/range')).map(([url]) => new URL(url, 'http://localhost').searchParams.get('model'));
+    await waitFor(() => expect(asked().at(-1)).toBe('claude-haiku-4-5-20251001'));
+    expect(location.hash).toBe('#/tokens?model=claude-haiku-4-5-20251001');
+    for (const [hash, buttons] of [['#/activity', 3], ['#/projects', 0]] as const) {
+      act(() => {
+        location.hash = hash;
+        dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(screen.queryAllByRole('combobox', { name: /^(Project|Model|Branch) / }), hash).toHaveLength(buttons);
+    }
+  });
+
   it('shows the status bar on every tab but Overview', async () => {
     serve();
     render(<App />);
