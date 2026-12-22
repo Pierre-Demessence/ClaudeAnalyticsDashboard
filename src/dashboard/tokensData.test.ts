@@ -115,14 +115,21 @@ describe('tokensTiles', () => {
     expect(tile('input', tiles).value).toBe(60);
   });
 
-  it('knows no Prompts for a range with a call read before the fields it needs', () => {
-    const tiles = tokensTiles({ ctx, previous, range, usage: { ...usage, totals: [figures({ input: 60, prompts: 1, uncovered: 1 })] } });
+  it('counts Prompts while fewer than 1 call in 100 was read before the fields it needs', () => {
+    const totals = [figures({ calls: 101, prompts: 3, uncovered: 1 })];
+    const previousTotals = [figures({ calls: 101, prompts: 4, uncovered: 1 })];
+    const prompts = tile('prompts', tokensTiles({ ctx, previous, range, usage: { ...usage, previousTotals, totals } }));
+    expect([prompts.value, prompts.change]).toEqual([3, -25]);
+  });
+
+  it('knows no Prompts from 1 such call in 100', () => {
+    const tiles = tokensTiles({ ctx, previous, range, usage: { ...usage, totals: [figures({ calls: 100, input: 60, prompts: 1, uncovered: 1 })] } });
     expect(tile('prompts', tiles)).toEqual({ id: 'prompts', label: 'Prompts' });
     expect(tile('input', tiles).change).toBe(20);
   });
 
-  it('shows no Prompts change when the previous period has such a call', () => {
-    const tiles = tokensTiles({ ctx, previous, range, usage: { ...usage, previousTotals: [figures({ input: 50, prompts: 4, uncovered: 2 })] } });
+  it('shows no Prompts change when the previous period has that many such calls', () => {
+    const tiles = tokensTiles({ ctx, previous, range, usage: { ...usage, previousTotals: [figures({ calls: 200, input: 50, prompts: 4, uncovered: 2 })] } });
     expect(tile('prompts', tiles).value).toBe(3);
     expect(tile('prompts', tiles).change).toBeUndefined();
     expect(tile('input', tiles).change).toBe(20);

@@ -39,9 +39,10 @@ and Browse says how much and how steadily the user worked.
   the range: "This week" on its third day compares with the first three days of last week. Check:
   `range` tests.
 - AC4 Prompts counts the distinct `promptId` of main-thread calls without `auto`; under a filter, a
-  prompt counts when one of those calls matches. When any call of the range (or of the previous
-  period) lacks the quality fields, Prompts shows "—" (or no change) (parent AC5). Check:
-  `usageQuery` tests with typed, auto, subagent and uncovered calls.
+  prompt counts when one of those calls matches. When at least 1 call in 100 of the range (or of
+  the previous period) lacks the quality fields, Prompts shows "—" (or no change) (parent AC5).
+  Check: `usageQuery` tests with typed, auto, subagent and uncovered calls; `tokensData` tests on
+  each side of the limit.
 - AC5 Tokens are input + output + cache read + cache write. With no unit in the hash, every tile,
   chart, ranking, the calendar and the hour grid are in tokens; API $ shows them at API prices,
   Conversations and Prompts stay counts, and Value for the price is in dollars either way (parent
@@ -162,6 +163,10 @@ and Browse says how much and how steadily the user worked.
   B84g. Needs you: nothing.
   Decided at the review: a tile's trend line names the day or week and its figure under the pointer
   or a tap, on Tokens and on Summary.
+  Decided at the review: Prompts shows its count unless at least 1 call in 100 lacks the fields it
+  needs, so that a few calls whose transcripts are gone do not hide it (`UNCOVERED_LIMIT` in
+  `dashboard/tokensData.ts`). The limit is the period's: a day of the trend line counts only its
+  calls that have the fields.
   Decided during the run: the CSV's columns are `date` (`week_start` past 62 days), `model` (the
   full model id), `input`, `output`, `cache_read`, `cache_write` and `api_cost_usd`, and a day or
   model without calls has no line, so a spreadsheet gets raw counts and nothing to filter out. The
@@ -242,6 +247,5 @@ and Browse says how much and how steadily the user worked.
   roadmap entry deleted, the parent's line ticked, this plan deleted. Visible after: the README.
   Needs you: look at Tokens, Activity, Summary and Browse on your data (at the end).
   Decided during the run: the README's Tokens and Activity pictures show the custom range 24 Nov to
-  21 Dec instead of Last 4 weeks, because three calls of 22 Dec have no transcript left to fill, so
-  Prompts reads "—" on any range holding them. The alternative is retaking them on Last 4 weeks once
-  those calls are older than the range (from the weekly reset of 13 January), or with the dash.
+  21 Dec instead of Last 4 weeks, which holds three calls without a transcript and read "—" for
+  Prompts before the limit of B84c. The alternative is retaking them on Last 4 weeks.

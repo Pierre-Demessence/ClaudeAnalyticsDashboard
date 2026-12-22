@@ -21,6 +21,9 @@ const TILES = [
 /** The measure a tile of tokens reads in API dollars; a tile of a count has none. */
 const COST_MEASURES = { cacheRead: 'costCacheRead', cacheWrite: 'costCacheWrite', input: 'costInput', output: 'costOutput' } as const;
 
+/** From this share of a period's calls read without the fields Prompts needs, its count would be too low to show. */
+const UNCOVERED_LIMIT = 0.01;
+
 export interface TokensTile {
   id: typeof TILES[number][0];
   /** In percent of the previous period's figure; absent when there is nothing to compare with. */
@@ -30,7 +33,7 @@ export interface TokensTile {
   spark?: number[];
   /** The day or weekly window of each of `spark`, for its readout. */
   sparkLabels?: string[];
-  /** Absent when unknown: Prompts over calls read without the fields it needs. */
+  /** Absent when unknown: Prompts when too many calls were read without the fields it needs (`UNCOVERED_LIMIT`). */
   value?: number;
 }
 
@@ -65,9 +68,14 @@ function periodFigures({ ctx, previous, range, usage }: TilesPeriod) {
   return { before, figure, total };
 }
 
+/** Whether too many of the row's calls were read without the fields Prompts needs. */
+function lacksPrompts({ calls = 0, uncovered = 0 }: UsageQueryRow): boolean {
+  return uncovered > 0 && uncovered >= calls * UNCOVERED_LIMIT;
+}
+
 export function tokensTiles({ metric = 'tokens', ...period }: TilesPeriod & { metric?: Metric }): TokensTile[] {
   const { before, figure, total } = periodFigures(period);
-  const unknown = (row: UsageQueryRow | undefined, id: TokensTile['id']) => id === 'prompts' && (row?.uncovered ?? 0) > 0;
+  const unknown = (row: UsageQueryRow | undefined, id: TokensTile['id']) => id === 'prompts' && row !== undefined && lacksPrompts(row);
   return TILES.map(([id, label]) => {
     if (unknown(total, id))
       return { id, label };

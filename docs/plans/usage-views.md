@@ -38,8 +38,8 @@ menu with Limits and Usage groups; the phone lands on Summary".
   `transcript` tests that a field holds no text from its input; the docs diff.
 - AC5 A record the scan could not fill (its transcript was gone before B87.1) reads as
   unknown, never 0. A figure built on a new field shows "—" and no change for a period not
-  fully covered, and a rate (the share of failed tool calls) counts covered calls only.
-  Check: core tests with a mix of covered and uncovered records.
+  fully covered (Prompts on Tokens: from 1 such call in 100), and a rate (the share of failed
+  tool calls) counts covered calls only. Check: core tests with a mix of covered and uncovered records.
 - AC6 `GET /api/range` and any new usage endpoint read the stored data only (never the
   collector, never the usage endpoint) and keep the loopback rules. Check: `api` tests.
 - AC7 A filtered range builds from `RecordIndex` slices: `npm run bench` gains a filtered
