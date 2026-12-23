@@ -1183,3 +1183,8 @@ Insights' baseline, what a conversation carries from its start (CLAUDE.md, MCP s
 prompt), is the whole prompt of its first main call. A new conversation already reads much of that
 prompt from a cache another one wrote, about 45 % at the median on the maintainer's data. Rejected:
 that call's cache write alone, which leaves the part read out and shows the baseline at about half.
+
+## The biggest lever is the week's first tip
+
+Summary names the first tip Insights has for this week, not the week's costliest single event. On the
+maintainer's data that event costs $2.50 and the tip it belongs to about $32. Rejected: the event.
