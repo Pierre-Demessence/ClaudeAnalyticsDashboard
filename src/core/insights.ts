@@ -153,6 +153,8 @@ export interface Insights {
   savings: Savings;
   /** Largest amount first. */
   tips: Tip[];
+  /** "Your usual" cache hit (0–1): that of every stored call, whatever is picked; absent without any input. */
+  usualHit?: number;
   /** The buckets that have a cache write, oldest first. */
   writes: BucketWrites[];
 }
@@ -516,6 +518,8 @@ export function buildInsights(index: RecordIndex, range: Range, events: readonly
     .filter(tip => tip.amount >= TIP_USD && tip.amount >= TIP_SHARE * cost)
     .sort((a, b) => b.amount - a.amount);
 
+  const usualHit = usualFigures(index).cacheHit;
+
   return {
     ...causesOf(source),
     baseline: baselineOf(source, previous && callsIn(index, previous, filter)),
@@ -525,5 +529,6 @@ export function buildInsights(index: RecordIndex, range: Range, events: readonly
     ...overloads && { overloads },
     savings: savingsOf(source),
     tips,
+    ...usualHit !== undefined && { usualHit },
   };
 }

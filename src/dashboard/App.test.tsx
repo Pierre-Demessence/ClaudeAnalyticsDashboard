@@ -365,7 +365,7 @@ describe('app', () => {
     const cards = {
       activity: ['Past 12 months', 'When you work'],
       conversations: ['Conversations by size', '2 conversations'],
-      insights: ['Where context grows', 'Cost per message', 'Cache efficiency', 'Who spends it'],
+      insights: ['What to change', 'Cache hit', 'Why the cache was written', 'What it would have cost', 'Where context grows', 'Cost per message', 'Who spends it'],
       projects: ['1 project'],
       sessions: ['By day', 'Session list'],
       tokens: ['Tokens per day', 'By model', 'Value for the price', 'By project', 'By branch'],
@@ -428,9 +428,9 @@ describe('app', () => {
     render(<App />);
     expect((await screen.findByRole('button', { name: 'Last 4 weeks' })).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('status').textContent).toBe('Loading…');
-    expect(screen.queryByRole('heading', { name: 'Cache efficiency' })).toBeNull();
-    await act(async () => finish(Response.json(buildRanged(input(), { from: NOW - 7 * DAY_MS, to: NOW }))));
-    expect(await screen.findByRole('heading', { name: 'Cache efficiency' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'What to change' })).toBeNull();
+    await act(async () => finish(Response.json(buildRanged(input(), { from: NOW - 7 * DAY_MS, to: NOW }, undefined, { view: 'insights' }))));
+    expect(await screen.findByRole('heading', { name: 'What to change' })).toBeTruthy();
   });
 
   it('opens a tab on the range in the hash, carries it to the other usage tabs and never to Weeks', async () => {

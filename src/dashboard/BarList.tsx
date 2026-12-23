@@ -1,0 +1,35 @@
+import type { ReactNode } from 'react';
+
+import type { BarRow } from '@/dashboard/insightsData';
+
+import { formatUsdAmount } from '@/dashboard/format';
+import { useTip } from '@/dashboard/useTip';
+import '@/dashboard/insights.css';
+
+interface Props<Row extends BarRow> {
+  className?: string;
+  rows: readonly Row[];
+  /** A column between the name and the bar. */
+  detail?: (row: Row) => string;
+  /** A row's tooltip, for what the list leaves out. */
+  readout?: (row: Row) => ReactNode;
+}
+
+/** Rows of a name, a bar against the longest one and an amount in dollars. */
+export function BarList<Row extends BarRow>({ className, detail, readout, rows }: Props<Row>) {
+  const tip = useTip();
+  return (
+    <ul className={['insight-bars', detail && 'with-detail', className].filter(Boolean).join(' ')}>
+      {rows.map(row => (
+        <li key={row.id} {...readout ? tip(readout(row)) : {}}>
+          <span className="insight-bar-label">{row.label}</span>
+          {detail && <span className="insight-bar-detail">{detail(row)}</span>}
+          <span aria-hidden="true" className="insight-track">
+            {row.value > 0 && <span className={row.muted ? 'insight-fill muted' : 'insight-fill'} style={{ width: `${row.share * 100}%` }} />}
+          </span>
+          <strong>{formatUsdAmount(row.value)}</strong>
+        </li>
+      ))}
+    </ul>
+  );
+}

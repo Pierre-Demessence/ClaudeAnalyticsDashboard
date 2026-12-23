@@ -1,0 +1,498 @@
+/* Insights: the tips, the cache hit with its writes, the lists of bars and their figures. Tokens live in styles.css. */
+
+@media (max-width: 767px) {
+  .insights-view .card-grid {
+    gap: 12px;
+  }
+}
+
+.insight-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  container-type: inline-size;
+}
+
+.insight-card .card-head {
+  align-items: center;
+  min-height: 24px;
+  margin: 0;
+}
+
+/* A card's figure beside its title. */
+.insight-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.insight-stat strong {
+  color: var(--text-primary);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.insight-none {
+  margin: 0;
+  padding: 20px 0;
+  text-align: center;
+}
+
+/* What to change: an amount, what was found over what to do, and where it cost most. */
+/* Rows reach past the card's text on each side: a hovered or focused row has room around its own. */
+.insight-tips {
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.insight-tip {
+  position: relative;
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) minmax(0, 330px);
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 8px;
+}
+
+.insight-tip + .insight-tip::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 8px;
+  left: 8px;
+  border-top: 1px solid var(--grid);
+}
+
+.insight-tip.opens:hover,
+.insight-tip.opens:focus-within {
+  background: var(--hover);
+}
+
+.insight-tip-amount {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.insight-tip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.insight-tip-text .secondary {
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+/* The row's link (`list.css`), its words at the right end. */
+.insight-tip-place.row-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.insight-tip-place .secondary {
+  flex: none;
+  font-weight: 400;
+  white-space: pre;
+}
+
+/* Above the stretched link, for its tooltip: still inside it, so a click on it follows it. */
+.insight-tip-name {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insight-tip-place svg {
+  flex: none;
+  margin-left: 4px;
+}
+
+/* A narrow card puts the place under the text. */
+@container (max-width: 700px) {
+  .insight-tip {
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 4px 12px;
+    align-items: start;
+  }
+
+  .insight-tip-amount {
+    font-size: 16px;
+  }
+
+  .insight-tip-place.row-link {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* The cache hit and its writes beside why they were written. */
+.cache-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 36px;
+  align-items: start;
+}
+
+/* Under this, the causes' rows no longer fit their column. */
+@container (max-width: 880px) {
+  .cache-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+}
+
+.cache-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* A chart's gridlines (`conversationPage.css`) with their figures in the gutter at its left. */
+.insight-plot {
+  margin-top: 8px;
+}
+
+.insight-area {
+  position: relative;
+  height: 130px;
+  margin-left: 44px;
+}
+
+.cache-hit-card .insight-area {
+  height: 140px;
+}
+
+.insight-plot .chart-line > span {
+  left: -44px;
+}
+
+/* A bucket's column is the target of its tooltip. */
+.insight-column {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+}
+
+.insight-column:hover {
+  background: var(--hover);
+}
+
+.hit-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.hit-line polyline {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.hit-usual {
+  stroke: var(--text-tertiary);
+  stroke-dasharray: 4 4;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* A point of the line that a flag or a gap makes stand out. */
+.hit-flag {
+  position: absolute;
+  pointer-events: none;
+}
+
+.hit-dot {
+  position: absolute;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--surface-2);
+  border-radius: 50%;
+  background: var(--series-1);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.hit-value {
+  position: absolute;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.hit-value.below {
+  transform: translate(-50%, 9px);
+}
+
+.hit-value.below-left {
+  transform: translate(-90%, 9px);
+}
+
+.hit-value.below-right {
+  transform: translate(-10%, 9px);
+}
+
+.hit-value.above {
+  transform: translate(-62%, -20px);
+}
+
+.hit-value.right {
+  transform: translate(9px, -50%);
+}
+
+.hit-value.left {
+  transform: translate(calc(-100% - 9px), -50%);
+}
+
+.writes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.writes-head h3 {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.writes-column {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  padding: 0 2px;
+}
+
+/* A range of a few days draws bars no wider than the daily chart's on Tokens. */
+.writes-column > span {
+  flex: none;
+  align-self: center;
+  width: 100%;
+  max-width: 80px;
+}
+
+/* Too many columns for a gap of 4 px between them. */
+.writes-plot.dense .writes-column {
+  padding: 0 0.5px;
+}
+
+.writes-again {
+  background: var(--series-1);
+}
+
+.writes-fresh {
+  background: var(--text-tertiary);
+}
+
+.insight-axis {
+  display: flex;
+  min-height: 17px;
+  margin-left: 44px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.insight-axis > span {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* The last date ends with its column instead of running past the card. */
+.insight-axis:not(.few) > span:last-child:not(:first-child) {
+  justify-content: flex-end;
+}
+
+/* Columns wide enough for their date: it goes under the middle, as their bar does. */
+.insight-axis.few > span {
+  justify-content: center;
+}
+
+/* The legend of `styles.css`, smaller and quieter; the card's gap spaces it. */
+.insight-card .insight-legend {
+  gap: 6px 16px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.insight-card .writes-head .insight-legend {
+  margin-top: 4px;
+}
+
+.insight-key,
+.insight-figures .key-fresh .tile-label::before,
+.insight-figures .key-again .tile-label::before {
+  display: inline-block;
+  flex: none;
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.insight-key.fresh,
+.insight-figures .key-fresh .tile-label::before {
+  background: var(--text-tertiary);
+}
+
+.insight-key.again,
+.insight-figures .key-again .tile-label::before {
+  background: var(--series-1);
+}
+
+.insight-key.line,
+.insight-key.usual {
+  width: 14px;
+  height: 0;
+  border-radius: 0;
+}
+
+.insight-key.line {
+  border-top: 2px solid var(--series-1);
+}
+
+.insight-key.usual {
+  border-top: 1.5px dashed var(--text-tertiary);
+}
+
+/* Rows of a name, a bar and an amount; the columns are the list's, so the bars line up whatever a name or amount takes. */
+.insight-bars {
+  display: grid;
+  grid-template-columns: minmax(126px, 150px) minmax(40px, 1fr) minmax(62px, max-content);
+  column-gap: 10px;
+  margin: 0;
+  padding: 0;
+  font-size: 13.5px;
+  list-style: none;
+}
+
+.insight-bars.with-detail {
+  grid-template-columns: minmax(126px, 150px) 88px minmax(40px, 1fr) minmax(62px, max-content);
+}
+
+.insight-bars.savings-bars {
+  grid-template-columns: minmax(158px, 180px) minmax(40px, 1fr) minmax(62px, max-content);
+}
+
+.insight-bars li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 30px;
+  border-radius: 4px;
+}
+
+.insight-bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insight-bar-detail {
+  padding-top: 1px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.insight-track {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+.insight-fill {
+  min-width: 2px;
+  border-radius: 4px;
+  background: var(--series-1);
+}
+
+.insight-fill.muted {
+  background: var(--text-tertiary);
+}
+
+.insight-bars strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@container (max-width: 420px) {
+  .insight-bars {
+    grid-template-columns: 126px minmax(40px, 1fr) minmax(62px, max-content);
+  }
+
+  .insight-bars.savings-bars {
+    grid-template-columns: 158px minmax(40px, 1fr) minmax(62px, max-content);
+  }
+}
+
+.insight-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Amounts stay on one line where only one label of the pair wraps. */
+.insight-figures .tile {
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 10px 12px 9px;
+  text-align: left;
+}
+
+.insight-figures .tile-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.insight-figures .tile-value {
+  font-size: 20px;
+}

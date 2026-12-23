@@ -1,4 +1,4 @@
-/* The Tokens, Tools and Insights tabs: the output and context tables (the cost-table rules of costs.css), the cache dots, the cost histogram and the spend split. Tokens and tiles live in styles.css. */
+/* The Tokens, Tools and Insights tabs: the output and context tables (the cost-table rules of costs.css), the cost histogram and the spend split. Tokens and tiles live in styles.css. */
 
 /* Beside the daily chart: By model over Value for the price, the latter taking the height left. */
 .token-side {
@@ -122,8 +122,7 @@
   gap: 16px;
 }
 
-.spend-card .card-head,
-.cache-card .card-head {
+.spend-card .card-head {
   margin: 0;
 }
 
@@ -218,163 +217,6 @@
   margin-bottom: 4px;
 }
 
-/* Cache efficiency: four tiles in a row, then the line of the daily share on a scale that starts under the lowest day, with the 90% reference. */
-.cache-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  container-type: inline-size;
-}
-
-.cache-tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-@container (min-width: 560px) {
-  .cache-tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.cache-plot {
-  padding: 6px 4px 22px 40px;
-}
-
-.cache-area {
-  position: relative;
-  height: 170px;
-  border-bottom: 1px solid var(--border);
-}
-
-.cache-tick {
-  position: absolute;
-  right: 100%;
-  padding-right: 8px;
-  color: var(--text-tertiary);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  transform: translateY(-50%);
-}
-
-.cache-reference {
-  position: absolute;
-  right: 0;
-  left: 0;
-  border-top: 1.5px dashed var(--text-tertiary);
-  pointer-events: none;
-}
-
-/* The line joins the days that had usage; its stroke keeps its width whatever the chart's size. */
-.cache-line {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.cache-line polyline {
-  fill: none;
-  stroke: var(--series-1);
-  stroke-linejoin: round;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
-/* A day's column is the target of its tooltip, from the dot to the axis. */
-.cache-col {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 4px;
-}
-
-.cache-col:hover {
-  background: var(--hover);
-}
-
-/* Every other weekday label drops out where the days are too close to read. */
-@container (max-width: 560px) {
-  .cache-day.alt {
-    display: none;
-  }
-}
-
-.cache-dot {
-  position: absolute;
-  left: 50%;
-  width: 9px;
-  height: 9px;
-  margin: -4.5px 0 0 -4.5px;
-  border-radius: 50%;
-  background: var(--series-1);
-  box-shadow: 0 0 0 2px var(--surface-2);
-  pointer-events: none;
-}
-
-/* A poor day is a square as well as red, and says its share. */
-.cache-dot.poor {
-  width: 11px;
-  height: 11px;
-  margin: -5.5px 0 0 -5.5px;
-  border-radius: 2px;
-  background: var(--critical);
-}
-
-.cache-value {
-  position: absolute;
-  left: 50%;
-  color: var(--critical-text);
-  font-size: 12px;
-  font-weight: 600;
-  pointer-events: none;
-  transform: translate(10px, -50%);
-}
-
-.cache-day {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  padding-top: 4px;
-  color: var(--text-tertiary);
-  font-size: 11px;
-  pointer-events: none;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-
-.cache-legend {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.cache-key {
-  flex: none;
-}
-
-.cache-key-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--series-1);
-}
-
-.cache-key-poor {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  background: var(--critical);
-}
-
-.cache-key-reference {
-  width: 16px;
-  border-top: 1.5px dashed var(--text-tertiary);
-}
-
 /* Cost per message: how many messages fall in each cost bin, on a log scale; the bins over $1 are red. */
 .cost-bins {
   display: flex;
@@ -447,10 +289,6 @@
 
   .cost-bin-labels {
     font-size: 10px;
-  }
-
-  .cache-plot {
-    padding-left: 34px;
   }
 
   .token-tokens {

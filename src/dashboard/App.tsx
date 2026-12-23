@@ -166,7 +166,7 @@ export function App() {
                 ? <Conversations list={conversationList} onList={setConversationList} phone={phone} view={view} />
                 : <ConversationPage key={pageKey} phone={phone} state={conversation} view={view} />)}
               {tab === 'tools' && <Tools view={view} />}
-              {tab === 'insights' && <Insights view={view} />}
+              {tab === 'insights' && <Insights phone={phone} view={view} />}
             </>
           )
         : !error && <p className="empty">Loading…</p>}

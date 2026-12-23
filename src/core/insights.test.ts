@@ -352,6 +352,14 @@ describe('server overloads', () => {
   });
 });
 
+describe('your usual cache hit', () => {
+  it('is that of every stored call, whatever the range and the filters, and absent without any input', () => {
+    const records = [call(0, { cacheRead: 900, input: 100 }), call(60, { cacheRead: 700, input: 300, model: SONNET })];
+    expect(insights(records, { filter: { models: [SONNET] }, range: { from: 0, to: 1000 } }).usualHit).toBeCloseTo(0.8, 9);
+    expect(insights([call(0, { output: 10 })]).usualHit).toBeUndefined();
+  });
+});
+
 describe('a range without a matching call', () => {
   it('has nothing to show', () => {
     for (const options of [{ filter: { models: ['claude-haiku-5-5'] } }, { range: { from: 0, to: 1000 } }]) {

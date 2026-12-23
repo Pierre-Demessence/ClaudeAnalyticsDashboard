@@ -1,6 +1,6 @@
 # B86 Insights, with B29 and B6
 
-Status: approved; boards chosen. Next: B86f.
+Status: approved; boards chosen. Next: B86g.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -183,9 +183,15 @@ the week's biggest lever.
   bench. Visible after: nothing. Needs you: nothing.
 - [x] **B86e** Overload retries in `core/events.ts`, their count in the section (AC10's reading). Check:
   `events`, `scan` and `insights` tests. Visible after: nothing. Needs you: nothing.
-- [ ] **B86f** Insights' tips, savings, cache hit and cache writes by cause; Cache efficiency goes (AC1,
+- [x] **B86f** Insights' tips, savings, cache hit and cache writes by cause; Cache efficiency goes (AC1,
   AC2, AC4, AC8). Check: view tests; screenshots. Visible after: the new head of Insights, without
   filters until B86h. Needs you: nothing.
+  - Decided during the run: on the cache hit chart, a low day's value is left out where it would print over a lower
+    day's (its tooltip still gives it), and one under its dot leans away from the line where the board centres it.
+    Alternative: every value, overlapping; change it in `shownValues` and `belowPlace` (`dashboard/insightsData.ts`).
+  - Decided during the run: where the cache or the models came out dearer than what they are compared with, the tile
+    reads "The cache adds" or "Pricier models add" with a positive amount, so it claims no saving. Alternative: keep
+    the saving's label over a negative amount; change it in `SavingsCard`.
 - [ ] **B86g** The feed, the baseline, what stays in the context, Who spends it and the overload line;
   Cost per message and Where context grows go, and B91's pointer to `MessageCostCard` (AC1, AC5–AC7,
   AC10, AC15). Check: view tests; screenshots. Visible after: every new card, in tokens. Needs you:

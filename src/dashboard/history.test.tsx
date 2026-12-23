@@ -131,6 +131,15 @@ describe('useHistoryView', () => {
     expect([...new URL(fetch.mock.calls[0]![0], 'http://localhost').searchParams.keys()].sort()).toEqual(['from', 'to', 'tz']);
   });
 
+  it('asks Insights for its own section, against the previous period', async () => {
+    location.hash = '#/insights';
+    const fetch = serve();
+    const { result } = renderHook(() => useHistoryView(summary, false, 'insights'));
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    expect([...new URL(fetch.mock.calls[0]![0], 'http://localhost').searchParams.keys()].sort()).toEqual(['from', 'prevFrom', 'prevTo', 'to', 'tz', 'view']);
+    expect(result.current!.history!.insights).toBeDefined();
+  });
+
   it('fetches another view\'s answers, without showing those of the view left, and keeps them for a tab that reads none', async () => {
     location.hash = '#/tokens?range=3months';
     const fetch = serve();

@@ -25,6 +25,9 @@ Noteworthy changes for users. The format follows
 - Conversations lists every conversation of the period, with search, sorting on every column and a view of how their sizes spread.
 - Picking a conversation opens its page: its figures, the size of each call for the main agent and each type of subagent, its compactions, tools and skills.
 - Picking a project, on Projects or on Tokens, opens its page: figures, daily use, branches and largest conversations.
+- Insights opens on What to change: what long pauses, model switches, large tool results, small prompts and a project that reads little from the cache cost you, with a link to where it cost the most.
+- Insights shows your cache hit day by day against your usual one, what the cache writes cost and why they were written, in place of Cache efficiency.
+- Insights shows what the same usage would have cost without the cache, and on Opus.
 
 ### Changed
 
@@ -33,7 +36,7 @@ Noteworthy changes for users. The format follows
 - When you work, on Activity, counts tokens rather than dollars.
 - The collector also records which tool calls fail and why, interruptions, lines changed and the kind of shell commands, as counts and labels only; its next run reads every transcript once more.
 - The side menu has two groups, Limits and Usage, and the usage views are Tokens, Activity, Projects, Conversations, Tools and Insights. The Costs tab is gone: its figures join Tokens, its tables move to Projects, Conversations and Tools, and a `#/costs` bookmark opens Tokens.
-- Tokens holds the daily chart by model, Activity keeps When you work, Where output goes is on Tools, and the new Insights view holds Where context grows, Cost per message, Cache efficiency and Who spends it.
+- Tokens holds the daily chart by model, Activity keeps When you work, Where output goes is on Tools, and the new Insights view holds Where context grows, Cost per message and Who spends it.
 - On Tokens, Value for the price is one card with the API value and what the plan cost for the same days; the % of the weekly limit stays on Overview.
 - The 5-hour sessions are a view of their own in the Limits group, no longer on Activity. They show 7 days at a time, opening on the 7 days ending today, with arrows to step back; the date range does not apply to them.
 - Conversations shows active time instead of the time from the first message to the last: pauses over 15 minutes no longer count.

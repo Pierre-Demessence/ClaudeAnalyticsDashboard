@@ -39,7 +39,7 @@ export interface ConversationRow {
 const placeText = (project: string, branch: string | undefined) => (branch ? `${project} · ${branch}` : project);
 
 /** The title, else where it ran, of a conversation listed by Summary or the search. */
-export const listedName = ({ branch, project, title }: ListedConversation) => title ?? placeText(project.name, branch);
+export const listedName = ({ branch, project, title }: Pick<ListedConversation, 'branch' | 'project' | 'title'>) => title ?? placeText(project.name, branch);
 
 /** Summary's and the search's rows: the name, when it last ran (after its project, under a title) and its tokens. */
 export function listedRows(conversations: readonly ListedConversation[], now: number, href: (sessionId: string) => string): ListRow[] {
