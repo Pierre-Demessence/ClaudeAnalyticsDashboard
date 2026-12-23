@@ -15,7 +15,7 @@ import { addDays, DAILY_RANGE_MAX_DAYS, previousRange, rangeDays, resolveRange }
 import { matchingCalls, runQuery } from './usageQuery.ts';
 
 /** The views that read usage queries; `/api/range` answers one at a time. */
-export const USAGE_VIEWS = ['activity', 'conversations', 'insights', 'project', 'projects', 'tokens'] as const;
+export const USAGE_VIEWS = ['activity', 'conversations', 'insights', 'project', 'projects', 'tokens', 'tools'] as const;
 
 export type UsageView = typeof USAGE_VIEWS[number];
 
@@ -43,11 +43,17 @@ const TOKENS_AND_COST = [...TOKENS, 'calls', 'cost'] as const;
 const INPUT = ['cacheRead', 'cacheWrite', 'input'] as const satisfies readonly Measure[];
 /** What the Tokens tiles read, in either unit. */
 const TILES = [...TOKENS_AND_COST, 'conversations', 'costCacheRead', 'costCacheWrite', 'costInput', 'costOutput', 'prompts', 'uncovered'] as const;
+/**
+ * What the Tools tiles read: the tool calls, the share of their results that failed and the lines changed, with the
+ * interruptions, and the calls that tell whether the period is covered.
+ */
+const TOOL_TILES = ['calls', 'interrupted', 'linesAdded', 'linesRemoved', 'toolCalls', 'toolErrors', 'toolResults', 'uncovered'] as const satisfies readonly Measure[];
 /** The views with a Project filter: a project page is one project, so it has none. */
-const PROJECT_FILTER_VIEWS = ['activity', 'conversations', 'insights', 'projects', 'tokens'] as const;
+const PROJECT_FILTER_VIEWS = ['activity', 'conversations', 'insights', 'projects', 'tokens', 'tools'] as const;
 const TOKENS_VIEW = ['tokens'] as const;
 const ACTIVITY_VIEW = ['activity'] as const;
 const INSIGHTS_VIEW = ['insights'] as const;
+const TOOLS_VIEW = ['tools'] as const;
 /** A project page shows the Tokens tiles' and chart's figures over its own calls. */
 const TOKENS_AND_PROJECT = ['project', 'tokens'] as const;
 
@@ -93,6 +99,13 @@ export const USAGE_QUERIES = {
   cacheByWeek: { query: { grain: 'week', measures: INPUT }, views: INSIGHTS_VIEW, when: range => !byDay(range) },
   /** Who spends it: the main agent (key `''`) by effort level, and each subagent type. */
   byAgent: { query: { by: 'agent', measures: [...TOKENS, 'cost'], split: 'effort' }, views: INSIGHTS_VIEW },
+  /** The Tools tiles' sums, those of the period their change compares with, and their sparklines. */
+  previousToolTotals: { query: { measures: TOOL_TILES }, span: 'previous', views: TOOLS_VIEW },
+  toolTilesByDay: { query: { grain: 'day', measures: TOOL_TILES }, views: TOOLS_VIEW, when: byDay },
+  toolTilesByWeek: { query: { grain: 'week', measures: TOOL_TILES }, views: TOOLS_VIEW, when: range => !byDay(range) },
+  toolTotals: { query: { measures: TOOL_TILES }, views: TOOLS_VIEW },
+  /** Skills and commands: what ran under each (key `''` under none), and in how many prompts. */
+  bySkill: { query: { by: 'skill', measures: [...TOKENS, 'cost', 'prompts'] }, views: TOOLS_VIEW },
   /** The values the filters offer. */
   branchOptions: { query: { by: 'branch', measures: TOKENS }, unfiltered: true, views: USAGE_VIEWS },
   modelOptions: { query: { by: 'model', measures: TOKENS }, unfiltered: true, views: USAGE_VIEWS },

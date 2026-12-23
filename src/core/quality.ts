@@ -15,6 +15,15 @@ export function hasQualityFields(record: Pick<UsageRecord, 'format'>): boolean {
 }
 
 /**
+ * The prompt a call counts: the turn of a main-thread call of a turn the user started. Nothing for
+ * a subagent's call or one of a turn Claude Code started, which take part in a prompt without
+ * making one count.
+ */
+export function userPrompt(record: Pick<UsageRecord, 'auto' | 'promptId' | 'sidechain'>): string | undefined {
+  return record.sidechain || record.auto ? undefined : record.promptId;
+}
+
+/**
  * Calls `add` for each tool of a message with a result back: its name, its results, the failed ones among them and
  * those by reason (absent when none failed). Nothing for a message read before failures were kept
  * (`hasQualityFields`), whose results say nothing of failing. Every share of failures (failed over results) is worked

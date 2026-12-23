@@ -8,6 +8,7 @@ import type { Range } from './range.ts';
 import type { RecordIndex } from './recordIndex.ts';
 import type { Sessions } from './sessions.ts';
 import type { SummaryInput } from './summary.ts';
+import type { ToolUse } from './toolUse.ts';
 import type { NamedQueryOptions, UsageAnswers } from './usageQueries.ts';
 import type { UsageFilter } from './usageQuery.ts';
 import type { WeekHistory } from './weekHistory.ts';
@@ -22,6 +23,7 @@ import { planCost } from './planCost.ts';
 import { buildPlanFitInput } from './planFit.ts';
 import { buildSessions, withShifts } from './sessions.ts';
 import { prepareSummary } from './summary.ts';
+import { buildToolUse } from './toolUse.ts';
 import { runNamedQueries } from './usageQueries.ts';
 import { projectKey } from './usageQuery.ts';
 import { buildWeekHistory } from './weekHistory.ts';
@@ -53,6 +55,8 @@ export interface RangedSummary {
   project?: ProjectPage;
   range: Range;
   sessions: Sessions;
+  /** What Tools counts per tool, per command kind and per prompt; absent unless its view is asked. */
+  tools?: ToolUse;
   /** The answer of each named usage query of the view asked that applies to the range (`usageQueries.ts`). */
   usage: UsageAnswers;
   weekHistory: WeekHistory;
@@ -69,8 +73,8 @@ function projectPage(index: RecordIndex, key: string): ProjectPage | undefined {
 
 /**
  * What the history tabs show for a range. `asked` picks whose usage queries are answered, the period they compare
- * with and the project of a project page; the `insights` view adds its own section. `filter` narrows `usage` and
- * `insights` only, and that page `usage` only: every other section counts all calls.
+ * with and the project of a project page; the `insights` and `tools` views add a section of their own. `filter`
+ * narrows `usage`, `insights` and `tools` only, and that page `usage` only: every other section counts all calls.
  */
 export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFilter, asked?: Pick<NamedQueryOptions, 'page' | 'previous' | 'view'>): RangedSummary {
   const { now, records, timeZone } = input;
@@ -81,6 +85,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
   const ctx = { resets, timeZone, titles: input.titles ?? {} };
   const usage = runNamedQueries(index, range, ctx, filter, asked);
   const insights = asked?.view === 'insights' ? buildInsights(index, range, input.events ?? [], ctx, { filter, previous: asked.previous }) : undefined;
+  const tools = asked?.view === 'tools' ? buildToolUse(index, range, { filter, previous: asked.previous }) : undefined;
 
   const breakdown = buildBreakdown(records, range.from, range.to, index);
   const weekHistory = buildWeekHistory({
@@ -118,6 +123,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
     project: asked?.page === undefined ? undefined : projectPage(index, asked.page),
     range,
     sessions: buildSessions({ hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, planHistory: input.planHistory, range, records, snapshots, spans: sessionWindows, timeZone }),
+    tools,
     usage,
     weekHistory,
   };

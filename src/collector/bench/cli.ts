@@ -208,6 +208,8 @@ const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   [`projects ${RANGE_DAYS}d filtered`]: viewBuild('projects', filter),
   [`tokens ${RANGE_DAYS}d`]: viewBuild('tokens'),
   [`tokens ${RANGE_DAYS}d filtered`]: viewBuild('tokens', filter),
+  [`tools ${RANGE_DAYS}d`]: viewBuild('tools'),
+  [`tools ${RANGE_DAYS}d filtered`]: viewBuild('tools', filter),
   [`range ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, range),
   // As their routes build them, off the kept index.
   'longest conversation': rows => buildConversation(indexOf(rows), longest, input.events ?? [], titles[longest]?.title),

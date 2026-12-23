@@ -8,7 +8,7 @@ import { dayKey } from './aggregate.ts';
 import { sessionProjects, sessionSkills } from './breakdown.ts';
 import { conversationTable } from './conversations.ts';
 import { costParts } from './pricing.ts';
-import { eachToolOutcome, hasQualityFields } from './quality.ts';
+import { eachToolOutcome, hasQualityFields, userPrompt } from './quality.ts';
 import { weekBucketer, weekValidUntil } from './weekWindows.ts';
 
 /**
@@ -170,6 +170,19 @@ export function matchingCalls(index: RecordIndex, range: Range, filter: UsageFil
     }
   }
   return calls;
+}
+
+/** Positions of the calls with `from <= ts < to` that match the filter, oldest first: `matchingCalls`, spelled out when the filter keeps every call. */
+export function callsIn(index: RecordIndex, range: Range, filter: UsageFilter | undefined): number[] {
+  const matched = matchingCalls(index, range, filter);
+  if (matched)
+    return matched;
+  const start = index.lowerBound(range.from);
+  const end = range.to <= range.from ? start : index.lowerBound(range.to);
+  const positions = Array.from<number>({ length: end - start });
+  for (let n = 0; n < positions.length; n++)
+    positions[n] = start + n;
+  return positions;
 }
 
 /**
@@ -340,8 +353,9 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
     accumulator.models?.add(record.model);
     if (record.sessionId)
       accumulator.sessions?.add(record.sessionId);
-    if (record.promptId && !record.sidechain && !record.auto)
-      accumulator.prompts?.add(record.promptId);
+    const prompt = userPrompt(record);
+    if (prompt)
+      accumulator.prompts?.add(prompt);
     if (wantActive) {
       const pair = splitOf ? `${key}\u0000${splitKey}` : key;
       const previous = lastOf.get(pair);

@@ -301,6 +301,21 @@ describe('api routes', () => {
       await expect(readFile(statusFile)).rejects.toThrow();
     });
 
+    it('adds the tools section to its view alone, under the filter, without running the collector', async () => {
+      const now = Date.now();
+      const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
+      await rm(statusFile, { force: true });
+      interface View { tools?: { output: { untracked: { tokens: number } } }; usage: Record<string, unknown> }
+      const viewOf = async (extra: string) => await (await range(now - day, now + day, extra)).json() as View;
+      const open = await viewOf('&view=tools');
+      expect(open.tools!.output.untracked.tokens).toBeGreaterThan(0);
+      expect(open.usage).toHaveProperty('toolTotals');
+      expect((await viewOf('&view=tools&model=nothing')).tools!.output.untracked.tokens).toBe(0);
+      expect(await viewOf('&view=tokens')).not.toHaveProperty('tools');
+      expect(await viewOf('')).not.toHaveProperty('tools');
+      await expect(readFile(statusFile)).rejects.toThrow();
+    });
+
     it('answers a project page over the page\'s project, without a name for an unknown key', async () => {
       const now = Date.now();
       // An older call with input, so the usual cache hit has a value: 3 of its 4 input tokens read from the cache.

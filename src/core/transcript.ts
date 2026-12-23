@@ -56,7 +56,7 @@ function blocksOf(entry: RawEntry): RawBlock[] {
 }
 
 /** The tools that run a shell command, whose kind is counted. */
-const SHELL_TOOLS: ReadonlySet<string> = new Set(['Bash', 'PowerShell']);
+export const SHELL_TOOLS: ReadonlySet<string> = new Set(['Bash', 'PowerShell']);
 
 /**
  * Tool calls of a message by tool name, the characters of their input and the kind of each shell

@@ -200,6 +200,27 @@ describe('buildRanged insights', () => {
   });
 });
 
+describe('buildRanged tools', () => {
+  const range = { from: startOfDay('2026-09-01', 'UTC'), to: startOfDay('2026-10-01', 'UTC') };
+  const previous = { from: startOfDay('2026-08-02', 'UTC'), to: range.from };
+  const open = buildRanged(input, range, undefined, { previous, view: 'tools' });
+
+  it('adds the section for its view alone', () => {
+    // The calls were read without tool detail: all their output is untracked.
+    expect(open.tools!.output.untracked.tokens).toBe(30_000_000);
+    expect(open.usage).toHaveProperty('toolTotals');
+    expect(buildRanged(input, range, undefined, TOKENS).tools).toBeUndefined();
+    expect(buildRanged(input, range).tools).toBeUndefined();
+  });
+
+  it('narrows the section to the filter and leaves every other section as it is', () => {
+    const other = buildRanged(input, range, { models: ['claude-sonnet-5-5'] }, { previous, view: 'tools' });
+    expect(other.tools!.output.untracked.tokens).toBe(0);
+    expect(other.breakdown).toEqual(open.breakdown);
+    expect(other.activity).toEqual(open.activity);
+  });
+});
+
 describe('buildRanged plan cost', () => {
   // The subscription started on 2026-10-01, 20 days before the end of today.
   const subscribed: SummaryInput = { ...input, planHistory: [{ from: new Date(NOW - 100 * DAY_MS).toISOString(), plan: 'max5', source: 'detected' }], subscriptionStart: startOfDay('2026-10-01', 'UTC') };

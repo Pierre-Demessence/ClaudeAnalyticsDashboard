@@ -24,7 +24,7 @@ import { toolLabel } from './outputSplit.ts';
 import { cacheReadPrice, cacheWritePrice, costAt, costParts, NEWEST_MODEL, priceOf } from './pricing.ts';
 import { DAILY_RANGE_MAX_DAYS, rangeDays } from './range.ts';
 import { median } from './stats.ts';
-import { matchingCalls, projectKey } from './usageQuery.ts';
+import { callsIn, projectKey } from './usageQuery.ts';
 import { weekBucketer, weekValidUntil } from './weekWindows.ts';
 
 /** A tool result over this many tokens is large. */
@@ -174,19 +174,6 @@ interface Source {
   calls: readonly number[];
   writes: CacheWrites;
   refOf: (sessionId: string) => ConversationRef;
-}
-
-/** Positions of the calls with `from <= ts < to` that match the filter, oldest first. */
-function callsIn(index: RecordIndex, range: Range, filter: UsageFilter | undefined): number[] {
-  const matched = matchingCalls(index, range, filter);
-  if (matched)
-    return matched;
-  const start = index.lowerBound(range.from);
-  const end = range.to <= range.from ? start : index.lowerBound(range.to);
-  const positions = Array.from<number>({ length: end - start });
-  for (let n = 0; n < positions.length; n++)
-    positions[n] = start + n;
-  return positions;
 }
 
 function weeklyBuckets({ resets, timeZone }: QueryContext): (ms: number) => string {

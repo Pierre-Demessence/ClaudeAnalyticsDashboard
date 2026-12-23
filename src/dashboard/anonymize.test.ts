@@ -6,6 +6,7 @@ import type { UsageView } from '@/core/usageQueries';
 import type { Summary } from '@/dashboard/api';
 
 import { buildConversation } from '@/core/conversation';
+import { QUALITY_FORMAT } from '@/core/quality';
 import { buildRanged } from '@/core/ranged';
 import { createRecordIndex } from '@/core/recordIndex';
 import { buildSearch } from '@/core/search';
@@ -208,7 +209,23 @@ describe('anonymizeRanged', () => {
     });
   });
 
-  it.each(['activity', 'conversations', 'projects', 'tokens'] as const)('masks the names in the usage answers of %s as in the lists', (view) => {
+  it('leaves no project, path, branch or title in the tools view, tool and skill names kept', () => {
+    const range = { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') };
+    // Every part of the section has something to show.
+    const records = input.records.map(record => ({ ...record, commands: { git: 1 }, context: { Bash: { chars: 1, images: 0, results: 1 } }, errors: { Bash: { failed: 1 } }, format: QUALITY_FORMAT, promptId: record.key, tools: { Bash: 1 } }));
+    const real = buildRanged({ ...input, records }, range, undefined, { previous: range, view: 'tools' });
+    expect(JSON.stringify(real)).toContain('secret-branch');
+    const masked = anonymizeRanged(real);
+    const json = JSON.stringify(masked);
+    for (const secret of ['secret-app', 'other-repo', 'secret-branch', 'secret parser', 'payroll', 'Dev'])
+      expect(json).not.toContain(secret);
+    expect(masked.tools).toEqual(real.tools);
+    expect(masked.tools!.tools.map(tool => tool.name)).toEqual(['Bash']);
+    expect(masked.usage.bySkill!.map(row => row.key)).toContain('/commit');
+    expect(Object.keys(masked.usage)).toEqual(Object.keys(real.usage));
+  });
+
+  it.each(['activity', 'conversations', 'projects', 'tokens', 'tools'] as const)('masks the names in the usage answers of %s as in the lists', (view) => {
     const range = { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') };
     const real = buildRanged(input, range, undefined, { previous: range, view });
     expect(JSON.stringify(real.usage)).toContain('secret-branch');

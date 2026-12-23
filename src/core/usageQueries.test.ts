@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { UsageRecord } from './types.ts';
 
 import { DAY_MS } from './calibration.ts';
+import { QUALITY_FORMAT } from './quality.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { runNamedQueries, summaryUsage } from './usageQueries.ts';
 import { textKey } from './usageQuery.ts';
@@ -81,6 +82,33 @@ describe('runNamedQueries', () => {
     expect(sonnet.cacheByDay!.map(row => row.input)).toEqual([2]);
     expect(sonnet.byAgent!.map(row => row.input)).toEqual([2]);
     expect(sonnet.modelOptions).toEqual(insights.modelOptions);
+  });
+
+  it('answers Tools with its tiles\' sums, what ran under each skill and the filter options', () => {
+    const call = (ts: number, model: string, extra: Partial<UsageRecord>): UsageRecord => ({ ...rec(ts, model), format: QUALITY_FORMAT, sessionId: 's', ...extra });
+    const tools = createRecordIndex([
+      call(START - 1.5 * DAY_MS, 'claude-opus-5-5', { linesAdded: 1 }),
+      call(START, 'claude-opus-5-5', { context: { Bash: { chars: 1, images: 0, results: 2 } }, errors: { Bash: { failed: 1 } }, linesAdded: 5, linesRemoved: 2, promptId: 'p1', skill: 'commit', tools: { Bash: 2 } }),
+      call(START + 60_000, 'claude-sonnet-5-5', { interrupted: true, promptId: 'p2', tools: { Read: 1 } }),
+    ]);
+    const asked = { previous: before, view: 'tools' } as const;
+    const answers = runNamedQueries(tools, short, ctx, undefined, asked);
+    expect(Object.keys(answers).sort()).toEqual(['branchOptions', 'bySkill', 'modelOptions', 'previousToolTotals', 'projectOptions', 'toolTilesByDay', 'toolTotals']);
+    expect(answers.toolTotals).toEqual([{ calls: 2, interrupted: 1, linesAdded: 5, linesRemoved: 2, toolCalls: 3, toolErrors: 1, toolResults: 2, uncovered: 0 }]);
+    expect(answers.previousToolTotals).toMatchObject([{ calls: 1, linesAdded: 1 }]);
+    expect(answers.toolTilesByDay).toMatchObject([{ bucket: '2026-10-01', toolCalls: 3 }]);
+    expect(answers.bySkill!.map(row => [row.key, row.prompts, row.output])).toEqual([['', 1, 7], ['commit', 1, 7]]);
+
+    const sonnet = runNamedQueries(tools, short, ctx, { models: ['claude-sonnet-5-5'] }, asked);
+    expect(sonnet.toolTotals).toMatchObject([{ calls: 1, toolCalls: 1, toolErrors: 0 }]);
+    expect(sonnet.previousToolTotals).toEqual([]);
+    expect(sonnet.bySkill!.map(row => row.key)).toEqual(['']);
+    expect(sonnet.modelOptions).toEqual(answers.modelOptions);
+
+    const weekly = runNamedQueries(tools, long, ctx, undefined, { view: 'tools' });
+    expect(weekly).not.toHaveProperty('toolTilesByDay');
+    expect(weekly).not.toHaveProperty('previousToolTotals');
+    expect(weekly.toolTilesByWeek!.reduce((sum, row) => sum + row.toolCalls!, 0)).toBe(3);
   });
 
   it('answers only the queries no view claims when none is named', () => {
