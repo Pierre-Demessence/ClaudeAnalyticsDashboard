@@ -26,8 +26,8 @@ menu with Limits and Usage groups; the phone lands on Summary".
   `history` unit tests; a test per view that a filter changes its numbers.
 - AC2 With no unit picked, the charts, tiles and rankings of the usage views are in tokens;
   API $ shows them at API prices. Figures that are money by nature (a cost column, a saving,
-  a cache write's cost, a tip, the feed of what was far above the usual, the Biggest lever) are in dollars under either unit. The limit views
-  stay in % and dollars. Check: a test per view, in both units.
+  a cache write's cost, a tip, the feed of what was far above the usual, the Biggest lever) are in dollars under either unit; counts
+  (calls, tool failures, prompts, lines) read the same under both. The limit views stay in % and dollars. Check: a test per view, in both units.
 - AC3 With Hide names on, no real project name, path, branch or conversation title shows on
   any new view, page, filter option, Summary card, Browse search result or share image, nor in
   the address bar: the hash names a project, branch or conversation by an opaque key. Check:
@@ -71,14 +71,16 @@ menu with Limits and Usage groups; the phone lands on Summary".
   their pictures are named in the step's criteria.
 - **One query** (B90) answers every usage card: measures (tokens by kind, cost, calls,
   conversations, prompts, active time…) × a dimension (day, model, project, branch,
-  entrypoint, version, tool…) × a grain, under the range and the filters, applied on the
+  entrypoint, version…) × a grain, under the range and the filters, applied on the
   server. Cards read it instead of their own aggregation; `Breakdown`'s fixed top-N lists stay
   until their card moves. A conversation page (call by call) and Browse's search (names of all
   time) have their own routes. What Insights works out from single calls, whole conversations or
   events (cache writes by cause, carrying cost, tips…) is one `insights` section of the range's
-  answer, for its view alone and under the same filters.
+  answer, for its view alone and under the same filters. A call can hold several tool calls, so what
+  Tools counts per tool, per command kind and per prompt is a `tools` section, on the same terms.
 - **Filters select calls.** A figure sums the calls that match; a conversation, a prompt or
-  an active day counts when one of its calls matches. A project page is filtered by its
+  an active day counts when one of its calls matches. How many calls a prompt took is the one figure
+  that counts all of a prompt's calls. A project page is filtered by its
   project and follows the range; a conversation page shows the whole conversation, whatever
   the range.
 - **Scan fields first** (B87.1). The prompt each call belongs to, tool errors and their
@@ -140,9 +142,9 @@ flowchart LR
   server overloads, carrying cost per tool, Summary's Biggest lever (the week's first tip), Browse's Insights value.
   Depends on: B85. Visible after: Insights. Needs you: choose the boards and agree to any card
   dropped (stops the run); look at it (at the end).
-- [ ] **B87.2** Quality views (`docs/plans/quality-views.md`). AC1–AC3, AC5, AC9–AC12:
-  tool errors, interruptions, steps per prompt, lines changed, Bash kinds, failures on the
-  conversation page, Browse's Tools value. Depends on: B87.1, B85. Visible after: Tools and
+- [ ] **B87.2** Quality views (`docs/plans/quality-views.md`). AC1–AC3, AC5–AC7, AC9–AC12:
+  tool failures and their reasons, interruptions, calls per prompt, lines changed, shell command
+  kinds, failures on the conversation page, Browse's Tools value. Depends on: B87.1, B85. Visible after: Tools and
   the conversation page show failures. Needs you: choose the boards and agree to any card
   dropped (stops the run); look at it (at the end).
 - [ ] **B88** Sharing (`docs/plans/sharing.md`). AC3, AC11, AC12: a share image, year in
