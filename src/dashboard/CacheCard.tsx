@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import type { Insights } from '@/core/insights';
 import type { UsageQueryRow } from '@/core/usageQuery';
@@ -7,15 +7,14 @@ import type { CauseRow, HitPoint } from '@/dashboard/insightsData';
 import type { Period } from '@/dashboard/usageData';
 
 import { BarList } from '@/dashboard/BarList';
-import { formatDay, formatPercent, formatUsd, formatUsdAmount, formatUsdShort } from '@/dashboard/format';
-import { axisStarts, causeRows, halfStep, hitPoints, hitScale, plural, shownValues, totalCacheHit, writeTotals } from '@/dashboard/insightsData';
+import { formatPercent, formatUsdAmount } from '@/dashboard/format';
+import { Axis, GridLine, LineMarks } from '@/dashboard/InsightPlot';
+import { causeRows, columnStyle, halfStep, hitPoints, hitScale, periodOf, plural, shownValues, totalCacheHit, usdTick, writeTotals } from '@/dashboard/insightsData';
 import { Readout } from '@/dashboard/Readout';
 import { Tile } from '@/dashboard/Tile';
-import { bucketLabel, bucketStarts } from '@/dashboard/usageData';
+import { bucketLabel } from '@/dashboard/usageData';
 import { useTip } from '@/dashboard/useTip';
 import { useWidth } from '@/dashboard/useWidth';
-// The charts' gridlines are those of a conversation's chart.
-import '@/dashboard/conversationPage.css';
 import '@/dashboard/insights.css';
 
 interface Props {
@@ -25,39 +24,8 @@ interface Props {
 
 /** Past this many, a gap between the columns would leave nothing of them. */
 const MAX_GAPPED_COLUMNS = 45;
-/** Up to this many, each column has the width to center its date under it. */
-const MAX_CENTERED_DATES = 8;
 /** The cache hit's plot before it is measured: a phone's. */
 const FALLBACK_PLOT = { height: 130, width: 280 };
-
-/** What both charts share: a bucket per day, or per weekly window for a range too long for days. */
-function periodOf({ ctx, history: { range, usage } }: LoadedView): { period: Period; rows: UsageQueryRow[]; starts: string[] } {
-  const period: Period = usage.cacheByDay ? 'day' : 'week';
-  const rows = usage.cacheByDay ?? usage.cacheByWeek ?? [];
-  return { period, rows, starts: bucketStarts(range, ctx, period, rows) };
-}
-
-/** A gridline at `share` of the plot's height, with its figure. */
-function GridLine({ base, label, share }: { base: boolean; label: string; share: number }) {
-  return (
-    <span aria-hidden="true" className={base ? 'chart-line base' : 'chart-line'} style={{ bottom: `${share * 100}%` }}>
-      <span>{label}</span>
-    </span>
-  );
-}
-
-/** The dates under a chart, each at the start of its column. */
-function Axis({ period, phone, starts }: { period: Period; phone: boolean; starts: readonly string[] }) {
-  const dated = axisStarts(starts, period, phone);
-  return (
-    <div aria-hidden="true" className={starts.length > MAX_CENTERED_DATES ? 'insight-axis' : 'insight-axis few'}>
-      {starts.map(start => <span key={start}>{dated.has(start) ? formatDay(start) : ''}</span>)}
-    </div>
-  );
-}
-
-/** The column of each bucket across the plot, the target of its tooltip. */
-const columnStyle = (i: number, count: number): CSSProperties => ({ left: `${i / count * 100}%`, width: `${100 / count}%` });
 
 /** The share of the input read from the cache: a line against "your usual", which names the buckets well under it. */
 function HitPlot({ period, points, scale: { low, ticks }, usual }: { period: Period; points: readonly HitPoint[]; scale: ReturnType<typeof hitScale>; usual: number | undefined }) {
@@ -67,26 +35,15 @@ function HitPlot({ period, points, scale: { low, ticks }, usual }: { period: Per
   const x = (i: number) => (i + 0.5) / points.length * 100;
   const height = (share: number) => (share - low) / (1 - low);
   const y = (share: number) => (1 - height(share)) * 100;
-  // A bucket without input breaks the line instead of joining its neighbours.
-  const segments: { i: number; share: number }[][] = [[]];
-  points.forEach(({ share }, i) => {
-    if (share === undefined)
-      segments.push([]);
-    else
-      segments.at(-1)!.push({ i, share });
-  });
   const percent = (share: number) => formatPercent(share * 100);
 
   return (
     <div aria-label={`Share of input read from the cache per ${period}`} className="insight-plot hit-plot" role="group">
       <div className="insight-area" ref={plot.ref}>
         {ticks.map(share => <GridLine base={share === low} key={share} label={percent(share)} share={height(share)} />)}
-        <svg aria-hidden="true" className="hit-line" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <LineMarks marked={i => points[i]!.value !== undefined} values={points.map(point => point.share)} y={y}>
           {usual !== undefined && <line className="hit-usual" x1="0" x2="100" y1={y(usual)} y2={y(usual)} />}
-          {segments.filter(segment => segment.length > 1).map(segment => <polyline key={segment[0]!.i} points={segment.map(({ i, share }) => `${x(i)},${y(share)}`).join(' ')} />)}
-        </svg>
-        {/* A bucket alone between two gaps has no line: its dot shows it. */}
-        {segments.filter(segment => segment.length === 1).map(([point]) => points[point!.i]!.value === undefined && <span className="hit-dot" key={point!.i} style={{ left: `${x(point!.i)}%`, top: `${y(point!.share)}%` }} />)}
+        </LineMarks>
         {points.map(({ bucket, share }, i) => (
           <span
             className="insight-column"
@@ -112,12 +69,11 @@ function WritesPlot({ period, starts, writes }: { period: Period; starts: readon
   const byBucket = new Map(writes.map(row => [row.bucket, row]));
   const step = halfStep(Math.max(0, ...writes.map(row => row.fresh + row.again)));
   const top = 2 * step;
-  const tickText = (value: number) => (value === 0 ? '0' : Number.isInteger(value) ? formatUsdShort(value) : formatUsd(value));
 
   return (
     <div aria-label={`Cost of the cache writes per ${period}`} className={starts.length > MAX_GAPPED_COLUMNS ? 'insight-plot writes-plot dense' : 'insight-plot writes-plot'} role="group">
       <div className="insight-area">
-        {[0, step, top].map(value => <GridLine base={value === 0} key={value} label={tickText(value)} share={value / top} />)}
+        {[0, step, top].map(value => <GridLine base={value === 0} key={value} label={usdTick(value)} share={value / top} />)}
         {starts.map((bucket, i) => {
           const { again = 0, fresh = 0 } = byBucket.get(bucket) ?? {};
           const value = byBucket.has(bucket) ? `${formatUsdAmount(fresh)} new to the cache\n${formatUsdAmount(again)} written again` : 'No cache writes';

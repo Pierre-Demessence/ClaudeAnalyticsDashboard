@@ -117,7 +117,7 @@ describe('activity tab', () => {
 
   it('holds none of the cards of the other views', () => {
     renderTab();
-    for (const name of ['Tokens per day', 'Where output goes', 'Who spends it', 'By project', 'Conversations by size', 'By skill or command', 'Where context grows', 'Cost per message', 'Cache hit', 'Why the cache was written', 'By day', 'Session list'])
+    for (const name of ['Tokens per day', 'Where output goes', 'Who spends it', 'By project', 'Conversations by size', 'By skill or command', 'What stays in the context', 'First call of a conversation', 'Far above your usual', 'Cache hit', 'Why the cache was written', 'By day', 'Session list'])
       expect(screen.queryByRole('heading', { name }), name).toBeNull();
   });
 

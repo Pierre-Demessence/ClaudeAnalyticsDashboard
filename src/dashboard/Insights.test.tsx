@@ -1,13 +1,16 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { RangeChoice } from '@/core/range';
 import type { SummaryInput } from '@/core/summary';
-import type { UsageRecord } from '@/core/types';
+import type { ApiEvent, UsageRecord } from '@/core/types';
+import type { HistoryView } from '@/dashboard/history';
 
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
-import { formatTokens } from '@/dashboard/format';
+import { formatTokenCount } from '@/dashboard/format';
 import { Insights } from '@/dashboard/Insights';
+import { NEW_FEED_LIST } from '@/dashboard/insightsData';
 import { viewOver } from '@/dashboard/rangeTesting';
 import { TipProvider } from '@/dashboard/Tip';
 
@@ -44,10 +47,26 @@ const day = (ago: number) => new Date(NOW - ago * DAY_MS).toISOString().slice(0,
 /** How long ago noon of the day before was: calls a few hours after it share a day. */
 const NOON = NOW - Date.parse(`${day(1)}T12:00:00Z`);
 
-/** The view of Insights with `choice` picked, this week by default; `s1` has a title. */
-const viewOf = (records: UsageRecord[], choice: RangeChoice = { back: 0, kind: 'preset', preset: 'week' }) => viewOver({ ...inputOf(records), titles: { s1: { title: 'Port the physics step' } } }, choice, undefined, 'insights').view;
+interface Options {
+  choice?: RangeChoice;
+  events?: ApiEvent[];
+  phone?: boolean;
+  unit?: 'usd';
+}
 
-const renderView = (records: UsageRecord[], { choice, phone = false }: { choice?: RangeChoice; phone?: boolean } = {}) => render(<Insights phone={phone} view={viewOf(records, choice)} />, { wrapper: TipProvider });
+/** The view of Insights with `choice` picked, this week by default; `s1` has a title. */
+function viewOf(records: UsageRecord[], { choice = { back: 0, kind: 'preset', preset: 'week' }, events, unit }: Options = {}) {
+  const { view } = viewOver({ ...inputOf(records), events, titles: { s1: { title: 'Port the physics step' } } }, choice, undefined, 'insights');
+  return unit ? { ...view, filters: { unit } } : view;
+}
+
+/** The tab with its feed's list and page held outside it, as the app holds them. */
+function Tab({ phone = false, shown = true, view }: { phone?: boolean; shown?: boolean; view: HistoryView }) {
+  const [list, setList] = useState(NEW_FEED_LIST);
+  return shown ? <Insights list={list} onList={setList} phone={phone} view={view} /> : null;
+}
+
+const renderView = (records: UsageRecord[], options: Options = {}) => render(<Tab phone={options.phone} view={viewOf(records, options)} />, { wrapper: TipProvider });
 
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!;
 
@@ -62,9 +81,9 @@ describe('insights tab', () => {
     rec(NOON, { cacheWrite1h: 500_000, output: 0 }),
   ];
 
-  it.each([false, true])('opens with what to change, the cache and the savings (phone: %s)', (phone) => {
+  it.each([false, true])('opens with what to change, then the cache, the costs and what stands out (phone: %s)', (phone) => {
     renderView([rec(HOUR_MS)], { phone });
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['What to change', 'Cache hit', 'Why the cache was written', 'What it would have cost', 'Where context grows', 'Cost per message', 'Who spends it']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['What to change', 'Cache hit', 'Why the cache was written', 'What it would have cost', 'First call of a conversation', 'Who spends it', 'What stays in the context', 'Far above your usual']);
   });
 
   it('shows one note for a period without usage', () => {
@@ -195,143 +214,234 @@ describe('insights tab', () => {
     expect(within(savings).queryByText(/^(Saved|By cheaper)/)).toBeNull();
   });
 
-  it('shows the context each tool added, with its screenshots', () => {
-    renderView([
-      rec(HOUR_MS, { context: { Read: { chars: 4_800_000, images: 0, results: 4 } } }),
-      rec(2 * HOUR_MS, { context: { mcp__plugin_playwright_playwright__browser_take_screenshot: { chars: 0, images: 625, results: 625 } } }),
-    ]);
-    const context = card('Where context grows');
-    expect(context.textContent).toContain(`${formatTokens(3_000_000)} input tokens, 625 screenshots`);
-    expect(within(context).getAllByRole('row').slice(1).map(row => row.textContent)).toEqual([
-      `Read–${formatTokens(2_000_000)}67%`,
-      `MCP playwright625${formatTokens(1_000_000)}33%`,
-    ]);
+  describe('the first call of a conversation', () => {
+    /** Two conversations of this week, two days apart, one of the week before and one long before: 40k, 20k, 20k and 1k tokens. */
+    const started = [
+      rec(NOON, { input: 40_000, output: 0 }),
+      rec(NOON + 2 * DAY_MS, { input: 20_000, output: 0, sessionId: 's2' }),
+      rec(NOON + 8 * DAY_MS, { input: 20_000, output: 0, sessionId: 's3' }),
+      rec(NOON + 20 * DAY_MS, { input: 1000, output: 0, sessionId: 's4' }),
+    ];
+    const baseline = () => card('First call of a conversation');
+    const about = () => within(baseline()).getByRole('button', { name: 'About the first call' });
+
+    it('gives the median first prompt, its change and its value per day', () => {
+      renderView(started);
+      expect(baseline().querySelector('.insight-stat strong')!.textContent).toBe(formatTokenCount(30_000));
+      expect(baseline().querySelector('.insight-change')!.textContent).toBe('Up 50% on the week before');
+      const plot = within(baseline()).getByRole('group', { name: 'First call of a conversation per day' });
+      const tips = [...plot.querySelectorAll('.insight-column')].map(tipOf);
+      expect(tips.filter(text => text.endsWith('No conversation started'))).toHaveLength(tips.length - 2);
+      expect(tips.filter(text => text.endsWith(`${formatTokenCount(40_000)} tokens`))).toHaveLength(1);
+      expect(tipOf(about())).toBe('The size of the first prompt, median over the conversations started that day.');
+    });
+
+    it('follows the unit', () => {
+      renderView(started, { unit: 'usd' });
+      expect(baseline().querySelector('.insight-stat strong')!.textContent).toMatch(/^\$0\.\d\d$/);
+      expect(tipOf(about())).toContain('The cost of the first prompt');
+    });
+
+    it('gives no change for a period that reaches back before the first call', () => {
+      renderView(started.slice(0, 2));
+      expect(baseline().querySelector('.insight-change')).toBeNull();
+    });
+
+    it('says so when no conversation started', () => {
+      renderView([rec(HOUR_MS, { sidechain: true })]);
+      expect(baseline().textContent).toContain('No conversation started in this period.');
+      expect(baseline().querySelector('.insight-stat')).toBeNull();
+    });
   });
 
-  it('leaves out the screenshots column when no tool sent a screenshot', () => {
-    renderView([rec(HOUR_MS, { context: { Read: { chars: 4_800_000, images: 0, results: 4 } } })]);
-    const context = card('Where context grows');
-    expect(within(context).queryByRole('columnheader', { name: 'Screenshots' })).toBeNull();
-    expect(within(context).getAllByRole('row').slice(1).map(row => row.textContent)).toEqual([`Read${formatTokens(2_000_000)}100%`]);
-  });
+  describe('what stays in the context', () => {
+    const records = [
+      rec(2 * HOUR_MS, { context: { Read: { chars: 4_800_000, images: 0, results: 4 } } }),
+      rec(HOUR_MS, { context: { mcp__plugin_playwright_playwright__browser_take_screenshot: { chars: 0, images: 625, results: 625 } } }),
+    ];
+    const context = () => card('What stays in the context');
+    const rows = () => within(context()).getAllByRole('row').slice(1);
+    const cells = () => rows().map(row => [...row.children].filter(cell => !cell.classList.contains('carried-bar')).map(cell => cell.textContent));
 
-  it('says so when no tool result was sized in the period', () => {
-    renderView([rec(HOUR_MS)]);
-    expect(card('Where context grows').textContent).toContain('No tool results in this period.');
-  });
+    it('lists what each tool added and what was read again, the screenshots in its readout', () => {
+      renderView(records);
+      // Only the first result is read again, by the call after it.
+      expect(cells()).toEqual([
+        ['Read', formatTokenCount(2_000_000), formatTokenCount(2_000_000)],
+        ['MCP playwright', formatTokenCount(1_000_000), formatTokenCount(0)],
+      ]);
+      expect(tipOf(rows()[1]!)).toBe('MCP playwright\n625 screenshots');
+      expect(tipOf(within(context()).getByRole('button', { name: 'About what stays in the context' }))).toContain('An estimate');
+    });
 
-  it('lists the outliers with their cause, and the total count', () => {
-    // Two hours apart: each one's 1-hour cache had expired.
-    const outliers = [1, 2, 3, 4, 5, 6].map(n => rec(n * 2 * HOUR_MS, { cacheWrite1h: 500_000, output: 0 }));
-    renderView(outliers);
-    const costs = card('Cost per message');
-    expect(costs.textContent).toContain('Over $1 · the 5 costliest of 6');
-    expect(within(costs).getAllByRole('row')).toHaveLength(6);
-    expect(within(costs).getAllByText(new RegExp(`^1h cache write, ${formatTokens(500_000)} tokens`))).toHaveLength(5);
-    // The 5 newest tie on cost and stay in order: each has an older message 2 hours before it.
-    expect(within(costs).getAllByText(/after a 2 h 0 min pause$/)).toHaveLength(5);
-  });
+    it('reads again in dollars in that unit', () => {
+      renderView(records, { unit: 'usd' });
+      expect(cells()[0]![2]).toMatch(/^\$\d/);
+    });
 
-  it('draws the cost bins over $1 apart and counts the messages', () => {
-    renderView([rec(HOUR_MS, { cacheWrite1h: 500_000, output: 0 }), rec(2 * HOUR_MS, { output: 0 })]);
-    const costs = card('Cost per message');
-    expect(costs.textContent).toContain('2 messages, bar heights on a log scale');
-    expect(costs.querySelectorAll('.cost-bin-bar.over')).toHaveLength(3);
-    expect(costs.querySelectorAll('.cost-bin-bar')).toHaveLength(8);
+    it('sums the tools past the ninth', () => {
+      renderView([rec(HOUR_MS, { context: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`Tool${i}`, { chars: 4000, images: 0, results: 1 }])) })]);
+      expect(rows()).toHaveLength(10);
+      expect(rows().at(-1)!.textContent).toContain('2 more tools');
+      expect(rows().at(-1)!.classList.contains('muted')).toBe(true);
+    });
+
+    it('says so when no tool result was sized in the period', () => {
+      renderView([rec(HOUR_MS)]);
+      expect(context().textContent).toContain('No tool results in this period.');
+    });
   });
 
   describe('who spends it', () => {
     const records = [
-      rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode', gitBranch: 'main', thinking: 250_000 }),
-      rec(2 * HOUR_MS, { agentType: 'Explore', entrypoint: 'claude-vscode', gitBranch: 'main', sidechain: true }),
-      rec(3 * HOUR_MS, { cwd: 'S:\\Dev\\other', effort: 'xhigh', entrypoint: 'cli', model: 'claude-haiku-4-5', sessionId: 's2' }),
-      rec(10 * DAY_MS, { cwd: 'S:\\Dev\\old', sessionId: 's3' }),
+      rec(HOUR_MS, { effort: 'high' }),
+      rec(2 * HOUR_MS, { agentType: 'Explore', sidechain: true }),
+      rec(3 * HOUR_MS, { effort: 'xhigh', output: 250_000 }),
     ];
-    const spendCard = () => card('Who spends it');
+    const spend = () => card('Who spends it');
+    const split = () => within(spend()).getByRole('img');
+    const lists = () => within(spend()).queryAllByRole('list').map(list => within(list).getAllByRole('listitem').map(li => li.textContent));
 
-    it('splits agents, effort and surfaces with labels', () => {
+    it('splits the usage between the main agent and the subagents, by effort level and by type', () => {
       renderView(records);
-      const spend = spendCard();
-      expect(spend.textContent).toContain('Subagents 44%');
-      expect(listItems(spend)).toEqual(['Explore100%']);
-      expect(within(spend).getByRole('heading', { name: 'By surface' })).toBeTruthy();
-      expect(within(spend).getByRole('img', { name: 'VS Code 89% · $40, Terminal 11% · $5' }).children).toHaveLength(2);
-      expect(screen.queryByRole('heading', { name: 'By effort level' })).toBeNull();
-      expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
-      expect(within(spend).getByRole('img', { name: 'High 80%, Extra high 20%' }).textContent).toBe('High 80%Extra high 20%');
-    });
-
-    it('shows a single effort level and a single surface as one whole part each', () => {
-      renderView([rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' }), rec(2 * HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode' })]);
-      const spend = spendCard();
-      expect(within(spend).getByRole('heading', { name: 'Main agent, by effort level' })).toBeTruthy();
-      expect(within(spend).getByRole('img', { name: 'High 100%' }).children).toHaveLength(1);
-      expect(within(spend).getByRole('heading', { name: 'By surface' })).toBeTruthy();
-      expect(within(spend).getByRole('img', { name: 'VS Code 100% · $40' }).children).toHaveLength(1);
-    });
-
-    it('leaves out a part that rounds to 0%: no subagents, a surface barely used', () => {
-      const many = Array.from({ length: 300 }, (_, i) => rec(HOUR_MS + i * 60_000, { entrypoint: 'claude-vscode' }));
-      renderView([...many, rec(HOUR_MS / 2, { entrypoint: 'cli', output: 1000 })]);
-      expect(within(spendCard()).getAllByRole('img').map(img => [img.getAttribute('aria-label'), img.children.length])).toEqual([['Main agent 100% · $6000', 1], ['VS Code 100% · $6000', 1]]);
-    });
-
-    it('leaves out the effort bar and its heading when no effort level was recorded', () => {
-      renderView([rec(HOUR_MS), rec(2 * HOUR_MS, { entrypoint: 'cli' })]);
-      const spend = spendCard();
-      expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
-      expect(within(spend).getAllByRole('img').map(img => img.getAttribute('aria-label'))).toEqual(['Main agent 100% · $40', 'Terminal 50% · $20, Unknown 50% · $20']);
-    });
-
-    it('hides a level that rounds to 0% and gives the others the shade of their level', () => {
-      renderView([
-        rec(HOUR_MS, { effort: 'low', output: 100 }),
-        rec(2 * HOUR_MS, { effort: 'medium', output: 300_000 }),
-        rec(3 * HOUR_MS, { effort: 'high', output: 600_000 }),
-        rec(4 * HOUR_MS, { effort: 'max', output: 100_000 }),
+      expect([...split().children].map(part => part.textContent)).toEqual([`Main agent 56% · ${formatTokenCount(1_250_000)}`, `Subagents 44% · ${formatTokenCount(1_000_000)}`]);
+      expect(within(spend()).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Main agent, by effort level', 'Subagents, by type']);
+      expect(lists()).toEqual([
+        [`High${formatTokenCount(1_000_000)}`, `Extra high${formatTokenCount(250_000)}`],
+        [`Explore${formatTokenCount(1_000_000)}`],
       ]);
-      const bar = within(spendCard()).getByRole('img', { name: 'Medium 30%, High 60%, Max 10%' });
-      expect([...bar.children].map(part => part.textContent)).toEqual(['Medium 30%', 'High 60%', 'Max 10%']);
-      expect([...bar.children].map(part => part.className)).toEqual(['spend-part spend-level-2', 'spend-part spend-level-3', 'spend-part spend-level-5']);
     });
 
-    it('keeps a level at 0.5% of the effort cost, shown as 1%, and hides one just under', () => {
-      const effortBar = (lowTokens: number) => {
-        renderView([rec(HOUR_MS, { effort: 'low', output: lowTokens }), rec(2 * HOUR_MS, { effort: 'high', output: 200_000 - lowTokens })]);
-        const bar = within(spendCard()).getByRole('img', { name: /^(Low|High)/ });
-        const text = [...bar.children].map(part => part.textContent);
-        cleanup();
-        return text;
-      };
-      expect(effortBar(1000)).toEqual(['Low 1%', 'High 100%']);
-      expect(effortBar(999)).toEqual(['High 100%']);
+    it('follows the unit, and names the main agent in one word on a phone', () => {
+      renderView(records, { phone: true, unit: 'usd' });
+      expect(split().getAttribute('aria-label')).toBe('Main 56% · $25.00, Subagents 44% · $20.00');
+      expect(lists()[0]).toEqual(['High$20.00', 'Extra high$5.00']);
     });
 
-    it('draws no effort bar and no heading when every level rounds to 0%', () => {
-      renderView([rec(HOUR_MS, { effort: 'high', output: 0 }), rec(2 * HOUR_MS, { entrypoint: 'cli' })]);
-      const spend = spendCard();
-      expect(within(spend).queryByRole('heading', { name: 'Main agent, by effort level' })).toBeNull();
-      expect(within(spend).getAllByRole('img').map(img => img.getAttribute('aria-label'))).toEqual(['Main agent 100% · $20', 'Terminal 100% · $20']);
+    it('names a subagent type in full once its row cuts it off', () => {
+      renderView([rec(HOUR_MS, { agentType: 'feature-dev:code-reviewer', sidechain: true })]);
+      const label = within(spend()).getByText('feature-dev:code-reviewer', { selector: '.insight-bar-label' });
+      fireEvent.pointerEnter(label, { pointerType: 'mouse' });
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      Object.defineProperties(label, { clientWidth: { value: 80 }, scrollWidth: { value: 120 } });
+      fireEvent.pointerEnter(label, { pointerType: 'mouse' });
+      expect(screen.getByRole('tooltip').textContent).toBe('feature-dev:code-reviewer');
     });
 
-    it('sizes the parts of the split bars by their share, so a period under $1 still fills them', () => {
-      // 1,000 output tokens each: well under $1 in all.
-      renderView([
-        rec(HOUR_MS, { effort: 'high', output: 1000 }),
-        rec(2 * HOUR_MS, { effort: 'xhigh', output: 3000 }),
-        rec(3 * HOUR_MS, { agentType: 'Explore', output: 1000, sidechain: true }),
-      ]);
-      const growths = (bar: Element) => [...bar.children].map(part => Number((part as HTMLElement).style.flexGrow));
-      const [agents, effort] = within(spendCard()).getAllByRole('img');
-      expect(growths(agents!).reduce((sum, n) => sum + n, 0)).toBeCloseTo(100);
-      expect(growths(effort!)).toHaveLength(2);
-      expect(growths(effort!)[0]).toBeCloseTo(25);
-      expect(growths(effort!)[1]).toBeCloseTo(75);
+    it('sizes the parts of the split bar by their share, so a period under $1 still fills it', () => {
+      renderView([rec(HOUR_MS, { output: 3000 }), rec(2 * HOUR_MS, { agentType: 'Explore', output: 1000, sidechain: true })], { unit: 'usd' });
+      const growths = [...split().children].map(part => Number((part as HTMLElement).style.flexGrow));
+      expect(growths).toHaveLength(2);
+      expect(growths[0]).toBeCloseTo(75);
+      expect(growths[1]).toBeCloseTo(25);
     });
 
-    it('names the whole label of a share row in its tooltip', () => {
-      renderView(records);
-      expect(tipOf(within(spendCard()).getAllByRole('listitem')[0]!)).toMatch(/^Explore: \$/);
+    it('leaves a share that rounds to 0% out of the split bar', () => {
+      renderView([rec(HOUR_MS), rec(2 * HOUR_MS, { agentType: 'Explore', output: 1000, sidechain: true })]);
+      expect([...split().children].map(part => part.textContent)).toEqual([`Main agent 100% · ${formatTokenCount(1_000_000)}`]);
+    });
+
+    it('draws one part and no list without subagents or an effort level', () => {
+      renderView([rec(HOUR_MS)]);
+      expect(split().children).toHaveLength(1);
+      expect(within(spend()).queryAllByRole('heading', { level: 3 })).toEqual([]);
+      expect(lists()).toEqual([]);
+    });
+  });
+
+  describe('far above your usual', () => {
+    /** Thirty cheap conversations, then `dear` conversations of one $20 call each, a minute apart. */
+    const feedOf = (dear: number) => [
+      ...Array.from({ length: 30 }, (_, i) => rec(NOON + i * 60_000, { output: 1000, sessionId: `cheap${i}` })),
+      ...Array.from({ length: dear }, (_, i) => rec(HOUR_MS + i * 60_000, { sessionId: i === 0 ? 's1' : `dear${i}` })),
+    ];
+    const feed = () => card('Far above your usual');
+    const toggle = () => within(feed()).getByRole('group', { name: 'What to list' });
+    const pick = (name: string) => fireEvent.click(within(toggle()).getByRole('button', { name }));
+    const rows = () => within(feed()).getAllByRole('row').slice(1);
+
+    it('lists the conversations, then the calls with why, each row opening its conversation', () => {
+      renderView(feedOf(2));
+      expect(within(toggle()).getAllByRole('button').map(button => button.textContent)).toEqual(['2 conversations', '2 calls']);
+      expect(rows()).toHaveLength(2);
+      expect(rows()[0]!.textContent).toMatch(/× your median\$20\.00$/);
+      expect(within(feed()).getByRole('link', { name: /Port the physics step/ }).getAttribute('href')).toMatch(/^#\/conversations\/s1/);
+      pick('2 calls');
+      expect(rows()[0]!.textContent).toContain('Long reply');
+      expect(within(feed()).getAllByRole('link')).toHaveLength(2);
+    });
+
+    it('pages ten at a time', () => {
+      renderView(feedOf(12));
+      expect(rows()).toHaveLength(10);
+      expect(feed().querySelector('.card-foot')!.textContent).toBe('1–10 of 12');
+      fireEvent.click(within(feed()).getByRole('button', { name: 'Next page' }));
+      expect(rows()).toHaveLength(2);
+    });
+
+    it('keeps the list picked and its page once the tab is left and opened again', () => {
+      const view = viewOf(feedOf(12));
+      const { rerender } = render(<Tab view={view} />, { wrapper: TipProvider });
+      pick('12 calls');
+      fireEvent.click(within(feed()).getByRole('button', { name: 'Next page' }));
+      rerender(<Tab shown={false} view={view} />);
+      rerender(<Tab view={view} />);
+      expect(within(toggle()).getByRole('button', { name: '12 calls' }).getAttribute('aria-pressed')).toBe('true');
+      expect(feed().querySelector('.card-foot')!.textContent).toBe('11–12 of 12');
+    });
+
+    it.each([false, true])('opens on the calls when no conversation is that far above, and gives a call of none no link (phone: %s)', (phone) => {
+      renderView([rec(HOUR_MS, { sessionId: undefined })], { phone });
+      expect(within(toggle()).getByRole('button', { name: '1 call' }).getAttribute('aria-pressed')).toBe('true');
+      if (phone)
+        expect(within(feed()).getByRole('listitem').querySelector('.list-value')!.textContent).toBe('$20.00');
+      else
+        expect(rows()[0]!.classList.contains('plain')).toBe(true);
+      expect(within(feed()).queryByRole('link')).toBeNull();
+    });
+
+    it('gives a phone a row per item, a call\'s reason on its own line', () => {
+      renderView(feedOf(1), { phone: true });
+      expect(within(feed()).queryByRole('table')).toBeNull();
+      const row = () => within(feed()).getByRole('listitem');
+      expect(row().querySelector('.list-title')!.textContent).toBe('Port the physics step');
+      // The date and the reason hold no space the line could break at.
+      expect(row().querySelector('.list-sub')!.textContent).toMatch(/^app\u00A0· \d+\u00A0\w+\u00A0· [\d,]+×\u00A0your\u00A0median$/);
+      pick('1 call');
+      expect([...row().querySelectorAll('.list-sub')].at(-1)!.textContent).toBe('Long reply');
+    });
+
+    it('keeps a picked list a new range leaves empty, and says that list is', () => {
+      const { rerender } = render(<Tab view={viewOf(feedOf(2))} />, { wrapper: TipProvider });
+      pick('2 conversations');
+      rerender(<Tab view={viewOf([rec(HOUR_MS, { sessionId: undefined })])} />);
+      expect(feed().textContent).toContain('No conversations far above your usual in this period.');
+      expect(feed().textContent).not.toContain('Nothing far above');
+      pick('1 call');
+      expect(rows()).toHaveLength(1);
+    });
+
+    it('says so when nothing is, without a switch', () => {
+      renderView([rec(HOUR_MS, { output: 1000 })]);
+      expect(feed().textContent).toContain('Nothing far above your usual in this period.');
+      expect(within(feed()).queryByRole('group')).toBeNull();
+    });
+  });
+
+  describe('the overload line', () => {
+    const overload = (ago: number): ApiEvent => ({ key: `o${ago}`, kind: 'overload', sessionId: 's1', ts: new Date(NOW - ago).toISOString() });
+
+    it('is absent without an overload', () => {
+      renderView([rec(HOUR_MS)]);
+      expect(screen.queryByText(/overloaded/)).toBeNull();
+    });
+
+    it('tells one, or how many and the last', () => {
+      renderView([rec(HOUR_MS)], { events: [overload(HOUR_MS)] });
+      expect(screen.getByText(/^Claude was overloaded once, on .+ at \d\d:\d\d\.$/)).toBeTruthy();
+      cleanup();
+      renderView([rec(HOUR_MS)], { events: [overload(2 * HOUR_MS), overload(HOUR_MS)] });
+      expect(screen.getByText(/^Claude was overloaded 2 times, last on .+ at \d\d:\d\d\.$/)).toBeTruthy();
     });
   });
 });

@@ -1,4 +1,4 @@
-/* The tables of the usage cards (skills, tools, context, message costs) and the cells the lists share with them. They stack as a title, a bar and a meta line on a phone. Tokens and tiles live in styles.css. */
+/* The tables of the usage cards (skills, tools and the feed) and the cells the lists share with them. They stack as a title, a bar and a meta line on a phone. Tokens and tiles live in styles.css. */
 
 .cost-card {
   display: flex;

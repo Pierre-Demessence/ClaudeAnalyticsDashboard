@@ -1,10 +1,20 @@
-import type { CacheWriteCause } from '@/core/cacheWrites';
-import type { Insights, Savings, Tip } from '@/core/insights';
-import type { UsageQueryRow } from '@/core/usageQuery';
-import type { Period } from '@/dashboard/usageData';
+import type { CSSProperties } from 'react';
 
-import { formatInteger, formatPercent } from '@/dashboard/format';
-import { cacheHitOf, labelledStarts } from '@/dashboard/usageData';
+import type { CacheWriteCause } from '@/core/cacheWrites';
+import type { FeedCall, Insights, Savings, Tip } from '@/core/insights';
+import type { RangeChoice } from '@/core/range';
+import type { UsageQueryRow } from '@/core/usageQuery';
+import type { LoadedView } from '@/dashboard/history';
+import type { Metric, Period } from '@/dashboard/usageData';
+import type { PageState } from '@/dashboard/usePage';
+
+import { familyOf } from '@/core/family';
+import { UNKNOWN_AGENT } from '@/core/usageQuery';
+import { listedName } from '@/dashboard/conversationsData';
+import { percentOf } from '@/dashboard/costSplit';
+import { formatDuration, formatInteger, formatPercent, formatUsd, formatUsdShort } from '@/dashboard/format';
+import { modelLabel, SERIES } from '@/dashboard/models';
+import { amountOf, bucketStarts, cacheHitOf, labelledStarts } from '@/dashboard/usageData';
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${formatInteger(count)} ${count === 1 ? one : many}`;
 
@@ -221,4 +231,189 @@ export function axisStarts(starts: readonly string[], period: Period, phone: boo
   const room = Math.max(phone ? Math.max(step, 2) : step / 2, starts.length * (phone ? 0.25 : 0.15));
   return new Set(labelled.filter((start, i) => start === last
     || ((!phone || i % 2 === 0) && starts.length - 1 - starts.indexOf(start) >= room)));
+}
+
+/** What the Insights charts share: a bucket per day, or per weekly window for a range too long for days. */
+export function periodOf({ ctx, history: { range, usage } }: LoadedView): { period: Period; rows: UsageQueryRow[]; starts: string[] } {
+  const period: Period = usage.cacheByDay ? 'day' : 'week';
+  const rows = usage.cacheByDay ?? usage.cacheByWeek ?? [];
+  return { period, rows, starts: bucketStarts(range, ctx, period, rows) };
+}
+
+/** The figure of a gridline in dollars: "0", "$125", "$0.20". */
+export const usdTick = (value: number) => (value === 0 ? '0' : Number.isInteger(value) ? formatUsdShort(value) : formatUsd(value));
+
+/** The column of each bucket across a plot, the target of its tooltip. */
+export const columnStyle = (i: number, count: number): CSSProperties => ({ left: `${i / count * 100}%`, width: `${100 / count}%` });
+
+/** The runs of buckets that have a value: the line breaks where one has none. */
+export function lineSegments(values: readonly (number | undefined)[]): { i: number; value: number }[][] {
+  const segments: { i: number; value: number }[][] = [[]];
+  values.forEach((value, i) => {
+    if (value === undefined)
+      segments.push([]);
+    else
+      segments.at(-1)!.push({ i, value });
+  });
+  return segments.filter(segment => segment.length > 0);
+}
+
+/** What the change of the first call is against, by the range picked: "the 4 weeks before". */
+export function previousWords(choice: RangeChoice, days: number): string {
+  if (choice.kind === 'custom')
+    return days === 1 ? 'the day before' : `the ${days} days before`;
+  const span = { '12months': '12 months', '3months': '3 months', '4weeks': '4 weeks', 'all': 'period', 'week': 'week' }[choice.preset];
+  return `the ${span} before`;
+}
+
+/** Tools listed one by one; the rest is grouped. */
+const CARRIED_SHOWN = 9;
+/** Subagent types listed one by one; the rest is grouped. */
+const TYPES_SHOWN = 5;
+
+export interface CarriedRow extends BarRow {
+  /** Tokens its results added. */
+  added: number;
+  images: number;
+}
+
+/** What each tool added and what reading it again came to in the unit, largest first. */
+export function carriedRows(carrying: Insights['carrying'], metric: Metric): CarriedRow[] {
+  const rows = carrying
+    .map(tool => ({ id: tool.name, added: tool.tokens, images: tool.images, label: tool.name, muted: false, value: metric === 'cost' ? tool.cost : tool.readTokens }))
+    .sort((a, b) => b.value - a.value);
+  const rest = rows.slice(CARRIED_SHOWN);
+  if (rest.length === 0)
+    return sharesOf(rows);
+  const sum = (read: (row: typeof rows[number]) => number) => rest.reduce((total, row) => total + read(row), 0);
+  // No tool label is 'the rest' (MCP ones start with 'MCP '), so the id is no row's.
+  return sharesOf([...rows.slice(0, CARRIED_SHOWN), { id: 'the rest', added: sum(row => row.added), images: sum(row => row.images), label: plural(rest.length, 'more tool'), muted: true, value: sum(row => row.value) }]);
+}
+
+const EFFORTS: Record<string, string> = { high: 'High', low: 'Low', max: 'Max', medium: 'Medium', xhigh: 'Extra high' };
+
+export interface Spend {
+  /** The main agent's amount. */
+  main: number;
+  /** The subagents'. */
+  subagents: number;
+  /** The main agent's by effort level, largest first. */
+  effort: BarRow[];
+  /** The subagents' by type, largest first. */
+  types: BarRow[];
+}
+
+/** Who spent the range's usage, from the rows of the `byAgent` query: the main agent's have the key `''`. */
+export function spendOf(rows: readonly UsageQueryRow[], metric: Metric): Spend {
+  let main = 0;
+  let subagents = 0;
+  const effort = new Map<string, number>();
+  const types = new Map<string, number>();
+  for (const row of rows) {
+    const amount = amountOf(row, metric);
+    if (row.key) {
+      subagents += amount;
+      types.set(row.key, (types.get(row.key) ?? 0) + amount);
+    }
+    else {
+      main += amount;
+      // A call without a recorded level is in the main agent's amount only.
+      if (row.splitKey)
+        effort.set(row.splitKey, (effort.get(row.splitKey) ?? 0) + amount);
+    }
+  }
+  const ranked = (amounts: Map<string, number>, labelOf: (key: string) => string) => [...amounts]
+    .filter(([, value]) => value > 0)
+    .map(([key, value]) => ({ id: key, label: labelOf(key), muted: false, value }))
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+
+  const levels = ranked(effort, level => EFFORTS[level] ?? level);
+  const all = levels.reduce((sum, level) => sum + level.value, 0);
+  const byType = ranked(types, type => (type === UNKNOWN_AGENT ? 'Unknown' : type));
+  const rest = byType.slice(TYPES_SHOWN);
+  // No agent type holds a space, so the id is no row's.
+  const grouped = rest.length === 0
+    ? byType
+    : [...byType.slice(0, TYPES_SHOWN), { id: 'the rest', label: plural(rest.length, 'more type'), muted: true, value: rest.reduce((sum, type) => sum + type.value, 0) }];
+
+  return {
+    // A level that rounds to 0% is left out: its row would show next to nothing.
+    effort: sharesOf(levels.filter(level => percentOf(level.value, all) >= 0.5)),
+    main,
+    subagents,
+    types: sharesOf(grouped),
+  };
+}
+
+const HOUR = 3_600_000;
+
+/** A pause before a call: "2 h 14 min", and from a day on "1 d 18 h". */
+export function formatPause(ms: number): string {
+  if (ms < 24 * HOUR)
+    return formatDuration(ms);
+  const hours = Math.floor(ms / HOUR);
+  return `${Math.floor(hours / 24)} d${hours % 24 > 0 ? ` ${hours % 24} h` : ''}`;
+}
+
+/** "a" or "an" before a number: "an 8 h 28 min pause". */
+const article = (text: string) => (/^(?:8|1[18](?!\d))/.test(text) ? 'an' : 'a');
+
+/** Why a call cost so much, in words. */
+export function feedReason({ model = '', pauseMs, reason }: FeedCall): string {
+  switch (reason) {
+    case 'cacheRead': return 'Large context';
+    case 'compaction': return 'After a compaction';
+    case 'first': return 'First call';
+    case 'growth': return 'New content';
+    case 'idle': {
+      const pause = formatPause(pauseMs ?? 0);
+      return `After ${article(pause)} ${pause} pause`;
+    }
+    case 'input': return 'Large uncached input';
+    case 'model': {
+      const family = familyOf(model);
+      return `Switched to ${family === 'other' ? modelLabel(model) : SERIES.find(series => series.family === family)!.label}`;
+    }
+    case 'output': return 'Long reply';
+    case 'unexplained': return 'Unexplained';
+  }
+}
+
+export type FeedKind = 'calls' | 'conversations';
+
+/** What the feed is on: the list picked and its page. */
+export interface FeedListState {
+  /** Absent until one is picked. */
+  kind?: FeedKind;
+  page: PageState;
+}
+
+export const NEW_FEED_LIST: FeedListState = { page: { key: '', page: 0 } };
+
+export interface FeedRow {
+  id: string;
+  cost: number;
+  /** The title, else where it ran. */
+  name: string;
+  /** Under a title, the project. */
+  project?: string;
+  /** Absent on a call of no conversation, which opens no page. */
+  sessionId?: string;
+  /** Time (ms) of the call, or of the conversation's first one. */
+  ts: number;
+  why: string;
+}
+
+/** One of the feed's two lists, as it comes: costliest first. */
+export function feedRows(feed: Insights['feed'], kind: FeedKind): FeedRow[] {
+  const named = (item: FeedCall | Insights['feed']['conversations'][number]) => ({
+    name: listedName(item),
+    cost: item.cost,
+    project: item.title === undefined ? undefined : item.project.name,
+    sessionId: item.sessionId,
+    ts: item.ts,
+  });
+  if (kind === 'calls')
+    return feed.calls.map((call, i) => ({ ...named(call), id: `${call.ts} ${i}`, why: feedReason(call) }));
+  return feed.conversations.map(conversation => ({ ...named(conversation), id: conversation.sessionId, why: `${formatInteger(Math.round(conversation.times))}× your median` }));
 }

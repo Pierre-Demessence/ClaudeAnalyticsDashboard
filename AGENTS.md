@@ -92,7 +92,7 @@ considering work done.
   pressed toggle); data is drawn in `--series-*`, never `--accent`. Menus, dialogs,
   drawers, toasts and switches use Base UI (`@base-ui/react`), styled with our own CSS.
 - Cards side by side go in `CardGrid`/`Cell` (`dashboard/CardGrid.tsx`, 12 columns,
-  spans 4/5/6/8/12), never a bespoke grid; pair cards of similar height, since a row is
+  spans 4/5/6/7/8/12), never a bespoke grid; pair cards of similar height, since a row is
   as tall as its tallest cell. Lists share `SortHead.tsx`, `listSort.ts`, `list.css` and `csv.ts`.
 - Icons: Lucide (`lucide-react`), `aria-hidden` next to their text; never text symbols
   (✓ ! ▲ ⓘ) or emoji.

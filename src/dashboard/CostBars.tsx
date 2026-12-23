@@ -1,5 +1,5 @@
-import { familySplit, percentOf } from '@/dashboard/costSplit';
-import { formatDollars, formatPercent } from '@/dashboard/format';
+import { familySplit } from '@/dashboard/costSplit';
+import { formatDollars } from '@/dashboard/format';
 import { Swatch } from '@/dashboard/Legend';
 import { useTip } from '@/dashboard/useTip';
 
@@ -30,21 +30,5 @@ export function ModelBar({ byModel, focusable, format = formatDollars, width = 1
         </svg>
       ))}
     </span>
-  );
-}
-
-/** Rows of label, bar and % of `total`. */
-export function ShareBars({ rows, total }: { rows: { cost: number; label: string }[]; total: number }) {
-  const tip = useTip();
-  return (
-    <ul className="share-bars">
-      {rows.map(row => (
-        <li key={row.label} {...tip(`${row.label}: ${formatDollars(row.cost)}`)}>
-          <span>{row.label}</span>
-          <span className="share-track"><span className="share-fill" style={{ width: `${percentOf(row.cost, total)}%` }} /></span>
-          <strong>{formatPercent(percentOf(row.cost, total))}</strong>
-        </li>
-      ))}
-    </ul>
   );
 }

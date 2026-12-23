@@ -365,7 +365,7 @@ describe('app', () => {
     const cards = {
       activity: ['Past 12 months', 'When you work'],
       conversations: ['Conversations by size', '2 conversations'],
-      insights: ['What to change', 'Cache hit', 'Why the cache was written', 'What it would have cost', 'Where context grows', 'Cost per message', 'Who spends it'],
+      insights: ['What to change', 'Cache hit', 'Why the cache was written', 'What it would have cost', 'First call of a conversation', 'Who spends it', 'What stays in the context', 'Far above your usual'],
       projects: ['1 project'],
       sessions: ['By day', 'Session list'],
       tokens: ['Tokens per day', 'By model', 'Value for the price', 'By project', 'By branch'],

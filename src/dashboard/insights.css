@@ -1,4 +1,4 @@
-/* Insights: the tips, the cache hit with its writes, the lists of bars and their figures. Tokens live in styles.css. */
+/* Insights: the tips, the cache hit with its writes, the first calls, who spends it, what stays in the context, what is far above the usual and the lists of bars. Tokens live in styles.css. */
 
 @media (max-width: 767px) {
   .insights-view .card-grid {
@@ -17,6 +17,11 @@
   align-items: center;
   min-height: 24px;
   margin: 0;
+}
+
+/* The button that explains a title sits against it. */
+.insight-card .card-head h2 + .info-tip {
+  margin-left: -6px;
 }
 
 /* A card's figure beside its title. */
@@ -284,7 +289,7 @@
   gap: 4px 14px;
 }
 
-.writes-head h3 {
+.insight-card h3 {
   margin: 4px 0 0;
   color: var(--text-secondary);
   font-size: 11px;
@@ -495,4 +500,223 @@
 
 .insight-figures .tile-value {
   font-size: 20px;
+}
+
+/* The overload line stands on the page, not in a card. */
+.overload-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+
+.overload-line svg {
+  flex: none;
+}
+
+/* How a figure changed, beside it. */
+.insight-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.baseline-card .insight-area {
+  height: 150px;
+}
+
+/* One bar split in two, each part naming itself. */
+.spend-split {
+  display: flex;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.spend-main,
+.spend-sub {
+  flex-basis: 0;
+  min-width: 0;
+  padding-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The ink color is the buttons'; data is drawn in the series color and its soft tone, each with text that reads on it in both themes. */
+.spend-main {
+  background: var(--series-1);
+  color: var(--accent-text);
+}
+
+.spend-sub {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+/* Effort levels and types have short names: the bars get the room. */
+.insight-bars.spend-bars {
+  grid-template-columns: minmax(90px, 150px) minmax(40px, 1fr) minmax(62px, max-content);
+}
+
+@container (max-width: 420px) {
+  .insight-bars.spend-bars {
+    grid-template-columns: 130px minmax(40px, 1fr) minmax(62px, max-content);
+  }
+}
+
+.carried-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.carried-table th,
+.carried-table td {
+  padding: 0 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.carried-table thead th {
+  width: 76px;
+  padding-bottom: 6px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.carried-table thead th:first-child {
+  width: 190px;
+  text-align: left;
+}
+
+.carried-table thead th:last-child {
+  width: 100px;
+}
+
+.carried-table thead th.carried-bar {
+  width: auto;
+}
+
+.carried-table tbody tr {
+  height: 31px;
+  border-top: 1px solid var(--grid);
+}
+
+.carried-table tbody th {
+  font-weight: 400;
+  text-align: left;
+}
+
+.carried-table strong {
+  font-weight: 600;
+}
+
+.carried-table tr.muted th {
+  color: var(--text-secondary);
+}
+
+.carried-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A narrow card has no room for the bar: the name takes what the figures leave. */
+@container (max-width: 440px) {
+  .carried-table .carried-bar {
+    display: none;
+  }
+
+  .carried-table thead th {
+    width: 72px;
+  }
+
+  .carried-table thead th:first-child {
+    width: auto;
+  }
+
+  .carried-table thead th:last-child {
+    width: 92px;
+  }
+}
+
+/* A phone's row wraps rather than cut off its reason under a long project name (`list.css` keeps it on one line). */
+.feed-card .list-sub {
+  white-space: normal;
+}
+
+.feed-card .card-head .toggle button {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 13px;
+}
+
+.feed-table .feed-when {
+  width: 170px;
+}
+
+.feed-table .feed-why {
+  width: 220px;
+}
+
+.feed-table .feed-cost {
+  width: 84px;
+}
+
+.feed-table .feed-under {
+  display: none;
+}
+
+@container (max-width: 1100px) {
+  .feed-table .feed-when {
+    width: 142px;
+  }
+
+  .feed-table .feed-why {
+    width: 184px;
+  }
+}
+
+/* Where the fixed columns would leave the name next to nothing: no When column, the date under the name. */
+@container (max-width: 640px) {
+  .feed-table .feed-when {
+    display: none;
+  }
+
+  .feed-table .feed-under {
+    display: block;
+  }
+}
+
+/* A call of a conversation the data has no id for opens nothing. */
+.feed-table tbody tr.plain:hover {
+  background: none;
+}
+
+@media (max-width: 767px) {
+  .baseline-card .insight-area {
+    height: 120px;
+  }
+
+  .feed-card .card-head .toggle button {
+    height: 32px;
+    padding: 0 9px;
+  }
+
+  .overload-line {
+    align-items: flex-start;
+    padding: 0 4px;
+  }
 }

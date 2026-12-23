@@ -17,6 +17,7 @@ import { NEW_LIST } from '@/dashboard/conversationsData';
 import { FilterRow } from '@/dashboard/Filters';
 import { useHistoryView } from '@/dashboard/history';
 import { Insights } from '@/dashboard/Insights';
+import { NEW_FEED_LIST } from '@/dashboard/insightsData';
 import { Overview } from '@/dashboard/Overview';
 import { PhoneShell } from '@/dashboard/PhoneShell';
 import { Plans } from '@/dashboard/Plans';
@@ -64,6 +65,8 @@ export function App() {
   // The lists' search, sort and page live here: they outlive their tabs.
   const [conversationList, setConversationList] = useState(NEW_LIST);
   const [projectList, setProjectList] = useState(NEW_PROJECT_LIST);
+  // And which of Insights' two feed lists is open, at which page.
+  const [feedList, setFeedList] = useState(NEW_FEED_LIST);
   // So does Browse's search; undefined until its field is used.
   const [browseQuery, setBrowseQuery] = useState<string>();
   const { choose: chooseTheme, theme } = useTheme();
@@ -166,7 +169,7 @@ export function App() {
                 ? <Conversations list={conversationList} onList={setConversationList} phone={phone} view={view} />
                 : <ConversationPage key={pageKey} phone={phone} state={conversation} view={view} />)}
               {tab === 'tools' && <Tools view={view} />}
-              {tab === 'insights' && <Insights phone={phone} view={view} />}
+              {tab === 'insights' && <Insights list={feedList} onList={setFeedList} phone={phone} view={view} />}
             </>
           )
         : !error && <p className="empty">Loading…</p>}

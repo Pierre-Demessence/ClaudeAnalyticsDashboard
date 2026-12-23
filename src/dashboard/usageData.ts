@@ -1,4 +1,4 @@
-import type { Activity, Outlier } from '@/core/activity';
+import type { Activity } from '@/core/activity';
 import type { Family } from '@/core/family';
 import type { Range, RangeContext } from '@/core/range';
 import type { UsageQueryRow } from '@/core/usageQuery';
@@ -9,7 +9,7 @@ import { familyOf } from '@/core/family';
 import { addDays } from '@/core/range';
 import { weekBucketer } from '@/core/weekWindows';
 import { csvText } from '@/dashboard/csv';
-import { formatDay, formatDuration, formatPercent, formatTokenCount, formatTokens, formatUsdAmount } from '@/dashboard/format';
+import { formatDay, formatPercent, formatTokenCount, formatUsdAmount } from '@/dashboard/format';
 
 const HEAT_STEPS = 4;
 
@@ -131,18 +131,4 @@ export function usageCsv(rows: readonly UsageQueryRow[], period: Period, timeZon
 /** 0 for no usage, else 1–4 by share of the busiest cell. */
 export function heatStep(value: number, max: number): number {
   return value > 0 && max > 0 ? Math.max(1, Math.ceil(value / max * HEAT_STEPS)) : 0;
-}
-
-const CAUSES: Record<Outlier['cause'], string> = {
-  cacheRead: 'cache read',
-  cacheWrite1h: '1h cache write',
-  cacheWrite5m: '5m cache write',
-  input: 'input',
-  output: 'output',
-};
-
-/** "1h cache write, 554k tokens, after a 3 h 30 min pause". */
-export function causeText(outlier: Outlier): string {
-  const pause = outlier.pauseMs === undefined ? '' : `, after a ${formatDuration(outlier.pauseMs)} pause`;
-  return `${CAUSES[outlier.cause]}, ${formatTokens(outlier.tokens)} tokens${pause}`;
 }

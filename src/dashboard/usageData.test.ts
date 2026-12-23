@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { UsageQueryRow } from '@/core/usageQuery';
 
-import { formatTokens } from '@/dashboard/format';
-import { bucketStarts, causeText, heatStep, labelledStarts, toBuckets, usageCsv } from '@/dashboard/usageData';
+import { bucketStarts, heatStep, labelledStarts, toBuckets, usageCsv } from '@/dashboard/usageData';
 
 function row(bucket: string, model: string, cost: number): UsageQueryRow {
   return { bucket, cacheRead: 0, cacheWrite: 0, calls: 1, cost, input: 0, key: model, output: 10 };
@@ -115,13 +114,5 @@ describe('heatStep', () => {
   it('maps a value to 1–4 by share of the busiest cell, 0 when empty', () => {
     expect([0, 0.01, 2, 5, 10].map(v => heatStep(v, 10))).toEqual([0, 1, 1, 2, 4]);
     expect(heatStep(0, 0)).toBe(0);
-  });
-});
-
-describe('causeText', () => {
-  it('names the cost component, its tokens and the pause', () => {
-    const outlier = { name: 'app', cause: 'cacheWrite1h' as const, cost: 4.4, path: 'app', tokens: 554_000, ts: '2026-10-01T10:00:00Z' };
-    expect(causeText(outlier)).toBe(`1h cache write, ${formatTokens(554_000)} tokens`);
-    expect(causeText({ ...outlier, pauseMs: 3.5 * 3_600_000 })).toBe(`1h cache write, ${formatTokens(554_000)} tokens, after a 3 h 30 min pause`);
   });
 });

@@ -1,36 +1,29 @@
-import type { Breakdown } from '@/core/breakdown';
+import type { UsageQueryRow } from '@/core/usageQuery';
+import type { BarRow } from '@/dashboard/insightsData';
+import type { Metric } from '@/dashboard/usageData';
 
-import { ShareBars } from '@/dashboard/CostBars';
+import { BarList } from '@/dashboard/BarList';
 import { percentOf } from '@/dashboard/costSplit';
-import { formatDollars, formatPercent } from '@/dashboard/format';
-import { InfoTip } from '@/dashboard/Tip';
-import { effortShade, surfaceName } from '@/dashboard/tokensData';
+import { formatPercent } from '@/dashboard/format';
+import { spendOf } from '@/dashboard/insightsData';
+import { formatAmount } from '@/dashboard/usageData';
 import { useTip } from '@/dashboard/useTip';
-import '@/dashboard/tokens.css';
+import '@/dashboard/insights.css';
 
-const EFFORTS: Record<string, string> = { high: 'High', low: 'Low', max: 'Max', medium: 'Medium', xhigh: 'Extra high' };
+interface SplitPart { name: string; amount: number; text: string }
 
-interface SplitPart { name: string; cost: number; text: string }
-
-/** The parts of a split bar, "Main agent 54% · $706"; like the effort levels, a part that rounds to 0% is left out. */
-function splitParts(items: readonly { cost: number; name: string }[], total: number): SplitPart[] {
-  return items
-    .filter(item => percentOf(item.cost, total) >= 0.5)
-    .map(item => ({ ...item, text: `${item.name} ${formatPercent(percentOf(item.cost, total))} · ${formatDollars(item.cost)}` }));
-}
-
-/** One bar split into parts: solid, then soft, alternating. */
-function SplitBar({ parts, total }: { parts: readonly SplitPart[]; total: number }) {
+/** One bar split between the main agent and the subagents, each part naming itself; a part that rounds to 0% is left out. */
+function SplitBar({ parts }: { parts: readonly SplitPart[] }) {
   const tip = useTip();
   if (parts.length === 0)
     return null;
   return (
     <div aria-label={parts.map(part => part.text).join(', ')} className="spend-split" role="img">
-      {parts.map((part, i) => (
+      {parts.map(part => (
         <span
-          className={i % 2 === 0 ? 'spend-main' : 'spend-sub'}
+          className={part.name === 'Subagents' ? 'spend-sub' : 'spend-main'}
           key={part.name}
-          style={{ flexGrow: percentOf(part.cost, total) }}
+          style={{ flexGrow: part.amount }}
           {...tip(part.text, { focusable: false, whenClipped: true })}
         >
           {part.text}
@@ -40,57 +33,37 @@ function SplitBar({ parts, total }: { parts: readonly SplitPart[]; total: number
   );
 }
 
-/** The cost split between the main agent and its subagents, the main agent's by effort level, the subagents by type, then everything split by surface. */
-export function SpendCard({ breakdown }: { breakdown: Breakdown }) {
-  const tip = useTip();
-  const { agents, effort, subagentTypes, surfaces, total } = breakdown;
-  const effortTotal = effort.reduce((sum, e) => sum + e.cost, 0);
-  // A level that rounds to 0% has no part to draw: its name would not fit and the bar would not show it.
-  const shown = effort.filter(e => percentOf(e.cost, effortTotal) >= 0.5);
-  const shownTotal = shown.reduce((sum, e) => sum + e.cost, 0);
-  const levels = shown.map(e => ({ name: EFFORTS[e.level] ?? e.level, cost: e.cost, shade: effortShade(e.level), text: `${EFFORTS[e.level] ?? e.level} ${formatPercent(percentOf(e.cost, effortTotal))}` }));
-  const agentParts = splitParts([{ name: 'Main agent', cost: agents.main }, { name: 'Subagents', cost: agents.subagents }], total.cost);
-  const surfaceParts = splitParts(surfaces.map(s => ({ name: surfaceName(s.entrypoint), cost: s.cost })), total.cost);
+/** A heading over its rows of name, bar and amount; neither without a row. */
+function Group({ format, rows, title }: { format: (value: number) => string; rows: readonly BarRow[]; title: string }) {
+  if (rows.length === 0)
+    return null;
+  return (
+    <>
+      <h3>{title}</h3>
+      <BarList className="spend-bars" format={format} rows={rows} />
+    </>
+  );
+}
+
+/** The usage split between the main agent and its subagents, the main agent's by effort level, the subagents' by type. */
+export function SpendCard({ metric, phone, rows }: { metric: Metric; phone: boolean; rows: readonly UsageQueryRow[] }) {
+  const { effort, main, subagents, types } = spendOf(rows, metric);
+  const format = formatAmount(metric);
+  const total = main + subagents;
+  // A phone's bar has no room for "Main agent" beside its figures.
+  const parts = [{ name: phone ? 'Main' : 'Main agent', amount: main }, { name: 'Subagents', amount: subagents }]
+    .filter(part => percentOf(part.amount, total) >= 0.5)
+    // The parts grow by their share, so that a period of next to nothing still fills the bar.
+    .map(({ name, amount }) => ({ name, amount: percentOf(amount, total), text: `${name} ${formatPercent(percentOf(amount, total))} · ${format(amount)}` }));
 
   return (
-    <section className="card spend-card">
+    <section className="card insight-card spend-card">
       <div className="card-head">
         <h2>Who spends it</h2>
-        <span className="card-subtitle">{formatDollars(total.cost)}</span>
       </div>
-      <SplitBar parts={agentParts} total={total.cost} />
-      {levels.length > 0 && (
-        <>
-          <div className="spend-heading">
-            <h3 className="spend-label">Main agent, by effort level</h3>
-            <InfoTip label="About effort levels">Subagents record no effort, so their cost is not here.</InfoTip>
-          </div>
-          <div aria-label={levels.map(l => l.text).join(', ')} className="spend-split spend-levels" role="img">
-            {levels.map(level => (
-              <span
-                className={`spend-part spend-level-${level.shade}`}
-                key={level.name}
-                style={{ flexGrow: percentOf(level.cost, shownTotal) }}
-                {...tip(`${level.text} · ${formatDollars(level.cost)}`, { focusable: false, whenClipped: true })}
-              >
-                {level.text}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
-      {subagentTypes.length > 0 && (
-        <>
-          <h3 className="spend-label">Subagents, by type</h3>
-          <ShareBars rows={subagentTypes.map(s => ({ cost: s.cost, label: s.type ?? 'Unknown' }))} total={agents.subagents} />
-        </>
-      )}
-      {surfaceParts.length > 0 && (
-        <>
-          <h3 className="spend-label">By surface</h3>
-          <SplitBar parts={surfaceParts} total={total.cost} />
-        </>
-      )}
+      <SplitBar parts={parts} />
+      <Group format={format} rows={effort} title="Main agent, by effort level" />
+      <Group format={format} rows={types} title="Subagents, by type" />
     </section>
   );
 }

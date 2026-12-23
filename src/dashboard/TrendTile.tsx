@@ -47,7 +47,7 @@ function Sparkline({ format, labels, values }: Trend) {
 }
 
 /** An arrow and the size of the change, in percent; a flat one, neither up nor down, when it rounds to none. */
-function Change({ percent }: { percent: number }) {
+export function Change({ percent }: { percent: number }) {
   const rounded = Math.round(percent);
   let Arrow = ArrowRight;
   let direction = '';

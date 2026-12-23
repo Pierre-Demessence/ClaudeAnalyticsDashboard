@@ -4,7 +4,7 @@ import type { RangeContext } from '@/core/range';
 import type { UsageQueryRow } from '@/core/usageQuery';
 
 import { DAY_MS } from '@/core/calibration';
-import { branchRanking, effortShade, entrypointRanking, logHeight, modelRanking, projectRanking, surfaceName, tokensTiles, versionRanking } from '@/dashboard/tokensData';
+import { branchRanking, entrypointRanking, modelRanking, projectRanking, surfaceName, tokensTiles, versionRanking } from '@/dashboard/tokensData';
 
 describe('rankings', () => {
   /** A row of a ranking query: one value's tokens of one model. */
@@ -133,23 +133,5 @@ describe('tokensTiles', () => {
     expect(tile('prompts', tiles).value).toBe(3);
     expect(tile('prompts', tiles).change).toBeUndefined();
     expect(tile('input', tiles).change).toBe(20);
-  });
-});
-
-describe('logHeight', () => {
-  it('gives the largest bin the full height, an empty one none and a single message a visible bar', () => {
-    expect(logHeight(1000, 1000)).toBeCloseTo(100);
-    expect(logHeight(0, 1000)).toBe(0);
-    expect(logHeight(1, 100000)).toBeGreaterThanOrEqual(2);
-  });
-});
-
-describe('effortShade', () => {
-  it('gives each effort level its own step of the ramp, lowest to highest', () => {
-    expect(['low', 'medium', 'high', 'xhigh', 'max'].map(effortShade)).toEqual([1, 2, 3, 4, 5]);
-  });
-
-  it('puts a level it does not know in the middle', () => {
-    expect(effortShade('ultra')).toBe(3);
   });
 });

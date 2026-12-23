@@ -6,8 +6,10 @@ import '@/dashboard/list.css';
 export interface ListRow {
   id: string;
   name: string;
-  /** The page it opens. */
-  href: string;
+  /** The page it opens; a row without one opens nothing. */
+  href?: string;
+  /** A second line of detail. */
+  more?: string;
   sub: string;
   value: string;
 }
@@ -16,18 +18,30 @@ export interface ListRow {
 export function ListRows({ rows }: { rows: readonly ListRow[] }) {
   return (
     <ul className="list-rows">
-      {rows.map(row => (
-        <li key={row.id}>
-          <a href={row.href}>
+      {rows.map((row) => {
+        const content = (
+          <>
             <span className="list-main">
               <span className="list-title">{row.name}</span>
               <span className="list-sub">{row.sub}</span>
+              {row.more !== undefined && <span className="list-sub">{row.more}</span>}
             </span>
             <span className="list-value">{row.value}</span>
-            <ChevronRight aria-hidden="true" size={16} />
-          </a>
-        </li>
-      ))}
+          </>
+        );
+        return (
+          <li key={row.id}>
+            {row.href === undefined
+              ? <div>{content}</div>
+              : (
+                  <a href={row.href}>
+                    {content}
+                    <ChevronRight aria-hidden="true" size={16} />
+                  </a>
+                )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

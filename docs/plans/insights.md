@@ -1,6 +1,6 @@
 # B86 Insights, with B29 and B6
 
-Status: approved; boards chosen. Next: B86g.
+Status: approved; boards chosen. Next: B86h.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -192,10 +192,22 @@ the week's biggest lever.
   - Decided during the run: where the cache or the models came out dearer than what they are compared with, the tile
     reads "The cache adds" or "Pricier models add" with a positive amount, so it claims no saving. Alternative: keep
     the saving's label over a negative amount; change it in `SavingsCard`.
-- [ ] **B86g** The feed, the baseline, what stays in the context, Who spends it and the overload line;
+- [x] **B86g** The feed, the baseline, what stays in the context, Who spends it and the overload line;
   Cost per message and Where context grows go, and B91's pointer to `MessageCostCard` (AC1, AC5–AC7,
   AC10, AC15). Check: view tests; screenshots. Visible after: every new card, in tokens. Needs you:
   nothing.
+  - Decided during the run: for a call whose reason the boards do not word, the feed reads "Large context" (reading
+    its context cost the most) or "Large uncached input". Alternative: other words; change them in `feedReason`
+    (`dashboard/insightsData.ts`).
+  - Decided during the run: on a phone, a feed row whose line does not fit takes a second one, so its reason stays
+    readable under a long project name. Alternative: cut the project name and keep one line; change it in
+    `.feed-card .list-sub` (`dashboard/insights.css`).
+  - Decided during the run: where the feed table is narrower than 640 px, its When column goes and the date shows under
+    the name, so the name and the cost both stay in view. Alternative: scroll the table sideways, as Conversations does;
+    change it in the `640px` rule of `dashboard/insights.css`.
+  - Decided during the run: a picked feed list that a new range leaves empty stays picked and reads "No conversations
+    far above your usual in this period." (or "No calls"). Alternative: switch to the other list; change it in
+    `FeedCard`.
 - [ ] **B86h** The filter row and unit switch on Insights; the fields under "Deleted once unread" go (AC1,
   AC9, AC10, AC13). Check: `tabs` and view tests; screenshots. Visible after: Insights as its board
   draws it. Needs you: nothing.

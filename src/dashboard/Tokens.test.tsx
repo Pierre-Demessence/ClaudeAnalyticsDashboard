@@ -104,7 +104,7 @@ describe('tokens tab', () => {
     renderTokens(records);
     expect(screen.getByLabelText('Period totals')).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Tokens per day', 'By model', 'Value for the price', 'By project', 'By branch']);
-    for (const name of ['Where output goes', 'Who spends it', 'By skill or command', 'Conversations by size', 'Where context grows', 'Cost per message', 'Cache hit', 'Why the cache was written', 'When you work'])
+    for (const name of ['Where output goes', 'Who spends it', 'By skill or command', 'Conversations by size', 'What stays in the context', 'First call of a conversation', 'Far above your usual', 'Cache hit', 'Why the cache was written', 'When you work'])
       expect(screen.queryByRole('heading', { name })).toBeNull();
   });
 

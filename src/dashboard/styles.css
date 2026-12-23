@@ -920,6 +920,10 @@ details .table {
     grid-column: span 6;
   }
 
+  .span-7 {
+    grid-column: span 7;
+  }
+
   .span-8 {
     grid-column: span 8;
   }
@@ -987,12 +991,6 @@ details .table {
   /* Contains the heads only a screen reader gets, which would else widen the page. */
   position: relative;
   overflow-x: auto;
-}
-
-.shot-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 
 .chart-tooltip,
