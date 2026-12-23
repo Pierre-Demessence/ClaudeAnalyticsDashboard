@@ -1,6 +1,6 @@
 # B87.2 Quality views
 
-Status: approved; next B87.2a, whose options wait on the canvas for the user's choice.
+Status: approved; boards chosen. Next: B87.2b.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tools, the conversation page and
@@ -55,23 +55,24 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
   calls included. A share of failures is failed results over results, over calls with the quality
   fields only, on every screen. Check: core tests with a mix of covered and uncovered calls, and a call
   whose result has not arrived.
-- AC3 Tools lists each tool (an MCP server's tools as one) with its calls, its share of failures and
-  its output in the unit. The list can be ranked by calls or by failed calls: on the data above, Monitor
-  (285 calls, 38 failed) is then among its first 10 rows. B87.2a chooses how the rank is picked. A
-  tool's failures by reason are on its row or in its readout. Check: core tests; a view test of both
-  ranks.
+- AC3 Tools lists each tool (an MCP server's tools as one) with its calls, its share of failures and its
+  output in the unit. The list can be ranked by calls or by failed calls: on the data above, Monitor (285
+  calls, 38 failed) is then among its first 10 rows. On desktop every column but the name sorts, by a click
+  on its header, and the bar draws the sorted figure; the phone has a By calls | By failed switch, and the
+  output under each name. A tool's failures by reason are in its row's readout. Check: core tests; a view
+  test of both ranks.
 - AC4 Tools gives the failures by reason, largest first, a reason without a failure left out; they sum
   to all failures of the range. Check: a core test of the sum; a view test of every label.
 - AC5 Tools gives the shell commands by kind, with each kind's calls and share of failures. The share
   is that of AC2 over the Bash and PowerShell results of the calls whose commands are all of that kind; a
   kind with fewer than 20 such results shows no share. Check: core tests (one kind, two kinds with a
   failure, both shells in one call, a command without its result yet, 19 and 20 results).
-- AC6 Calls per prompt gives the median, the 90th percentile and how the prompts spread, over the
-  prompts that Tokens counts for the same range and filters. A prompt's size is all its calls,
-  subagents' included, whatever the range and the filters. Under 10 prompts the 90th percentile is
-  absent, as on Conversations. The bands are 1, 2–5, 6–10, 11–25, 26–50, 51–100 and over 100 calls. Check:
-  core tests (a turn Claude Code started, a subagent, a prompt over
-  the range's edge, a filter); a test that the count equals the `prompts` measure.
+- AC6 Calls per prompt gives the median (on the tile only), the 90th percentile and, per band, the share of
+  the prompts beside the share of the calls they made, over the prompts that Tokens counts for the same
+  range and filters. A prompt's size is all its calls, subagents' included, whatever the range and the
+  filters. Under 10 prompts the 90th percentile is absent, as on Conversations. The bands are 1, 2–5, 6–10,
+  11–25, 26–50, 51–100 and over 100 calls. Check: core tests (a turn Claude Code started, a subagent, a
+  prompt over the range's edge, a filter); a test that the count equals the `prompts` measure.
 - AC7 Interruptions and lines added and removed sum the matching calls of the range. Check: core tests.
 - AC8 Skills and commands ranks what ran under each by tokens or API $, with the number of prompts it
   ran in; the largest 8, the rest as one row, then No skill, unscaled and without a number of prompts (a
@@ -80,11 +81,11 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
   the parts sum to the range's output, and calls stored without tool detail show as Untracked. Check:
   core tests of both sums; a view test in both units.
 - AC10 Once 1 call in 100 of a period lacks the quality fields (the rule of Prompts on Tokens,
-  `lacksPrompts`), no count built on them shows: the tiles, the interruptions and the prompts per skill
-  read "—" without a change; the reasons, the shell commands and calls per prompt read "Not recorded
-  for all of this period."; a tool's readout leaves its reasons out, and the list ranks by calls only.
-  A tool's share stays, over the covered calls, and shows "—" only when none is covered. Check: view
-  tests at, over and under the limit, and with no covered call.
+  `lacksPrompts`), no count built on them shows: the tiles but Tool calls and the prompts per skill read "—"
+  without a change, the interruptions go with the content of their card; the reasons, the shell commands and
+  calls per prompt read "Not recorded for all of this period."; a tool's readout leaves its reasons out, and
+  the list ranks by calls only. A tool's share stays, over the covered calls, and shows "—" only when none
+  is covered. Check: view tests at, over and under the limit, and with no covered call.
 - AC11 Tools has the filter row and the unit switch, kept in the hash and carried as on Tokens, and
   every card follows them (parent AC1, AC2). Check: `tabs` tests; a view test per card that a filter
   changes its numbers.
@@ -101,10 +102,10 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
 - AC15 Filters matching nothing, and a period without usage, read as on Tokens (parent AC9). Within
   the limit of AC10, a period without a failure says "No tool call failed in this period." in place of
   the reasons, and one without a shell command has no commands card. Check: a test each.
-- AC16 `npm run bench` times Tools: its filtered 28-day range takes at most 10 % longer than the
-  unfiltered one (parent AC7), its unfiltered one at most 15 % longer than Tokens', and `summary`, kept
-  and after a write, at most 5 % longer than before. The kept times decide the first two. Check: the bench output, before in B87.2b's commit
-  message, after in B87.2c's and B87.2f's.
+- AC16 `npm run bench` times Tools: its filtered 28-day range takes at most 10 % longer than the unfiltered
+  one (parent AC7), its unfiltered one at most 15 % longer than Tokens', and `summary`, kept and after a
+  write, at most 5 % longer than before. The kept times decide the first two. Check: the bench output,
+  before in B87.2b's commit message, after in B87.2c's and B87.2f's.
 - AC17 Each thing on today's two cards is where "Cards today" says, or dropped with the user's agreement
   in B87.2a (parent AC10). Check: the `App` test listing the headings.
 - AC18 The new answers read the stored data only and keep the loopback rules (parent AC6). Each item
@@ -125,18 +126,25 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
   | Subagents | not drawn: Insights' Who spends it has them |
   | (absent) | why calls fail; how calls per prompt spread; where output goes |
 
-  Three questions: how tools and their failures read (AC3); where the reasons and the command kinds sit
-  (cards of their own, or views of the Tools card); how calls per prompt reads. The phone gets options
-  of its own. The options, their recommendations and every fixed answer are in the page's note
-  (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-quality>); their sources are in
-  `.design/quality/`. The conversation page's Tools card starts from the B83 `conversation` board ("5 failed"
-  beside the count), Browse's row from the current `phone-browse` board
-  (`.design/insights/boards/`).
+  Chosen, on desktop and phone (canvas page "Quality (B87.2)",
+  <https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-quality>, the boards titled Chosen; the page's
+  note holds the fixed answers): the tools as one sortable table; the reasons and the shell commands in
+  cards of their own; calls per prompt as paired bars, prompts beside calls. The rows of the grid: Tools
+  7 | Shell commands 5; Why calls fail 5 | Skills and commands 7; Calls per prompt 7 | Where output goes
+  5. Without a shell command: Tools 7 | Why calls fail 5; Skills and commands 12. On the phone: Tools, Why
+  calls fail, Shell commands, Calls per prompt, Skills and commands, Where output goes. Untracked has a gray
+  of its own (`#c6cad1` light, `#50545e` dark), since the border color vanishes on a dark card.
+
+  Pictures: `.design/quality/boards/<name>-light.png` and `-dark.png`: `desk` and `phone`, each also as
+  `-failed` (ranked by failed calls), `-usd`, `-uncovered`, `-no-failure`, `-no-shell`, `-no-match` and
+  `-no-usage`; `desk-1280`, `phone-browse`, `conversation`, `phone-conversation`, `readout-tool`,
+  `readout-skill`, `readout-conversation`, `shell-few` (kinds under 20 results). Not in git: `bash r.sh
+  boards p0.json` (then `p1`, `p2`) in `.design/quality` renders them again.
 - **Labels.** Reasons: Command failed (`failed`), Blocked before running (`blocked`), Wrong input
   (`invalid`), Not found (`missing`), Timed out (`timeout`), Refused by you (`rejected`), Other error
   (`other`). Kinds: Read files, Run programs, Git, Change files, System, Lint and types, Tests, Builds,
   Web requests, Installs, Other.
-- **Cards today**, to agree in B87.2a. By skill or command: Cost becomes the figure in the unit, with
+- **Cards today**, agreed. By skill or command: Cost becomes the figure in the unit, with
   its share of the total in the readout; the Output column goes. Where output goes: thinking, reply text
   and the total of tool calls stay as one card; its tools join the Tools card as each tool's output, so
   that tools are listed once.
@@ -148,8 +156,8 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
 - **Section** (`core/toolUse.ts`): `RangedSummary.tools`, one pass over the matching calls: per tool its
   calls, covered results, failures by reason, output tokens and cost; per command kind its count and the
   results and failures of the calls of that kind alone; the output's parts; the calls-per-prompt spread
-  (`spreadOf`) with its median over the previous period. `conversation.ts` counts a tool's failures with
-  the same helper.
+  (`spreadOf`) with each band's share of the calls and its median over the previous period.
+  `conversation.ts` counts a tool's failures with the same helper.
 - **Deleted once unread:** `Breakdown`'s `noSkill`, `otherSkills`, `output`, `skills` and
   `thinkingShare`, with `SkillCard`, `OutputCard`, `skillRows` and their styles; `breakdown.total` stays.
 - **No scan change.** Storing failures per kind would cover the last 8 % of the commands, for a
@@ -162,17 +170,12 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
 
 ## Checklist
 
-- [ ] **B87.2a** Options as "Boards" says, on a new page "Quality (B87.2)" of the canvas
-  (`claude-design` skill), with the real figures above at real sizes (37 tools, 22 skills), in both
-  themes; the states of AC10 and AC15, and API $; Browse's row. Ask the user to choose and to agree
-  to "Cards today"; then record here the chosen boards and their pictures (`.design/quality/boards/`).
-  Check: the skill's board checks. Visible after: the canvas page only. Needs you: choose the boards and
-  agree to what is moved or dropped (stops the run).
+- [x] **B87.2a** Boards and options; the user chose and agreed to "Cards today" (see "Boards").
 - [ ] **B87.2b** The bench before any change (AC16); the new sums, the `skill` dimension and the shared
   helper that counts failures (AC2, AC7, AC8). Check: `usageQuery` tests. Visible after: nothing: no view
   asks for them. Needs you: nothing.
-- [ ] **B87.2c** `core/toolUse.ts`, the `tools` view with its named queries and its section in
-  `/api/range`, the bench modes (AC3–AC6, AC9, AC14, AC16, AC18). Check: `toolUse`, `usageQueries`, `ranged`, `api` and
+- [ ] **B87.2c** `core/toolUse.ts`, the `tools` view with its named queries and its section in `/api/range`,
+  the bench modes (AC3–AC6, AC9, AC14, AC16, AC18). Check: `toolUse`, `usageQueries`, `ranged`, `api` and
   `anonymize` tests; the bench. Visible after: nothing. Needs you: nothing.
 - [ ] **B87.2d** Tools joins `FILTER_TABS`, which gives it the filter row and the unit switch and makes the
   client ask `view=tools` (`useHistoryView`); its tiles, the Tools card, skills and where output goes
