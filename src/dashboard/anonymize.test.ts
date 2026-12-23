@@ -66,6 +66,24 @@ describe('anonymizeSummary', () => {
     expect(JSON.stringify(summary)).toBe(before);
   });
 
+  it('masks the conversation and the project of the week\'s biggest lever', () => {
+    const real = realSummary();
+    const project = { name: 'secret-app', key: 'k', path: 's:\\Dev\\secret-app' };
+    const conversation = { branch: 'feat/secret-branch', project, sessionId: 's1', title: 'Fix the secret parser' };
+    const [first] = anonymizeSummary(real).usage.recent.filter(row => row.sessionId === 's1');
+    const levered = (lever: Summary['usage']['lever']) => anonymizeSummary({ ...real, usage: { ...real.usage, lever } }).usage.lever;
+
+    const switches = levered({ amount: 2, conversation, count: 1, kind: 'switches' });
+    expect(switches).toMatchObject({ amount: 2, conversation: { branch: first!.branch, project: first!.project, title: first!.title } });
+    const gap = levered({ amount: 2, hit: 0.9, kind: 'project', project, usual: 0.97 });
+    expect(gap).toMatchObject({ amount: 2, project: { key: 'k', ...first!.project } });
+    for (const lever of [switches, gap]) {
+      for (const secret of ['secret-app', 'secret-branch', 'secret parser', 'Dev'])
+        expect(JSON.stringify(lever)).not.toContain(secret);
+    }
+    expect(anonymizeSummary(real).usage).not.toHaveProperty('lever');
+  });
+
   it('masks the recent conversations, which read as their rows of the list do', () => {
     const real = realSummary();
     expect(real.usage.recent.map(conversation => conversation.title)).toEqual(['Rename the payroll module', 'Fix the secret parser']);

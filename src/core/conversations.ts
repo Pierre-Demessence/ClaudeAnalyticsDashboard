@@ -70,6 +70,16 @@ function mainBranch(counts: ReadonlyMap<string, number>): string | undefined {
   return main;
 }
 
+/** A session's branch and project, as the table has them, from its own calls alone: what needs a few builds no table. */
+export function conversationOrigin(index: RecordIndex, sessionId: string): Pick<Conversation, 'branch' | 'project'> {
+  const positions = index.sessionPositions(sessionId);
+  const branches = new Map<string, number>();
+  for (const i of positions)
+    countBranch(branches, index.records[i]!);
+  const branch = mainBranch(branches);
+  return { ...branch === undefined ? {} : { branch }, project: sessionProjects(index)(index.records[positions[0]!]!) };
+}
+
 /**
  * The `count` conversations whose last call is latest, latest first, each summed from its own calls alone: the
  * summary, which reads no other, builds no table.
@@ -81,18 +91,13 @@ export function latestConversations(index: RecordIndex, count: number, titles: R
     if (id)
       ids.add(id);
   }
-  const projectFor = sessionProjects(index);
   return [...ids].map((sessionId) => {
     const positions = index.sessionPositions(sessionId);
-    const branches = new Map<string, number>();
     let tokens = 0;
-    for (const i of positions) {
+    for (const i of positions)
       tokens += tokensOf(index.records[i]!);
-      countBranch(branches, index.records[i]!);
-    }
-    const branch = mainBranch(branches);
     const title = titles[sessionId]?.title;
-    return { ...branch === undefined ? {} : { branch }, last: index.times[positions.at(-1)!]!, project: projectFor(index.records[positions[0]!]!), sessionId, ...title === undefined ? {} : { title }, tokens };
+    return { ...conversationOrigin(index, sessionId), last: index.times[positions.at(-1)!]!, sessionId, ...title === undefined ? {} : { title }, tokens };
   });
 }
 
@@ -173,18 +178,26 @@ export function conversationTable(index: RecordIndex): ConversationTable {
   return index.derived<ConversationTable>('conversations', previous => buildTable(index, previous));
 }
 
-/** Over every stored call and conversation, whatever range and filters are picked. */
-export function usualFigures(index: RecordIndex): UsualFigures {
-  return index.derived<UsualFigures>('usual figures', () => {
+/** The share (0–1) of the input read from the prompt cache over every stored call; absent without any input. */
+export function usualCacheHit(index: RecordIndex): number | undefined {
+  // Boxed: `derived` would work an absent share out again on each call.
+  return index.derived('usual cache hit', () => {
     let cacheRead = 0;
     let input = 0;
     for (const record of index.records) {
       cacheRead += record.cacheRead;
       input += record.input + record.cacheRead + record.cacheWrite5m + record.cacheWrite1h;
     }
+    return { share: input > 0 ? cacheRead / input : undefined };
+  }).share;
+}
+
+/** Over every stored call and conversation, whatever range and filters are picked. */
+export function usualFigures(index: RecordIndex): UsualFigures {
+  return index.derived<UsualFigures>('usual figures', () => {
     const conversations = [...conversationTable(index).sessions.values()];
     return {
-      cacheHit: input > 0 ? cacheRead / input : undefined,
+      cacheHit: usualCacheHit(index),
       cost: median(conversations.map(conversation => conversation.cost)),
       tokens: median(conversations.map(conversation => conversation.tokens)),
     };

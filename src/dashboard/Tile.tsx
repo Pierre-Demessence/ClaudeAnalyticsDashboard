@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 
 import type { VerdictKind } from '@/dashboard/verdict';
 
@@ -12,16 +12,18 @@ interface Props {
   /** Explains the figure behind an info icon next to the label; only for a figure whose meaning is not obvious. */
   hint?: ReactNode;
   label: string;
+  /** The props of `useTip` for a tooltip on the whole tile. */
+  tip?: HTMLAttributes<HTMLDivElement>;
   /** Tints the tile with a verdict's color; the caller adds the matching icon. */
   tone?: VerdictKind;
   value: ReactNode;
 }
 
 /** A figure on the inner color: a small uppercase label, a large value, an optional line under it. */
-export function Tile({ className, foot, hint, label, tone, value }: Props) {
+export function Tile({ className, foot, hint, label, tip, tone, value }: Props) {
   const classes = ['tile', tone && tone !== 'info' && `tile-${tone}`, className].filter(Boolean).join(' ');
   return (
-    <div className={classes}>
+    <div className={classes} {...tip}>
       <span className="tile-label">
         {label}
         {hint && <InfoTip label={`About ${label.toLowerCase()}`}>{hint}</InfoTip>}

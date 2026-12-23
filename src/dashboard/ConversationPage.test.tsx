@@ -89,6 +89,29 @@ describe('conversation page', () => {
     expect(screen.queryByText(/your median/)).toBeNull();
   });
 
+  it('grades its cache beside the hit, with the share of the cost lost and what lost means', () => {
+    show({ page: { ...pageOf(), grade: { letter: 'C', lost: 0.076 } } });
+    const hit = within(totals()).getByText('Cache hit').closest<HTMLElement>('.tile')!;
+    expect(hit.querySelector('.cache-grade')!.textContent).toBe('grade C');
+    expect(hit.querySelector('.cache-grade')!.getAttribute('data-grade')).toBe('C');
+    expect(hit.querySelector('.trend-change')!.textContent).toBe('7% of the cost lost');
+    fireEvent.focus(hit);
+    expect(screen.getByRole('tooltip').textContent).toBe('Lost: what writing the cache again cost beyond reading it, after a pause, a model switch or no known reason.');
+  });
+
+  it('keeps your usual under the grade when nothing to speak of was lost', () => {
+    show({ page: { ...pageOf(), grade: { letter: 'A', lost: 0.009 } } });
+    expect(tile('Cache hit')).toBe('Cache hit0%grade Ayour usual 0%');
+  });
+
+  it('has no grade and no tooltip on a conversation too small to grade', () => {
+    const { grade: _grade, ...page } = pageOf();
+    show({ page });
+    const hit = within(totals()).getByText('Cache hit').closest<HTMLElement>('.tile')!;
+    expect(hit.textContent).toBe('Cache hit0%your usual 0%');
+    expect(hit.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('says how many times the median its tokens and cost are, from twice it', () => {
     const small = ['b', 'c', 'd'].map((sessionId, i) => rec(10 + i, { input: 100_000, sessionId }));
     show({ page: pageOf([...RECORDS, ...small]) });

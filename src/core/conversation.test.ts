@@ -112,6 +112,34 @@ describe('buildConversation', () => {
     expect(buildConversation(index, 's', [compaction('2026-10-01T10:01:00Z')])!.compactions).toEqual([1]);
   });
 
+  describe('its cache grade', () => {
+    // A pause outlives the 1-hour cache: the second call writes the same tokens again.
+    const paused = (tokens: number) => createRecordIndex([
+      rec('2026-10-01T10:00:00Z', { cacheWrite1h: tokens, output: 0 }),
+      rec('2026-10-01T12:00:00Z', { cacheWrite1h: tokens, output: 0 }),
+    ]);
+
+    it('is the share of its whole cost that went to writing the cache again', () => {
+      const { grade, totals } = buildConversation(paused(400_000), 's', [])!;
+      // $8 a million tokens written for an hour, $0.20 read.
+      expect(totals.cost).toBeCloseTo(6.4, 9);
+      expect(grade!.lost).toBeCloseTo(400_000 * 7.8 / 1_000_000 / 6.4, 9);
+      expect(grade!.letter).toBe('F');
+    });
+
+    it('is absent under $0.50', () => {
+      expect(buildConversation(paused(20_000), 's', [])).not.toHaveProperty('grade');
+    });
+
+    it('takes a write after a compaction as no loss', () => {
+      const calls = createRecordIndex([
+        rec('2026-10-01T10:00:00Z', { cacheWrite1h: 400_000 }),
+        rec('2026-10-01T10:02:00Z', { cacheWrite1h: 100_000 }),
+      ]);
+      expect(buildConversation(calls, 's', [compaction('2026-10-01T10:01:00Z')])!.grade).toEqual({ letter: 'A', lost: 0 });
+    });
+  });
+
   it('is nothing for a session without a stored call', () => {
     const index = createRecordIndex([...records, rec('2026-10-01T11:00:00Z', { sessionId: undefined })]);
     for (const id of ['nothing', '', '__proto__', 'constructor'])

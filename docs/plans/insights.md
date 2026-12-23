@@ -1,6 +1,6 @@
 # B86 Insights, with B29 and B6
 
-Status: B86i built, not reviewed or committed (the uncommitted files are its work); waiting on the answer to its Blocked question. Next: B86i, then B86j.
+Status: B86a to B86i done. Next: B86j (README, AGENTS.md, decisions, then this plan's deletion).
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -104,9 +104,10 @@ the week's biggest lever.
 - AC13 Filters matching nothing, and a period without usage, read as on Tokens (parent AC9). Check: a
   test each.
 - AC14 `npm run bench` times Insights: its filtered 28-day range takes at most 10 % longer than the
-  unfiltered one (parent AC7) and its unfiltered one at most 15 % longer than Tokens'; `summary`, kept
-  and after a write, at most 10 % longer than before B86b, and at most 100 ms longer on new data.
-  B86b records the figures before it. Check: the bench output, in the commit messages of B86b, B86d and
+  unfiltered one (parent AC7) and its unfiltered one at most 15 % longer than Tokens'; `summary`, kept,
+  at most 10 % longer than before B86b, after a write at most 25 % longer (it works out the tips behind
+  Summary's lever and Browse's count), and at most 100 ms longer on new data. B86b records the figures
+  before it. Check: the bench output, in the commit messages of B86b, B86d and
   B86i.
 - AC15 Each thing on today's Insights cards is where "Cards today" says, or dropped with the user's
   agreement in B86a (parent AC10). Check: the `App` test listing the headings.
@@ -211,24 +212,12 @@ the week's biggest lever.
 - [x] **B86h** The filter row and unit switch on Insights; the fields under "Deleted once unread" go (AC1,
   AC9, AC10, AC13). Check: `tabs` and view tests; screenshots. Visible after: Insights as its board
   draws it. Needs you: nothing.
-- [ ] **B86i** The grade on the conversation page, Summary's Biggest lever, Browse's Insights value
+- [x] **B86i** The grade on the conversation page, Summary's Biggest lever, Browse's Insights value
   (AC1, AC3, AC11, AC12, AC14). Check: view, `browseData` and `anonymize` tests; the bench;
   screenshots. Visible after: all three. Needs you: nothing.
   - Decided during the run: the share lost under a conversation's grade is rounded down, so it never reads as the next
     grade's (4.9 % reads 4 % beside a B), and under 1 % the tile keeps "your usual". Alternative: round to the nearest
     and write "under 1 %"; change it in `lostShare` (`dashboard/conversationPageData.ts`).
-  - Blocked: the item is built and sits uncommitted in the working tree, but one speed limit of AC14 fails. Right after
-    new usage, `summary` takes 577 ms where AC14 allows 571 ms (519 ms before B86b, +11 %). Old and new code run in turn
-    give about 505 ms against 620 ms (+22 %), so this is a real slowdown: the dashboard's load right after new usage is
-    about 0.1 s slower. The time goes to the tips and cache-write causes behind Summary's Biggest lever and Browse's tip
-    count. Three rounds of speed work brought it from 656 ms to 577 ms. Every other limit of AC14 is met. A write of only
-    a few records is not measured. Which do you want?
-    - (A) Accept the slower load after new usage: the item stays as built and AC14 allows it. The load stays faster than
-      before B86b on unchanged data (415 ms against 544 ms) and on new data (756 ms against 940 ms), though the later run was on a faster machine state, so these two gains are likely overstated.
-    - (B) Get back within 10 % in a further step, either by keeping the tip figures between writes (more code, and kept
-      figures that must follow the data) or by fetching the lever and tip count in their own request (the API changes,
-      and both appear slightly after the page).
-    - Recommendation: A. The delay is hard to notice, it only follows new usage, and the code stays simpler.
 - [ ] **B86j** README text; `AGENTS.md` (filters apply to `usage` and `insights`, what `summary.usage`
   masks, the Insights section beside named queries); decisions: "Tokens and Insights: upgrades by
   highest version, outliers from $1" (its pause), "A no-gap cache flush needs the lost read written

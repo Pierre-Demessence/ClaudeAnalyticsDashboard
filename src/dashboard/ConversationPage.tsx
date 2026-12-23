@@ -12,7 +12,7 @@ import type { ConversationState } from '@/dashboard/useConversation';
 import { timesMedian } from '@/core/conversation';
 import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { ConversationChart } from '@/dashboard/ConversationChart';
-import { conversationName, conversationPlace, skillFigures, spanText, toolFigures } from '@/dashboard/conversationPageData';
+import { conversationName, conversationPlace, lostShare, skillFigures, spanText, toolFigures } from '@/dashboard/conversationPageData';
 import { UnitToggle } from '@/dashboard/Filters';
 import { formatDuration, formatInteger, formatPercent } from '@/dashboard/format';
 import { PageHead } from '@/dashboard/PageHead';
@@ -35,7 +35,8 @@ function MedianBadge({ median, value }: { median?: number; value: number }) {
 }
 
 function Tiles({ page }: { page: Conversation }) {
-  const { compactions, totals, usual } = page;
+  const hover = useTip();
+  const { compactions, grade, totals, usual } = page;
   const tokens = tokensOf(totals);
   const input = totals.input + totals.cacheWrite + totals.cacheRead;
   const span = spanText(totals.firstCall, totals.lastCall, Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -51,6 +52,8 @@ function Tiles({ page }: { page: Conversation }) {
       {span.until && <span className="conversation-end">{span.until}</span>}
     </span>
   );
+  const hit = input > 0 ? formatPercent(totals.cacheRead / input * 100) : '—';
+  const usualHit = usual.cacheHit === undefined ? undefined : `your usual ${formatPercent(usual.cacheHit * 100)}`;
   return (
     <section aria-label="Conversation totals" className="trend-row">
       <div className="trend-grid">
@@ -58,7 +61,23 @@ function Tiles({ page }: { page: Conversation }) {
         {tile('Cost', formatAmount('cost')(totals.cost), <MedianBadge median={usual.cost} value={totals.cost} />)}
         {tile('Active time', formatDuration(totals.activeMs), when)}
         {tile('Calls', formatInteger(totals.calls), prompts)}
-        {tile('Cache hit', input > 0 ? formatPercent(totals.cacheRead / input * 100) : '—', usual.cacheHit === undefined ? undefined : `your usual ${formatPercent(usual.cacheHit * 100)}`)}
+        <TrendTile
+          className="card"
+          foot={lostShare(grade) ?? usualHit}
+          label="Cache hit"
+          tip={grade && hover('Lost: what writing the cache again cost beyond reading it, after a pause, a model switch or no known reason.')}
+          value={grade
+            ? (
+                <>
+                  {hit}
+                  <span className="cache-grade" data-grade={grade.letter}>
+                    <span className="visually-hidden">grade </span>
+                    {grade.letter}
+                  </span>
+                </>
+              )
+            : hit}
+        />
         {tile('Compactions', formatInteger(compactions.length))}
       </div>
     </section>

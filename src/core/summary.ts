@@ -582,7 +582,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     timeZone,
     unknownModels,
     updateCheck: input.updateCheck ?? true,
-    usage: summaryUsage(index, now, { resets, timeZone, titles: input.titles ?? {} }),
+    usage: summaryUsage(index, now, { resets, timeZone, titles: input.titles ?? {} }, input.events),
     weekHistory,
     weekLimitThreshold,
   };

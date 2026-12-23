@@ -233,8 +233,24 @@ describe('summaryUsage', () => {
     expect(recent.map(conversation => [conversation.sessionId, conversation.title, conversation.project.name])).toEqual([['d', 'Fix it', 'two'], ['c', undefined, 'one'], ['b', undefined, 'one']]);
   });
 
+  it('gives the first tip of this week and the number of those of the last 4 weeks, over every call', () => {
+    // A rewrite after a pause in the week before: $2.88 at 5 minutes' price. This week's switches models: $1.44.
+    const write = (ts: string, sessionId: string, model = 'claude-opus-5-5') => ({ ...call(ts, sessionId), cacheRead: 0, cacheWrite5m: 600_000, model });
+    const index = createRecordIndex([
+      write('2026-09-29T09:00:00Z', 'b'),
+      write('2026-09-29T11:00:00Z', 'b'),
+      write('2026-10-06T09:00:00Z', 'd'),
+      write('2026-10-06T09:01:00Z', 'd', 'claude-sonnet-5-6'),
+    ]);
+    const { lever, tips } = summaryUsage(index, now, ctx);
+    expect(lever).toMatchObject({ conversation: { sessionId: 'd' }, count: 1, kind: 'switches' });
+    expect(tips).toBe(2);
+  });
+
   it('has nothing to say without a call', () => {
-    const { days, fourWeeks, projects, recent, week } = summaryUsage(createRecordIndex([]), now, ctx);
-    expect([days, fourWeeks, projects, recent, week.totals]).toEqual([[], [], 0, [], []]);
+    const summed = summaryUsage(createRecordIndex([]), now, ctx);
+    const { days, fourWeeks, projects, recent, tips, week } = summed;
+    expect([days, fourWeeks, projects, recent, tips, week.totals]).toEqual([[], [], 0, [], 0, []]);
+    expect(summed).not.toHaveProperty('lever');
   });
 });

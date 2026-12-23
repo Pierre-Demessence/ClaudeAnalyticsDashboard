@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ConversationCall, ConversationPage } from '@/core/conversation';
 
-import { barValue, conversationLanes, conversationName, conversationPlace, gridStep, groupCalls, skillFigures, spanText, tickText, toolFigures } from '@/dashboard/conversationPageData';
+import { barValue, conversationLanes, conversationName, conversationPlace, gridStep, groupCalls, lostShare, skillFigures, spanText, tickText, toolFigures } from '@/dashboard/conversationPageData';
 
 const T0 = Date.parse('2026-12-08T14:02:00Z');
 const MINUTE = 60_000;
@@ -120,5 +120,18 @@ describe('spanText', () => {
     expect(long.weekday).toBeUndefined();
     expect(long.text).toContain('8 Dec');
     expect(long.until).toContain('10 Dec');
+  });
+});
+
+describe('lostShare', () => {
+  it('rounds down, so that the share never reads as the next grade\'s', () => {
+    expect(lostShare({ letter: 'B', lost: 0.049 })).toBe('4% of the cost lost');
+    expect(lostShare({ letter: 'C', lost: 0.07 })).toBe('7% of the cost lost');
+    expect(lostShare({ letter: 'F', lost: 0.22 })).toBe('22% of the cost lost');
+  });
+
+  it('says nothing under 1 %, or without a grade', () => {
+    expect(lostShare({ letter: 'A', lost: 0.0099 })).toBeUndefined();
+    expect(lostShare(undefined)).toBeUndefined();
   });
 });

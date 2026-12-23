@@ -5,7 +5,7 @@ import type { Metric } from '@/dashboard/usageData';
 
 import { dayKey } from '@/core/aggregate';
 import { familyOf } from '@/core/family';
-import { formatClock, formatDay, formatDayTime, formatTokens, formatUsd, formatWeekday } from '@/dashboard/format';
+import { formatClock, formatDay, formatDayTime, formatPercent, formatTokens, formatUsd, formatWeekday } from '@/dashboard/format';
 import { SERIES } from '@/dashboard/models';
 
 /** Where it ran: the project and the branch. */
@@ -114,6 +114,16 @@ export function groupCalls(page: ConversationPage, metric: Metric, cap: number):
 
 /** A bar's height: the average of the agent's calls in it. */
 export const barValue = (share: BarShare) => share.sum / share.calls;
+
+/**
+ * The share of the cost lost under a graded cache hit: whole and rounded down, so that it never reads as the next
+ * grade's; nothing under 1 %.
+ */
+export function lostShare(grade: ConversationPage['grade']): string | undefined {
+  // The epsilon keeps a float like 0.07 * 100 from losing a point.
+  const percent = grade ? Math.floor(grade.lost * 100 + 1e-9) : 0;
+  return percent >= 1 ? `${formatPercent(percent)} of the cost lost` : undefined;
+}
 
 /** A line of the Tools or the Skills card: a name, and the figure its bar is drawn from. */
 export interface NamedFigure {

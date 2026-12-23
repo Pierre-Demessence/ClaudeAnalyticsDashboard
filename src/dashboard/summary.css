@@ -1,4 +1,4 @@
-/* The phone's Summary: the Limits card, the weekly and 5-hour use stacked, whose parts (labels, meter, chip) are the status bar's, in shell.css; the This week card; and Recent conversations, whose rows are a list's (list.css). */
+/* The phone's Summary: the Limits card, the weekly and 5-hour use stacked, whose parts (labels, meter, chip) are the status bar's, in shell.css; the This week card; the week's biggest lever, a tip of Insights' (insights.css); and Recent conversations, whose rows are a list's (list.css). */
 
 .summary-limits {
   display: flex;
@@ -57,6 +57,7 @@
 }
 
 .summary-week .summary-head,
+.summary-lever .summary-head,
 .summary-recent .summary-head {
   margin-bottom: 14px;
 }
@@ -81,4 +82,16 @@
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 400;
+}
+
+.summary-tip {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+/* A step smaller than on Insights' wide rows. */
+.summary-tip .insight-tip-amount {
+  font-size: 16px;
 }

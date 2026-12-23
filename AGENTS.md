@@ -109,7 +109,7 @@ considering work done.
 - Hide names (the user menu's switch) masks project names, paths, branches and conversation titles in one
   place: `anonymizeSummary` (`dashboard/anonymize.ts`, applied in `App.tsx`), `anonymizeRanged` (`useHistoryView`),
   `anonymizeConversation` (`useConversation`) and `anonymizeSearch` (`useSearch`). A new field showing one is added
-  there, and views read it from those four only. Of `summary.usage`, only `recent` is masked: its queries take no `by`.
+  there, and views read it from those four only. Of `summary.usage`, only `recent` and `lever` are masked: its queries take no `by`.
 - Claude Design (maintainer only): one canvas, "Claude Code Analytics redesign"
   (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>); a new design is a page in it,
   never a new artifact. Contributors show UI changes with screenshots in the PR.

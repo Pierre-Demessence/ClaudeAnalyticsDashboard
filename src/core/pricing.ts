@@ -136,9 +136,13 @@ export function cacheReadPrice(record: Priced): number {
  * lifetimes (the 5-minute one when it wrote nothing); 0 when the model has no price.
  */
 export function cacheWritePrice(record: Priced): number {
+  const price = priceOf(record);
+  if (!price)
+    return 0;
   const written = record.cacheWrite5m + record.cacheWrite1h;
-  const parts = costParts(written > 0 ? record : { ...record, cacheWrite5m: 1 }, priceOf(record));
-  return parts ? (parts.cacheWrite5m + parts.cacheWrite1h) / (written || 1) : 0;
+  // Worked out without a `costParts` per call: the summary reads it for every call of a project.
+  const times = written > 0 ? (record.cacheWrite5m * CACHE_WRITE_5M + record.cacheWrite1h * CACHE_WRITE_1H) / written : CACHE_WRITE_5M;
+  return price.input * times / 1_000_000 * (record.speed === 'fast' ? FAST_MODE : 1);
 }
 
 /** API-equivalent cost in USD; `known` is false when the model has no price. */

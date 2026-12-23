@@ -10,14 +10,14 @@ import type { ListedConversation, Project } from './conversations.ts';
 import type { CostParts } from './pricing.ts';
 import type { Range } from './range.ts';
 import type { RecordIndex } from './recordIndex.ts';
-import type { ApiEvent } from './types.ts';
+import type { ApiEvent, UsageRecord } from './types.ts';
 import type { QueryContext, UsageFilter } from './usageQuery.ts';
 
 import { dayKey } from './aggregate.ts';
 import { sessionProjects } from './breakdown.ts';
 import { cacheWrites, contextOf } from './cacheWrites.ts';
-import { contextTokens } from './contextAdded.ts';
-import { conversationTable, usualFigures } from './conversations.ts';
+import { contextTokens, IMAGE_TOKENS } from './contextAdded.ts';
+import { conversationOrigin, conversationTable, usualCacheHit, usualFigures } from './conversations.ts';
 import { dedupeHits } from './events.ts';
 import { familyOf } from './family.ts';
 import { toolLabel } from './outputSplit.ts';
@@ -183,7 +183,10 @@ function callsIn(index: RecordIndex, range: Range, filter: UsageFilter | undefin
     return matched;
   const start = index.lowerBound(range.from);
   const end = range.to <= range.from ? start : index.lowerBound(range.to);
-  return Array.from({ length: end - start }, (_, n) => start + n);
+  const positions = Array.from<number>({ length: end - start });
+  for (let n = 0; n < positions.length; n++)
+    positions[n] = start + n;
+  return positions;
 }
 
 function weeklyBuckets({ resets, timeZone }: QueryContext): (ms: number) => string {
@@ -334,12 +337,11 @@ function tally() {
   };
 }
 
-/** What stays in the context, and the tip on the results too large to carry. */
-function carryingOf({ calls, index, refOf, writes }: Source): { carrying: CarriedTool[]; large: Tip } {
+/** What stays in the context. */
+function carryingOf({ calls, index, writes }: Source): CarriedTool[] {
   const tools = new Map<string, CarriedTool>();
-  const large = tally();
   for (const i of calls) {
-    const { context, model, sessionId } = index.records[i]!;
+    const { context, model } = index.records[i]!;
     if (!context)
       continue;
     for (const [name, size] of Object.entries(context)) {
@@ -355,15 +357,33 @@ function carryingOf({ calls, index, refOf, writes }: Source): { carrying: Carrie
       tool.images += size.images;
       tool.readTokens += tokens * writes.reads[i]!;
       tool.tokens += tokens;
-      // A call's results are summed per tool: their average stands for each.
-      if (size.results > 0 && tokens / size.results > LARGE_RESULT_TOKENS)
-        large.add(cost, size.results, sessionId);
     }
   }
-  const carrying = [...tools.values()]
+  return [...tools.values()]
     .map(tool => ({ ...tool, readTokens: Math.round(tool.readTokens), tokens: Math.round(tool.tokens) }))
     .sort((a, b) => b.readTokens - a.readTokens || b.tokens - a.tokens || a.name.localeCompare(b.name));
-  return { carrying, large: large.tip('results', refOf) };
+}
+
+/** The tip on the results too large to carry. */
+function largeResultsTip({ calls, index, refOf, writes }: Source): Tip {
+  const large = tally();
+  for (const i of calls) {
+    const { context, model, sessionId } = index.records[i]!;
+    if (!context)
+      continue;
+    // No array per call: the summary runs this on every build.
+    for (const name in context) {
+      const size = context[name]!;
+      // A token is more than one character: the sizes too small in characters need no estimate.
+      if (size.results <= 0 || size.chars + size.images * IMAGE_TOKENS <= LARGE_RESULT_TOKENS * size.results)
+        continue;
+      // A call's results are summed per tool: their average stands for each.
+      const tokens = contextTokens(size, model);
+      if (tokens / size.results > LARGE_RESULT_TOKENS)
+        large.add(tokens * writes.readPrices[i]!, size.results, sessionId);
+    }
+  }
+  return large.tip('results', refOf);
 }
 
 function rewriteTips({ calls, index, refOf, writes }: Source): Tip[] {
@@ -384,20 +404,19 @@ function rewriteTips({ calls, index, refOf, writes }: Source): Tip[] {
  * that of all its main-thread calls; what it saves is that of its matching ones, its subagents' aside.
  */
 function smallPromptTip({ calls, index }: Source): Tip {
+  /** Whether the call is one the tip counts for its prompt. */
+  const counted = ({ auto, model, sessionId, sidechain }: UsageRecord) => {
+    if (!sessionId || sidechain || auto)
+      return false;
+    const family = familyOf(model);
+    return family === 'opus' || family === 'fable';
+  };
   const prompts = new Map<string, { calls: number; output: number; saving: number; sessionId: string }>();
   for (const i of calls) {
-    const { auto, model, promptId, sessionId, sidechain } = index.records[i]!;
-    if (!promptId || !sessionId || sidechain || auto)
-      continue;
-    const family = familyOf(model);
-    if (family !== 'opus' && family !== 'fable')
-      continue;
-    let prompt = prompts.get(promptId);
-    if (!prompt) {
-      prompt = { calls: 0, output: 0, saving: 0, sessionId };
-      prompts.set(promptId, prompt);
-    }
-    prompt.saving += index.savings(i).sonnet;
+    const record = index.records[i]!;
+    const { promptId } = record;
+    if (promptId && !prompts.has(promptId) && counted(record))
+      prompts.set(promptId, { calls: 0, output: 0, saving: 0, sessionId: record.sessionId! });
   }
 
   for (const sessionId of new Set([...prompts.values()].map(prompt => prompt.sessionId))) {
@@ -410,49 +429,61 @@ function smallPromptTip({ calls, index }: Source): Tip {
       prompt.output += output;
     }
   }
-
-  let amount = 0;
-  let count = 0;
-  for (const prompt of prompts.values()) {
+  for (const [promptId, prompt] of prompts) {
     if (prompt.calls > SMALL_PROMPT_CALLS || prompt.output > SMALL_PROMPT_OUTPUT)
-      continue;
-    amount += prompt.saving;
-    count++;
+      prompts.delete(promptId);
   }
-  return { amount, count, kind: 'prompts' };
+
+  // Priced once the sizes are known: pricing a call on another model costs, and few prompts are small.
+  for (const i of calls) {
+    const record = index.records[i]!;
+    const prompt = record.promptId ? prompts.get(record.promptId) : undefined;
+    if (prompt && counted(record))
+      prompt.saving += index.savings(i).sonnet;
+  }
+  const amount = [...prompts.values()].reduce((sum, prompt) => sum + prompt.saving, 0);
+  return { amount, count: prompts.size, kind: 'prompts' };
 }
 
 /** The project whose cache hit, under the usual one, cost the most; none when no project is that far under. */
 function projectTip({ calls, index }: Source): Tip | undefined {
-  const usual = usualFigures(index).cacheHit;
+  const usual = usualCacheHit(index);
   if (usual === undefined)
     return undefined;
   const projectFor = sessionProjects(index);
-  // `dearer` sums, over each call's prompt, what writing a token cost more than reading it.
-  const projects = new Map<string, { name: string; calls: number; dearer: number; input: number; read: number }>();
+  const projects = new Map<string, { name: string; calls: number; input: number; read: number }>();
   for (const i of calls) {
     const record = index.records[i]!;
     const { name, path } = projectFor(record);
     let project = projects.get(path);
     if (!project) {
-      project = { name, calls: 0, dearer: 0, input: 0, read: 0 };
+      project = { name, calls: 0, input: 0, read: 0 };
       projects.set(path, project);
     }
-    const prompt = contextOf(record);
     project.calls++;
-    project.dearer += prompt * (cacheWritePrice(record) - cacheReadPrice(record));
-    project.input += prompt;
+    project.input += contextOf(record);
     project.read += record.cacheRead;
   }
 
-  let worst: Extract<Tip, { kind: 'project' }> | undefined;
-  for (const [path, { name, calls, dearer, input, read }] of projects) {
-    if (calls < PROJECT_CALLS || input === 0)
-      continue;
-    const hit = read / input;
+  // The projects far enough under the usual hit; `dearer` sums, over each of their calls' prompt, what writing a token
+  // cost more than reading it. Prices are read for their calls alone.
+  const under = new Map<string, { name: string; dearer: number; hit: number }>();
+  for (const [path, { name, calls, input, read }] of projects) {
     // A gap of just 3 points must not fall under it by the floats' rounding.
-    if (usual - hit < PROJECT_HIT_GAP - 1e-9)
-      continue;
+    if (calls >= PROJECT_CALLS && input > 0 && usual - read / input >= PROJECT_HIT_GAP - 1e-9)
+      under.set(path, { name, dearer: 0, hit: read / input });
+  }
+  if (under.size === 0)
+    return undefined;
+  for (const i of calls) {
+    const record = index.records[i]!;
+    const project = under.get(projectFor(record).path);
+    if (project)
+      project.dearer += contextOf(record) * (cacheWritePrice(record) - cacheReadPrice(record));
+  }
+
+  let worst: Extract<Tip, { kind: 'project' }> | undefined;
+  for (const [path, { name, dearer, hit }] of under) {
     const amount = (usual - hit) * dearer;
     if (!worst || amount > worst.amount)
       worst = { amount, hit, kind: 'project', project: { name, key: projectKey(path), path }, usual };
@@ -494,36 +525,51 @@ function overloadsOf(index: RecordIndex, range: Range, events: readonly ApiEvent
   return times.length > 0 ? { count: times.length, last: times.at(-1)! } : undefined;
 }
 
-/** The Insights of a range. Titles and reset times come from `ctx`, compactions and overloads from `events`. */
-export function buildInsights(index: RecordIndex, range: Range, events: readonly ApiEvent[], ctx: QueryContext, { filter, previous }: InsightsOptions = {}): Insights {
+/** What every part of the range's Insights reads. */
+function sourceOf(index: RecordIndex, range: Range, events: readonly ApiEvent[], ctx: QueryContext, filter?: UsageFilter): Source {
+  // From the session's own calls: a summary's tips build no conversation table.
   const refOf = (sessionId: string): ConversationRef => {
-    const { branch, project } = conversationTable(index).sessions.get(sessionId)!;
     const title = ctx.titles[sessionId]?.title;
-    return { ...branch === undefined ? {} : { branch }, project, sessionId, ...title === undefined ? {} : { title } };
+    return { ...conversationOrigin(index, sessionId), sessionId, ...title === undefined ? {} : { title } };
   };
   const daily = rangeDays(range) <= DAILY_RANGE_MAX_DAYS;
-  const source: Source = {
+  return {
     calls: callsIn(index, range, filter),
     index,
     refOf,
     writes: cacheWrites(index, events),
     bucketer: () => (daily ? ms => dayKey(ms, ctx.timeZone) : weeklyBuckets(ctx)),
   };
+}
 
-  const cost = source.calls.reduce((sum, i) => sum + index.costs[i]!, 0);
-  const { carrying, large } = carryingOf(source);
+const costOf = ({ calls, index }: Source) => calls.reduce((sum, i) => sum + index.costs[i]!, 0);
+
+/** The tips worth telling of a range that cost `cost`, largest first. */
+function tipsOf(source: Source, cost: number): Tip[] {
   const project = projectTip(source);
-  const overloads = overloadsOf(index, range, events, filter);
-  const tips = [...rewriteTips(source), smallPromptTip(source), large, ...project ? [project] : []]
+  return [...rewriteTips(source), smallPromptTip(source), largeResultsTip(source), ...project ? [project] : []]
     .filter(tip => tip.amount >= TIP_USD && tip.amount >= TIP_SHARE * cost)
     .sort((a, b) => b.amount - a.amount);
+}
 
-  const usualHit = usualFigures(index).cacheHit;
+/** The tips of a range over every call, as its Insights have them without a filter: what Summary and Browse tell. */
+export function buildTips(index: RecordIndex, range: Range, events: readonly ApiEvent[], ctx: QueryContext): Tip[] {
+  const source = sourceOf(index, range, events, ctx);
+  return tipsOf(source, costOf(source));
+}
+
+/** The Insights of a range. Titles and reset times come from `ctx`, compactions and overloads from `events`. */
+export function buildInsights(index: RecordIndex, range: Range, events: readonly ApiEvent[], ctx: QueryContext, { filter, previous }: InsightsOptions = {}): Insights {
+  const source = sourceOf(index, range, events, ctx, filter);
+  const cost = costOf(source);
+  const overloads = overloadsOf(index, range, events, filter);
+  const tips = tipsOf(source, cost);
+  const usualHit = usualCacheHit(index);
 
   return {
     ...causesOf(source),
     baseline: baselineOf(source, previous && callsIn(index, previous, filter)),
-    carrying,
+    carrying: carryingOf(source),
     cost,
     feed: feedOf(source),
     ...overloads && { overloads },

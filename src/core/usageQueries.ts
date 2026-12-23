@@ -1,13 +1,16 @@
 import type { ListedConversation } from './conversations.ts';
 import type { DayMeasure } from './daysCube.ts';
+import type { Tip } from './insights.ts';
 import type { Range } from './range.ts';
 import type { RecordIndex } from './recordIndex.ts';
+import type { ApiEvent } from './types.ts';
 import type { Measure, QueryContext, UsageFilter, UsageQuery, UsageQueryRow } from './usageQuery.ts';
 
 import { dayKey, startOfDay } from './aggregate.ts';
 import { HOUR_MS } from './calibration.ts';
 import { latestConversations } from './conversations.ts';
 import { daysCube, runDaysQuery } from './daysCube.ts';
+import { buildTips } from './insights.ts';
 import { addDays, DAILY_RANGE_MAX_DAYS, previousRange, rangeDays, resolveRange } from './range.ts';
 import { matchingCalls, runQuery } from './usageQuery.ts';
 
@@ -168,6 +171,8 @@ export interface SummaryUsage {
   days: string[];
   /** The sum of the "Last 4 weeks" preset: one row, none without a call. */
   fourWeeks: UsageQueryRow[];
+  /** The first tip of the week in progress, as Insights has it on "This week"; absent without one. */
+  lever?: Tip;
   /** The period the week's changes compare with; absent while nothing of the week has elapsed. */
   previous?: Range;
   /** How many projects have a call in the "Last 4 weeks" preset. */
@@ -176,6 +181,8 @@ export interface SummaryUsage {
   range: Range;
   /** The latest conversations by last call, latest first. */
   recent: ListedConversation[];
+  /** How many tips Insights has on the "Last 4 weeks" preset. */
+  tips: number;
   /** The answers of `SUMMARY_QUERIES` over `range`. */
   week: UsageAnswers;
 }
@@ -199,19 +206,22 @@ function callDays(index: RecordIndex, timeZone: string): string[] {
   return days;
 }
 
-export function summaryUsage(index: RecordIndex, now: number, ctx: QueryContext): SummaryUsage {
+export function summaryUsage(index: RecordIndex, now: number, ctx: QueryContext, events: readonly ApiEvent[] = []): SummaryUsage {
   const thisWeek = { back: 0, kind: 'preset', preset: 'week' } as const;
   const at = { ...ctx, now };
   const range = resolveRange(thisWeek, at);
   const previous = previousRange(thisWeek, at);
   const fourWeeks = resolveRange({ ...thisWeek, preset: '4weeks' }, at);
+  const [lever] = buildTips(index, range, events, ctx);
   return {
     days: callDays(index, ctx.timeZone),
     fourWeeks: runQuery(index, fourWeeks, { measures: TOKENS }, undefined, ctx),
+    ...lever && { lever },
     previous,
     projects: runQuery(index, fourWeeks, { by: 'project', measures: [] }, undefined, ctx).length,
     range,
     recent: latestConversations(index, RECENT_CONVERSATIONS, ctx.titles),
+    tips: buildTips(index, fourWeeks, events, ctx).length,
     week: runNamedQueries(index, range, ctx, undefined, { previous, queries: SUMMARY_QUERIES }),
   };
 }

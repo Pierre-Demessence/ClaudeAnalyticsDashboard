@@ -11,6 +11,7 @@ import { MiniMeter, Projection, SessionResets, StaleMark, StatusPill } from '@/d
 import { NO_READING, sessionMeterLabel, sessionStatus, statusNumber, weeklyMeterLabel, weeklyStatus } from '@/dashboard/limitStatusData';
 import { ListRows } from '@/dashboard/ListRows';
 import { tabHref } from '@/dashboard/tabs';
+import { TipLines } from '@/dashboard/TipsCard';
 import { weekTiles } from '@/dashboard/tokensData';
 import { TrendTile } from '@/dashboard/TrendTile';
 import { useNow } from '@/dashboard/useNow';
@@ -48,6 +49,28 @@ function WeekCard({ summary, unit }: { summary: Summary; unit: PickedFilters['un
   );
 }
 
+/** The first of Insights' tips on This week: what to change first. No card without one. */
+function LeverCard({ summary, unit }: { summary: Summary; unit: PickedFilters['unit'] }) {
+  const { lever } = summary.usage;
+  if (!lever)
+    return null;
+  return (
+    <section className="card summary-lever">
+      <div className="summary-head">
+        <h2>This week's biggest lever</h2>
+        {/* The tip covers every call: the link drops the filters, so that Insights opens on the same one. */}
+        <a className="summary-link" href={tabHref('insights', THIS_WEEK, { unit })}>
+          Insights
+          <ChevronRight aria-hidden="true" size={16} />
+        </a>
+      </div>
+      <div className="summary-tip">
+        <TipLines tip={lever} />
+      </div>
+    </section>
+  );
+}
+
 /** The latest conversations, each with its tokens over all its calls. */
 function RecentCard({ filters, picked, summary }: { filters?: PickedFilters; picked?: PickedRanges; summary: Summary }) {
   const now = useNow();
@@ -69,7 +92,7 @@ function RecentCard({ filters, picked, summary }: { filters?: PickedFilters; pic
   );
 }
 
-/** The phone's landing page: the limits stacked in one card, the week in progress, then the latest conversations. */
+/** The phone's landing page: the limits stacked in one card, the week in progress and its biggest lever, then the latest conversations. */
 export function SummaryView({ filters, picked, summary }: { filters?: PickedFilters; picked?: PickedRanges; summary: Summary }) {
   const now = useNow();
   const weekly = weeklyStatus(summary.current, now);
@@ -115,6 +138,7 @@ export function SummaryView({ filters, picked, summary }: { filters?: PickedFilt
         )}
       </section>
       <WeekCard summary={summary} unit={filters?.unit} />
+      <LeverCard summary={summary} unit={filters?.unit} />
       <RecentCard filters={filters} picked={picked} summary={summary} />
     </>
   );

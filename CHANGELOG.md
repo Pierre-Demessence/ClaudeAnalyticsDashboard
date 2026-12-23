@@ -32,6 +32,8 @@ Noteworthy changes for users. The format follows
 - Insights shows the size of your conversations' first prompt over time, and how it changed.
 - Insights shows what each tool's results added to the context, and how much of it was read again.
 - Insights says when Claude was overloaded, and how many times.
+- A conversation's page grades its cache use from A to F, with the share of its cost lost to writing the cache again.
+- On a phone, Summary names this week's biggest lever, and Browse shows the number of tips beside Insights.
 
 ### Changed
 

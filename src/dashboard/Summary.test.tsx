@@ -273,3 +273,30 @@ describe('summary, this week', () => {
     expect(within(renderWeek(weekSummary(thisWeek))).getByRole('link', { name: 'Tokens' }).getAttribute('href')).toBe('#/tokens?range=week');
   });
 });
+
+describe('summary, this week\'s biggest lever', () => {
+  afterEach(cleanup);
+
+  const leverCard = () => screen.queryByRole('heading', { name: 'This week\'s biggest lever' })?.closest('section');
+  const withLever = (data: Summary): Summary => ({ ...data, usage: { ...data.usage, lever: { amount: 45.2, count: 573, kind: 'results' } } });
+
+  it('names the tip between This week and Recent conversations', () => {
+    const data = withLever(summary());
+    const recent = [{ last: NOW, project: { name: 'app', path: 'app' }, sessionId: 's', tokens: 1 }];
+    renderSummary({ ...data, usage: { ...data.usage, recent } });
+    const card = leverCard()!;
+    expect(card.querySelector('.summary-tip')!.textContent).toBe('$45.20573 tool results over 10,000 tokensRead large files in parts: every later call reads them again.');
+    expect(screen.getByRole('heading', { name: 'This week' }).compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(screen.getByRole('heading', { name: 'Recent conversations' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens Insights on This week, without the filters and in the unit picked', () => {
+    render(<TipProvider><SummaryView filters={{ projects: ['abc'], unit: 'usd' }} summary={withLever(summary())} /></TipProvider>);
+    expect(within(leverCard()!).getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('#/insights?range=week&unit=usd');
+  });
+
+  it('has no card without a tip', () => {
+    renderSummary(summary());
+    expect(leverCard()).toBeUndefined();
+  });
+});

@@ -107,10 +107,18 @@ describe('browse', () => {
     expect(rowOf('Plans').getAttribute('href')).toBe('#/plans');
   });
 
-  it('gives Tools and Insights no value', () => {
+  it('gives Tools no value', () => {
     renderBrowse(withWeeks(withPlanFit(summary()), 2, 12));
-    for (const name of ['Tools', 'Insights'])
-      expect(valueOf(name)).toBeUndefined();
+    expect(valueOf('Tools')).toBeUndefined();
+  });
+
+  it('counts the tips of the last 4 weeks on Insights, and says nothing without one', () => {
+    const data = summary();
+    for (const [tips, value] of [[4, '4 tips'], [1, '1 tip'], [0, undefined]] as const) {
+      renderBrowse({ ...data, usage: { ...data.usage, tips } });
+      expect(valueOf('Insights')).toBe(value);
+      cleanup();
+    }
   });
 
   it('counts the projects of the last 4 weeks on Projects, and says nothing without one', () => {

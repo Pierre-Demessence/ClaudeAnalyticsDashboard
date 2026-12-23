@@ -20,19 +20,28 @@ function placeOf(tip: Tip, { filters, picked }: HistoryView): { href: string; le
   return { name: listedName(tip.conversation), href: tabHref('conversations', picked, filters, tip.conversation.sessionId), lead: 'Most in ' };
 }
 
-/** A row with a place opens it wherever it is clicked: the place's link stretches over the row (`list.css`). */
-function TipRow({ tip, view }: { tip: Tip; view: HistoryView }) {
-  const hover = useTip();
+/** A tip's amount, then what was found over what to do about it. */
+export function TipLines({ tip }: { tip: Tip }) {
   const { advice, title } = tipText(tip);
-  const place = placeOf(tip, view);
-  const nameTip = hover(place?.name, { focusable: false, whenClipped: true });
   return (
-    <li className={place ? 'insight-tip opens' : 'insight-tip'}>
+    <>
       <strong className="insight-tip-amount">{formatUsdAmount(tip.amount)}</strong>
       <span className="insight-tip-text">
         <strong>{title}</strong>
         <span className="secondary">{advice}</span>
       </span>
+    </>
+  );
+}
+
+/** A row with a place opens it wherever it is clicked: the place's link stretches over the row (`list.css`). */
+function TipRow({ tip, view }: { tip: Tip; view: HistoryView }) {
+  const hover = useTip();
+  const place = placeOf(tip, view);
+  const nameTip = hover(place?.name, { focusable: false, whenClipped: true });
+  return (
+    <li className={place ? 'insight-tip opens' : 'insight-tip'}>
+      <TipLines tip={tip} />
       {place && (
         // The keyboard reaches the link, not the name inside it: the link's focus shows the name once cut off.
         <a className="row-link insight-tip-place" href={place.href} onBlur={nameTip.onBlur} onFocus={nameTip.onFocus}>

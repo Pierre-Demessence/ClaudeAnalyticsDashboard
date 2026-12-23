@@ -89,6 +89,7 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
   return {
     listed,
     project: mask,
+    tip,
     projectPage: (page: RangedSummary['project']): RangedSummary['project'] => page && mask(page),
     conversationPage: (page: ConversationPage): ConversationPage => ({
       ...page,
@@ -130,12 +131,13 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
  */
 export function anonymizeSummary(summary: Summary): Summary {
   const masks = masker();
+  const { lever, recent } = summary.usage;
   return {
     ...summary,
     // Node file errors quote absolute paths (user name, project folders).
     status: { ...summary.status, lastError: undefined },
-    // Its queries take no `by`: the recent conversations alone carry names.
-    usage: { ...summary.usage, recent: summary.usage.recent.map(masks.listed) },
+    // Its queries take no `by`: the recent conversations and the week's biggest lever alone carry names.
+    usage: { ...summary.usage, ...lever && { lever: masks.tip(lever) }, recent: recent.map(masks.listed) },
     weekHistory: masks.weekHistory(summary.weekHistory),
   };
 }

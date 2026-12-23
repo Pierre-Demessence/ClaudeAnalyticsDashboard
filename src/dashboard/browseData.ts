@@ -6,6 +6,7 @@ import { bestPlan, evaluatePlans } from '@/core/planFit';
 import { PLAN_LABELS } from '@/core/plans';
 import { streaks } from '@/dashboard/activityData';
 import { formatInteger, formatReadingPercent, formatTokenCount } from '@/dashboard/format';
+import { plural } from '@/dashboard/insightsData';
 import { sessionStatus, statusNumber, weeklyStatus } from '@/dashboard/limitStatusData';
 import { canCompare, FIT_LABEL } from '@/dashboard/plansData';
 import { tokensOf } from '@/dashboard/usageData';
@@ -17,10 +18,7 @@ export interface BrowseValue {
   text: string;
 }
 
-/**
- * The views' values, as the views and the status bar say them; a view without a value is absent. Tools and Insights
- * have none.
- */
+/** The views' values, as the views and the status bar say them; a view without a value is absent. Tools has none. */
 export function browseValues(summary: Summary, now: number): Partial<Record<TabId, BrowseValue>> {
   const values: Partial<Record<TabId, BrowseValue>> = {};
 
@@ -54,7 +52,7 @@ export function browseValues(summary: Summary, now: number): Partial<Record<TabI
   if (summary.calibration)
     values.calibration = { text: `Fit ±${formatReadingPercent(summary.calibration.rmse)}` };
 
-  // All three over every call, as Tokens and Projects on "Last 4 weeks" and Activity read them without a filter.
+  // All four over every call, as Tokens, Projects and Insights on "Last 4 weeks" and Activity read them without a filter.
   if (summary.usage.projects)
     values.projects = { text: formatInteger(summary.usage.projects) };
   const [fourWeeks] = summary.usage.fourWeeks;
@@ -63,6 +61,9 @@ export function browseValues(summary: Summary, now: number): Partial<Record<TabI
   const { current } = streaks(summary.usage.days, { now, timeZone: summary.timeZone });
   if (current)
     values.activity = { text: `${current.days}-day streak` };
+  const { tips } = summary.usage;
+  if (tips > 0)
+    values.insights = { text: plural(tips, 'tip') };
 
   return values;
 }

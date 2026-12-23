@@ -1,4 +1,4 @@
-/* One conversation's page: where it ran, the badge of its tiles, the chart of its calls and its tools and skills. */
+/* One conversation's page: where it ran, the badge and the grade of its tiles, the chart of its calls and its tools and skills. */
 
 .conversation-place {
   min-width: 0;
@@ -28,6 +28,29 @@
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* The letter beside the cache hit, set apart a little more than the value's parts. */
+.cache-grade {
+  margin-left: 2px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--critical-soft);
+  color: var(--critical-text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.cache-grade[data-grade='A'],
+.cache-grade[data-grade='B'] {
+  background: var(--good-soft);
+  color: var(--good-text);
+}
+
+.cache-grade[data-grade='C'] {
+  background: var(--warning-soft);
+  color: var(--warning-text);
 }
 
 /* A conversation of several days breaks between its two ends, never inside a date. */

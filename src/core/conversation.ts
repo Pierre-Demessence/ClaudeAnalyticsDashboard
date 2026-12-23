@@ -1,13 +1,14 @@
 /**
  * One conversation call by call, for its page: the whole of it, whatever range and filters are picked.
  */
+import type { CacheGrade } from './cacheWrites.ts';
 import type { Project, UsualFigures } from './conversations.ts';
 import type { RecordIndex } from './recordIndex.ts';
 import type { ApiEvent, UsageRecord } from './types.ts';
 import type { UsageQueryRow } from './usageQuery.ts';
 
 import { sessionSkills } from './breakdown.ts';
-import { compactedCalls, contextOf } from './cacheWrites.ts';
+import { cacheGrade, cacheWrites, compactedCalls, contextOf } from './cacheWrites.ts';
 import { conversationTable, usualFigures } from './conversations.ts';
 import { toolLabel } from './outputSplit.ts';
 import { runQuery } from './usageQuery.ts';
@@ -45,6 +46,11 @@ export interface ConversationPage {
   calls: ConversationCall[];
   /** Positions in `calls` of the main agent's first call after each compaction of its context. */
   compactions: number[];
+  /**
+   * How much of its cost went to writing again what the cache should have served, as a letter and as the share (0–1);
+   * absent on a conversation too small to grade.
+   */
+  grade?: { letter: CacheGrade; lost: number };
   /** Model ids. */
   models: string[];
   /** The project of the directory it started in. */
@@ -125,11 +131,15 @@ export function buildConversation(index: RecordIndex, sessionId: string, events:
   });
 
   const times = events.filter(event => event.kind === 'compaction' && event.sessionId === sessionId).map(event => Date.parse(event.ts));
+  const { extra } = cacheWrites(index, events);
+  const lost = positions.reduce((sum, i) => sum + extra[i]!, 0);
+  const letter = cacheGrade(lost, totals!.cost!);
   return {
     agents: [...agents].map(([type, { ids, unnumbered }]) => (type === null ? {} : { ...unnumbered ? {} : { runs: ids.size }, subagent: true, ...type === undefined ? {} : { type } })),
     ...branch === undefined ? {} : { branch },
     calls,
     compactions: compactedCalls(records, times),
+    ...letter && { grade: { letter, lost: lost / totals!.cost! } },
     models: [...models.keys()],
     project,
     sessionId,

@@ -990,6 +990,18 @@ describe('buildSummary', () => {
     expect(prepare('UTC').weekStartOf(NOW)).toBe(Date.parse('2026-10-19T00:00:00Z'));
   });
 
+  it('counts no lever and no tip for a rewrite after a compaction', () => {
+    // Two hours apart, this week: a smaller prompt written again, lost to a pause unless the context was compacted.
+    const write = (time: string, cacheWrite5m: number) => ({ ...rec(Date.parse(`2026-10-19T${time}Z`)), cacheWrite5m, output: 0, sessionId: 's' });
+    const input = { endpointEnabled: true, now: NOW, planHistory: [], records: [write('09:00:00', 600_000), write('11:00:00', 500_000)], snapshots: [], timeZone: 'UTC' };
+    expect(buildSummary(input).usage).toMatchObject({ lever: { kind: 'pauses' }, tips: 1 });
+
+    const compaction: ApiEvent = { key: 'c', kind: 'compaction', sessionId: 's', ts: '2026-10-19T10:00:00Z' };
+    const compacted = buildSummary({ ...input, events: [compaction] }).usage;
+    expect(compacted).not.toHaveProperty('lever');
+    expect(compacted.tips).toBe(0);
+  });
+
   it('works without any data', () => {
     const input = { endpointEnabled: true, now: NOW, planHistory: [], records: [], snapshots: [], timeZone: 'UTC' };
     const summary = buildSummary(input);

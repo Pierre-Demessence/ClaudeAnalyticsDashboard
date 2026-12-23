@@ -4,7 +4,7 @@ import type { InsightsOptions, Tip } from './insights.ts';
 import type { Range } from './range.ts';
 import type { ApiEvent, UsageRecord } from './types.ts';
 
-import { buildInsights } from './insights.ts';
+import { buildInsights, buildTips } from './insights.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { projectKey } from './usageQuery.ts';
 
@@ -227,6 +227,17 @@ describe('tips', () => {
     expect(tipOf(tips, 'pauses')!.amount).toBeCloseTo(500_000 * 4.8 / 1_000_000, 9);
     expect(tipOf(tips, 'switches')).toMatchObject({ conversation: { sessionId: 's3' }, count: 1 });
     expect(tipOf(tips, 'switches')!.amount).toBeCloseTo(500_000 * 2.4 / 1_000_000, 9);
+  });
+
+  it('gives alone the tips the section has without a filter', () => {
+    const context = { Read: { chars: 4_800_000, images: 0, results: 100 } };
+    const later = [2060, 2120, 2180].map(seconds => call(seconds, { cacheRead: 1000 }));
+    const records = [...paused(400_000), call(2000, { cacheRead: 1000, context }), ...later];
+    const index = createRecordIndex(records);
+    const ctx = { resets: [], timeZone: 'UTC', titles: { s1: { title: 'One' } } };
+    const tips = buildTips(index, RANGE, [], ctx);
+    expect(tips.length).toBeGreaterThan(1);
+    expect(tips).toEqual(buildInsights(index, RANGE, [], ctx).tips);
   });
 
   it('shows a tip from $1', () => {
