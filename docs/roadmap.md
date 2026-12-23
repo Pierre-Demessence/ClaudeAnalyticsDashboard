@@ -11,5 +11,4 @@ tokens first. Ideas from other dashboards: `docs/design/references/other-dashboa
 
 Plan: `docs/plans/usage-views.md` (its steps, their order and what each depends on).
 
-1. B87.2 Quality views
-2. B88 Sharing
+1. B88 Sharing

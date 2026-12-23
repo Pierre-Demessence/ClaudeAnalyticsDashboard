@@ -142,7 +142,7 @@ flowchart LR
   server overloads, carrying cost per tool, Summary's Biggest lever (the week's first tip), Browse's Insights value.
   Depends on: B85. Visible after: Insights. Needs you: choose the boards and agree to any card
   dropped (stops the run); look at it (at the end).
-- [ ] **B87.2** Quality views (`docs/plans/quality-views.md`). AC1–AC3, AC5–AC7, AC9–AC12:
+- [x] **B87.2** Quality views (`docs/plans/quality-views.md`). AC1–AC3, AC5–AC7, AC9–AC12:
   tool failures and their reasons, interruptions, calls per prompt, lines changed, shell command
   kinds, failures on the conversation page, Browse's Tools value. Depends on: B87.1, B85. Visible after: Tools and
   the conversation page show failures. Needs you: choose the boards and agree to any card
