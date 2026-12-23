@@ -1,6 +1,6 @@
 # B86 Insights, with B29 and B6
 
-Status: approved; boards chosen. Next: B86e.
+Status: approved; boards chosen. Next: B86f.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -181,7 +181,7 @@ the week's biggest lever.
 - [x] **B86d** The `insights` view and its section in `/api/range`, the `agent` and `effort` dimensions, the
   masker, the bench (AC12, AC14, AC16). Check: `usageQuery`, `ranged`, `api` and `anonymize` tests; the
   bench. Visible after: nothing. Needs you: nothing.
-- [ ] **B86e** Overload retries in `core/events.ts`, their count in the section (AC10's reading). Check:
+- [x] **B86e** Overload retries in `core/events.ts`, their count in the section (AC10's reading). Check:
   `events`, `scan` and `insights` tests. Visible after: nothing. Needs you: nothing.
 - [ ] **B86f** Insights' tips, savings, cache hit and cache writes by cause; Cache efficiency goes (AC1,
   AC2, AC4, AC8). Check: view tests; screenshots. Visible after: the new head of Insights, without

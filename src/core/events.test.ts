@@ -63,6 +63,20 @@ describe('parseEventLine', () => {
     expect(parseEventLine(line)).toMatchObject({ key: 'uuid-3', kind: 'compaction' });
   });
 
+  /** The line Claude Code writes before it retries a failed request. */
+  const retry = (retryAttempt: number, error: Record<string, unknown> = { message: 'Overloaded', status: 529 }) =>
+    JSON.stringify({ error, level: 'error', maxRetries: 10, retryAttempt, sessionId: 'session-1', subtype: 'api_error', timestamp: '2026-10-03T02:00:00.000Z', type: 'system', uuid: 'uuid-4' });
+
+  it('reads an overload from the first retry of its request, never the error text', () => {
+    expect(parseEventLine(retry(1))).toEqual<ApiEvent>({ key: 'uuid-4', kind: 'overload', sessionId: 'session-1', ts: '2026-10-03T02:00:00.000Z' });
+  });
+
+  it('ignores the later retries, and a retry after another error', () => {
+    expect(parseEventLine(retry(2))).toBeNull();
+    expect(parseEventLine(retry(1, { status: 401 }))).toBeNull();
+    expect(parseEventLine(retry(1, { message: 'Connection error.' }))).toBeNull();
+  });
+
   it('returns null for ordinary, malformed and uuid-less lines', () => {
     expect(parseEventLine('')).toBeNull();
     expect(parseEventLine('{"type":"user","uuid":"u"}')).toBeNull();
@@ -85,13 +99,26 @@ describe('dedupeHits', () => {
     expect(dedupeHits(events)).toHaveLength(2);
   });
 
-  it('keeps overloads and compactions untouched', () => {
-    const events: ApiEvent[] = [
-      { key: 'o1', kind: 'overload', ts: '2026-10-03T01:00:00Z' },
-      { key: 'o2', kind: 'overload', ts: '2026-10-03T01:01:00Z' },
-      { key: 'c1', kind: 'compaction', ts: '2026-10-03T01:02:00Z' },
+  const overload = (key: string, ts: string, sessionId?: string): ApiEvent => ({ key, kind: 'overload', ts, ...sessionId && { sessionId } });
+
+  it('counts the overloads of one conversation within 15 minutes of the last kept one once', () => {
+    const events = [
+      overload('c', '2026-10-03T01:20:00Z', 's1'),
+      overload('a', '2026-10-03T01:00:00Z', 's1'),
+      overload('b', '2026-10-03T01:10:00Z', 's1'),
+      overload('d', '2026-10-03T01:11:00Z', 's2'),
     ];
-    expect(dedupeHits(events)).toHaveLength(3);
+    expect(dedupeHits(events).map(e => e.key)).toEqual(['a', 'd', 'c']);
+  });
+
+  it('keeps compactions, and overloads of no conversation, untouched', () => {
+    const events: ApiEvent[] = [
+      overload('o1', '2026-10-03T01:00:00Z'),
+      overload('o2', '2026-10-03T01:01:00Z'),
+      { key: 'c1', kind: 'compaction', sessionId: 's1', ts: '2026-10-03T01:02:00Z' },
+      { key: 'c2', kind: 'compaction', sessionId: 's1', ts: '2026-10-03T01:03:00Z' },
+    ];
+    expect(dedupeHits(events)).toHaveLength(4);
   });
 });
 

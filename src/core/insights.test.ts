@@ -322,6 +322,36 @@ describe('tips', () => {
   });
 });
 
+describe('server overloads', () => {
+  const overload = (seconds: number, sessionId?: string): ApiEvent => ({ key: `${sessionId}-${seconds}`, kind: 'overload', ts: new Date(START + seconds * 1000).toISOString(), ...sessionId && { sessionId } });
+  const records = [call(0, { cwd: '/work/a' }), call(0, { cwd: '/work/b', sessionId: 's2' })];
+  const events = [overload(10, 's1'), overload(70, 's1'), overload(2000, 's2'), overload(3000), ...COMPACTION];
+
+  it('counts the range\'s, one per conversation and 15 minutes, with the time of the last', () => {
+    expect(insights(records, { events }).overloads).toEqual({ count: 3, last: START + 3_000_000 });
+  });
+
+  it('gives none in a range without one', () => {
+    expect(insights(records)).not.toHaveProperty('overloads');
+    expect(insights(records, { events, range: { from: 0, to: 1000 } })).not.toHaveProperty('overloads');
+  });
+
+  it('merges them before the range picks, so a burst across its start is not counted again', () => {
+    const range = { from: START + 30_000, to: RANGE.to };
+    expect(insights(records, { events, range }).overloads).toEqual({ count: 2, last: START + 3_000_000 });
+  });
+
+  it('keeps those of the Project filter\'s conversations', () => {
+    expect(insights(records, { events, filter: { projects: [projectKey('/work/a')] } }).overloads).toEqual({ count: 1, last: START + 10_000 });
+    expect(insights(records, { events, filter: { projects: [projectKey('/work/none')] } })).not.toHaveProperty('overloads');
+  });
+
+  it('shows none under a Model or Branch filter, since an event has neither', () => {
+    expect(insights(records, { events, filter: { models: ['claude-opus-5-5'] } })).not.toHaveProperty('overloads');
+    expect(insights(records, { events, filter: { branches: [''] } })).not.toHaveProperty('overloads');
+  });
+});
+
 describe('a range without a matching call', () => {
   it('has nothing to show', () => {
     for (const options of [{ filter: { models: ['claude-haiku-5-5'] } }, { range: { from: 0, to: 1000 } }]) {

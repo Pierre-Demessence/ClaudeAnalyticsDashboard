@@ -1,8 +1,9 @@
 /**
- * What Insights works out from single calls and whole conversations over a range, under the filters: the tips, the
- * cache writes by cause, the first call of a conversation, what was far above the usual, the savings and what stays
- * in the context. The range and the filters pick the calls summed; a call's cause and the reads of what it added come
- * from its whole chain (`cacheWrites.ts`), past the range's end too. Amounts are API-equivalent USD.
+ * What Insights works out from single calls, whole conversations and events over a range, under the filters: the tips,
+ * the cache writes by cause, the first call of a conversation, what was far above the usual, the savings, what stays in
+ * the context and the server overloads. The range and the filters pick the calls summed; a call's cause and the reads
+ * of what it added come from its whole chain (`cacheWrites.ts`), past the range's end too. Amounts are API-equivalent
+ * USD.
  */
 import type { CacheWriteCause, CacheWrites } from './cacheWrites.ts';
 import type { ListedConversation, Project } from './conversations.ts';
@@ -17,6 +18,7 @@ import { sessionProjects } from './breakdown.ts';
 import { cacheWrites, contextOf } from './cacheWrites.ts';
 import { contextTokens } from './contextAdded.ts';
 import { conversationTable, usualFigures } from './conversations.ts';
+import { dedupeHits } from './events.ts';
 import { familyOf } from './family.ts';
 import { toolLabel } from './outputSplit.ts';
 import { cacheReadPrice, cacheWritePrice, costAt, costParts, NEWEST_MODEL, priceOf } from './pricing.ts';
@@ -121,6 +123,13 @@ export interface CarriedTool {
   tokens: number;
 }
 
+/** The requests the server was too busy for, one per conversation and 15 minutes. */
+export interface Overloads {
+  count: number;
+  /** Time (ms) of the last one. */
+  last: number;
+}
+
 /** What the same tokens cost, over the priced calls. */
 export interface Savings {
   actual: number;
@@ -139,6 +148,8 @@ export interface Insights {
   cost: number;
   /** Both costliest first. */
   feed: { calls: FeedCall[]; conversations: FeedConversation[] };
+  /** Absent without one, and under a Model or Branch filter: an event has neither. */
+  overloads?: Overloads;
   savings: Savings;
   /** Largest amount first. */
   tips: Tip[];
@@ -463,7 +474,25 @@ function savingsOf({ calls, index }: Source): Savings {
   return savings;
 }
 
-/** The Insights of a range. Titles and reset times come from `ctx`, compactions from `events`. */
+/** The overloads of the range; under a Project filter, those of its conversations. */
+function overloadsOf(index: RecordIndex, range: Range, events: readonly ApiEvent[], filter: UsageFilter | undefined): Overloads | undefined {
+  if (filter?.models?.length || filter?.branches?.length)
+    return undefined;
+  const projects = filter?.projects?.length ? new Set(filter.projects) : undefined;
+  const { sessions } = conversationTable(index);
+  const ofProjects = ({ sessionId }: ApiEvent) => {
+    const path = sessionId === undefined ? undefined : sessions.get(sessionId)?.project.path;
+    return path !== undefined && projects!.has(projectKey(path));
+  };
+  // Merged over every stored one before the range picks, so a burst across its start is not counted again.
+  const times = dedupeHits(events.filter(event => event.kind === 'overload'))
+    .filter(event => !projects || ofProjects(event))
+    .map(event => Date.parse(event.ts))
+    .filter(ms => ms >= range.from && ms < range.to);
+  return times.length > 0 ? { count: times.length, last: times.at(-1)! } : undefined;
+}
+
+/** The Insights of a range. Titles and reset times come from `ctx`, compactions and overloads from `events`. */
 export function buildInsights(index: RecordIndex, range: Range, events: readonly ApiEvent[], ctx: QueryContext, { filter, previous }: InsightsOptions = {}): Insights {
   const refOf = (sessionId: string): ConversationRef => {
     const { branch, project } = conversationTable(index).sessions.get(sessionId)!;
@@ -482,6 +511,7 @@ export function buildInsights(index: RecordIndex, range: Range, events: readonly
   const cost = source.calls.reduce((sum, i) => sum + index.costs[i]!, 0);
   const { carrying, large } = carryingOf(source);
   const project = projectTip(source);
+  const overloads = overloadsOf(index, range, events, filter);
   const tips = [...rewriteTips(source), smallPromptTip(source), large, ...project ? [project] : []]
     .filter(tip => tip.amount >= TIP_USD && tip.amount >= TIP_SHARE * cost)
     .sort((a, b) => b.amount - a.amount);
@@ -492,6 +522,7 @@ export function buildInsights(index: RecordIndex, range: Range, events: readonly
     carrying,
     cost,
     feed: feedOf(source),
+    ...overloads && { overloads },
     savings: savingsOf(source),
     tips,
   };

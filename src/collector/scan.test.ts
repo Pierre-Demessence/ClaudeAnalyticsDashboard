@@ -151,6 +151,17 @@ describe('scanTranscripts', () => {
     expect(records.size).toBe(1);
   });
 
+  it('adds one overload for a request retried after it, from its first retry', async () => {
+    const retry = (retryAttempt: number) => `${JSON.stringify({ error: { status: 529 }, retryAttempt, sessionId: 's', subtype: 'api_error', timestamp: `2026-10-02T08:00:0${retryAttempt}Z`, type: 'system', uuid: `retry-${retryAttempt}` })}\n`;
+    await writeFile(file, `${line('a')}${retry(1)}${retry(2)}`);
+    const events = new Map<string, ApiEvent>();
+    const result = await scanTranscripts(claudeDir, records, state, {}, events);
+
+    expect([...events.values()]).toEqual([{ key: 'retry-1', kind: 'overload', sessionId: 's', ts: '2026-10-02T08:00:01Z' }]);
+    expect(result.eventsChanged).toBe(true);
+    expect(malformedLineCount(state)).toBe(0);
+  });
+
   it('starts over when a file shrinks, and keeps a running malformed count', async () => {
     await writeFile(file, `${line('a')}{broken\n${line('b')}`);
     await scanTranscripts(claudeDir, records, state);

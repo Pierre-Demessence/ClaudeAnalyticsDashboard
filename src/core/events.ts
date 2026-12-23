@@ -1,18 +1,21 @@
 import type { ApiEvent } from './types.ts';
 
-/** Hits closer than this count once: parallel sessions show the same banner. */
-const HIT_MERGE_MS = 15 * 60_000;
+/** Hits and overloads closer than this count once: parallel sessions show the same banner, and requests keep failing. */
+const MERGE_MS = 15 * 60_000;
 
 interface RawEvent {
   apiErrorStatus?: number;
-  error?: string;
+  /** A word on an error message, an object on a retry's `system` line. */
+  error?: string | { status?: number };
   isApiErrorMessage?: boolean;
   isCompactSummary?: boolean;
   message?: { content?: unknown };
   quotaLimits?: { rateLimitType?: string; resetsAt?: number };
+  retryAttempt?: number;
   sessionId?: string;
   subtype?: string;
   timestamp?: string;
+  type?: string;
   uuid?: string;
 }
 
@@ -34,12 +37,20 @@ function kindOfError(entry: RawEvent): ApiEvent['kind'] | undefined {
 }
 
 /**
+ * Claude Code writes a `system` line before each retry of a failed request. The first one after an overload stands for
+ * the request, so the later ones add nothing.
+ */
+function isOverloadRetry({ error, retryAttempt, subtype, type }: RawEvent): boolean {
+  return type === 'system' && subtype === 'api_error' && retryAttempt === 1 && typeof error === 'object' && error?.status === 529;
+}
+
+/**
  * Reads a rate-limit hit, a server overload or a compaction from one
  * transcript line; null for any other line. Only metadata is kept.
  */
 export function parseEventLine(line: string): ApiEvent | null {
   // Most lines are none of these: skip parsing them a second time.
-  if (!line.includes('isApiErrorMessage') && !line.includes('isCompactSummary') && !line.includes('compact_boundary'))
+  if (!line.includes('isApiErrorMessage') && !line.includes('isCompactSummary') && !line.includes('compact_boundary') && !line.includes('api_error'))
     return null;
   let entry: RawEvent;
   try {
@@ -56,6 +67,8 @@ export function parseEventLine(line: string): ApiEvent | null {
     kind = 'compaction';
   else if (entry.isApiErrorMessage === true)
     kind = kindOfError(entry);
+  else if (isOverloadRetry(entry))
+    kind = 'overload';
   if (!kind)
     return null;
 
@@ -72,20 +85,30 @@ export function parseEventLine(line: string): ApiEvent | null {
   return event;
 }
 
-/** Rate-limit hits of one limit type within 15 minutes of the last kept one are dropped; other events pass. */
+/** What an event merges with: a hit of its limit type, an overload of its conversation; undefined for one never merged. */
+function mergeKey({ kind, limitType, sessionId }: ApiEvent): string | undefined {
+  if (kind === 'limit')
+    return `limit ${limitType ?? ''}`;
+  return kind === 'overload' && sessionId ? `overload ${sessionId}` : undefined;
+}
+
+/**
+ * Rate-limit hits of one limit type, and overloads of one conversation, within 15 minutes of the last kept one are
+ * dropped; other events pass. Sorted by time.
+ */
 export function dedupeHits(events: readonly ApiEvent[]): ApiEvent[] {
   const lastKept = new Map<string, number>();
   return [...events]
     .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts))
     .filter((event) => {
-      if (event.kind !== 'limit')
+      const key = mergeKey(event);
+      if (key === undefined)
         return true;
-      const type = event.limitType ?? '';
       const ms = Date.parse(event.ts);
-      const previous = lastKept.get(type);
-      if (previous !== undefined && ms - previous < HIT_MERGE_MS)
+      const previous = lastKept.get(key);
+      if (previous !== undefined && ms - previous < MERGE_MS)
         return false;
-      lastKept.set(type, ms);
+      lastKept.set(key, ms);
       return true;
     });
 }
