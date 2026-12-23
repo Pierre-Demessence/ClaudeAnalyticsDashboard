@@ -1,6 +1,6 @@
 # B87.2 Quality views
 
-Status: approved; boards chosen. Next: B87.2g.
+Status: approved; boards chosen. Next: finished, waiting for the user's review.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tools, the conversation page and
@@ -213,7 +213,7 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
   lower), because they are the sizes of the ranked lists and of this page, which Skills and commands beside it shares.
   The alternative takes the board's on both cards, so that they stay alike: in `conversationPage.css`, no gap between
   their rows, `--rank-name: min(170px, 40%)`, the board's column gaps and a card head without its 30 px minimum.
-- [ ] **B87.2g** README (what Tools shows, the views with filters); `AGENTS.md`, edited in place since it
+- [x] **B87.2g** README (what Tools shows, the views with filters); `AGENTS.md`, edited in place since it
   is at its 200 lines (the `tools` section beside `insights`, on the Conventions and `/api/range` lines);
   decisions: "The server answers named usage queries" (the section), rewritten in place, and one new
   entry, the share of failures per command kind and why it is not stored. On "finish": B87 out of the

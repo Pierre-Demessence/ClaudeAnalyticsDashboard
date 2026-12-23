@@ -1127,13 +1127,15 @@ cost the server cannot predict; answering every query on every fetch, which make
 for the other views' cards; and each card summing the records its own way, which makes every new
 card another pass and another rule for what a conversation or a project is.
 
-What Insights works out from single calls, whole conversations or events (tips, cache
-writes by cause, first calls, the feed, savings, carrying cost, overloads) is no measure
-× dimension, so it is one `insights` section of the range's answer, computed for
-`view=insights` alone, under the same filters. The cards a query can answer (cache hit
-per day, Who spends it) stay named queries. Rejected: stretching the queries to single
-calls and conversations, which is the query language above; and a route of its own, a
-second fetch for the same range and filters.
+Two things are no measure × dimension: what Insights works out from single calls, whole
+conversations or events (tips, cache writes by cause, first calls, the feed, savings,
+carrying cost, overloads), and what Tools counts per tool, per command kind and per prompt,
+since a call can hold several tool calls and so has no one tool. Each is a section of the
+range's answer (`insights`, `tools`), computed for its view alone, under the same filters.
+The cards a query can answer (cache hit per day, Who spends it, the tool calls and lines
+changed on Tools, skills and commands) stay named queries. Rejected: stretching the queries
+to single calls, conversations and tool calls, which is the query language above; and a
+route of its own, a second fetch for the same range and filters.
 
 A conversation page and Browse's search have routes of their own (`/api/conversation`,
 `/api/search`): the page lists calls one by one, and the search names every project and
@@ -1198,3 +1200,13 @@ that call's cache write alone, which leaves the part read out and shows the base
 
 Summary names the first tip Insights has for this week, not the week's costliest single event. On the
 maintainer's data that event costs $2.50 and the tip it belongs to about $32. Rejected: the event.
+
+## A command kind's share of failures is read from the calls of that kind alone
+
+A call stores its failures per tool and its shell commands per kind, not the two together. When all
+the commands of a call are of one kind, its shell failures are of that kind, which holds for 92 % of
+the commands and 93 % of the shell failures on the maintainer's data. So Tools gives a kind's share of
+failures, measured on those calls, and no count of them, which would miss the mixed calls.
+Rejected: storing the failures per kind, which adds only the last 8 % of the commands, for a
+`SCAN_FORMAT` bump that re-reads every transcript and leaves the calls whose transcript is gone
+unknown.
