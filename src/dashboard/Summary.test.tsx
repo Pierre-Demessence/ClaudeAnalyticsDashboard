@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { UsageRecord } from '@/core/types';
+import type { ApiEvent, UsageRecord } from '@/core/types';
 import type { Summary } from '@/dashboard/api';
 
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
@@ -185,9 +185,10 @@ describe('summary, this week', () => {
     call('2026-10-07T10:00:00Z', 500_000, 500_000, 'd'),
   ];
 
-  const weekSummary = (calls: UsageRecord[]): Summary => ({
+  const weekSummary = (calls: UsageRecord[], events: ApiEvent[] = []): Summary => ({
     ...buildSummary({
       endpointEnabled: true,
+      events,
       now: THURSDAY,
       planHistory: [],
       records: calls,
@@ -215,6 +216,12 @@ describe('summary, this week', () => {
     // A count of conversations reads as one, not as tokens.
     fireEvent.focus(card.querySelectorAll('.tile')[2]!.querySelector('.sparkline-at')!);
     expect(screen.getByRole('tooltip').textContent).toMatch(/\n\d+$/);
+  });
+
+  it('counts the days the weekly limit took in the streak', () => {
+    // Out of the limit on Tuesday 29 Sept until the evening of Monday 5 Oct.
+    const hit: ApiEvent = { key: 'e', kind: 'limit', limitType: 'seven_day', resetsAt: '2026-10-05T20:00:00Z', ts: '2026-09-29T10:01:00Z' };
+    expect(tileTexts(renderWeek(weekSummary([...earlier, ...thisWeek], [hit])))[3]).toEqual(['Streak', '9 days', 'longest 9']);
   });
 
   it('shows no change when the week before starts before the first stored call', () => {

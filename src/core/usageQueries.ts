@@ -191,7 +191,7 @@ export interface SummaryUsage {
  * Every local day holding a call, found by jumping from one day to the next: the days table (`daysCube.ts`) would read
  * every record, which the summary, built for the widget too, has no other use for.
  */
-function callDays(index: RecordIndex, timeZone: string): string[] {
+export function callDays(index: RecordIndex, timeZone: string): string[] {
   const days: string[] = [];
   for (let i = 0; i < index.records.length;) {
     const day = dayKey(index.times[i]!, timeZone);

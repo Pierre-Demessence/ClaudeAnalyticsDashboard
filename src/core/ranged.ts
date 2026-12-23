@@ -1,4 +1,5 @@
 import type { Activity } from './activity.ts';
+import type { BlockedDay } from './blockedDays.ts';
 import type { Breakdown } from './breakdown.ts';
 import type { Insights } from './insights.ts';
 import type { PlanCost } from './planCost.ts';
@@ -37,6 +38,8 @@ export interface ProjectPage {
 export interface RangedSummary {
   /** The Claude Code upgrades within the range. */
   activity: Activity;
+  /** Every stored day without a call that the weekly limit took; absent unless Activity is asked. */
+  blockedDays?: BlockedDay[];
   breakdown: Breakdown;
   /** What Insights works out from single calls and whole conversations; absent unless its view is asked. */
   insights?: Insights;
@@ -71,7 +74,7 @@ function projectPage(index: RecordIndex, key: string): ProjectPage | undefined {
  */
 export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFilter, asked?: Pick<NamedQueryOptions, 'page' | 'previous' | 'view'>): RangedSummary {
   const { now, records, timeZone } = input;
-  const { calibration, costBetween, current, first, fiveHourCalibration, index, limitThreshold, plan, recordWeekStarts, resets, sessionHits, sessionWindowsFrom, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepareSummary(input);
+  const { blockedDays, calibration, costBetween, current, first, fiveHourCalibration, index, limitThreshold, plan, recordWeekStarts, resets, sessionHits, sessionWindowsFrom, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepareSummary(input);
   // The range's sessions need the oldest windows of the three readers (a window ends after the range starts: it starts within 5 h of it), asked first so the weeks and the plan fit reuse the build.
   const sessionWindows = sessionWindowsFrom(range.from - FIVE_HOURS_MS);
 
@@ -106,6 +109,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
 
   return {
     activity: buildActivity({ chartFrom: dayKey(range.from, timeZone), chartTo: dayKey(range.to - 1, timeZone), index, records, timeZone }),
+    blockedDays: asked?.view === 'activity' ? blockedDays() : undefined,
     breakdown,
     insights,
     planCost: planCost({ apiCost: breakdown.total.cost, firstMessage: records.length > 0 ? first : undefined, now, planHistory: input.planHistory, range, subscriptionStart, timeZone }),

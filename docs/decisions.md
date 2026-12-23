@@ -1087,6 +1087,16 @@ phone More sheet (six views hidden, with no values), phone section chips (three 
 before the first card), and the 5-hour sessions on Activity (under filters that do not apply to
 them).
 
+## A day the weekly limit took keeps the streak
+
+A day without a call counts in the streak when the weekly limit took at least 18 of its hours
+(`blockedDays.ts`), and the calendar stripes it; "Active days" leaves it out. It adds one rather
+than only bridging the gap, so the number matches the "since" date beside it. The block starts at a
+hit or a reading at 100% and ends at the reset, a restart, a credit or the next call (an upgrade or
+extra usage let it through); an estimated week proves no block. Rejected: only days blocked from
+00:00 to 23:59, which the reset day never is, since the reset frees its last hours; and days near
+the limit (98%), which still had room.
+
 ## The record index is one slot, compared by identity
 
 `indexOf` (`src/core/recordIndex.ts`) keeps the last index with the array it was built from.

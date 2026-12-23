@@ -1,5 +1,6 @@
 import type { FamilyActiveLeft } from './activePace.ts';
 import type { FamilyPace } from './activeTime.ts';
+import type { BlockedDay } from './blockedDays.ts';
 import type { Calibration } from './calibration.ts';
 import type { ForecastInput, WindowForecast } from './forecast.ts';
 import type { Limits } from './limits.ts';
@@ -20,6 +21,7 @@ import type { WeekHistory } from './weekHistory.ts';
 import { activeHourlyPace, activeLeftByFamily, activeTimeLeft, capsNow } from './activePace.ts';
 import { activeByFamily, familyPaces, sumActiveMs } from './activeTime.ts';
 import { dailyCostSeriesIndexed, dayKey, startOfDay } from './aggregate.ts';
+import { blockedDays } from './blockedDays.ts';
 import { calibrationPoints, DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibrationPoints, HOUR_MS, STALE_WARNING_MS, WEEK_MS } from './calibration.ts';
 import { dedupeHits, hitScope } from './events.ts';
 import { forecastWindow } from './forecast.ts';
@@ -136,6 +138,8 @@ export interface CurrentWeek {
 }
 
 export interface DashboardSummary {
+  /** Every stored day without a call that the weekly limit took: the streak goes on over them. */
+  blockedDays: BlockedDay[];
   /** Models newer than the price list, each with the older model whose price its cost uses. */
   borrowedPrices: { model: string; pricedAs: string }[];
   calibration?: Calibration;
@@ -201,6 +205,8 @@ function fiveHourStillValid(snapshot: Snapshot, now: number): boolean {
 export interface PreparedSummary {
   calibration?: Calibration;
   current?: CurrentWeek;
+  /** Every stored day without a call that the weekly limit took; worked out on call, since few views read it. */
+  blockedDays: () => BlockedDay[];
   /** Plain dollars, for every amount shown. */
   costBetween: CostBetween;
   /** Time of the first stored message, or `now` without any. */
@@ -511,6 +517,7 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
     weekLimitThreshold,
     weeks,
     weekStartOf: weekStarter(resets, timeZone),
+    blockedDays: () => blockedDays({ hits: weekHits, index, now, parts, resets, timeZone }),
   };
 }
 
@@ -558,6 +565,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   const fitWindows = weekHistory.weeks.length > 0 ? sessionWindowsFrom(oldestWeek - FIVE_HOURS_MS) : [];
 
   return {
+    blockedDays: prepared.blockedDays(),
     borrowedPrices,
     calibration,
     current,

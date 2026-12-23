@@ -23,7 +23,7 @@ const THIS_WEEK: PickedRanges = { usage: { back: 0, kind: 'preset', preset: 'wee
 function WeekCard({ summary, unit }: { summary: Summary; unit: PickedFilters['unit'] }) {
   const now = useNow();
   const { days, previous, range, week } = summary.usage;
-  const { current, longest } = streaks(days, { now, timeZone: summary.timeZone });
+  const { current, longest } = streaks(days, summary.blockedDays, { now, timeZone: summary.timeZone });
   return (
     <section className="card summary-week">
       <div className="summary-head">

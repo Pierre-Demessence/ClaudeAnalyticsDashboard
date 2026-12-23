@@ -94,6 +94,20 @@ describe('activity tab', () => {
     expect([...calendar.querySelectorAll('.year-weekdays span')].map(span => span.textContent)).toEqual(['Mon', '', 'Wed', '', 'Fri', '', '']);
   });
 
+  it('stripes the days the weekly limit took, counts them in the streak and keys them', () => {
+    // Out of the limit on Friday 4 Dec at 20:00, until Sunday 6 Dec at 21:00.
+    const events: SummaryInput['events'] = [{ key: 'e', kind: 'limit', limitType: 'seven_day', resetsAt: '2026-12-06T21:00:00Z', ts: '2026-12-04T20:00:00Z' }];
+    const records = [rec('2026-12-04T10:00:00Z'), rec('2026-12-07T09:00:00Z'), rec('2026-12-08T09:00:00Z')];
+    const { view } = viewOver({ endpointEnabled: true, events, now: NOW, planHistory: [], records, snapshots: [], timeZone: 'UTC' }, TWO_WEEKS, undefined, 'activity');
+    render(<Activity view={view} />, { wrapper: TipProvider });
+    expect(tileTexts().slice(0, 2)).toEqual([['Active days', '3', 'of 15'], ['Current streak', '5 days', 'since Fri 4 Dec']]);
+    const calendar = card('Past 12 months');
+    const blocked = [...calendar.querySelectorAll('.year-grid .activity-blocked')];
+    expect(blocked.map(tipOf)).toEqual(['Sat 5 Dec\nBlocked by the weekly limit all day', 'Sun 6 Dec\nBlocked by the weekly limit until 21:00']);
+    expect(calendar.querySelector('.activity-key')!.textContent).toBe('Weekly limitLessMore');
+    expect(card('When you work').querySelector('.activity-key')!.textContent).toBe('LessMore');
+  });
+
   it('gives each weekday hour its average over the range', () => {
     renderTab();
     const hours = card('When you work');

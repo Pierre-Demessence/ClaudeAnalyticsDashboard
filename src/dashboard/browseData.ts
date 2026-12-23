@@ -58,7 +58,7 @@ export function browseValues(summary: Summary, now: number): Partial<Record<TabI
   const [fourWeeks] = summary.usage.fourWeeks;
   if (fourWeeks)
     values.tokens = { text: `${formatTokenCount(tokensOf(fourWeeks))} in 4 weeks` };
-  const { current } = streaks(summary.usage.days, { now, timeZone: summary.timeZone });
+  const { current } = streaks(summary.usage.days, summary.blockedDays, { now, timeZone: summary.timeZone });
   if (current)
     values.activity = { text: `${current.days}-day streak` };
   const { tips } = summary.usage;

@@ -46,18 +46,18 @@ function ActivityTiles({ metric, stats, today }: { metric: Metric; stats: Activi
 }
 
 function ActivityContent({ view }: { view: LoadedView }) {
-  const { range, usage } = view.history;
+  const { blockedDays, range, usage } = view.history;
   const metric = metricOf(view.filters?.unit);
   const days = usage.days ?? [];
   const grid = hourGrid(usage.hours ?? [], range, view.ctx, metric);
-  const stats = activityStats(days, grid, range, view.ctx, metric);
+  const stats = activityStats(days, grid, range, view.ctx, metric, blockedDays);
   const { busiestHour } = stats;
   return (
     <>
       <ActivityTiles metric={metric} stats={stats} today={dayKey(view.ctx.now, view.ctx.timeZone)} />
       <CardGrid>
         <Cell span={12}>
-          <CalendarCard calendar={yearCalendar(days, view.ctx, metric)} metric={metric} />
+          <CalendarCard calendar={yearCalendar(days, view.ctx, metric, blockedDays)} metric={metric} timeZone={view.ctx.timeZone} />
         </Cell>
         <Cell span={12}>
           <HoursCard busiest={busiestHour && `${WEEKDAY_PLURALS[busiestHour.weekday]} ${hourSpan(busiestHour.hour)}`} grid={grid} metric={metric} />

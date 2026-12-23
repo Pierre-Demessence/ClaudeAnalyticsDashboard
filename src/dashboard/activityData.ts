@@ -1,3 +1,4 @@
+import type { BlockedDay } from '@/core/blockedDays';
 import type { Range, RangeContext } from '@/core/range';
 import type { UsageQueryRow } from '@/core/usageQuery';
 import type { Metric } from '@/dashboard/usageData';
@@ -34,7 +35,7 @@ export function hourGrid(rows: readonly UsageQueryRow[], range: Range, ctx: Rang
   return grid;
 }
 
-/** Days in a row with a call. */
+/** Days in a row with a call, or that the weekly limit took after one. */
 export interface Streak {
   days: number;
   from: string;
@@ -48,12 +49,15 @@ export interface Streaks {
   longest?: Streak;
 }
 
-/** The streaks of the stored days with a call, given oldest first. */
-export function streaks(days: readonly string[], { now, timeZone }: Pick<RangeContext, 'now' | 'timeZone'>): Streaks {
+/** The streaks of the stored days with a call, given oldest first. A blocked day carries a streak on and counts in it, but starts none. */
+export function streaks(days: readonly string[], blocked: readonly BlockedDay[], { now, timeZone }: Pick<RangeContext, 'now' | 'timeZone'>): Streaks {
+  const blockedDays = new Set(blocked.map(({ day }) => day));
   let run: Streak | undefined;
   let longest: Streak | undefined;
   for (const day of days) {
     run = run && addDays(run.to, 1) === day ? { days: run.days + 1, from: run.from, to: day } : { days: 1, from: day, to: day };
+    for (let next = addDays(run.to, 1); blockedDays.has(next); next = addDays(next, 1))
+      run = { days: run.days + 1, from: run.from, to: next };
     if (!longest || run.days >= longest.days)
       longest = run;
   }
@@ -73,7 +77,7 @@ export interface ActivityStats extends Streaks {
 }
 
 /** The figures over the grid: `days` are the rows of the `days` query, every stored day with a call, oldest first. */
-export function activityStats(days: readonly UsageQueryRow[], grid: readonly (readonly number[])[], range: Range, ctx: RangeContext, metric: Metric = 'tokens'): ActivityStats {
+export function activityStats(days: readonly UsageQueryRow[], grid: readonly (readonly number[])[], range: Range, ctx: RangeContext, metric: Metric = 'tokens', blocked: readonly BlockedDay[] = []): ActivityStats {
   const starts = bucketStarts(range, ctx, 'day', []);
   const inRange = new Set(starts);
   let activeDays = 0;
@@ -97,12 +101,12 @@ export function activityStats(days: readonly UsageQueryRow[], grid: readonly (re
     }
   }));
 
-  return { activeDays, busiestDay, busiestHour, ...streaks(days.map(row => row.bucket!), ctx), rangeDays: starts.length };
+  return { activeDays, busiestDay, busiestHour, ...streaks(days.map(row => row.bucket!), blocked, ctx), rangeDays: starts.length };
 }
 
 export interface YearCalendar {
-  /** A cell per day, a week at a time from Monday; absent for the days of the first week before the 12 months. */
-  cells: ({ amount: number; day: string } | undefined)[];
+  /** A cell per day, a week at a time from Monday; absent for the days of the first week before the 12 months. `blockedUntil` (ISO) is set on a day the weekly limit took. */
+  cells: ({ amount: number; blockedUntil?: string; day: string } | undefined)[];
   /** The week each month is labelled at, with a day of that month. */
   months: { column: number; day: string }[];
   /** The first stored day, when the 12 months start before it. */
@@ -115,10 +119,11 @@ export interface YearCalendar {
 const LABEL_WEEKS = 3;
 
 /** The 12 months to today, as the "Last 12 months" range has them, from the rows of the `days` query. */
-export function yearCalendar(rows: readonly UsageQueryRow[], ctx: RangeContext, metric: Metric = 'tokens'): YearCalendar {
+export function yearCalendar(rows: readonly UsageQueryRow[], ctx: RangeContext, metric: Metric = 'tokens', blocked: readonly BlockedDay[] = []): YearCalendar {
   const year = resolveRange({ back: 0, kind: 'preset', preset: '12months' }, ctx);
   const days = bucketStarts(year, ctx, 'day', []);
   const amounts = new Map(rows.map(row => [row.bucket!, amountOf(row, metric)]));
+  const untils = new Map(blocked.map(({ day, until }) => [day, until]));
   const blanks = weekdayOf(days[0]!);
   const cells: YearCalendar['cells'] = Array.from({ length: blanks });
   const months: YearCalendar['months'] = [];
@@ -128,7 +133,7 @@ export function yearCalendar(rows: readonly UsageQueryRow[], ctx: RangeContext, 
     total += amount;
     if (i === 0 || day.endsWith('-01'))
       months.push({ column: Math.floor((blanks + i) / 7), day });
-    cells.push({ amount, day });
+    cells.push({ amount, blockedUntil: untils.get(day), day });
   });
   if (months.length > 1 && months[1]!.column - months[0]!.column < LABEL_WEEKS)
     months.shift();

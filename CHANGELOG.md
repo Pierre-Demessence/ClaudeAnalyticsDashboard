@@ -18,6 +18,7 @@ Noteworthy changes for users. The format follows
 - Tokens' chart marks Claude Code upgrades on its weekly bars too.
 - Tokens ranks the period's tokens by model, project, branch, entrypoint and Claude Code version.
 - Activity shows your active days, current and longest streak, busiest day and hour, and a calendar of the past 12 months.
+- A day blocked by the weekly limit keeps your streak going, and shows striped in Activity's calendar.
 - Calibration says when a model newer than the price list is counted at an older model's price.
 - Forecasts, time left, Calibration and Plans count Anthropic's 2× usage offer (21 December to 3 January), and its end.
 - Tokens, Activity, Projects, Conversations and Insights can be filtered by project, model and branch; on a phone, from a Filters button.

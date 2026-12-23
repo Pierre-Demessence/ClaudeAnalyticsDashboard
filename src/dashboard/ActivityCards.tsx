@@ -3,19 +3,27 @@ import type { CSSProperties } from 'react';
 import type { YearCalendar } from '@/dashboard/activityData';
 import type { Metric } from '@/dashboard/usageData';
 
+import { dayKey } from '@/core/aggregate';
 import { clock, hourSpan, WEEKDAYS } from '@/dashboard/activityData';
 import { formatDay, formatMonth, formatWeekdayDay } from '@/dashboard/format';
 import { Readout } from '@/dashboard/Readout';
+import { formatTime } from '@/dashboard/sessionsData';
 import { formatAmount, heatStep } from '@/dashboard/usageData';
 import { useTip } from '@/dashboard/useTip';
 import '@/dashboard/activity.css';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
-/** The key of the four shades, under each grid. */
-function HeatKey() {
+/** The key of the four shades, under each grid; `blocked` adds the calendar's striped days. */
+function HeatKey({ blocked = false }: { blocked?: boolean }) {
   return (
     <div className="activity-key">
+      {blocked && (
+        <span className="activity-key-blocked">
+          <span aria-hidden="true" className="activity-cell activity-blocked" />
+          Weekly limit
+        </span>
+      )}
       Less
       {[0, 1, 2, 3, 4].map(level => <span aria-hidden="true" className={`activity-cell activity-level-${level}`} key={level} />)}
       More
@@ -24,12 +32,17 @@ function HeatKey() {
 }
 
 /** The 12 months to today, a column a week; narrow screens open on the latest weeks and scroll back. */
-export function CalendarCard({ calendar, metric }: { calendar: YearCalendar; metric: Metric }) {
+export function CalendarCard({ calendar, metric, timeZone }: { calendar: YearCalendar; metric: Metric; timeZone: string }) {
   const tip = useTip();
   const { cells, months, since, total, weeks } = calendar;
   const max = Math.max(0, ...cells.map(cell => cell?.amount ?? 0));
   // Dollars say what they are; a count of tokens needs the word.
   const amountText = (amount: number) => `${formatAmount(metric)(amount)}${metric === 'cost' ? '' : ' tokens'}`;
+  const cellText = ({ amount, blockedUntil, day }: NonNullable<YearCalendar['cells'][number]>) => {
+    if (blockedUntil !== undefined)
+      return `Blocked by the weekly limit ${dayKey(Date.parse(blockedUntil), timeZone) === day ? `until ${formatTime(blockedUntil, timeZone)}` : 'all day'}`;
+    return amount > 0 ? amountText(amount) : 'No usage';
+  };
   const totalText = `${amountText(total)}${since === undefined ? '' : ` since ${formatDay(since)}`}`;
   return (
     <section className="card activity-card">
@@ -45,7 +58,7 @@ export function CalendarCard({ calendar, metric }: { calendar: YearCalendar; met
           <div className="year-inner">
             <div className="year-grid">
               {cells.map((cell, i) => (cell
-                ? <span className={`activity-cell activity-level-${heatStep(cell.amount, max)}`} key={cell.day} {...tip(<Readout title={formatWeekdayDay(cell.day)} value={cell.amount > 0 ? amountText(cell.amount) : 'No usage'} />, { focusable: false })} />
+                ? <span className={`activity-cell ${cell.blockedUntil === undefined ? `activity-level-${heatStep(cell.amount, max)}` : 'activity-blocked'}`} key={cell.day} {...tip(<Readout title={formatWeekdayDay(cell.day)} value={cellText(cell)} />, { focusable: false })} />
                 // eslint-disable-next-line react/no-array-index-key -- a blank is its place in the first week
                 : <span key={i} />))}
             </div>
@@ -58,7 +71,7 @@ export function CalendarCard({ calendar, metric }: { calendar: YearCalendar; met
           </div>
         </div>
       </div>
-      <HeatKey />
+      <HeatKey blocked={cells.some(cell => cell?.blockedUntil !== undefined)} />
     </section>
   );
 }

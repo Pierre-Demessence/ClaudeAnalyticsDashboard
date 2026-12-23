@@ -97,7 +97,7 @@ considering work done.
 - Icons: Lucide (`lucide-react`), `aria-hidden` next to their text; never text symbols
   (✓ ! ▲ ⓘ) or emoji.
 - Charts: each model family has a fixed color slot (`dashboard/models.ts`), drawn solid.
-  Stripes mean only over the limit (`--hatch-limit`) or an estimate (`--hatch-estimate`),
+  Stripes mean only over the limit (`--hatch-limit`; grey on Activity's blocked days) or an estimate (`--hatch-estimate`),
   never a gradient of their own.
 - Tooltips: never the `title` attribute (slow, absent on touch). `useTip()`
   (`dashboard/useTip.ts`) works on hover, focus and tap, for chart readouts and the full
