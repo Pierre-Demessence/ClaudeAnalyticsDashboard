@@ -200,6 +200,8 @@ const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   [`activity ${RANGE_DAYS}d filtered`]: viewBuild('activity', filter),
   [`conversations ${RANGE_DAYS}d`]: viewBuild('conversations'),
   [`conversations ${RANGE_DAYS}d filtered`]: viewBuild('conversations', filter),
+  [`insights ${RANGE_DAYS}d`]: viewBuild('insights'),
+  [`insights ${RANGE_DAYS}d filtered`]: viewBuild('insights', filter),
   [`project ${RANGE_DAYS}d`]: viewBuild('project', undefined, page),
   [`project ${RANGE_DAYS}d filtered`]: viewBuild('project', { models: filter.models }, page),
   [`projects ${RANGE_DAYS}d`]: viewBuild('projects'),

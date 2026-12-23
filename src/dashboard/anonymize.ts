@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 
 import type { ConversationPage } from '@/core/conversation';
-import type { ListedConversation } from '@/core/conversations';
+import type { Project } from '@/core/conversations';
+import type { Tip } from '@/core/insights';
 import type { RangedSummary } from '@/core/ranged';
 import type { SearchAnswer } from '@/core/search';
 import type { UsageQueryName } from '@/core/usageQueries';
@@ -72,13 +73,18 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
     return masked;
   };
 
-  // A conversation as Summary and the search list it.
-  const listed = (item: ListedConversation): ListedConversation => ({
+  // A conversation as Summary, the search, and a tip or the feed of Insights name it; a call of none has no title.
+  const listed = <T extends { branch?: string; project: Project; sessionId?: string; title?: string }>(item: T): T => ({
     ...item,
     project: mask(item.project),
     ...(item.branch === undefined ? {} : { branch: branch(item.branch) }),
-    ...(item.title === undefined ? {} : { title: conversation(item.sessionId) }),
+    ...(item.title === undefined ? {} : { title: conversation(item.sessionId ?? item.title) }),
   });
+  const tip = (item: Tip): Tip => {
+    if (item.kind === 'project')
+      return { ...item, project: mask(item.project) };
+    return 'conversation' in item && item.conversation ? { ...item, conversation: listed(item.conversation) } : item;
+  };
 
   return {
     listed,
@@ -94,6 +100,11 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
       ...(page.branch === undefined ? {} : { branch: branch(page.branch) }),
       ...(page.title === undefined ? {} : { title: conversation(page.sessionId) }),
     }),
+    insights: (insights: RangedSummary['insights']): RangedSummary['insights'] => insights && {
+      ...insights,
+      feed: { calls: insights.feed.calls.map(listed), conversations: insights.feed.conversations.map(listed) },
+      tips: insights.tips.map(tip),
+    },
     sessions: (sessions: RangedSummary['sessions']): RangedSummary['sessions'] => ({
       ...sessions,
       windows: sessions.windows.map(w => ({ ...w, projects: maskAll(w.projects) })),
@@ -148,6 +159,7 @@ export function anonymizeRanged(ranged: RangedSummary, queries?: MaskedQueries):
   return {
     ...ranged,
     activity: masks.activity(ranged.activity),
+    insights: masks.insights(ranged.insights),
     project: masks.projectPage(ranged.project),
     sessions: masks.sessions(ranged.sessions),
     usage: masks.usage(ranged.usage),

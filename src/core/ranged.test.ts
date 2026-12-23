@@ -183,6 +183,33 @@ describe('buildRanged per view', () => {
   });
 });
 
+describe('buildRanged insights', () => {
+  const range = { from: startOfDay('2026-09-01', 'UTC'), to: startOfDay('2026-10-01', 'UTC') };
+  const previous = { from: startOfDay('2026-08-02', 'UTC'), to: range.from };
+  const open = buildRanged(input, range, undefined, { previous, view: 'insights' });
+
+  it('adds the section for its view alone', () => {
+    expect(open.insights!.cost).toBeCloseTo(600, 1);
+    expect(open.insights!.feed.calls).toHaveLength(30);
+    expect(open.insights!.baseline.previous).toEqual({ cost: expect.any(Number), tokens: 150 });
+    expect(buildRanged(input, range, undefined, TOKENS).insights).toBeUndefined();
+    expect(buildRanged(input, range).insights).toBeUndefined();
+  });
+
+  it('narrows the section to the filter and leaves every other section as it is', () => {
+    const other = buildRanged(input, range, { models: ['claude-sonnet-5-5'] }, { previous, view: 'insights' });
+    expect(other.insights!.cost).toBe(0);
+    expect(other.insights!.feed.calls).toEqual([]);
+    expect(other.breakdown).toEqual(open.breakdown);
+    expect(other.activity).toEqual(open.activity);
+  });
+
+  it('names a conversation by its stored title', () => {
+    const titled = buildRanged(input, { from: startOfDay('2026-10-19', 'UTC'), to: END_OF_TODAY }, undefined, { view: 'insights' });
+    expect(titled.insights!.feed.calls.map(call => call.title)).toContain('Yesterday');
+  });
+});
+
 describe('buildRanged plan cost', () => {
   // The subscription started on 2026-10-01, 20 days before the end of today.
   const subscribed: SummaryInput = { ...input, planHistory: [{ from: new Date(NOW - 100 * DAY_MS).toISOString(), plan: 'max5', source: 'detected' }], subscriptionStart: startOfDay('2026-10-01', 'UTC') };

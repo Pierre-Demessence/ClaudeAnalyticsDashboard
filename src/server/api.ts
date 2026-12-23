@@ -306,9 +306,9 @@ function pageOf(query: URLSearchParams, view: UsageView | undefined): string | u
 
 /**
  * The history tabs' numbers over `from`–`to` (ms, `to` excluded), from the stored data only. `view` picks the usage
- * queries answered and `prevFrom`–`prevTo` (both or neither) the period they compare with; `project`, `model` and
- * `branch` (keys, each repeatable) filter the `usage` section alone, and `page` (a project key) narrows it to a
- * project page's project.
+ * queries answered, `insights` adding its own section, and `prevFrom`–`prevTo` (both or neither) the period they
+ * compare with; `project`, `model` and `branch` (keys, each repeatable) filter the `usage` and `insights` sections
+ * alone, and `page` (a project key) narrows `usage` to a project page's project.
  */
 async function ranged(store: Store, timeZone: string, query: URLSearchParams) {
   const range = spanOf(query, 'from', 'to');

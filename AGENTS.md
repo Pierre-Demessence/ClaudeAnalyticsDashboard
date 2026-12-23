@@ -188,7 +188,7 @@ considering work done.
   on request, never twice in 10 s (global npm, Docker image only). Update now (`POST /api/update`) runs
   `npm install -g` of the version the check found, never one from the request; one at a time.
 - `GET /api/range`, `/api/conversation` and `/api/search` read the stored data only: they never run the collector or call the endpoint, so any
-  number of tabs can ask without touching the rate limit; `/search` takes no parameter but `tz`, so what is typed in it is never sent; on `/range`, `view` picks whose queries `usage` answers, and `project`, `model`, `branch` (keys, repeatable) filter `usage` alone, as `page` (a project key, with `view=project`) narrows it to one project.
+  number of tabs can ask without touching the rate limit; `/search` takes no parameter but `tz`, so what is typed in it is never sent; on `/range`, `view` picks whose queries `usage` answers, and `project`, `model`, `branch` (keys, repeatable) filter `usage` and Insights' `insights` section alone, as `page` (a project key, with `view=project`) narrows `usage` to one project.
 - `core`, `collector` and `server` have no runtime import outside Node (`api.ts`
   imports Vite's types only): the image holds no `node_modules`.
 - Keep the `@/*` alias in sync across `tsconfig.json`, `vite.config.ts` and

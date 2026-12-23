@@ -1,5 +1,6 @@
 import type { Activity } from './activity.ts';
 import type { Breakdown } from './breakdown.ts';
+import type { Insights } from './insights.ts';
 import type { PlanCost } from './planCost.ts';
 import type { PlanFitInput } from './planFit.ts';
 import type { Range } from './range.ts';
@@ -15,6 +16,7 @@ import { dayKey } from './aggregate.ts';
 import { buildBreakdown } from './breakdown.ts';
 import { FIVE_HOURS_MS } from './calibration.ts';
 import { conversationTable, usualFigures } from './conversations.ts';
+import { buildInsights } from './insights.ts';
 import { planCost } from './planCost.ts';
 import { buildPlanFitInput } from './planFit.ts';
 import { buildSessions, withShifts } from './sessions.ts';
@@ -36,6 +38,8 @@ export interface RangedSummary {
   /** Cache and message costs over the range; upgrades within it. */
   activity: Activity;
   breakdown: Breakdown;
+  /** What Insights works out from single calls and whole conversations; absent unless its view is asked. */
+  insights?: Insights;
   /** What the plan cost for the days of the range, against its API value. */
   planCost: PlanCost;
   /** The weeks of the range and their 5-hour sessions, for the plan comparison. */
@@ -62,8 +66,8 @@ function projectPage(index: RecordIndex, key: string): ProjectPage | undefined {
 
 /**
  * What the history tabs show for a range. `asked` picks whose usage queries are answered, the period they compare
- * with and the project of a project page; `filter` and that page narrow `usage` only: every other section counts
- * all calls.
+ * with and the project of a project page; the `insights` view adds its own section. `filter` narrows `usage` and
+ * `insights` only, and that page `usage` only: every other section counts all calls.
  */
 export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFilter, asked?: Pick<NamedQueryOptions, 'page' | 'previous' | 'view'>): RangedSummary {
   const { now, records, timeZone } = input;
@@ -71,7 +75,9 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
   // The range's sessions need the oldest windows of the three readers (a window ends after the range starts: it starts within 5 h of it), asked first so the weeks and the plan fit reuse the build.
   const sessionWindows = sessionWindowsFrom(range.from - FIVE_HOURS_MS);
 
-  const usage = runNamedQueries(index, range, { resets, timeZone, titles: input.titles ?? {} }, filter, asked);
+  const ctx = { resets, timeZone, titles: input.titles ?? {} };
+  const usage = runNamedQueries(index, range, ctx, filter, asked);
+  const insights = asked?.view === 'insights' ? buildInsights(index, range, input.events ?? [], ctx, { filter, previous: asked.previous }) : undefined;
 
   const breakdown = buildBreakdown(records, range.from, range.to, index);
   const weekHistory = buildWeekHistory({
@@ -100,6 +106,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
 
   return {
     breakdown,
+    insights,
     planCost: planCost({ apiCost: breakdown.total.cost, firstMessage: records.length > 0 ? first : undefined, now, planHistory: input.planHistory, range, subscriptionStart, timeZone }),
     planFit: buildPlanFitInput({ calibrationK: calibration?.k, costBetween, offers: input.offers, plan, planHistory: input.planHistory, sessionWindows: withShifts(sessionWindows.filter(w => Date.parse(w.end) >= oldestWeek), index), subscriptionStart, weekHistory }),
     previous: asked?.previous,

@@ -287,6 +287,20 @@ describe('api routes', () => {
       expect(await usageOf('&view=activity')).not.toHaveProperty('totals');
     });
 
+    it('adds the insights section to its view alone, under the filter, without running the collector', async () => {
+      const now = Date.now();
+      const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
+      await rm(statusFile, { force: true });
+      const viewOf = async (extra: string) => await (await range(now - day, now + day, extra)).json() as { insights?: { cost: number }; usage: Record<string, unknown> };
+      const open = await viewOf('&view=insights');
+      expect(open.insights!.cost).toBeGreaterThan(0);
+      expect(open.usage).toHaveProperty('byAgent');
+      expect((await viewOf('&view=insights&model=nothing')).insights!.cost).toBe(0);
+      expect(await viewOf('&view=tokens')).not.toHaveProperty('insights');
+      expect(await viewOf('')).not.toHaveProperty('insights');
+      await expect(readFile(statusFile)).rejects.toThrow();
+    });
+
     it('answers a project page over the page\'s project, without a name for an unknown key', async () => {
       const now = Date.now();
       // An older call with input, so the usual cache hit has a value: 3 of its 4 input tokens read from the cache.

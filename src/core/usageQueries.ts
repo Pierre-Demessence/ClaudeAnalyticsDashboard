@@ -12,7 +12,7 @@ import { addDays, DAILY_RANGE_MAX_DAYS, previousRange, rangeDays, resolveRange }
 import { matchingCalls, runQuery } from './usageQuery.ts';
 
 /** The views that read usage queries; `/api/range` answers one at a time. */
-export const USAGE_VIEWS = ['activity', 'conversations', 'project', 'projects', 'tokens'] as const;
+export const USAGE_VIEWS = ['activity', 'conversations', 'insights', 'project', 'projects', 'tokens'] as const;
 
 export type UsageView = typeof USAGE_VIEWS[number];
 
@@ -36,12 +36,15 @@ type NamedQuery = {
 
 const TOKENS = ['cacheRead', 'cacheWrite', 'input', 'output'] as const satisfies readonly Measure[];
 const TOKENS_AND_COST = [...TOKENS, 'calls', 'cost'] as const;
+/** What a cache hit is a share of. */
+const INPUT = ['cacheRead', 'cacheWrite', 'input'] as const satisfies readonly Measure[];
 /** What the Tokens tiles read, in either unit. */
 const TILES = [...TOKENS_AND_COST, 'conversations', 'costCacheRead', 'costCacheWrite', 'costInput', 'costOutput', 'prompts', 'uncovered'] as const;
 /** The views with a Project filter: a project page is one project, so it has none. */
-const PROJECT_FILTER_VIEWS = ['activity', 'conversations', 'projects', 'tokens'] as const;
+const PROJECT_FILTER_VIEWS = ['activity', 'conversations', 'insights', 'projects', 'tokens'] as const;
 const TOKENS_VIEW = ['tokens'] as const;
 const ACTIVITY_VIEW = ['activity'] as const;
+const INSIGHTS_VIEW = ['insights'] as const;
 /** A project page shows the Tokens tiles' and chart's figures over its own calls. */
 const TOKENS_AND_PROJECT = ['project', 'tokens'] as const;
 
@@ -82,6 +85,11 @@ export const USAGE_QUERIES = {
   /** A project page's active days, and its last call with the branch it ran on. */
   activeDays: { query: { measures: ['activeDays'] }, views: ['project'] },
   lastByBranch: { query: { by: 'branch', measures: ['lastCall'] }, views: ['project'] },
+  /** Insights' cache hit: the input per day, or per weekly window for a range too long for a point per day. */
+  cacheByDay: { query: { grain: 'day', measures: INPUT }, views: INSIGHTS_VIEW, when: byDay },
+  cacheByWeek: { query: { grain: 'week', measures: INPUT }, views: INSIGHTS_VIEW, when: range => !byDay(range) },
+  /** Who spends it: the main agent (key `''`) by effort level, and each subagent type. */
+  byAgent: { query: { by: 'agent', measures: [...TOKENS, 'cost'], split: 'effort' }, views: INSIGHTS_VIEW },
   /** The values the filters offer. */
   branchOptions: { query: { by: 'branch', measures: TOKENS }, unfiltered: true, views: USAGE_VIEWS },
   modelOptions: { query: { by: 'model', measures: TOKENS }, unfiltered: true, views: USAGE_VIEWS },

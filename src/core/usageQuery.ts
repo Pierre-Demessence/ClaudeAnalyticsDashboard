@@ -21,7 +21,13 @@ import { weekBucketer, weekValidUntil } from './weekWindows.ts';
 export type Measure = 'activeDays' | 'activeMs' | 'cacheRead' | 'cacheWrite' | 'calls' | 'conversations' | 'cost' | 'costCacheRead' | 'costCacheWrite' | 'costInput' | 'costOutput' | 'firstCall' | 'input' | 'lastCall' | 'output' | 'prompts' | 'subagentCost' | 'subagentTokens' | 'uncovered';
 
 /** What a call is told apart by; each call has one value of each. */
-export type Dimension = 'branch' | 'conversation' | 'entrypoint' | 'model' | 'project' | 'version';
+export type Dimension = 'agent' | 'branch' | 'conversation' | 'effort' | 'entrypoint' | 'model' | 'project' | 'version';
+
+/**
+ * The `agent` of a subagent's call whose type was not recorded; no type can be named so. The main agent's calls have
+ * the key `''`, a subagent's its type.
+ */
+export const UNKNOWN_AGENT = '?';
 
 /** `hour` is a local weekday and hour (`<weekday, Monday 0>-<HH>`), summed over every week of the range. */
 export type Grain = 'day' | 'hour' | 'week';
@@ -181,8 +187,10 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
   const conversations = by === 'conversation' ? conversationTable(index).sessions : undefined;
 
   const valueOf = (dimension: Dimension): ((record: UsageRecord) => string) => ({
+    agent: (record: UsageRecord) => (record.sidechain ? record.agentType ?? UNKNOWN_AGENT : ''),
     branch: (record: UsageRecord) => (record.gitBranch ? branchKey(projectFor(record).path, record.gitBranch) : ''),
     conversation: (record: UsageRecord) => record.sessionId ?? '',
+    effort: (record: UsageRecord) => record.effort ?? '',
     entrypoint: (record: UsageRecord) => record.entrypoint ?? '',
     model: (record: UsageRecord) => record.model,
     project: (record: UsageRecord) => projectKey(projectFor(record).path),

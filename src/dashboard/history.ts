@@ -127,7 +127,8 @@ export function useRangeData(range: Range | undefined, anonymous: boolean, reloa
   const answer = kept && (asked.page === undefined || kept.asked.page === asked.page) ? kept : undefined;
   const ranged = useMemo(() => answer && (anonymous ? anonymizeRanged(answer.data) : answer.data), [anonymous, answer]);
 
-  // A tab that reads no usage answers is served by the answer of any view and filter: both touch `usage` alone.
+  // A tab that reads no usage answers is served by the answer of any view and filter: both touch only `usage` and
+  // `insights`, which it does not read.
   const held = answer && identityOf(answer.range, asked.view ? answer.asked : { filter: asked.filter });
 
   return {

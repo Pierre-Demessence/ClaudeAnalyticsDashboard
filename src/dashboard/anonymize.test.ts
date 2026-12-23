@@ -282,6 +282,48 @@ describe('anonymizeRanged', () => {
     });
   });
 
+  describe('the insights section', () => {
+    const range = { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') };
+    // A rewrite after a pause in a conversation far above the usual, in a project that reads less from the cache than
+    // the other one does; then a call of no conversation, costly enough for the feed.
+    const calls = [
+      rec('2026-09-10T08:00:00Z', { cacheWrite1h: 1_000_000 }),
+      rec('2026-09-10T11:00:00Z', { cacheWrite1h: 1_000_000 }),
+      ...Array.from({ length: 100 }, (_, i) => rec(`2026-09-11T10:00:00.${String(i).padStart(3, '0')}Z`, { input: 100_000, output: 0, sessionId: 's1' })),
+      ...Array.from({ length: 4 }, (_, i) => rec(`2026-09-12T0${i}:00:00Z`, { cacheRead: 20_000_000, cwd: 'S:\\Dev\\other-repo', gitBranch: 'main', output: 0, project: 'S--Dev-other-repo', sessionId: `cheap-${i}` })),
+      rec('2026-09-13T08:00:00Z', { sessionId: undefined }),
+    ];
+    const real = () => buildRanged({ ...input, records: calls }, range, undefined, { view: 'insights' });
+
+    it('leaves no project, path, branch or title in the tips and the feed, figures and keys kept', () => {
+      const shown = real();
+      const { feed, tips } = shown.insights!;
+      expect(tips.map(tip => tip.kind)).toEqual(expect.arrayContaining(['pauses', 'project']));
+      expect(feed.conversations.map(row => row.title)).toContain('Fix the secret parser');
+      expect(feed.calls.some(row => row.sessionId === undefined)).toBe(true);
+      expect(JSON.stringify(shown.insights)).toContain('secret-branch');
+
+      const masked = anonymizeRanged(shown);
+      const json = JSON.stringify(masked);
+      for (const secret of ['secret-app', 'other-repo', 'secret-branch', 'secret parser', 'payroll', 'Dev'])
+        expect(json).not.toContain(secret);
+      expect(masked.insights!.feed.calls.map(row => [row.cost, row.sessionId, row.reason])).toEqual(feed.calls.map(row => [row.cost, row.sessionId, row.reason]));
+      expect(masked.insights!.tips.map(tip => [tip.kind, tip.amount])).toEqual(tips.map(tip => [tip.kind, tip.amount]));
+      expect(shown.insights!.feed).toEqual(feed);
+    });
+
+    it('names a project and a conversation as the other answers do', () => {
+      const masked = anonymizeRanged(real());
+      const rows = anonymizeRanged(buildRanged({ ...input, records: calls }, range, undefined, { view: 'conversations' })).usage.conversationList!;
+      const row = rows.find(r => r.key === 's1')!;
+      const names = { branch: row.branch, project: { name: row.projectName, path: row.projectPath }, title: row.name };
+      expect(masked.insights!.feed.conversations.find(item => item.sessionId === 's1')).toMatchObject(names);
+      expect(masked.insights!.feed.calls.find(item => item.sessionId === 's1')).toMatchObject(names);
+      expect(masked.insights!.tips.find(tip => tip.kind === 'pauses')).toMatchObject({ conversation: names });
+      expect(masked.insights!.tips.find(tip => tip.kind === 'project')).toMatchObject({ project: { name: row.projectName, key: projectKey('s:\\Dev\\secret-app'), path: row.projectPath } });
+    });
+  });
+
   it('names a value the same whatever the filters keep', () => {
     const many = { ...input, records: Array.from({ length: 8 }, (_, i) => rec(`2026-10-01T1${i}:00:00Z`, { gitBranch: `secret-${i}`, output: (8 - i) * 1_000_000 })) };
     const range = { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') };

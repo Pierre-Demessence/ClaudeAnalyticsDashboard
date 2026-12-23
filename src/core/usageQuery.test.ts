@@ -7,7 +7,7 @@ import { aggregate, dayKey } from './aggregate.ts';
 import { DAY_MS } from './calibration.ts';
 import { QUALITY_FORMAT } from './quality.ts';
 import { createRecordIndex } from './recordIndex.ts';
-import { matchingCalls, runQuery, textKey } from './usageQuery.ts';
+import { matchingCalls, runQuery, textKey, UNKNOWN_AGENT } from './usageQuery.ts';
 import { weekBucketer } from './weekWindows.ts';
 
 // A pass-through, so a test can count the lookups `runQuery` makes in the bucketer it builds itself.
@@ -217,6 +217,22 @@ describe('runQuery dimensions', () => {
   it('keys entrypoint and version by their value, \'\' when a call has none', () => {
     expect(run('entrypoint')).toEqual([{ calls: 2, key: '' }, { calls: 2, key: 'cli' }]);
     expect(run('version')).toEqual([{ calls: 2, key: '' }, { calls: 2, key: '2.0.0' }]);
+  });
+
+  it('keys an agent by its subagent type, the main agent as \'\' and a subagent without a type apart, split by effort', () => {
+    const calls = createRecordIndex([
+      rec('2026-10-01T10:00:00Z', { effort: 'high' }),
+      rec('2026-10-01T11:00:00Z', { effort: 'high' }),
+      rec('2026-10-01T12:00:00Z', { effort: 'max' }),
+      rec('2026-10-01T13:00:00Z'),
+      rec('2026-10-01T14:00:00Z', { agentType: 'reviewer', sidechain: true }),
+      rec('2026-10-01T15:00:00Z', { sidechain: true }),
+    ]);
+    const rows = runQuery(calls, EVERYTHING, { by: 'agent', measures: ['calls'], split: 'effort' }, undefined, ctx);
+    expect(rows.map(row => [row.key, row.splitKey, row.calls])).toEqual(expect.arrayContaining([['', 'high', 2], ['', 'max', 1], ['', '', 1], ['reviewer', '', 1], [UNKNOWN_AGENT, '', 1]]));
+    expect(rows).toHaveLength(5);
+    // Neither dimension names a row.
+    expect(rows.every(row => !('name' in row))).toBe(true);
   });
 });
 

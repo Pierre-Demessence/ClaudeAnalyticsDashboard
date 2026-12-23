@@ -69,6 +69,20 @@ describe('runNamedQueries', () => {
     expect(runNamedQueries(index, short, ctx, undefined, { view: 'tokens' })).not.toHaveProperty('previousTotals');
   });
 
+  it('answers Insights with the input per day or week, who spends it and the filter options', () => {
+    const insights = runNamedQueries(index, short, ctx, undefined, { previous: before, view: 'insights' });
+    expect(Object.keys(insights).sort()).toEqual(['branchOptions', 'byAgent', 'cacheByDay', 'modelOptions', 'projectOptions']);
+    expect(insights.cacheByDay).toEqual([{ bucket: '2026-10-01', cacheRead: 10, cacheWrite: 6, input: 4 }, { bucket: '2026-10-03', cacheRead: 5, cacheWrite: 3, input: 2 }]);
+    expect(insights.byAgent).toEqual([{ cacheRead: 15, cacheWrite: 9, cost: expect.any(Number), input: 6, key: '', output: 21, splitKey: '' }]);
+    const weekly = runNamedQueries(index, long, ctx, undefined, { view: 'insights' });
+    expect(weekly).not.toHaveProperty('cacheByDay');
+    expect(weekly.cacheByWeek!.reduce((sum, row) => sum + row.input!, 0)).toBe(4);
+    const sonnet = runNamedQueries(index, short, ctx, { models: ['claude-sonnet-5-5'] }, { view: 'insights' });
+    expect(sonnet.cacheByDay!.map(row => row.input)).toEqual([2]);
+    expect(sonnet.byAgent!.map(row => row.input)).toEqual([2]);
+    expect(sonnet.modelOptions).toEqual(insights.modelOptions);
+  });
+
   it('answers only the queries no view claims when none is named', () => {
     expect(runNamedQueries(index, short, ctx)).toEqual({});
     const queries = {

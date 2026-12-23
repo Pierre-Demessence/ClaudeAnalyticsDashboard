@@ -1,6 +1,6 @@
 # B86 Insights, with B29 and B6
 
-Status: approved; boards chosen. Next: B86d.
+Status: approved; boards chosen. Next: B86e.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -178,7 +178,7 @@ the week's biggest lever.
   - Decided during the run: in the feed, a conversation's time is its first matching call of the range, as
     Conversations' "Started", and under a filter the baseline counts a conversation when its first main call matches.
     Alternative: its last call, and any matching call; change them in `feedOf` and `baselineOf` (`core/insights.ts`).
-- [ ] **B86d** The `insights` view and its section in `/api/range`, the `agent` and `effort` dimensions, the
+- [x] **B86d** The `insights` view and its section in `/api/range`, the `agent` and `effort` dimensions, the
   masker, the bench (AC12, AC14, AC16). Check: `usageQuery`, `ranged`, `api` and `anonymize` tests; the
   bench. Visible after: nothing. Needs you: nothing.
 - [ ] **B86e** Overload retries in `core/events.ts`, their count in the section (AC10's reading). Check:
