@@ -47,6 +47,8 @@ export interface Breakdown {
 
 const projectCache = new Map<string, { name: string; path: string }>();
 
+/** The one project that stands for every folder under the temp directory. */
+export const TEMP_PROJECT = 'Temporary folders';
 /** The default OS temp directory on Windows, Linux and macOS, as the first group. */
 const TEMP_DIR = /^([a-z]:[\\/]Users[\\/][^\\/]+[\\/]AppData[\\/]Local[\\/]Temp|(?:\/private)?\/tmp|(?:\/private)?\/var\/folders\/[^/]+\/[^/]+\/T)(?:[\\/]|$)/i;
 const WORKTREE = /[\\/]\.claude[\\/]worktrees[\\/][^\\/]+(?:[\\/].*)?$/;
@@ -67,7 +69,7 @@ export function projectOf(cwd: string | undefined, folder: string): { name: stri
     const path = cwd.replace(/^[a-z]:/i, drive => drive.toLowerCase()).replace(/(?<=.)[\\/]+$/, '');
     const temp = TEMP_DIR.exec(path)?.[1];
     if (temp) {
-      project = { name: 'Temporary folders', path: temp };
+      project = { name: TEMP_PROJECT, path: temp };
     }
     else {
       const repo = path.replace(WORKTREE, '');

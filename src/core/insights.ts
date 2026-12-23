@@ -14,7 +14,7 @@ import type { ApiEvent, UsageRecord } from './types.ts';
 import type { QueryContext, UsageFilter } from './usageQuery.ts';
 
 import { dayKey } from './aggregate.ts';
-import { sessionProjects } from './breakdown.ts';
+import { sessionProjects, TEMP_PROJECT } from './breakdown.ts';
 import { cacheWrites, contextOf } from './cacheWrites.ts';
 import { contextTokens, IMAGE_TOKENS } from './contextAdded.ts';
 import { conversationOrigin, conversationTable, usualCacheHit, usualFigures } from './conversations.ts';
@@ -455,6 +455,9 @@ function projectTip({ calls, index }: Source): Tip | undefined {
   for (const i of calls) {
     const record = index.records[i]!;
     const { name, path } = projectFor(record);
+    // Many throwaway folders under one name: no CLAUDE.md or server of theirs to look at.
+    if (name === TEMP_PROJECT)
+      continue;
     let project = projects.get(path);
     if (!project) {
       project = { name, calls: 0, input: 0, read: 0 };

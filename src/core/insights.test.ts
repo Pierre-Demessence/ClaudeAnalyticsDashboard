@@ -330,6 +330,12 @@ describe('tips', () => {
       expect(tips.filter(tip => tip.kind === 'project')).toHaveLength(1);
       expect(tipOf(tips, 'project')!.project.name).toBe('c');
     });
+
+    it('never names the temporary folders, which are no one project to fix', () => {
+      const scratch = project('t', 100, 200_000).map(record => ({ ...record, cwd: '/tmp/t' }));
+      const { tips } = insights([...project('a', 100), ...scratch, rest(99_000_000, 1_000_000)]);
+      expect(tipOf(tips, 'project')!.project.name).toBe('a');
+    });
   });
 });
 

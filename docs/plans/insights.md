@@ -64,7 +64,7 @@ the week's biggest lever.
   1,000 output tokens; a call without `promptId` is left out (parent AC5). Tool results over 10,000
   tokens: their carrying cost. A project of 100 calls or more whose cache hit is 3 points or more under
   "your usual": what the gap cost at the write price less the read price, for the costliest such
-  project only. A tip shows from $1 and 0.5 % of the range's cost, largest first, and links to where it
+  project only, never the temporary folders. A tip shows from $1 and 0.5 % of the range's cost, largest first, and links to where it
   cost most when such a place exists: the conversation, or the project's page. With none: "Nothing
   stands out in this period." Check: core tests per rule, on both sides of each limit; a view test.
 - AC5 The feed lists the calls from $1 and the conversations from 20× the median cost of all stored
