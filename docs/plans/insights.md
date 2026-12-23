@@ -1,6 +1,6 @@
 # B86 Insights, with B29 and B6
 
-Status: B86a to B86i done. Next: B86j (README, AGENTS.md, decisions, then this plan's deletion).
+Status: finished, waiting for the user's review.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -218,7 +218,7 @@ the week's biggest lever.
   - Decided during the run: the share lost under a conversation's grade is rounded down, so it never reads as the next
     grade's (4.9 % reads 4 % beside a B), and under 1 % the tile keeps "your usual". Alternative: round to the nearest
     and write "under 1 %"; change it in `lostShare` (`dashboard/conversationPageData.ts`).
-- [ ] **B86j** README text; `AGENTS.md` (filters apply to `usage` and `insights`, what `summary.usage`
+- [x] **B86j** README text; `AGENTS.md` (filters apply to `usage` and `insights`, what `summary.usage`
   masks, the Insights section beside named queries); decisions: "Tokens and Insights: upgrades by
   highest version, outliers from $1" (its pause), "A no-gap cache flush needs the lost read written
   back" (the causes), "Context added per tool" (the carrying cost) and "The server answers named usage

@@ -160,11 +160,12 @@ room left a day, and this week's cost and top projects.
 The other usage views: **Projects** (every project, with its tokens, cost, cache hit and a CSV
 download), **Conversations** (every conversation, with search, sorting and how their sizes
 spread), **Tools** (the cost of each skill and command, and where the output goes) and
-**Insights** (where the context grows, the cost per message, the cache, and the main agent
-against subagents).
+**Insights** (what to change, such as long pauses or large tool results, with what each one cost
+you, then your cache hit, what stays in your context and what was far above your usual).
 
 Pick a project to see its daily usage, branches and largest conversations. Pick a conversation to
-see its calls for the main agent and each type of subagent, with its compactions, tools and skills.
+see its calls for the main agent and each type of subagent, with its compactions, tools and skills,
+and a grade from A to F for its cache use.
 
 The usage views and Weeks show the dates picked in the title row; the usage views share one
 range, and Weeks keeps its own. Tokens, Activity, Projects, Conversations and Insights can be

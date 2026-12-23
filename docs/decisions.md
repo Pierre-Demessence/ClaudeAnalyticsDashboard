@@ -510,10 +510,15 @@ day's bar, or the weekly window's over a long range, with no label: the bar's
 tooltip names the version, the latest one when a week saw several. A label per
 upgrade overlaps the next one (13 upgrades in 4 weeks).
 
-A message is an outlier from $1, a fixed amount rather than a percentile,
+A call is far above the usual from $1, a fixed amount rather than a percentile,
 because it reads plainly and matches what the data shows: the costliest
-messages are 1-hour cache rewrites of 200k–550k tokens after a pause. The cause
-names the largest cost component and the pause when it outlived that cache.
+calls are 1-hour cache rewrites of 200k–550k tokens after a pause. A conversation
+is far above it from 20× the median cost of the stored ones, the median its page
+compares it with. Insights lists the two apart, under one switch: in one list the
+first pages would hold conversations alone, since no call of the maintainer's data
+passes $5. A call's reason is its cache write's cause when the writes are its
+largest cost, else its largest kind of token by cost; a rewrite after a pause
+that outlived the cache also names the pause.
 
 ## 5-hour sessions: windows anchored on readings, peaks kept apart
 
@@ -796,25 +801,29 @@ usage records and `parseTranscriptLine` drops `<synthetic>` models on purpose.
 Rejected: matching the English text alone (the wording varies: "session",
 "plan", "usage limit reached").
 
-## A no-gap cache flush needs the lost read written back
+## A cache write is a rewrite only when the lost read is written back
 
-Within the cache lifetime, a turn whose cache read fell under half the previous
-turn's counts as a flush only if at least half of the lost read was written
-back. Without that, `/clear` and compactions (context shrinks, nothing is
-rebuilt) flagged 24 of 104 "flushes" on the local data, some of 473 tokens.
-Rejected: the plain read-drop rule of the AeternaLabsHQ/claude-code-stats
-reference.
+Each call that wrote to the cache has one cause (`core/cacheWrites.ts`): its chain's
+first call, the first after a compaction, a rewrite after a model switch, after a pause
+longer than the cache lives or for no known reason, else the growth of a live cache.
+It is a rewrite only when it read under half of the previous call's prompt and wrote at
+least half of what it no longer read. Without the second half, `/clear` and compactions
+(context shrinks, nothing is rebuilt) flagged 24 of 104 "flushes" on the local data,
+some of 473 tokens. Rejected: the plain read-drop rule of the
+AeternaLabsHQ/claude-code-stats reference.
 
-Flushes are detected on each chain apart: the main conversation, and every
-subagent by the `agentId` its messages carry. Parallel subagents of one session
+Causes are worked out on each chain apart: the main conversation, and every
+subagent by the `agentId` its calls carry. Parallel subagents of one session
 interleave their turns, so read as one chain, a subagent's first turn read as a
-flush (54 of the 80 flushes found on the local data were subagent turns, but only
-$3.60 of the $38.44). Subagent messages without an id (their transcripts deleted
-before the id was kept) are left out.
+rewrite (54 of the 80 flushes found on the local data were subagent turns, but only
+$3.60 of the $38.44). A subagent's call without an id (its transcript deleted
+before the id was kept) is in no chain and reads as growth.
 
-A flush's extra cost counts the tokens written again only: the previous turn's
-prompt, less what the turn still read from the cache, at the write price instead of
-the read price. The rest of the write is the turn's new tokens, which a live cache
+Only the three rewrites count as money lost: a first call and the call after a
+compaction write new content, and growth is what a live cache writes too. A
+rewrite's extra cost counts the tokens written again only: the previous call's
+prompt, less what the call still read from the cache, at the write price instead of
+the read price. The rest of the write is the call's new tokens, which a live cache
 writes as well.
 
 ## Output split by tool: weighted by input size, per scan
@@ -856,8 +865,13 @@ lives in `core/contextAdded.ts` and can change without a re-read. Screenshot siz
 single figure because the image dimensions would mean decoding base64. A
 `tool_reference` block (a deferred tool's name) counts as nothing.
 
-The figure is what a result added, not what it cost: charging it for every later
-turn in the context is the carrying-cost model left in the backlog.
+What stays in the context also charges a result for each later call of its chain
+that reads it, at that call's cache-read price, until a compaction or a call whose
+prompt is under half the previous one's (`core/cacheWrites.ts`). It is a model, not
+an observation, since the API bills the whole context and no tool's part of it, so
+the card says it is an estimate. Reads past the range's end count too: the range
+picks what was added, not when it was read. Rejected: charging every later call of
+the conversation, which bills a result that a compaction or `/clear` already dropped.
 
 ## Plan cost: prorated per day, from the subscription start
 
@@ -1103,6 +1117,14 @@ cost the server cannot predict; answering every query on every fetch, which make
 for the other views' cards; and each card summing the records its own way, which makes every new
 card another pass and another rule for what a conversation or a project is.
 
+What Insights works out from single calls, whole conversations or events (tips, cache
+writes by cause, first calls, the feed, savings, carrying cost, overloads) is no measure
+× dimension, so it is one `insights` section of the range's answer, computed for
+`view=insights` alone, under the same filters. The cards a query can answer (cache hit
+per day, Who spends it) stay named queries. Rejected: stretching the queries to single
+calls and conversations, which is the query language above; and a route of its own, a
+second fetch for the same range and filters.
+
 A conversation page and Browse's search have routes of their own (`/api/conversation`,
 `/api/search`): the page lists calls one by one, and the search names every project and
 conversation of all time, which as a named query would cost a range's full build. Searching,
@@ -1145,3 +1167,19 @@ project itself, it would be the very figure it is read beside. It is a median si
 conversations lift an average far above the typical one. Rejected: the picked range and filters; the
 project's own history, which cannot show that a project caches worse than the others; and the last
 4 weeks, which move with every light or heavy month.
+
+## Summary works out the tips during its own load
+
+Summary's Biggest lever and Browse's tip count come from Insights' tip rules, run inside the summary
+(`summaryUsage`, `core/usageQueries.ts`) on this week and the last 4 weeks. The price is a slower
+load right after new usage, about 0.1 s on the maintainer's data, which is hard to notice and only
+follows new usage. Rejected: keeping each tip's figures between writes (more code, and kept figures
+that must follow the data); and a request of their own for the lever and the count (a change of the
+API, and both would appear after the page).
+
+## The baseline is a first call's whole prompt
+
+Insights' baseline, what a conversation carries from its start (CLAUDE.md, MCP servers, the system
+prompt), is the whole prompt of its first main call. A new conversation already reads much of that
+prompt from a cache another one wrote, about 45 % at the median on the maintainer's data. Rejected:
+that call's cache write alone, which leaves the part read out and shows the baseline at about half.

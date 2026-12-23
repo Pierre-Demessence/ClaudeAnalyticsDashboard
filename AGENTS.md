@@ -36,7 +36,7 @@ considering work done.
 - `src/core/` — pure logic, no Node or DOM APIs, one file per concern. `buildSummary`
   builds the dashboard's view and `range.ts`/`ranged.ts` a history range's, both through
   `prepareSummary`; `recordIndex.ts` sorts and prices the records once, keeps that index
-  while the records are the same or only extended, and the what-if's savings per record object; `usageQuery.ts` sums a range's calls (measures × a dimension × a grain, under a filter), `usageQueries.ts` names each card's query and the views reading it, `daysCube.ts` sums every stored day, `conversations.ts` every stored conversation, `conversation.ts` one conversation call by call.
+  while the records are the same or only extended, and the what-if's savings per record object; `usageQuery.ts` sums a range's calls (measures × a dimension × a grain, under a filter), `usageQueries.ts` names each card's query and the views reading it, `daysCube.ts` sums every stored day, `conversations.ts` every stored conversation, `conversation.ts` one conversation call by call, `insights.ts` what Insights works out beyond the queries, `cacheWrites.ts` why each call wrote to the cache.
 - `src/collector/` — Node: transcript scan, endpoint client, data-dir store, lock, hook
   installer, `recordCache.ts` (parsed months kept between requests); entry `cli.ts`.
 - `src/server/` — `api.ts`, the Vite plugin serving `/api/*` in dev and preview and
@@ -74,7 +74,7 @@ considering work done.
 - A step of the summary bounded to a time span reads `RecordIndex` slices (`between`),
   never every record; the costly per-record parts are computed for
   the windows shown only, the 5-hour windows from the oldest a view reads (`sessionWindowsFrom`).
-  Check a refactor with `npm run bench -- --out` (the kept mode's), two files compared byte for byte. A usage card reads a named query (`usageQueries.ts`, `ranged.usage`; `summary.usage` for Summary and Browse), never its own pass over records.
+  Check a refactor with `npm run bench -- --out` (the kept mode's), two files compared byte for byte. A usage card reads a named query (`usageQueries.ts`, `ranged.usage`; `summary.usage` for Summary and Browse), never its own pass over records. Beside the named queries, `ranged.insights` (`core/insights.ts`) holds what Insights works out from single calls, whole conversations and events.
 - Tabs are `#/<id>` hash links (`dashboard/tabs.ts`); a new tab is one entry in `TABS` (its `group`: `limits` or
   `usage`) plus its branch in `App.tsx`; Summary and Browse are phone pages outside `TABS` (`ViewId`, `viewFromHash`). The
   history tabs (`HISTORY_TABS`) keep a range per group (Weeks its own, the rest shared), in the hash's query (`?range=<preset>[&back=<n>]`

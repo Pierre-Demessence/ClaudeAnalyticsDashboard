@@ -135,7 +135,7 @@ flowchart LR
   Recent conversations, Browse's search and Projects value. Depends on: B84. Visible after:
   Conversations and Projects open pages. Needs you: choose the boards and agree to any card
   dropped (stops the run); look at it (at the end).
-- [ ] **B86** Insights, with B29 and B6 (`docs/plans/insights.md`). AC1–AC3, AC5–AC12:
+- [x] **B86** Insights, with B29 and B6 (`docs/plans/insights.md`). AC1–AC3, AC5–AC12:
   cache writes classified and graded, baseline weight trend (a first call's whole prompt), outlier feed, savings, tips,
   server overloads, carrying cost per tool, Summary's Biggest lever (the week's first tip), Browse's Insights value.
   Depends on: B85. Visible after: Insights. Needs you: choose the boards and agree to any card
