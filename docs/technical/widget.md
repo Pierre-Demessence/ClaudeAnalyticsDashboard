@@ -72,10 +72,20 @@ out without the widget, so its size never changes the room it measures.
 
 ## Floating card
 
-"Move out of the taskbar", in the right-click menu, makes the widget a card just above
-its place in the taskbar; "Back to the taskbar", or closing the card (Alt+F4), docks it
-again. The docked widget is a child of the taskbar and the card a top-level window, so
-switching destroys one window and creates the other.
+Dragging the widget off the taskbar makes it a card, which stays under the pointer;
+dropping the card with the pointer on the taskbar docks it again. The right-click menu
+does the same: "Move out of the taskbar" opens the card just above the widget's place,
+and "Back to the taskbar", or closing the card (Alt+F4), docks it. The docked widget is a
+child of the taskbar and the card a top-level window, so switching destroys one window
+and creates the other.
+
+- Inside the taskbar, a dragged widget stays in its place and the release does nothing.
+- Only the primary monitor's taskbar docks the card, the one the widget can be in.
+- While the widget is dragged out, its docked window lives on, invisible, until the
+  button is released: Windows sends the pointer to the window that was pressed, and once
+  that is gone, to whatever is under the pointer.
+- A card held by the pointer is above every window, whatever "Always on top" says. The
+  drop applies the setting, and hides the card under a full screen window.
 
 - A press that moves less than Windows' drag distance is a click; a longer one drags the
   card to any monitor, at that monitor's scale. The monitor holding the card's middle

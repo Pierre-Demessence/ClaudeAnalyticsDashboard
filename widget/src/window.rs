@@ -1,5 +1,6 @@
 //! The widget's window: a layered window whose pixels come from `render`, docked in
-//! the taskbar or floating as a card, which the pointer drags.
+//! the taskbar or floating as a card. The pointer drags the card, and drags the widget
+//! from one to the other.
 //!
 //! As a child of the taskbar it gets real mouse messages, and being on top of
 //! the taskbar, its right click never reaches the taskbar's own menu.
@@ -21,6 +22,7 @@ use windows::Win32::Graphics::Gdi::{
     DIB_RGB_COLORS, HGDIOBJ,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::UI::Controls::{WM_MOUSEHOVER, WM_MOUSELEAVE};
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -44,7 +46,7 @@ use crate::measure::Look;
 use crate::render::{self, card, Frame, Size};
 use crate::view::{self, State};
 use crate::{autostart, dock, fetch, float, source, template, theme};
-use crate::{WM_FLOAT, WM_MOVED, WM_ON_TOP, WM_PLACE, WM_REFRESH};
+use crate::{WM_FLOAT, WM_LIFT, WM_MOVED, WM_ON_TOP, WM_PLACE, WM_REFRESH};
 
 /// `float` passes over this class when it looks for a full screen window, and a second
 /// launch finds the card by it.
@@ -71,14 +73,17 @@ static HOVERED: AtomicBool = AtomicBool::new(false);
 static FLOATING: AtomicBool = AtomicBool::new(false);
 /// Whether that card has "Always on top" off.
 static ORDINARY: AtomicBool = AtomicBool::new(false);
-/// The press on the card that has not been released yet.
+/// The press on the widget that has not been released yet.
 static PRESS: Mutex<Option<Press>> = Mutex::new(None);
 
-#[derive(Clone, Copy)]
-struct Press {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Press {
+    /// The window it moves, as a number since a handle cannot be shared: the one pressed,
+    /// or the card that replaced it.
+    window: isize,
     /// Where the pointer was.
     at: POINT,
-    /// From the card's middle to the pointer, in logical pixels.
+    /// From the widget's middle to the pointer, in logical pixels.
     grab: (f32, f32),
     /// The card's middle, where it is dragged to.
     center: POINT,
@@ -102,7 +107,7 @@ fn is_on_top() -> bool {
     !ORDINARY.load(Ordering::Relaxed)
 }
 
-/// Whether the button is held on the card: it goes where the pointer drags it.
+/// Whether the button is held on the widget: the card goes where the pointer drags it.
 pub fn is_pressed() -> bool {
     PRESS.lock().unwrap().is_some()
 }
@@ -230,28 +235,38 @@ fn on_body(hwnd: HWND) -> bool {
     dock::rect_of(hwnd).is_ok_and(|window| float::contains(&float::body(&window), cursor()))
 }
 
-/// Starts a press on the card; one on its shadow is nobody's.
+/// Whether the pointer is on the taskbar the widget docks in.
+fn on_taskbar() -> bool {
+    dock::taskbar().is_ok_and(|taskbar| float::contains(&taskbar.rect, cursor()))
+}
+
+/// Starts a press on the widget; one on the card's shadow is nobody's.
 fn press(hwnd: HWND) {
     let Ok(window) = dock::rect_of(hwnd) else { return };
-    let body = float::body(&window);
+    let (body, scale) = if is_card() {
+        (float::body(&window), (window.right - window.left) as f32 / card::WIDTH)
+    } else {
+        (window, dock::scale().unwrap_or(1.0))
+    };
     let at = cursor();
     if !float::contains(&body, at) {
         return;
     }
-    let scale = (window.right - window.left) as f32 / card::WIDTH;
     let center = POINT {
         x: (body.left + body.right) / 2,
         y: (body.top + body.bottom) / 2,
     };
     let grab = ((at.x - center.x) as f32 / scale, (at.y - center.y) as f32 / scale);
-    *PRESS.lock().unwrap() = Some(Press { at, grab, center, dragging: false });
+    *PRESS.lock().unwrap() = Some(Press { window: hwnd.0 as isize, at, grab, center, dragging: false });
     unsafe { SetCapture(hwnd) };
 }
 
-/// Moves the card with the pointer, once that has gone Windows' drag distance.
-fn drag(hwnd: HWND) {
+/// Moves the card with the pointer, once that has gone Windows' drag distance. The
+/// docked widget stays in its place until the pointer leaves the taskbar.
+fn drag() {
     // A copy, not the lock: moving the window sends messages back to this procedure.
     let Some(mut press) = *PRESS.lock().unwrap() else { return };
+    let hwnd = HWND(press.window as *mut _);
     let to = cursor();
     if !press.dragging {
         let distance = unsafe {
@@ -262,14 +277,23 @@ fn drag(hwnd: HWND) {
             return;
         }
         press.dragging = true;
+        *PRESS.lock().unwrap() = Some(press);
+    }
+    if !is_card() && on_taskbar() {
+        return;
     }
     let Some((center, scale)) = float::dragged(to, press.grab, &float::monitors()) else { return };
     press.center = center;
     *PRESS.lock().unwrap() = Some(press);
+    if !is_card() {
+        post(WM_LIFT, center.x as isize, center.y as isize);
+        return;
+    }
 
     let target = float::window_at(center, scale);
     let resized = dock::rect_of(hwnd).is_ok_and(|now| now.right - now.left != target.right - target.left);
-    match float::put(hwnd, target, is_on_top()) {
+    // On top while it is held, whatever the setting: the drop puts it back.
+    match float::put(hwnd, target, true) {
         // Another monitor's scale: drawn again at its size.
         Ok(_) if resized => post(WM_REFRESH, 0, 0),
         Ok(_) => {}
@@ -277,13 +301,47 @@ fn drag(hwnd: HWND) {
     }
 }
 
-/// Ends the press, saving where a drag left the card; returns what it was.
+/// What the end of a press asks the main loop for: a card dropped on the taskbar docks,
+/// and one dropped elsewhere has its place saved.
+fn dropped(press: &Press, card: bool, on_taskbar: bool) -> Option<(u32, isize, isize)> {
+    if !press.dragging || !card {
+        None
+    } else if on_taskbar {
+        Some((WM_FLOAT, 0, 0))
+    } else {
+        Some((WM_MOVED, press.center.x as isize, press.center.y as isize))
+    }
+}
+
+/// Ends the press; returns what it was.
 fn release() -> Option<Press> {
-    let press = PRESS.lock().unwrap().take()?;
-    if press.dragging {
-        post(WM_MOVED, press.center.x as isize, press.center.y as isize);
+    let press = take_press()?;
+    if let Some((message, wparam, lparam)) = dropped(&press, is_card(), on_taskbar()) {
+        post(message, wparam, lparam);
     }
     Some(press)
+}
+
+/// Takes the press off the window that is about to be replaced, for `hold`.
+pub fn take_press() -> Option<Press> {
+    PRESS.lock().unwrap().take()
+}
+
+/// Makes `press`, begun on the `docked` widget, drag `card`. The docked window keeps the
+/// capture, unseen, and must live until the release: without the window that was pressed,
+/// Windows gives the pointer to whatever is under it.
+pub fn hold(card: HWND, docked: HWND, press: Press) {
+    *PRESS.lock().unwrap() = Some(Press { window: card.0 as isize, ..press });
+    if let Err(error) = blank(docked) {
+        crate::log::line(&format!("cannot clear the taskbar's widget: {error}"));
+    }
+}
+
+fn blank(hwnd: HWND) -> Result<(), String> {
+    let rect = dock::rect_of(hwnd)?;
+    let (width, height) = ((rect.right - rect.left) as u32, (rect.bottom - rect.top) as u32);
+    let bgra = vec![0; (width * height * 4) as usize];
+    present(hwnd, &Frame { width, height, bgra })
 }
 
 fn open_dashboard() {
@@ -358,14 +416,14 @@ fn show_menu(hwnd: HWND) {
 
 unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match message {
-        WM_LBUTTONDOWN if is_card() => {
+        WM_LBUTTONDOWN => {
             press(hwnd);
             LRESULT(0)
         }
         WM_LBUTTONUP => {
-            if !is_card() {
-                open_dashboard();
-            } else if let Some(press) = release() {
+            // A flick can end before its last move was told.
+            drag();
+            if let Some(press) = release() {
                 // After the press is taken: this sends `WM_CAPTURECHANGED` at once.
                 let _ = unsafe { ReleaseCapture() };
                 if !press.dragging {
@@ -378,18 +436,26 @@ unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wparam: WPARAM, lp
             release();
             LRESULT(0)
         }
-        // Not on the card's shadow, and not while the card is held: the menu's loop would
-        // drop the message saving its place.
+        // Not on the card's shadow, and not while the widget is held: the menu's loop would
+        // drop the message saving the card's place.
         WM_RBUTTONUP if !is_pressed() && (!is_card() || on_body(hwnd)) => {
             show_menu(hwnd);
             // The menu's own loop drops the thread's messages, one asking to place included.
             post(WM_PLACE, 0, 0);
             LRESULT(0)
         }
+        // Else Windows passes it on to the taskbar, which opens its own menu.
+        WM_RBUTTONUP if is_pressed() => LRESULT(0),
         WM_MOUSEMOVE => {
-            if is_card() {
-                drag(hwnd);
-            } else if !is_hovered() {
+            if is_pressed() {
+                if wparam.0 as u32 & MK_LBUTTON.0 == 0 {
+                    // Released where no window of ours was told.
+                    release();
+                    let _ = unsafe { ReleaseCapture() };
+                } else {
+                    drag();
+                }
+            } else if !is_card() && !is_hovered() {
                 track_pointer(hwnd);
             }
             LRESULT(0)
@@ -561,15 +627,73 @@ pub fn redraw(hwnd: HWND, state: &State, shape: Shape) {
 
 #[cfg(test)]
 mod tests {
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetCapture;
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_EXSTYLE};
 
     use super::*;
     use crate::dock;
 
+    /// The tests that create windows share the statics above.
+    static WINDOWS: Mutex<()> = Mutex::new(());
+
+    fn dragged_to(x: i32, y: i32) -> Press {
+        Press {
+            window: 0,
+            at: POINT { x: 0, y: 0 },
+            grab: (0.0, 0.0),
+            center: POINT { x, y },
+            dragging: true,
+        }
+    }
+
+    #[test]
+    fn a_card_dropped_on_the_taskbar_docks_and_elsewhere_keeps_its_place() {
+        let press = dragged_to(-300, 40);
+        assert_eq!(dropped(&press, true, true), Some((WM_FLOAT, 0, 0)));
+        assert_eq!(dropped(&press, true, false), Some((WM_MOVED, -300, 40)));
+        // Docked, a drag that never left the taskbar changes nothing.
+        assert_eq!(dropped(&press, false, true), None);
+        // A click on a card that overlaps the taskbar leaves it there.
+        assert_eq!(dropped(&Press { dragging: false, ..press }, true, true), None);
+    }
+
+    /// Creates hidden windows only.
+    #[test]
+    fn a_card_off_the_top_leaves_the_top_a_drag_gave_it() {
+        let _windows = WINDOWS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _ = register();
+        let card = create(true, false).unwrap();
+        let place = RECT { left: 0, top: 0, right: 20, bottom: 20 };
+        let topmost = || unsafe { GetWindowLongW(card, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST.0 != 0;
+        float::put(card, place, true).unwrap();
+        assert!(topmost());
+        float::put(card, place, false).unwrap();
+        assert!(!topmost());
+        destroy(card);
+    }
+
+    /// Creates hidden windows only.
+    #[test]
+    fn a_drag_moves_the_card_that_replaces_the_docked_widget() {
+        let _windows = WINDOWS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        // Fails when the other test registered the classes first.
+        let _ = register();
+        let docked = create(false, true).unwrap();
+        unsafe { SetCapture(docked) };
+        let card = create(true, true).unwrap();
+        hold(card, docked, dragged_to(300, 40));
+        assert_eq!(unsafe { GetCapture() }, docked);
+        assert_eq!(take_press(), Some(Press { window: card.0 as isize, ..dragged_to(300, 40) }));
+        destroy(docked);
+        destroy(card);
+    }
+
     /// Creates hidden windows only.
     #[test]
     fn only_a_card_off_the_top_is_an_ordinary_window_owned_by_a_hidden_one() {
-        register().unwrap();
+        let _windows = WINDOWS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        // Fails when the other test registered the classes first.
+        let _ = register();
         let kept_out = (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE).0;
         for (floating, on_top) in [(false, true), (false, false), (true, true), (true, false)] {
             let case = format!("floating {floating}, on top {on_top}");

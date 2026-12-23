@@ -13,8 +13,9 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetClassNameW, GetWindow, GetWindowLongW, IsIconic, IsWindowVisible, IsZoomed,
-    SetWindowPos, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOZORDER,
-    WS_CAPTION, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    SetWindowPos, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE,
+    SWP_NOZORDER, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_EX_TRANSPARENT,
 };
 
 use crate::dock;
@@ -285,15 +286,20 @@ pub fn monitors() -> Vec<Monitor> {
 
 /// Puts the card's window there, and when `on_top` above the others, the taskbar
 /// included: that one is topmost too, so this is asked again on a timer. Else the card
-/// keeps its place among the windows. Returns whether it moved or changed size, which
-/// means a redraw.
+/// keeps its place among the windows, once off the top a drag gave it. Returns whether it
+/// moved or changed size, which means a redraw.
 pub fn put(hwnd: HWND, window: RECT, on_top: bool) -> Result<bool, String> {
     let current = dock::rect_of(hwnd)?;
-    let order = if on_top { Default::default() } else { SWP_NOZORDER };
+    let was_on_top = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST.0 != 0;
+    let (after, order) = match (on_top, was_on_top) {
+        (true, _) => (Some(HWND_TOPMOST), Default::default()),
+        (false, true) => (Some(HWND_NOTOPMOST), Default::default()),
+        (false, false) => (None, SWP_NOZORDER),
+    };
     unsafe {
         SetWindowPos(
             hwnd,
-            on_top.then_some(HWND_TOPMOST),
+            after,
             window.left,
             window.top,
             window.right - window.left,
@@ -307,7 +313,7 @@ pub fn put(hwnd: HWND, window: RECT, on_top: bool) -> Result<bool, String> {
 
 #[cfg(test)]
 mod tests {
-    use windows::Win32::UI::WindowsAndMessaging::{WS_EX_TOPMOST, WS_POPUP};
+    use windows::Win32::UI::WindowsAndMessaging::WS_POPUP;
 
     use super::*;
 

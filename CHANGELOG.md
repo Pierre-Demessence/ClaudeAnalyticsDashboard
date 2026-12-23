@@ -14,7 +14,7 @@ Noteworthy changes for users. The format follows
 - On a phone, a Browse view lists the Limits and Usage views with their current values ("62% · cap likely", "1.72bn in 4 weeks", "12-day streak"), and searches all your projects and conversations.
 - Tokens opens on input, output, cache read, cache write, conversations and prompts, each with its change against the previous period and a trend line that names a day under the pointer or a tap.
 - A button on Tokens' daily chart downloads the range as a CSV file: tokens and API cost per day and model.
-- The taskbar widget can leave the taskbar: right-click it, choose "Move out of the taskbar", then drag the card anywhere. It stays on top and hides while something is full screen; untick "Always on top" to let windows cover it, and bring it back with Alt+Tab or by starting the widget again.
+- The taskbar widget can leave the taskbar: drag it out to make it a card you can put anywhere, and drop it on the taskbar to put it back. It stays on top and hides while something is full screen; untick "Always on top" to let windows cover it, and bring it back with Alt+Tab or by starting the widget again.
 - Tokens' chart marks Claude Code upgrades on its weekly bars too.
 - Tokens ranks the period's tokens by model, project, branch, entrypoint and Claude Code version.
 - Activity shows your active days, current and longest streak, busiest day and hour, and a calendar of the past 12 months.

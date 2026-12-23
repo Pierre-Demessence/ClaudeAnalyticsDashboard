@@ -43,6 +43,9 @@ pub const WM_FLOAT: u32 = WM_APP + 3;
 pub const WM_MOVED: u32 = WM_APP + 4;
 /// Posted to the main thread to keep the card on top (`wparam` 1) or not (0).
 pub const WM_ON_TOP: u32 = WM_APP + 5;
+/// Posted to the main thread when the pointer drags the docked widget off the taskbar:
+/// the middle of the card it becomes, `wparam` x and `lparam` y.
+pub const WM_LIFT: u32 = WM_APP + 6;
 
 const FETCH_EVERY: Duration = Duration::from_secs(60);
 /// Follows the tray area, brings the window back after Explorer restarts, and keeps the
@@ -64,6 +67,8 @@ struct App {
     /// The card is under a full screen window, and stays unshown.
     hidden: bool,
     hwnd: Option<HWND>,
+    /// The docked window the card was dragged out of, kept until the button is released.
+    pressed: Option<HWND>,
     /// What the window was last docked as: `redraw` draws that.
     look: Look,
     settings: Settings,
@@ -100,6 +105,11 @@ impl App {
     }
 
     fn place(&mut self) {
+        if !window::is_pressed() {
+            if let Some(pressed) = self.pressed.take() {
+                window::destroy(pressed);
+            }
+        }
         let Some(hwnd) = self.hwnd else { return };
         if self.settings.floating {
             self.float(hwnd);
@@ -169,18 +179,58 @@ impl App {
         if floating == self.settings.floating {
             return;
         }
-        self.settings.floating = floating;
-        if let Err(error) = settings::set_floating(floating) {
-            log::line(&format!("cannot save whether the widget floats: {error}"));
-        }
+        self.save_floating(floating);
         if floating {
             match above_widget() {
                 Some(center) => self.move_card(center),
                 None => self.settings.card = None,
             }
         }
-        measure::pause(floating);
         self.replace_window();
+    }
+
+    fn save_floating(&mut self, floating: bool) {
+        self.settings.floating = floating;
+        if let Err(error) = settings::set_floating(floating) {
+            log::line(&format!("cannot save whether the widget floats: {error}"));
+        }
+        measure::pause(floating);
+    }
+
+    /// Makes the docked widget the card, which the pointer goes on dragging unless the
+    /// button is already up.
+    fn lift(&mut self, center: POINT) {
+        // Each move off the taskbar asks: the first one did it.
+        if self.settings.floating {
+            return;
+        }
+        let press = window::take_press();
+        self.move_card(center);
+        self.save_floating(true);
+        let docked = self.hwnd.take();
+        self.watch();
+        self.pressed = docked;
+        match (self.hwnd, docked, press) {
+            // Raised at the drop: coming to the front would drop the capture.
+            (Some(card), Some(docked), Some(press)) => {
+                // Shown while it is held, over a full screen window too: the next move
+                // places and draws it.
+                self.placed = true;
+                self.hidden = false;
+                window::hold(card, docked, press);
+            }
+            _ => {
+                self.place();
+                self.raise_card();
+            }
+        }
+    }
+
+    /// Off the top, a card just made or dropped could be behind the window in use.
+    fn raise_card(&self) {
+        if let (Some(hwnd), true) = (self.hwnd, self.settings.floating && !self.settings.on_top) {
+            window::raise(hwnd);
+        }
     }
 
     /// The card's "Always on top": on and off are windows of different kinds.
@@ -201,10 +251,7 @@ impl App {
             window::destroy(hwnd);
         }
         self.watch();
-        // Off the top, a new card could open behind the window in use.
-        if let (Some(hwnd), true) = (self.hwnd, self.settings.floating && !self.settings.on_top) {
-            window::raise(hwnd);
-        }
+        self.raise_card();
     }
 }
 
@@ -214,6 +261,14 @@ fn above_widget() -> Option<POINT> {
     let scale = dock::scale().ok()?;
     let inset = measure::last().map_or(0, |room| room.inset);
     Some(float::above_taskbar(taskbar.tray.left - inset, taskbar.rect.top, scale))
+}
+
+/// The point a message carries, `wparam` x and `lparam` y.
+fn point_of(message: &MSG) -> POINT {
+    POINT {
+        x: message.wParam.0 as isize as i32,
+        y: message.lParam.0 as i32,
+    }
 }
 
 /// Polls the dashboard; the result is shared through `STATE`.
@@ -266,6 +321,7 @@ fn main() {
         placed: false,
         hidden: false,
         hwnd: None,
+        pressed: None,
         look: Look { size: Size::Full, solid: false },
         settings: settings::load(),
     };
@@ -301,12 +357,12 @@ fn main() {
             app.set_floating(message.wParam.0 != 0);
         } else if on_thread && message.message == WM_ON_TOP {
             app.set_on_top(message.wParam.0 != 0);
+        } else if on_thread && message.message == WM_LIFT {
+            app.lift(point_of(&message));
         } else if on_thread && message.message == WM_MOVED {
-            app.move_card(POINT {
-                x: message.wParam.0 as isize as i32,
-                y: message.lParam.0 as i32,
-            });
+            app.move_card(point_of(&message));
             app.place();
+            app.raise_card();
         } else if on_thread && message.message == WM_TIMER {
             let id = message.wParam.0;
             if id == watch_timer {

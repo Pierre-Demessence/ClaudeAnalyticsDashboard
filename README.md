@@ -181,9 +181,9 @@ and searches your projects and conversations.
 
 Both limits next to the clock, with the time to reset. It shrinks as your windows'
 buttons fill the taskbar; rest the pointer on it to see everything. Click to open
-the dashboard; right-click for "Move out of the taskbar", "Start with Windows" and
-"Quit". Moved out, it is a small card on top of your windows: drag it to any
-monitor. It hides while something is full screen. Untick "Always on top" in the card's
+the dashboard; right-click for "Start with Windows" and "Quit". Drag it off the taskbar
+to make it a small card on top of your windows, on any monitor; drop the card on the main
+taskbar to put it back. It hides while something is full screen. Untick "Always on top" in the card's
 menu to let windows cover it; Alt+Tab, or starting the widget again, brings it back.
 It shows the data of the running dashboard, npm or Docker.
 
