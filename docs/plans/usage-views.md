@@ -22,15 +22,17 @@ menu with Limits and Usage groups; the phone lands on Summary".
   filter row (Project, Model, Branch) and one Tokens | API $ switch; a project page shows Model,
   Branch and the switch, a conversation page the switch alone; on the phone, a Filters button
   opens the filters in a sheet. The filters and the unit are kept in the hash, carried between usage views like the range, and restored by
-  back, reload and a bookmark; limit views and 5-hour sessions ignore them. Check: `tabs` and
+  back, reload and a bookmark; limit views and 5-hour sessions ignore them. The year in review and
+  achievements have none of these controls: they count every call, in tokens. Check: `tabs` and
   `history` unit tests; a test per view that a filter changes its numbers.
 - AC2 With no unit picked, the charts, tiles and rankings of the usage views are in tokens;
   API $ shows them at API prices. Figures that are money by nature (a cost column, a saving,
   a cache write's cost, a tip, the feed of what was far above the usual, the Biggest lever) are in dollars under either unit; counts
   (calls, tool failures, prompts, lines) read the same under both. The limit views stay in % and dollars. Check: a test per view, in both units.
 - AC3 With Hide names on, no real project name, path, branch or conversation title shows on
-  any new view, page, filter option, Summary card, Browse search result or share image, nor in
-  the address bar: the hash names a project, branch or conversation by an opaque key. Check:
+  any new view, page, filter option, Summary card or Browse search result, nor in
+  the address bar: the hash names a project, branch or conversation by an opaque key. A share
+  image holds none of them, Hide names on or off. Check:
   `anonymize` tests per new field; a test that the hash holds no real name.
 - AC4 The data dir gains only flags, counts and labels from a fixed list (no message text,
   tool input or result, command, path of an edited file); README's Privacy table,
@@ -39,7 +41,8 @@ menu with Limits and Usage groups; the phone lands on Summary".
 - AC5 A record the scan could not fill (its transcript was gone before B87.1) reads as
   unknown, never 0. A figure built on a new field shows "—" and no change for a period not
   fully covered (Prompts on Tokens: from 1 such call in 100), and a rate (the share of failed
-  tool calls) counts covered calls only. Check: core tests with a mix of covered and uncovered records.
+  tool calls) counts covered calls only. Achievements sum the covered calls and show no "—": the
+  figure is a minimum, so a tier it reaches is earned. Check: core tests with a mix of covered and uncovered records.
 - AC6 `GET /api/range` and any new usage endpoint read the stored data only (never the
   collector, never the usage endpoint) and keep the loopback rules. Check: `api` tests.
 - AC7 A filtered range builds from `RecordIndex` slices: `npm run bench` gains a filtered
@@ -67,14 +70,15 @@ menu with Limits and Usage groups; the phone lands on Summary".
   what its data really holds (a figure the data lacks goes, a new one is flagged) and the user
   approves its pictures. Content no board draws (the Conversations list, Tools, Insights, the
   quality figures, the share image, year in review, achievements) gets a round of 3–4 canvas
-  options on a new page of the same canvas (`claude-design` skill). The chosen boards and
+  options on a new page of the same canvas (`claude-design` skill), after a choice among real
+  examples where the look is new to the dashboard (B88). The chosen boards and
   their pictures are named in the step's criteria.
 - **One query** (B90) answers every usage card: measures (tokens by kind, cost, calls,
   conversations, prompts, active time…) × a dimension (day, model, project, branch,
   entrypoint, version…) × a grain, under the range and the filters, applied on the
   server. Cards read it instead of their own aggregation; `Breakdown`'s fixed top-N lists stay
   until their card moves. A conversation page (call by call) and Browse's search (names of all
-  time) have their own routes. What Insights works out from single calls, whole conversations or
+  time) have their own routes, as have achievements (every stored call). What Insights works out from single calls, whole conversations or
   events (cache writes by cause, carrying cost, tips…) is one `insights` section of the range's
   answer, for its view alone and under the same filters. A call can hold several tool calls, so what
   Tools counts per tool, per command kind and per prompt is a `tools` section, on the same terms.
@@ -147,6 +151,7 @@ flowchart LR
   kinds, failures on the conversation page, Browse's Tools value. Depends on: B87.1, B85. Visible after: Tools and
   the conversation page show failures. Needs you: choose the boards and agree to any card
   dropped (stops the run); look at it (at the end).
-- [ ] **B88** Sharing (`docs/plans/sharing.md`). AC3, AC11, AC12: a share image, year in
-  review, achievements. Depends on: B84. Visible after: Share on Tokens and in the phone's My
-  dashboard sheet. Needs you: choose the boards (stops the run); look at it (at the end).
+- [ ] **B88** Sharing (`docs/plans/sharing.md`). AC3, AC5, AC6, AC9, AC11, AC12: a share image, year in
+  review, achievements. Depends on: B84; B87.1 for the prompts and lines. Visible after: Share on
+  Tokens and in the phone's My dashboard sheet, then the year in review and achievements. Needs you:
+  pick a direction, then choose the boards (each stops the run); look at it (at the end).
