@@ -1,6 +1,6 @@
 # B87.2 Quality views
 
-Status: waiting for approval; next B87.2a.
+Status: approved; next B87.2a, whose options wait on the canvas for the user's choice.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tools, the conversation page and
@@ -74,8 +74,8 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
   the range's edge, a filter); a test that the count equals the `prompts` measure.
 - AC7 Interruptions and lines added and removed sum the matching calls of the range. Check: core tests.
 - AC8 Skills and commands ranks what ran under each by tokens or API $, with the number of prompts it
-  ran in; the largest 8, the rest as one row, then No skill, unscaled. Check: core and view tests, in
-  both units.
+  ran in; the largest 8, the rest as one row, then No skill, unscaled and without a number of prompts (a
+  prompt can run in several rows, so they would not add up). Check: core and view tests, in both units.
 - AC9 Where output goes gives thinking, reply text and tool calls, in output tokens or their API price;
   the parts sum to the range's output, and calls stored without tool detail show as Untracked. Check:
   core tests of both sums; a view test in both units.
@@ -127,7 +127,9 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
 
   Three questions: how tools and their failures read (AC3); where the reasons and the command kinds sit
   (cards of their own, or views of the Tools card); how calls per prompt reads. The phone gets options
-  of its own. The conversation page's Tools card starts from the B83 `conversation` board ("5 failed"
+  of its own. The options, their recommendations and every fixed answer are in the page's note
+  (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-quality>); their sources are in
+  `.design/quality/`. The conversation page's Tools card starts from the B83 `conversation` board ("5 failed"
   beside the count), Browse's row from the current `phone-browse` board
   (`.design/insights/boards/`).
 - **Labels.** Reasons: Command failed (`failed`), Blocked before running (`blocked`), Wrong input
