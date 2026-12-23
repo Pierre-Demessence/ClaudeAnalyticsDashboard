@@ -21,8 +21,10 @@ Noteworthy changes for users. The format follows
 - A day blocked by the weekly limit keeps your streak going, and shows striped in Activity's calendar.
 - Calibration says when a model newer than the price list is counted at an older model's price.
 - Forecasts, time left, Calibration and Plans count Anthropic's 2× usage offer (21 December to 3 January), and its end.
-- Tokens, Activity, Projects, Conversations and Insights can be filtered by project, model and branch; on a phone, from a Filters button.
-- A Tokens | API $ switch shows Tokens, Activity, Projects, Conversations and Insights in dollars at API prices.
+- Tokens, Activity, Projects, Conversations, Tools and Insights can be filtered by project, model and branch; on a phone, from a Filters button.
+- A Tokens | API $ switch shows Tokens, Activity, Projects, Conversations, Tools and Insights in dollars at API prices.
+- Tools opens on your tool calls, the share that failed, calls per prompt and lines changed, each compared with the previous period.
+- Tools lists every tool with its calls, failures and output; point at or tap one to see why its calls failed.
 - Conversations lists every conversation of the period, with search, sorting on every column and a view of how their sizes spread.
 - Picking a conversation opens its page: its figures, the size of each call for the main agent and each type of subagent, its compactions, tools and skills.
 - Picking a project, on Projects or on Tokens, opens its page: figures, daily use, branches and largest conversations.
@@ -46,6 +48,7 @@ Noteworthy changes for users. The format follows
 - Tokens holds the daily chart by model, Activity keeps When you work, Where output goes is on Tools, and Who spends it is on the new Insights view.
 - Insights replaces Cost per message and Where context grows with Far above your usual and What stays in the context.
 - Who spends it, on Insights, counts tokens rather than dollars, lists effort levels and subagent types with their amounts, and no longer splits by entrypoint.
+- Skills and commands, on Tools, shows in how many prompts each one ran, and counts all its tokens rather than its output alone.
 - On Tokens, Value for the price is one card with the API value and what the plan cost for the same days; the % of the weekly limit stays on Overview.
 - The 5-hour sessions are a view of their own in the Limits group, no longer on Activity. They show 7 days at a time, opening on the 7 days ending today, with arrows to step back; the date range does not apply to them.
 - Conversations shows active time instead of the time from the first message to the last: pauses over 15 minutes no longer count.
@@ -54,7 +57,7 @@ Noteworthy changes for users. The format follows
 - On a phone, the dashboard opens on Summary, and the bottom bar holds Summary, Conversations and Browse in place of Overview, Tokens, Activity, Weeks and More. Every other view opens from Browse and has a Browse link above its title.
 - Weeks keeps its own date range: picking one on a usage view no longer changes it, nor the other way round. The usage views open on Last 4 weeks instead of This week.
 - With months of history stored, pages and the taskbar widget answer faster between collector runs.
-- Tokens, Activity, Projects and Conversations can show Loading… for a moment the first time you open them.
+- Tokens, Activity, Projects, Conversations and Tools can show Loading… for a moment the first time you open them.
 
 ### Fixed
 

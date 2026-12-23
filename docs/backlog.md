@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B103
+Next ID: B104
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -20,6 +20,7 @@ Something that exists and shows a wrong number or fails.
 - B97 East of UTC, a day starts an hour off on the two clock change days of a year (Australia, New Zealand): `startOfDay` (`src/core/aggregate.ts`) takes the zone's offset at UTC midnight, which is after the change, so a range or a day that starts or ends there gains or loses an hour of calls.
 - B100 `[widget]` Offline, the full widget's icon is drawn over the end of the 5-hour row's reset time from about four characters, such as `2h59m` (`widget/widget.svg`, snapshot `offline-dark.png`).
 - B102 With no weekly reset time stored (the endpoint off, the default, and no manual reading), a summary and a history range take seconds longer on a large data dir: `weekValidUntil` (`src/core/weekWindows.ts`) then holds for one millisecond, so `recordWeekStarts` calls `startOfDay` for every record, and each call builds an `Intl.DateTimeFormat`. That walk alone takes 9 s on 218,000 calls, and under 1 ms with one reset time.
+- B103 A ranking's bar by model fills only part of its length when the row's cost is under $1: a row of $0.36 draws 36 % of it (`ModelBar`, `src/dashboard/CostBars.tsx`: `flexGrow` is the cost, and growths that sum to less than 1 leave room free). Grow by each family's share, as `SpendCard` does.
 
 ## Features
 

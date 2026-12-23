@@ -1,4 +1,4 @@
-/* The Tokens and Tools tabs: the output table (the cost-table rules of costs.css). Tokens and tiles live in styles.css. */
+/* The Tokens tab. Tokens and tiles live in styles.css. */
 
 /* Beside the daily chart: By model over Value for the price, the latter taking the height left. */
 .token-side {
@@ -27,66 +27,4 @@
 .usage-chart-card .legend .swatch {
   width: 10px;
   height: 10px;
-}
-
-/* The name keeps its whole text up to a limit, so the bar column, which takes the rest, cannot squeeze it. */
-@media (min-width: 768px) {
-  .token-card .cost-table tbody th {
-    max-width: 320px;
-  }
-}
-
-/* A group's small heading in the output table, over its rows. */
-.cost-table .cost-group th {
-  padding-top: 14px;
-  padding-bottom: 2px;
-  border-bottom: 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  max-width: none;
-  text-align: left;
-  text-transform: uppercase;
-}
-
-.cost-table tbody:first-of-type .cost-group th {
-  padding-top: 4px;
-}
-
-/* The tables sit in half a card: the bar gives way before the figures. */
-.token-card .cost-table .cost-bar {
-  min-width: 56px;
-}
-
-.token-card .cost-table th,
-.token-card .cost-table td {
-  padding-inline: 5px;
-}
-
-@media (max-width: 767px) {
-  .token-tokens {
-    --unit: ' tokens';
-  }
-
-  /* The heading takes a line of its own over its rows. */
-  .cost-table .cost-group {
-    padding: 14px 0 0;
-    border-top: 0;
-  }
-
-  .cost-table tbody:first-of-type .cost-group {
-    padding-top: 0;
-  }
-
-  .cost-table .cost-group th {
-    display: block;
-    flex: 0 0 100%;
-    padding: 0;
-  }
-
-  .cost-table .cost-group + tr {
-    padding-top: 6px;
-    border-top: 0;
-  }
 }

@@ -1,4 +1,4 @@
-/* The tables of the usage cards (skills, tools and the feed) and the cells the lists share with them. They stack as a title, a bar and a meta line on a phone. Tokens and tiles live in styles.css. */
+/* The tables of the usage cards and the cells the lists share with them. They stack as a title, a bar and a meta line on a phone. Tokens and tiles live in styles.css. */
 
 .cost-card {
   display: flex;
@@ -65,29 +65,8 @@
   min-width: 110px;
 }
 
-.cost-table .share-track {
-  display: block;
-  height: 12px;
-  border-radius: 4px;
-  background: var(--track);
-}
-
-.cost-table .share-fill {
-  border-radius: 4px;
-}
-
-/* The skills grouped as "Other skills" stay grey, so the named ones stand out. */
-.cost-muted .share-fill {
-  background: var(--text-tertiary);
-}
-
 .cost-table td.cost-cost {
   font-weight: 600;
-}
-
-/* "No skill" and the skills beyond the largest sit last, in a lighter ink. */
-.cost-muted > * {
-  color: var(--text-tertiary);
 }
 
 .cost-place {
@@ -179,10 +158,6 @@
     font-size: 12px;
   }
 
-  .cost-muted > * {
-    color: var(--text-tertiary);
-  }
-
   /* The separator trails the item before it, so a wrapped line never starts with a dot. */
   .cost-meta::after {
     content: var(--unit, '') var(--dot, '');
@@ -190,10 +165,6 @@
 
   .cost-more {
     --dot: ' ·';
-  }
-
-  .cost-output {
-    --unit: ' output tokens';
   }
 
   .cost-messages::after {

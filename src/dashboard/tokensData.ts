@@ -44,16 +44,26 @@ interface TilesPeriod {
   usage: UsageAnswers;
 }
 
+/** The answers a set of tiles reads: the period's sum, the previous one's and the buckets of the sparklines. */
+interface TileAnswers {
+  byDay?: UsageQueryRow[];
+  byWeek?: UsageQueryRow[];
+  previous?: UsageQueryRow[];
+  total?: UsageQueryRow[];
+}
+
+const tileAnswers = (usage: UsageAnswers): TileAnswers => ({ byDay: usage.tilesByDay, byWeek: usage.tilesByWeek, previous: usage.previousTotals, total: usage.totals });
+
 /** The period's sum, the one it compares with and, per figure read from a row, its value, change and course. */
-function periodFigures({ ctx, previous, range, usage }: TilesPeriod) {
-  const rows = usage.tilesByDay ?? usage.tilesByWeek ?? [];
+export function periodFigures({ ctx, previous, range }: Omit<TilesPeriod, 'usage'>, answers: TileAnswers) {
+  const rows = answers.byDay ?? answers.byWeek ?? [];
   const byStart = new Map(rows.map(row => [row.bucket, row]));
-  const period = usage.tilesByDay ? 'day' : 'week';
+  const period = answers.byDay ? 'day' : 'week';
   const starts = bucketStarts(range, ctx, period, rows);
   const sparkLabels = starts.map(start => bucketLabel(start, period));
-  const total = usage.totals?.[0];
+  const total = answers.total?.[0];
   // A period reaching back before the first stored call would compare with usage nobody recorded.
-  const before = previous && ctx.firstMessage !== undefined && previous.from >= ctx.firstMessage ? usage.previousTotals?.[0] : undefined;
+  const before = previous && ctx.firstMessage !== undefined && previous.from >= ctx.firstMessage ? answers.previous?.[0] : undefined;
   /** `comparable` is false for a figure the previous period lacks the data of. */
   const figure = (read: (row: UsageQueryRow) => number, comparable = true) => {
     const value = total ? read(total) : 0;
@@ -73,7 +83,7 @@ export function lacksPrompts({ calls = 0, uncovered = 0 }: UsageQueryRow): boole
 }
 
 export function tokensTiles({ metric = 'tokens', ...period }: TilesPeriod & { metric?: Metric }): TokensTile[] {
-  const { before, figure, total } = periodFigures(period);
+  const { before, figure, total } = periodFigures(period, tileAnswers(period.usage));
   const unknown = (row: UsageQueryRow | undefined, id: TokensTile['id']) => id === 'prompts' && row !== undefined && lacksPrompts(row);
   return TILES.map(([id, label]) => {
     if (unknown(total, id))
@@ -91,13 +101,13 @@ const WEEK_TILES = [
 ] as const;
 
 export function weekTiles(period: TilesPeriod) {
-  const { figure } = periodFigures(period);
+  const { figure } = periodFigures(period, tileAnswers(period.usage));
   return WEEK_TILES.map(([id, label, read]) => ({ id, label, ...figure(read) }));
 }
 
 /** A project page's two figures with a change: what it used, in the unit, and its conversations. */
 export function projectTiles({ metric = 'tokens', ...period }: TilesPeriod & { metric?: Metric }) {
-  const { figure } = periodFigures(period);
+  const { figure } = periodFigures(period, tileAnswers(period.usage));
   return [
     { id: 'amount' as const, label: metric === 'cost' ? 'Cost' : 'Tokens', ...figure(row => amountOf(row, metric)) },
     { id: 'conversations' as const, label: 'Conversations', ...figure(row => row.conversations ?? 0) },

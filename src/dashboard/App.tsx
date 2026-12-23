@@ -37,6 +37,7 @@ import { TitleRow } from '@/dashboard/TitleRow';
 import { ToastProvider } from '@/dashboard/Toasts';
 import { Tokens } from '@/dashboard/Tokens';
 import { Tools } from '@/dashboard/Tools';
+import { NEW_TOOL_LIST } from '@/dashboard/toolsData';
 import { UpdateDialog } from '@/dashboard/UpdateDialog';
 import { UpdateBar } from '@/dashboard/UpdateNotice';
 import { useConversation } from '@/dashboard/useConversation';
@@ -65,6 +66,7 @@ export function App() {
   // The lists' search, sort and page live here: they outlive their tabs.
   const [conversationList, setConversationList] = useState(NEW_LIST);
   const [projectList, setProjectList] = useState(NEW_PROJECT_LIST);
+  const [toolList, setToolList] = useState(NEW_TOOL_LIST);
   // And which of Insights' two feed lists is open, at which page.
   const [feedList, setFeedList] = useState(NEW_FEED_LIST);
   // So does Browse's search; undefined until its field is used.
@@ -168,7 +170,7 @@ export function App() {
               {tab === 'conversations' && (pageKey === undefined
                 ? <Conversations list={conversationList} onList={setConversationList} phone={phone} view={view} />
                 : <ConversationPage key={pageKey} phone={phone} state={conversation} view={view} />)}
-              {tab === 'tools' && <Tools view={view} />}
+              {tab === 'tools' && <Tools list={toolList} onList={setToolList} phone={phone} view={view} />}
               {tab === 'insights' && <Insights list={feedList} onList={setFeedList} phone={phone} view={view} />}
             </>
           )

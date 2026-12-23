@@ -9,6 +9,7 @@ import type { Spread } from './spread.ts';
 import type { CommandKind, ErrorKind } from './types.ts';
 import type { UsageFilter } from './usageQuery.ts';
 
+import { sessionSkills } from './breakdown.ts';
 import { splitOutput, toolLabel } from './outputSplit.ts';
 import { costParts } from './pricing.ts';
 import { eachToolOutcome, userPrompt } from './quality.ts';
@@ -22,6 +23,12 @@ export const PROMPT_CALL_EDGES = [2, 6, 11, 26, 51, 101] as const;
 
 /** Under this many results, a command kind's share of failures says nothing. */
 const MIN_RESULTS_FOR_SHARE = 20;
+
+/** The skills and commands listed by name; the others are one row. */
+export const SKILLS_SHOWN = 8;
+
+/** The order skills and commands are listed in: the largest amount of the unit first, then by name. */
+export const largestFirst = (a: { amount: number; name: string }, b: { amount: number; name: string }) => b.amount - a.amount || a.name.localeCompare(b.name);
 
 /** One tool, an MCP server's tools as one. */
 export interface ToolUsage {
@@ -69,6 +76,11 @@ export interface ToolUse {
   /** The output of the calls summed by what wrote it, `tool` all the tool calls; the parts sum to the whole. */
   output: Record<OutputKind, OutputAmount>;
   prompts: PromptCalls;
+  /**
+   * The distinct prompts of the skills and commands after the `SKILLS_SHOWN` largest, by cost and by tokens: a prompt
+   * can run several of them, so their own counts do not add up.
+   */
+  restPrompts: { cost: number; tokens: number };
   /** Most called first. */
   tools: ToolUsage[];
 }
@@ -109,6 +121,8 @@ export function buildToolUse(index: RecordIndex, range: Range, { filter, previou
   const commands = new Map<CommandKind, CommandUse>();
   const output: ToolUse['output'] = { reply: { cost: 0, tokens: 0 }, thinking: { cost: 0, tokens: 0 }, tool: { cost: 0, tokens: 0 }, untracked: { cost: 0, tokens: 0 } };
   const prompts = new Set<string>();
+  const skillFor = sessionSkills(index);
+  const skills = new Map<string, { name: string; cost: number; prompts: Set<string>; tokens: number }>();
 
   for (const i of callsIn(index, range, filter)) {
     const record = index.records[i]!;
@@ -157,7 +171,25 @@ export function buildToolUse(index: RecordIndex, range: Range, { filter, previou
     const prompt = userPrompt(record);
     if (prompt)
       prompts.add(prompt);
+
+    const name = skillFor(record);
+    if (name !== undefined) {
+      let skill = skills.get(name);
+      if (!skill) {
+        skill = { name, cost: 0, prompts: new Set(), tokens: 0 };
+        skills.set(name, skill);
+      }
+      skill.cost += index.costs[i]!;
+      skill.tokens += record.input + record.output + record.cacheRead + record.cacheWrite5m + record.cacheWrite1h;
+      if (prompt)
+        skill.prompts.add(prompt);
+    }
   }
+
+  const promptsOfRest = (unit: 'cost' | 'tokens') => {
+    const ranked = Array.from(skills.values(), skill => ({ name: skill.name, amount: skill[unit], prompts: skill.prompts })).sort(largestFirst);
+    return new Set(ranked.slice(SKILLS_SHOWN).flatMap(skill => [...skill.prompts])).size;
+  };
 
   const sizes = promptSizes(index);
   const sizesOf = (ids: ReadonlySet<string>) => Array.from(ids, id => sizes.get(id)!);
@@ -180,6 +212,7 @@ export function buildToolUse(index: RecordIndex, range: Range, { filter, previou
     commands: commandsUsed,
     output,
     prompts: { bands, count: prompts.size, median: middle, p90, previousMedian },
+    restPrompts: { cost: promptsOfRest('cost'), tokens: promptsOfRest('tokens') },
     tools: [...tools.values()].sort((a, b) => b.calls - a.calls || a.name.localeCompare(b.name)),
   };
 }

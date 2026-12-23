@@ -134,7 +134,7 @@ describe('anonymizeRanged', () => {
     const masked = anonymizeRanged(real);
     expect(masked.range).toEqual(real.range);
     expect(masked.breakdown.total).toEqual(real.breakdown.total);
-    expect(masked.breakdown.skills.map(s => s.name)).toEqual(['/commit']);
+    expect(anonymizeRanged(ranged('tools')).usage.bySkill!.map(row => row.key)).toContain('/commit');
     expect(real.usage.byBranch).toHaveLength(2);
     expect(masked.usage.byBranch!.map(b => [b.name, b.cost])).toEqual(real.usage.byBranch!.map(b => [expect.stringMatching(/^branch \d+$/), b.cost]));
     expect(new Set(masked.usage.byProject!.map(p => p.name)).size).toBe(2);

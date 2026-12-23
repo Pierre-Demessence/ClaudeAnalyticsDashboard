@@ -7,7 +7,7 @@ import type { UsageFilter } from './usageQuery.ts';
 import { DAY_MS } from './calibration.ts';
 import { QUALITY_FORMAT } from './quality.ts';
 import { createRecordIndex, indexOf } from './recordIndex.ts';
-import { buildToolUse } from './toolUse.ts';
+import { buildToolUse, SKILLS_SHOWN } from './toolUse.ts';
 import { runQuery } from './usageQuery.ts';
 
 const START = Date.parse('2026-10-05T10:00:00Z');
@@ -196,6 +196,24 @@ describe('buildToolUse calls per prompt', () => {
     expect(toolUseOf(records, { previous }).prompts).toMatchObject({ median: 2, previousMedian: 4 });
     expect(toolUseOf(records, { filter: { models: ['claude-sonnet-5-5'] }, previous }).prompts.previousMedian).toBe(1);
     expect(toolUseOf(records).prompts.previousMedian).toBeUndefined();
+  });
+});
+
+describe('buildToolUse skills and commands', () => {
+  it('counts a prompt once over the skills after the largest ones, the largest by each unit', () => {
+    // Skill n takes n tokens: the eight largest are 3 to 10, so 1 and 2 are the rest.
+    const listed = Array.from({ length: SKILLS_SHOWN }, (_, n) => rec(n, { output: n + 3, promptId: `p${n}`, skill: `/s${n + 3}` }));
+    const rest = [rec(20, { output: 2, promptId: 'shared', skill: '/s2' }), rec(21, { output: 1, promptId: 'shared', skill: '/s1' })];
+    const { restPrompts } = toolUseOf([...listed, ...rest, rec(30, { output: 500, promptId: 'none' })]);
+    expect(restPrompts).toEqual({ cost: 1, tokens: 1 });
+
+    // Cache reads weigh more in tokens than in dollars: /reader is listed by tokens and left to the rest by cost.
+    const reader = rec(22, { cacheRead: 20, output: 0, promptId: 'shared', skill: '/reader' });
+    expect(toolUseOf([...listed, rest[0]!, reader]).restPrompts).toEqual({ cost: 1, tokens: 2 });
+  });
+
+  it('has no rest with no more skills than are listed', () => {
+    expect(toolUseOf([rec(0, { promptId: 'p1', skill: '/one' })]).restPrompts).toEqual({ cost: 0, tokens: 0 });
   });
 });
 

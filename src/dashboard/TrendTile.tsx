@@ -46,16 +46,15 @@ function Sparkline({ format, labels, values }: Trend) {
   );
 }
 
-/** An arrow and the size of the change, in percent; a flat one, neither up nor down, when it rounds to none. */
-export function Change({ percent }: { percent: number }) {
-  const rounded = Math.round(percent);
+/** The arrow of a change: up or down by the sign of `by`, flat at zero. */
+export function Direction({ by }: { by: number }) {
   let Arrow = ArrowRight;
   let direction = '';
-  if (rounded > 0) {
+  if (by > 0) {
     Arrow = ArrowUpRight;
     direction = 'Up ';
   }
-  else if (rounded < 0) {
+  else if (by < 0) {
     Arrow = ArrowDownRight;
     direction = 'Down ';
   }
@@ -63,6 +62,16 @@ export function Change({ percent }: { percent: number }) {
     <>
       <Arrow aria-hidden="true" size={13} />
       {direction && <span className="visually-hidden">{direction}</span>}
+    </>
+  );
+}
+
+/** An arrow and the size of the change, in percent; a flat one, neither up nor down, when it rounds to none. */
+export function Change({ percent }: { percent: number }) {
+  const rounded = Math.round(percent);
+  return (
+    <>
+      <Direction by={rounded} />
       {formatPercent(Math.abs(rounded))}
     </>
   );

@@ -95,6 +95,17 @@
   }
 }
 
+/* Four figures: two a row, then one row. */
+.trend-grid.four-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (min-width: 720px) {
+  .trend-grid.four-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 /* Five figures: two a row with the last across both, three with it across two, then one row. */
 .five-tiles > :last-child {
   grid-column: span 2;

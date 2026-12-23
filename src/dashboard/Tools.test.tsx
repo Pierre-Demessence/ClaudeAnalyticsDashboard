@@ -1,15 +1,21 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RangeChoice } from '@/core/range';
 import type { SummaryInput } from '@/core/summary';
-import type { UsageRecord } from '@/core/types';
+import type { ToolContext, UsageRecord } from '@/core/types';
+import type { UsageFilter } from '@/core/usageQuery';
+import type { LoadedView } from '@/dashboard/history';
 
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
-import { formatTokens } from '@/dashboard/format';
+import { QUALITY_FORMAT } from '@/core/quality';
+import { buildRanged } from '@/core/ranged';
+import { formatTokenCount } from '@/dashboard/format';
 import { viewOver } from '@/dashboard/rangeTesting';
 import { TipProvider } from '@/dashboard/Tip';
 import { Tools } from '@/dashboard/Tools';
+import { NEW_TOOL_LIST } from '@/dashboard/toolsData';
 
 const NOW = Date.now();
 const WEEK: RangeChoice = { back: 0, kind: 'preset', preset: 'week' };
@@ -22,10 +28,17 @@ function tipOf(el: Element): string {
   return text;
 }
 
-/** $20 of Opus 5.5 output by default. */
+let keys = 0;
+/** A call of 1000 Opus 5.5 output tokens read with the quality fields. */
 function rec(ago: number, extra: Partial<UsageRecord> = {}): UsageRecord {
-  const ts = new Date(NOW - ago).toISOString();
-  return { cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, cwd: 'S:\\Dev\\app', input: 0, key: ts + JSON.stringify(extra), model: 'claude-opus-5-5', output: 1_000_000, project: 'p', sessionId: 's1', ts, ...extra };
+  return { cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, cwd: 'S:\\Dev\\app', format: QUALITY_FORMAT, input: 0, key: `k${++keys}`, model: 'claude-opus-5-5', output: 1000, project: 'p', sessionId: 's1', ts: new Date(NOW - ago).toISOString(), ...extra };
+}
+
+const back = (results: number): ToolContext => ({ chars: 10, images: 0, results });
+
+/** A call running `name` `calls` times, `failed` of them failing as `Command failed`. */
+function ran(ago: number, name: string, calls: number, failed = 0, extra: Partial<UsageRecord> = {}): UsageRecord {
+  return rec(ago, { context: { [name]: back(calls) }, errors: failed ? { [name]: { failed } } : undefined, tools: { [name]: calls }, ...extra });
 }
 
 function inputOf(records: UsageRecord[]): SummaryInput {
@@ -37,33 +50,56 @@ function inputOf(records: UsageRecord[]): SummaryInput {
     records,
     snapshots: [{ source: 'endpoint', ts: new Date(NOW - 10 * 60_000).toISOString(), weekly: 42, weeklyResetsAt: resetsAt }],
     timeZone: 'UTC',
-    titles: { s1: { title: 'Build the tab' } },
   };
 }
 
-function renderView(records: UsageRecord[], choice: RangeChoice = WEEK) {
-  const { view } = viewOver(inputOf(records), choice);
-  return render(<Tools view={view} />, { wrapper: TipProvider });
+function Harness({ phone, view }: { phone: boolean; view: LoadedView }) {
+  const [list, setList] = useState(NEW_TOOL_LIST);
+  return <Tools list={list} onList={setList} phone={phone} view={view} />;
+}
+
+interface Options {
+  filter?: UsageFilter;
+  onFilter?: LoadedView['onFilter'];
+  phone?: boolean;
+  unit?: 'usd';
+}
+
+function renderView(records: UsageRecord[], { filter, onFilter, phone = false, unit }: Options = {}) {
+  const input = inputOf(records);
+  const { view } = viewOver(input, WEEK, undefined, 'tools');
+  const history = filter ? buildRanged(input, view.range, filter, { previous: view.history.previous, view: 'tools' }) : view.history;
+  return render(<Harness phone={phone} view={{ ...view, filters: { ...filter, unit }, history, onFilter }} />, { wrapper: TipProvider });
 }
 
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!;
 const bodyRows = (name: string) => within(card(name)).getAllByRole('row').slice(1);
 const heads = (name: string) => within(within(card(name)).getAllByRole('row')[0]!).getAllByRole('columnheader').map(th => th.textContent);
+/** Each row's cells, the name's cell first. */
+const cells = (name: string) => bodyRows(name).map(row => Array.from(row.children, cell => cell.textContent));
+const names = (name: string) => bodyRows(name).map(row => row.querySelector('.tool-name')!.textContent);
+const tiles = () => Array.from(screen.getByRole('region', { name: 'Tool totals' }).querySelectorAll('.tile'), tile => tile.textContent);
+
+/** This week: Read is run the most, Monitor fails the most. */
+const current = [
+  ran(HOUR_MS, 'Bash', 10, 1, { linesAdded: 120, linesRemoved: 7, promptId: 'a' }),
+  ran(2 * HOUR_MS, 'Monitor', 4, 3, { promptId: 'a' }),
+  ran(3 * HOUR_MS, 'Read', 20, 0, { promptId: 'b' }),
+];
+/** The week before, and a call before it, so that the two weeks compare. */
+const earlier = [
+  ran(8 * DAY_MS, 'Bash', 5, 1, { linesAdded: 60, promptId: 'old' }),
+  ran(30 * DAY_MS, 'Bash', 1),
+];
+const records = [...current, ...earlier];
 
 describe('tools tab', () => {
   afterEach(cleanup);
 
-  const records = [
-    rec(HOUR_MS, { effort: 'high', entrypoint: 'claude-vscode', gitBranch: 'main', thinking: 250_000 }),
-    rec(2 * HOUR_MS, { agentType: 'Explore', entrypoint: 'claude-vscode', gitBranch: 'main', sidechain: true }),
-    rec(3 * HOUR_MS, { cacheRead: 1_000_000, cwd: 'S:\\Dev\\other', effort: 'xhigh', entrypoint: 'cli', model: 'claude-haiku-4-5', sessionId: 's2' }),
-    rec(10 * DAY_MS, { cwd: 'S:\\Dev\\old', sessionId: 's3' }),
-  ];
-
-  it('holds the skills and where the output goes, and nothing of the other views', () => {
+  it('holds the tiles, the tools, the skills and where the output goes', () => {
     renderView(records);
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['By skill or command', 'Where output goes']);
-    expect(card('Where output goes').textContent).toContain('8% thinking');
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Tools', 'Skills and commands', 'Where output goes']);
+    expect(tiles()).toHaveLength(4);
   });
 
   it('shows an empty state for a period without usage', () => {
@@ -72,94 +108,235 @@ describe('tools tab', () => {
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
 
-  describe('where output goes', () => {
-    const outputRecords = [
-      rec(HOUR_MS, { skill: '/commit', thinking: 400_000, tools: { Bash: 1, Read: 1 } }),
-      rec(2 * HOUR_MS, { tools: {} }),
-      rec(3 * HOUR_MS, { skill: 'superpowers:brainstorming', thinking: 100_000 }),
-    ];
-    const rowsOf = (name: string) => within(card(name)).getAllByRole('row').slice(1).map(row => row.textContent);
+  it('offers to clear filters that match nothing', () => {
+    const onFilter = vi.fn();
+    renderView(records, { filter: { models: ['claude-haiku-4-5'] }, onFilter });
+    expect(screen.getByText('No usage matches these filters.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(onFilter).toHaveBeenCalledOnce();
+  });
 
-    it('splits the output by thinking, reply text and tool, under a heading for each', () => {
-      renderView(outputRecords);
-      const output = card('Where output goes');
-      // Token counts as the formatter writes them: "3m" or "3M", depending on the ICU data.
-      expect(output.textContent).toContain(`${formatTokens(3_000_000)} output tokens, 17% thinking`);
-      expect(rowsOf('Where output goes')).toEqual([
-        'Text',
-        `Thinking${formatTokens(500_000)}17%`,
-        `Reply text${formatTokens(1_000_000)}33%`,
-        `Untracked${formatTokens(900_000)}30%`,
-        'Tool calls · 20%',
-        `Bash${formatTokens(300_000)}10%`,
-        `Read${formatTokens(300_000)}10%`,
-      ]);
-      expect(output.textContent).not.toContain('tool call');
-    });
-
-    it('ends the tool calls with the tools beyond the largest ones, as one row', () => {
-      const names = Array.from({ length: 10 }, (_, i) => `Tool${i}`);
-      renderView([rec(HOUR_MS, { tools: Object.fromEntries(names.map(name => [name, 1])) })]);
-      const rows = rowsOf('Where output goes');
-      expect(rows.at(-1)).toMatch(/^Other tools \(2\)/);
-      const heading = rows.findIndex(row => row?.startsWith('Tool calls · '));
-      expect(rows.filter(row => row?.startsWith('Tool calls · '))).toHaveLength(1);
-      expect(heading).toBeLessThan(rows.length - 1);
-    });
-
-    it('keeps a screen-reader head over the output names without showing it', () => {
+  describe('tiles', () => {
+    it('gives the calls, the share that failed, the calls per prompt and the lines, against the week before', () => {
       renderView(records);
-      const head = within(card('Where output goes')).getByRole('columnheader', { name: 'Where it goes' });
-      expect(head.querySelector('.visually-hidden')?.textContent).toBe('Where it goes');
+      expect(tiles()).toEqual([
+        'Tool calls34Up 580%',
+        // 4 failed results of 34, against 1 of 5.
+        'Failed11.8%Down from 20.0%',
+        // Two prompts of two calls and one; the week before, one of one.
+        'Calls per prompt1.5MedianUp 50%',
+        // The separator trails the change, so that a wrapped line never starts with a dot.
+        'Lines changed+120Up 100% ·−7 removed',
+      ]);
     });
 
-    it('explains the estimate and the untracked messages behind the info icon', () => {
-      renderView(outputRecords);
-      expect(card('Where output goes').textContent).not.toContain('estimates');
-      const text = tipOf(within(card('Where output goes')).getByRole('button', { name: 'About the output split' }));
-      expect(text).toContain('tool figures are estimates');
-      expect(text).toContain('Untracked: older messages without tool detail.');
+    it('gives the sparkline of the failed share no point for a day without a result', () => {
+      // Two days apart, with an idle day between.
+      renderView([ran(2 * DAY_MS + HOUR_MS, 'Bash', 4, 1), ran(HOUR_MS, 'Bash', 10, 1)]);
+      const points = screen.getByRole('region', { name: 'Tool totals' }).querySelectorAll('.tile')[1]!.querySelectorAll('.sparkline-at');
+      expect(Array.from(points, tipOf)).toEqual([expect.stringMatching(/25\.0%$/), expect.stringMatching(/10\.0%$/)]);
     });
 
-    it('leaves out the untracked row and its explanation when every message kept its tool calls', () => {
-      renderView([rec(HOUR_MS, { tools: {} })]);
-      const output = card('Where output goes');
-      expect(output.textContent).not.toContain('Untracked');
-      expect(tipOf(within(output).getByRole('button', { name: 'About the output split' }))).not.toContain('Untracked');
+    it('compares with nothing when the week before reaches back past the first call', () => {
+      renderView(current);
+      expect(tiles()).toEqual(['Tool calls34', 'Failed11.8%', 'Calls per prompt1.5Median', 'Lines changed+120−7 removed']);
+    });
+
+    it('compares the tool calls alone with a week read without the quality fields', () => {
+      renderView([...current, ...earlier, ran(9 * DAY_MS, 'Bash', 1, 0, { format: undefined, promptId: 'older' })]);
+      // 34 calls against 6.
+      expect(tiles()).toEqual(['Tool calls34Up 467%', 'Failed11.8%', 'Calls per prompt1.5Median', 'Lines changed+120−7 removed']);
     });
   });
 
-  describe('by skill or command', () => {
-    const skillRecords = [
-      ...Array.from({ length: 10 }, (_, i) => rec(HOUR_MS + i * 60_000, { output: 100_000 * (10 - i), skill: `skill-${i}`, tools: {} })),
-      rec(2 * HOUR_MS, { tools: {} }),
-    ];
+  describe('with calls read without the quality fields', () => {
+    const covered = (count: number) => Array.from({ length: count }, (_, i) => ran(HOUR_MS + i * 1000, 'Bash', 1, i === 0 ? 1 : 0, { promptId: 'a', skill: 'commit' }));
+    const uncovered = ran(2 * HOUR_MS, 'Read', 1, 0, { format: undefined });
 
-    it('lists the skills by cost, then the rest grouped and the cost under no skill, last and muted', () => {
-      renderView(skillRecords);
-      expect(heads('By skill or command')).toEqual(['Skill or command', 'Relative cost', 'Output', 'Cost', 'Share']);
-      const rows = bodyRows('By skill or command');
-      expect(rows.map(row => row.querySelector('th')!.textContent)).toEqual([
-        ...Array.from({ length: 8 }, (_, i) => `skill-${i}`),
-        'Other skills (2)',
-        'No skill',
+    it.each([[99, 'at'], [50, 'over']])('shows no count built on them, with %i covered calls to one, %s the limit', (count) => {
+      renderView([...covered(count), uncovered]);
+      expect(tiles()).toEqual([`Tool calls${count + 1}`, 'Failed—', 'Calls per prompt—', 'Lines changed—']);
+      expect(cells('Tools')).toEqual([
+        ['Bash', `${count}`, '—', expect.stringMatching(/^\d\.\d%$/), expect.any(String)],
+        ['Read', '1', '—', '—', expect.any(String)],
       ]);
-      expect(rows.map(row => row.className)).toEqual([...Array.from({ length: 8 }).fill(''), 'cost-muted', 'cost-muted']);
-      expect(rows[0]!.textContent).toContain(formatTokens(1_000_000));
-      expect(rows[0]!.querySelector('.share-fill')!.getAttribute('style')).toContain('width: 100%');
-      expect(rows[9]!.querySelector('.share-track')).toBeNull();
+      // Failures neither rank the list nor give their reasons.
+      expect(within(card('Tools')).queryByRole('button', { name: 'Failed' })).toBeNull();
+      expect(within(card('Tools')).queryByRole('button', { name: '% failed' })).toBeNull();
+      expect(within(card('Tools')).getByRole('button', { name: 'Output' })).toBeTruthy();
+      expect(bodyRows('Tools')[0]!.hasAttribute('tabindex')).toBe(false);
+      expect(cells('Skills and commands')[0]).toEqual(['commit', '—', expect.any(String)]);
     });
 
-    it('explains tokens and cost behind an info icon', () => {
-      renderView([rec(HOUR_MS, { skill: '/commit', tools: {} })]);
-      expect(card('By skill or command').textContent).toContain(`${formatTokens(1_000_000)} output tokens`);
-      expect(tipOf(screen.getByRole('button', { name: 'About tokens and cost' }))).toContain('Tokens are output only.');
+    it('counts them with fewer than 1 in 100', () => {
+      renderView([...covered(100), uncovered]);
+      expect(tiles()[1]).toBe('Failed1.0%');
+      expect(cells('Tools')[0]!.slice(0, 4)).toEqual(['Bash', '100', '1', '1.0%']);
+      expect(cells('Skills and commands')[0]!.slice(0, 2)).toEqual(['commit', '1']);
+    });
+
+    it('has no share without a covered call, and no switch to rank by failed on a phone', () => {
+      renderView([uncovered], { phone: true });
+      expect(cells('Tools')).toEqual([[expect.stringMatching(/^Read/), '1', '—', '—']]);
+      expect(within(card('Tools')).queryByRole('button')).toBeNull();
+    });
+  });
+
+  describe('the tools list', () => {
+    it('lists each tool with its calls, failures, share and output, the most called first', () => {
+      renderView(records);
+      expect(heads('Tools')).toEqual(['Tool', 'Calls', 'Failed', '% failed', 'Output']);
+      expect(cells('Tools')).toEqual([
+        ['Read', '20', '0', '0%', formatTokenCount(1000)],
+        ['Bash', '10', '1', '10.0%', formatTokenCount(1000)],
+        ['Monitor', '4', '3', '75.0%', formatTokenCount(1000)],
+      ]);
+      // The name sorts nothing.
+      expect(within(card('Tools')).queryByRole('button', { name: 'Tool' })).toBeNull();
+    });
+
+    it('ranks by the column picked, the bar drawing its figure, in red for failures', () => {
+      renderView(records);
+      const fills = () => bodyRows('Tools').map(row => row.querySelector('.insight-fill')?.getAttribute('style'));
+      expect(fills()).toEqual(['width: 100%;', 'width: 50%;', 'width: 20%;']);
+      expect(card('Tools').querySelector('.tool-fill-failed')).toBeNull();
+
+      fireEvent.click(within(card('Tools')).getByRole('button', { name: 'Failed' }));
+      expect(names('Tools')).toEqual(['Monitor', 'Bash', 'Read']);
+      // Read failed none: it has no bar.
+      expect(fills()).toEqual(['width: 100%;', expect.stringContaining('width: 33.3'), undefined]);
+      expect(bodyRows('Tools')[0]!.querySelector('.tool-fill-failed')).toBeTruthy();
+      expect(within(card('Tools')).getByRole('columnheader', { name: 'Failed' }).getAttribute('aria-sort')).toBe('descending');
+
+      fireEvent.click(within(card('Tools')).getByRole('button', { name: 'Failed' }));
+      expect(names('Tools')).toEqual(['Read', 'Bash', 'Monitor']);
+      fireEvent.click(within(card('Tools')).getByRole('button', { name: '% failed' }));
+      expect(names('Tools')).toEqual(['Monitor', 'Bash', 'Read']);
+    });
+
+    it('puts a tool without a share last, whichever way the shares sort', () => {
+      // Glob's result has not arrived.
+      renderView([...records, ran(HOUR_MS, 'Glob', 1, 0, { context: undefined })]);
+      const share = () => within(card('Tools')).getByRole('button', { name: '% failed' });
+      fireEvent.click(share());
+      expect(names('Tools')).toEqual(['Monitor', 'Bash', 'Read', 'Glob']);
+      fireEvent.click(share());
+      expect(names('Tools')).toEqual(['Read', 'Bash', 'Monitor', 'Glob']);
+    });
+
+    it('says so when no tool was called, with no switch on a phone', () => {
+      renderView([rec(HOUR_MS)], { phone: true });
+      expect(card('Tools').textContent).toContain('No tool call in this period.');
+      expect(within(card('Tools')).queryByRole('table')).toBeNull();
+      expect(within(card('Tools')).queryByRole('button')).toBeNull();
+    });
+
+    it('gives a tool\'s failures by reason in its row\'s readout, largest first', () => {
+      renderView([rec(HOUR_MS, { context: { Bash: back(9) }, errors: { Bash: { blocked: 5, failed: 1, rejected: 2 } }, tools: { Bash: 9 } }), ran(HOUR_MS, 'Read', 1)]);
+      const [bash, read] = bodyRows('Tools');
+      expect(tipOf(bash!)).toBe('BashBlocked before running5Refused by you2Command failed1');
+      expect(read!.hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('turns pages of ten, back to the first on another rank', () => {
+      renderView(Array.from({ length: 12 }, (_, i) => ran(HOUR_MS, `Tool${String(i).padStart(2, '0')}`, 20 - i, i === 11 ? 1 : 0)));
+      expect(card('Tools').textContent).toContain('1–10 of 12');
+      fireEvent.click(within(card('Tools')).getByRole('button', { name: 'Next page' }));
+      expect(names('Tools')).toEqual(['Tool10', 'Tool11']);
+      fireEvent.click(within(card('Tools')).getByRole('button', { name: 'Failed' }));
+      expect(names('Tools')[0]).toBe('Tool11');
+      expect(card('Tools').textContent).toContain('1–10 of 12');
+    });
+
+    it('has a switch of two ranks on a phone, with the output under each name and no bar', () => {
+      renderView(records, { phone: true });
+      expect(heads('Tools')).toEqual(['Tool', 'Calls', 'Failed', '% failed']);
+      expect(cells('Tools')[0]).toEqual([`Read${formatTokenCount(1000)} output`, '20', '0', '0%']);
+      expect(card('Tools').querySelector('.insight-track')).toBeNull();
+      expect(within(card('Tools')).getAllByRole('button').map(button => button.textContent)).toEqual(['By calls', 'By failed']);
+      fireEvent.click(within(card('Tools')).getByRole('button', { name: 'By failed' }));
+      expect(names('Tools')).toEqual(['Monitor', 'Bash', 'Read']);
+    });
+  });
+
+  describe('skills and commands', () => {
+    /** Ten skills, the two smallest in one same prompt, and a call under none. */
+    const skilled = [
+      ...Array.from({ length: 8 }, (_, i) => rec(HOUR_MS + i * 1000, { output: 1000 * (10 - i), promptId: `p${i}`, skill: `skill-${i}` })),
+      rec(2 * HOUR_MS, { output: 200, promptId: 'shared', skill: 'skill-8' }),
+      rec(2 * HOUR_MS, { output: 100, promptId: 'shared', skill: 'skill-9' }),
+      rec(3 * HOUR_MS, { output: 100_000, promptId: 'none' }),
+    ];
+
+    it('lists the eight largest with their prompts, then the rest as one row and what ran under none', () => {
+      renderView(skilled);
+      expect(heads('Skills and commands')).toEqual(['Name', 'Prompts', 'Tokens']);
+      const rows = cells('Skills and commands');
+      expect(rows.map(row => row[0])).toEqual([...Array.from({ length: 8 }, (_, i) => `skill-${i}`), '2 more', 'No skill']);
+      expect(rows[0]).toEqual(['skill-0', '1', formatTokenCount(10_000)]);
+      // The two rest skills ran in one prompt, and No skill has no number of prompts.
+      expect(rows[8]).toEqual(['2 more', '1', formatTokenCount(300)]);
+      expect(rows[9]).toEqual(['No skill', '', formatTokenCount(100_000)]);
+      expect(bodyRows('Skills and commands')[9]!.querySelector('.insight-track')).toBeNull();
+      // 10,000 of 152,300 tokens.
+      expect(tipOf(bodyRows('Skills and commands')[0]!)).toBe('skill-0Share of the total7%');
+    });
+
+    it('counts in API dollars under that unit', () => {
+      renderView(skilled, { unit: 'usd' });
+      expect(heads('Skills and commands')).toEqual(['Name', 'Prompts', 'API $']);
+      expect(cells('Skills and commands')[0]).toEqual(['skill-0', '1', '$0.20']);
+      expect(cells('Skills and commands')[9]).toEqual(['No skill', '', '$2.00']);
     });
 
     it('says so when no skill or command ran in the period', () => {
-      renderView([rec(HOUR_MS, { tools: {} })]);
-      expect(card('By skill or command').textContent).toContain('No skill or slash command in this period.');
-      expect(within(card('By skill or command')).queryByRole('table')).toBeNull();
+      renderView([rec(HOUR_MS)]);
+      expect(card('Skills and commands').textContent).toContain('No skill or slash command in this period.');
+      expect(within(card('Skills and commands')).queryByRole('table')).toBeNull();
     });
+  });
+
+  describe('where output goes', () => {
+    const output = [
+      rec(HOUR_MS, { output: 4000, thinking: 1000, tools: { Bash: 1 } }),
+      rec(2 * HOUR_MS, { output: 1000, tools: {} }),
+    ];
+    const parts = () => within(card('Where output goes')).getAllByRole('listitem').map(item => item.textContent);
+
+    it('gives the whole and its parts, in tokens', () => {
+      renderView(output);
+      expect(card('Where output goes').querySelector('.card-head strong')!.textContent).toBe(formatTokenCount(5000));
+      expect(parts()).toEqual([`Tool calls${formatTokenCount(3000)}60%`, `Thinking${formatTokenCount(1000)}20%`, `Reply text${formatTokenCount(1000)}20%`]);
+    });
+
+    it('gives them at API prices under that unit', () => {
+      renderView(output, { unit: 'usd' });
+      expect(card('Where output goes').querySelector('.card-head strong')!.textContent).toBe('$0.10');
+      expect(parts()).toEqual(['Tool calls$0.0660%', 'Thinking$0.0220%', 'Reply text$0.0220%']);
+    });
+
+    it('sizes the parts of the bar by their share, so a period under $1 still fills it', () => {
+      renderView(output, { unit: 'usd' });
+      const growths = [...card('Where output goes').querySelector('.output-bar')!.children].map(part => Number((part as HTMLElement).style.flexGrow));
+      expect(growths).toHaveLength(3);
+      expect(growths[0]).toBeCloseTo(60);
+      expect(growths[1]).toBeCloseTo(20);
+      expect(growths[2]).toBeCloseTo(20);
+    });
+
+    it('shows calls stored without tool detail as Untracked', () => {
+      renderView([...output, rec(3 * HOUR_MS, { output: 5000 })]);
+      expect(parts().at(-1)).toBe(`Untracked${formatTokenCount(5000)}50%`);
+    });
+  });
+
+  it('counts only the calls that match the filters, on every card', () => {
+    renderView([...records, ran(HOUR_MS, 'Grep', 2, 1, { model: 'claude-haiku-4-5', output: 500, promptId: 'h', skill: 'search' })], { filter: { models: ['claude-haiku-4-5'] } });
+    expect(tiles()[0]).toBe('Tool calls2');
+    expect(tiles()[1]).toBe('Failed50.0%');
+    expect(names('Tools')).toEqual(['Grep']);
+    expect(names('Skills and commands')).toEqual(['search']);
+    expect(card('Where output goes').querySelector('.card-head strong')!.textContent).toBe(formatTokenCount(500));
   });
 });

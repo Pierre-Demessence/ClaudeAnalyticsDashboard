@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DAY_MS } from '@/core/calibration';
-import { isUniform, ratioText, skillRows, usageDays } from '@/dashboard/costsData';
+import { isUniform, ratioText, usageDays } from '@/dashboard/costsData';
 
 describe('isUniform', () => {
   it('is true when every row reads the same', () => {
@@ -40,24 +40,5 @@ describe('usageDays', () => {
 
   it('counts the whole range without a first message', () => {
     expect(usageDays({ from: 105 * DAY_MS, to: 108 * DAY_MS }, { now: 110 * DAY_MS })).toBe(3);
-  });
-});
-
-describe('skillRows', () => {
-  const skills = [{ name: '/commit', cost: 5, output: 50 }];
-  const noSkill = { cost: 20, output: 200 };
-
-  it('puts the cost under no skill last, after the grouped rest', () => {
-    const rows = skillRows({ noSkill, otherSkills: { cost: 2, count: 3, output: 20 }, skills });
-    expect(rows.map(row => [row.name, row.muted, row.scaled])).toEqual([
-      ['/commit', false, true],
-      ['Other skills (3)', true, true],
-      ['No skill', true, false],
-    ]);
-  });
-
-  it('has no grouped row without a rest', () => {
-    const rows = skillRows({ noSkill, otherSkills: { cost: 0, count: 0, output: 0 }, skills });
-    expect(rows.map(row => row.name)).toEqual(['/commit', 'No skill']);
   });
 });

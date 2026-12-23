@@ -1,0 +1,261 @@
+/* The Tools tab: its tools and its skills and commands as tables of one look, and where the output goes. */
+
+.tools-card,
+.skills-card {
+  container-type: inline-size;
+}
+
+.tool-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The gap between columns is room on their left, so that the table reaches both edges of the card. */
+.tool-table th,
+.tool-table td {
+  padding: 0 0 0 12px;
+  border-top: 1px solid var(--grid);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tool-table tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.tool-table thead th {
+  height: 28px;
+  border-top: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.tool-table thead th.tool-on {
+  color: var(--text-primary);
+}
+
+.tool-table tbody tr {
+  height: 32px;
+}
+
+/* A row opens nothing: it keeps its ground under the pointer. */
+.tool-table tbody tr:hover,
+.tool-table tbody tr:focus-within {
+  background: none;
+}
+
+.tool-table tbody td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tool-table .tool-strong {
+  font-weight: 600;
+}
+
+.tool-calls {
+  width: 92px;
+}
+
+.tool-failed {
+  width: 86px;
+}
+
+.tool-share {
+  width: 96px;
+}
+
+.tool-output {
+  width: 92px;
+}
+
+.skill-prompts,
+.skill-amount {
+  width: 74px;
+}
+
+/* A name and, beside it, the bar that takes the room left. */
+.tool-first,
+.skill-first {
+  display: grid;
+  grid-template-columns: minmax(116px, 200px) minmax(40px, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.skill-first {
+  grid-template-columns: minmax(120px, 180px) minmax(40px, 1fr);
+}
+
+.tool-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tool-fill-failed {
+  background: var(--critical);
+}
+
+/* What is no skill's own: the others together, and what ran under none. */
+.skill-rest .tool-name,
+.skill-none .tool-name {
+  color: var(--text-secondary);
+}
+
+@container (max-width: 680px) {
+  .tool-calls {
+    width: 78px;
+  }
+
+  .tool-failed {
+    width: 74px;
+  }
+
+  .tool-share {
+    width: 84px;
+  }
+
+  .tool-output {
+    width: 78px;
+  }
+}
+
+@container (max-width: 420px) {
+  .skill-first {
+    grid-template-columns: 112px minmax(40px, 1fr);
+  }
+
+  .skill-prompts,
+  .skill-amount {
+    width: 70px;
+  }
+
+  /* The phone's tools: no bar, the output under each name. */
+  .tool-table .tool-calls {
+    width: 74px;
+  }
+
+  .tool-table .tool-failed {
+    width: 62px;
+  }
+
+  .tool-table .tool-share {
+    width: 70px;
+  }
+}
+
+.tool-under {
+  display: block;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 767px) {
+  .tools-card .tool-table th,
+  .tools-card .tool-table td {
+    padding-left: 8px;
+  }
+
+  .tools-card .tool-table tr > :first-child {
+    padding-left: 0;
+  }
+
+  .tools-card .tool-table tbody tr {
+    height: 46px;
+  }
+
+  /* The name's cell takes what the figures leave, and cuts a long name. */
+  .tools-card .tool-table tbody th {
+    overflow: hidden;
+    line-height: 1.35;
+  }
+
+  .tools-card .card-head .toggle button {
+    height: 32px;
+    padding: 0 10px;
+  }
+}
+
+/* Where output goes: one bar of its parts, then each with its amount and share. */
+.output-bar {
+  display: flex;
+  gap: 2px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.output-bar > span {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.output-tool {
+  background: var(--series-1);
+}
+
+.output-thinking {
+  background: var(--accent-soft);
+}
+
+.output-reply {
+  background: var(--text-tertiary);
+}
+
+.output-untracked {
+  background: var(--untracked);
+}
+
+.output-list {
+  margin: 0;
+  padding: 0;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.output-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.output-key {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.output-name {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.output-list strong {
+  min-width: 70px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.output-share {
+  min-width: 48px;
+  text-align: right;
+}
+
+/* A narrow tile takes the removed lines on a line of their own rather than cutting them. */
+.trend-change:has(.tile-removed) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}

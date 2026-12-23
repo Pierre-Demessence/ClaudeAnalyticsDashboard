@@ -303,7 +303,7 @@ describe('phone shell', () => {
     expect(await screen.findByRole('dialog', { name: 'Filters' })).toBeTruthy();
     cleanup();
 
-    renderShell({ tab: 'tools', view });
+    renderShell({ tab: 'weeks', view });
     expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'API $' })).toBeNull();
   });

@@ -1,6 +1,6 @@
 # B87.2 Quality views
 
-Status: approved; boards chosen. Next: B87.2d.
+Status: approved; boards chosen. Next: B87.2e.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tools, the conversation page and
@@ -177,12 +177,22 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
 - [x] **B87.2c** `core/toolUse.ts`, the `tools` view with its named queries and its section in `/api/range`,
   the bench modes (AC3–AC6, AC9, AC14, AC16, AC18). Check: `toolUse`, `usageQueries`, `ranged`, `api` and
   `anonymize` tests; the bench. Visible after: nothing. Needs you: nothing.
-- [ ] **B87.2d** Tools joins `FILTER_TABS`, which gives it the filter row and the unit switch and makes the
+- [x] **B87.2d** Tools joins `FILTER_TABS`, which gives it the filter row and the unit switch and makes the
   client ask `view=tools` (`useHistoryView`); its tiles, the Tools card, skills and where output goes
   replace today's two cards; the fields under "Deleted once unread" go (AC1–AC3, AC7–AC11, AC15, AC17).
   Tests that use Tools as the tab without usage queries or filters (`history`, `tabs`, `App`) take Weeks.
   Check: those and view tests; screenshots. Visible after: Tools with filters, failures per tool and the
   tiles. Needs you: nothing.
+  Decided during the run: the info icons of the old cards are gone (a tool's output is an estimate; what
+  "Untracked" means; a skill counts what ran until your next prompt), because the chosen boards draw none.
+  The alternative keeps an icon beside each card's title; ask for it and it is an `InfoTip` in that card.
+  Decided during the run: the readouts of a tool and of a skill are the app's tooltip (the theme's card
+  color, above the row), not the boards' dark bubble under it, so that these rows read like every other
+  readout. The alternative is a dark variant of the `.tip` style placed under the row; ask for it to get
+  the boards' look.
+  Decided during the run: past AC10's limit only the failure columns stop sorting, and Calls and Output
+  still sort, since "ranks by calls only" is read as no rank by failures and the output needs no quality
+  field. The alternative stops Output sorting too: give its column `sorts: known` in `ToolsCard`.
 - [ ] **B87.2e** Why calls fail, the shell commands and calls per prompt with the interruptions (AC1,
   AC4–AC7, AC10, AC11, AC15, AC17). Check: `App` and view tests; screenshots. Visible after: Tools as its
   board draws it. Needs you: nothing.

@@ -1,46 +1,10 @@
 import type { RecordIndex } from './recordIndex.ts';
 import type { UsageRecord } from './types.ts';
 
-import { splitOutput, toolLabel } from './outputSplit.ts';
 import { createRecordIndex } from './recordIndex.ts';
 
-/** Tools and skills listed one by one; the rest of each is grouped. */
-const TOP_TOOLS = 8;
-const TOP_SKILLS = 8;
-
-/** Output tokens of the period by kind; the parts sum to `total`. */
-export interface OutputSplit {
-  /** Tools beyond the largest ones. */
-  otherTools: { count: number; tokens: number };
-  /** Text of messages without a tool call. */
-  reply: number;
-  thinking: number;
-  /** Each tool (an MCP server's tools as one), largest first. */
-  tools: { name: string; tokens: number }[];
-  total: number;
-  /** Messages imported before tool calls were kept. */
-  untracked: number;
-}
-
-/** What messages under one skill or slash command cost. */
-export interface SkillUsage {
-  name: string;
-  cost: number;
-  /** Output tokens only; the cost covers input and cache too. */
-  output: number;
-}
-
-/** Where one period's usage went. Costs are API-equivalent USD. */
+/** One period's totals. Costs are API-equivalent USD. */
 export interface Breakdown {
-  /** Messages outside any skill or command, subagents included. */
-  noSkill: { cost: number; output: number };
-  /** Skills and commands beyond the costliest ones. */
-  otherSkills: { cost: number; count: number; output: number };
-  output: OutputSplit;
-  /** The costliest skills and commands. */
-  skills: SkillUsage[];
-  /** Thinking share of output tokens, 0–1. */
-  thinkingShare: number;
   /** `conversations` counts those with a message in the period. */
   total: { conversations: number; cost: number; messages: number };
 }
@@ -154,78 +118,19 @@ export function sessionSkills(index: RecordIndex): (record: UsageRecord) => stri
   return lookup;
 }
 
-const byCost = <T extends { cost: number }>(a: T, b: T) => b.cost - a.cost;
-
-/**
- * Usage of the records from `from` (inclusive) to `to` (exclusive), by skill and
- * tool, with its totals.
- */
+/** The totals of the records from `from` (inclusive) to `to` (exclusive). */
 export function buildBreakdown(records: readonly UsageRecord[], from = -Infinity, to = Infinity, index = createRecordIndex(records)): Breakdown {
-  const skillFor = sessionSkills(index);
-
   const total = { conversations: 0, cost: 0, messages: 0 };
   const conversations = new Set<string>();
-  let output = 0;
-  let thinking = 0;
-  const split = { reply: 0, thinking: 0, untracked: 0 };
-  const toolTokens = new Map<string, number>();
-  const noSkill = { cost: 0, output: 0 };
-  const skills = new Map<string, SkillUsage>();
 
   const first = index.lowerBound(from);
   for (const [offset, record] of index.between(from, to).entries()) {
-    const cost = index.costs[first + offset]!;
-
-    total.cost += cost;
+    total.cost += index.costs[first + offset]!;
     total.messages++;
-    output += record.output;
-    thinking += record.thinking ?? 0;
-    for (const part of splitOutput(record)) {
-      if (part.kind === 'tool') {
-        const label = toolLabel(part.name!);
-        toolTokens.set(label, (toolTokens.get(label) ?? 0) + part.tokens);
-      }
-      else {
-        split[part.kind] += part.tokens;
-      }
-    }
-    const skillName = skillFor(record);
-    if (skillName) {
-      const skill = skills.get(skillName) ?? { name: skillName, cost: 0, output: 0 };
-      skill.cost += cost;
-      skill.output += record.output;
-      skills.set(skillName, skill);
-    }
-    else {
-      noSkill.cost += cost;
-      noSkill.output += record.output;
-    }
     if (record.sessionId)
       conversations.add(record.sessionId);
   }
 
   total.conversations = conversations.size;
-
-  const tools = [...toolTokens].map(([name, tokens]) => ({ name, tokens })).sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name));
-  const otherTools = tools.slice(TOP_TOOLS);
-  const rankedSkills = [...skills.values()].sort((a, b) => byCost(a, b) || a.name.localeCompare(b.name));
-  const otherSkills = rankedSkills.slice(TOP_SKILLS);
-
-  return {
-    noSkill,
-    skills: rankedSkills.slice(0, TOP_SKILLS),
-    thinkingShare: output > 0 ? thinking / output : 0,
-    total,
-    otherSkills: {
-      cost: otherSkills.reduce((sum, skill) => sum + skill.cost, 0),
-      count: otherSkills.length,
-      output: otherSkills.reduce((sum, skill) => sum + skill.output, 0),
-    },
-    output: {
-      ...split,
-      otherTools: { count: otherTools.length, tokens: otherTools.reduce((sum, tool) => sum + tool.tokens, 0) },
-      tools: tools.slice(0, TOP_TOOLS),
-      total: output,
-    },
-  };
+  return { total };
 }

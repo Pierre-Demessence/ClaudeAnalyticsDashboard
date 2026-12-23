@@ -126,7 +126,7 @@ describe('useHistoryView', () => {
 
   it('asks a tab without usage answers for no view and no previous period', async () => {
     const fetch = serve();
-    const { result } = renderHook(() => useHistoryView(summary, false, 'tools'));
+    const { result } = renderHook(() => useHistoryView(summary, false, 'weeks'));
     await waitFor(() => expect(result.current!.loading).toBe(false));
     expect([...new URL(fetch.mock.calls[0]![0], 'http://localhost').searchParams.keys()].sort()).toEqual(['from', 'to', 'tz']);
   });
@@ -145,7 +145,7 @@ describe('useHistoryView', () => {
   it('fetches another view\'s answers, without showing those of the view left, and keeps them for a tab that reads none', async () => {
     location.hash = '#/tokens?range=3months';
     const fetch = serve();
-    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'activity' | 'tokens' | 'tools' } });
+    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'activity' | 'tokens' | 'weeks' } });
     await waitFor(() => expect(result.current!.loading).toBe(false));
     expect(result.current!.history!.usage).toHaveProperty('totals');
 
@@ -156,7 +156,7 @@ describe('useHistoryView', () => {
     expect(result.current!.history!.usage).toHaveProperty('days');
     expect(fetch).toHaveBeenCalledTimes(2);
 
-    rerender({ tab: 'tools' });
+    rerender({ tab: 'weeks' });
     // The answer held serves a tab that reads no usage while its own is fetched.
     expect(result.current!.history).toBeDefined();
     expect(result.current!.loading).toBe(false);
@@ -289,13 +289,13 @@ describe('useHistoryView', () => {
   it('asks a tab without filters for none, keeps them, and does not dim the answer it holds', async () => {
     location.hash = '#/tokens?range=3months&model=claude-opus-5-5';
     const fetch = serve();
-    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'tokens' | 'tools' } });
+    const { rerender, result } = renderHook(({ tab }) => useHistoryView(summary, false, tab), { initialProps: { tab: 'tokens' as 'tokens' | 'weeks' } });
     await waitFor(() => expect(result.current!.loading).toBe(false));
     act(() => {
-      location.hash = '#/tools?range=3months';
+      location.hash = '#/weeks?range=3months';
       dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    rerender({ tab: 'tools' });
+    rerender({ tab: 'weeks' });
     expect(result.current!.loading).toBe(false);
     expect(result.current!.history).toBeDefined();
     expect(result.current!.filters).toEqual({ models: ['claude-opus-5-5'] });
