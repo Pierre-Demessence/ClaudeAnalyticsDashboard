@@ -438,6 +438,70 @@ describe('runQuery prompts', () => {
   });
 });
 
+describe('runQuery tool calls, lines and interruptions', () => {
+  const measures: Measure[] = ['interrupted', 'linesAdded', 'linesRemoved', 'toolCalls', 'toolErrors', 'toolResults'];
+  const sizes = (results: number) => ({ chars: 10, images: 0, results });
+  /** A call read with the quality fields. */
+  const read = (ts: string, extra: Partial<UsageRecord> = {}) => rec(ts, { format: QUALITY_FORMAT, ...extra });
+  const records = [
+    read('2026-10-01T10:00:00Z', { context: { Bash: sizes(2), Edit: sizes(1) }, errors: { Bash: { blocked: 1, failed: 1 } }, linesAdded: 10, linesRemoved: 4, tools: { Bash: 2, Edit: 1 } }),
+    // Its result has not arrived: a call, but neither a result nor a failure.
+    read('2026-10-01T10:01:00Z', { interrupted: true, tools: { Read: 1 } }),
+    read('2026-10-02T10:00:00Z', { context: { Read: sizes(3) }, errors: { Read: { missing: 1 } }, linesAdded: 5, model: 'claude-haiku-4-5', tools: { Read: 3 } }),
+    // Read before failures were kept: its results say nothing of failing.
+    rec('2026-10-02T11:00:00Z', { context: { Bash: sizes(5) }, tools: { Bash: 5 } }),
+    // Imported before tool calls were kept.
+    rec('2026-10-02T12:00:00Z'),
+  ];
+  const index = createRecordIndex(records);
+
+  it('counts every tool call, and the results and failures of the calls with the quality fields only', () => {
+    expect(runQuery(index, EVERYTHING, { measures }, undefined, ctx)).toEqual([
+      { interrupted: 1, linesAdded: 15, linesRemoved: 4, toolCalls: 12, toolErrors: 3, toolResults: 6 },
+    ]);
+  });
+
+  it('sums the calls of the range that match the filter, per bucket', () => {
+    expect(runQuery(index, EVERYTHING, { grain: 'day', measures }, undefined, ctx)).toEqual([
+      { bucket: '2026-10-01', interrupted: 1, linesAdded: 10, linesRemoved: 4, toolCalls: 4, toolErrors: 2, toolResults: 3 },
+      { bucket: '2026-10-02', interrupted: 0, linesAdded: 5, linesRemoved: 0, toolCalls: 8, toolErrors: 1, toolResults: 3 },
+    ]);
+    expect(runQuery(index, range('2026-10-01T10:01:00Z', '2026-10-03T00:00:00Z'), { measures }, { models: ['claude-opus-5-5'] }, ctx)).toEqual([
+      { interrupted: 1, linesAdded: 0, linesRemoved: 0, toolCalls: 6, toolErrors: 0, toolResults: 0 },
+    ]);
+  });
+
+  it('holds the failures or the results alone when only one is asked', () => {
+    expect(runQuery(index, EVERYTHING, { measures: ['toolErrors'] }, undefined, ctx)).toEqual([{ toolErrors: 3 }]);
+    expect(runQuery(index, EVERYTHING, { measures: ['toolResults'] }, undefined, ctx)).toEqual([{ toolResults: 6 }]);
+  });
+});
+
+describe('runQuery skills', () => {
+  const records = [
+    rec('2026-10-01T10:00:00Z', { promptId: 'one', sessionId: 's1', skill: 'commit' }),
+    rec('2026-10-01T10:01:00Z', { promptId: 'one', sessionId: 's1', skill: 'commit' }),
+    // A subagent's own call knows no skill: it takes its conversation's at the time.
+    rec('2026-10-01T10:02:00Z', { agentType: 'reviewer', promptId: 'one', sessionId: 's1', sidechain: true }),
+    rec('2026-10-01T10:03:00Z', { promptId: 'one', sessionId: 's1', skill: '/run-plan' }),
+    rec('2026-10-01T10:04:00Z', { promptId: 'two', sessionId: 's1' }),
+    // Command markup quoted in a prompt is no skill.
+    rec('2026-10-01T10:05:00Z', { promptId: 'three', sessionId: 's2', skill: '$' + '{name}' }),
+  ];
+  const index = createRecordIndex(records);
+
+  it('keys a call by the skill or command it ran under, \'\' for none, with the prompts that ran in each', () => {
+    const rows = runQuery(index, EVERYTHING, { by: 'skill', measures: ['calls', 'output', 'prompts'] }, undefined, ctx);
+    expect(rows).toHaveLength(3);
+    expect(rows).toEqual(expect.arrayContaining([
+      { calls: 2, key: '', output: 2_000_000, prompts: 2 },
+      // One prompt ran under both, so it counts in each row.
+      { calls: 1, key: '/run-plan', output: 1_000_000, prompts: 1 },
+      { calls: 3, key: 'commit', output: 3_000_000, prompts: 1 },
+    ]));
+  });
+});
+
 describe('runQuery cost kinds, split and weekday hours', () => {
   const records = [
     rec('2026-10-01T10:05:00Z', { cacheRead: 1_000_000, cacheWrite1h: 500_000, cacheWrite5m: 500_000, cwd: 'S:\\Dev\\app', input: 1_000_000 }),

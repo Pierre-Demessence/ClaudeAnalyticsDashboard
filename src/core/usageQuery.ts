@@ -5,10 +5,10 @@ import type { SessionInfo, UsageRecord } from './types.ts';
 import { IDLE_GAP_MS } from './activeTime.ts';
 import { localTimeOf } from './activity.ts';
 import { dayKey } from './aggregate.ts';
-import { sessionProjects } from './breakdown.ts';
+import { sessionProjects, sessionSkills } from './breakdown.ts';
 import { conversationTable } from './conversations.ts';
 import { costParts } from './pricing.ts';
-import { hasQualityFields } from './quality.ts';
+import { eachToolOutcome, hasQualityFields } from './quality.ts';
 import { weekBucketer, weekValidUntil } from './weekWindows.ts';
 
 /**
@@ -16,12 +16,14 @@ import { weekBucketer, weekValidUntil } from './weekWindows.ts';
  * that are not a plain sum over calls: `prompts` counts the distinct turns the user started (main-thread calls
  * without `auto`), `activeDays` the local days with a call, and `firstCall` and `lastCall` are times (ms).
  * `uncovered` counts the calls read without the quality fields, whose turns are unknown. The `cost…` kinds split
- * `cost` by token kind; the `subagent…` ones are the part of subagents' calls.
+ * `cost` by token kind; the `subagent…` ones are the part of subagents' calls. `toolCalls` counts the tool calls of
+ * every call; `toolResults` and `toolErrors`, the results back and the failed ones, only those of calls with the
+ * quality fields, so that one over the other is a share of failures.
  */
-export type Measure = 'activeDays' | 'activeMs' | 'cacheRead' | 'cacheWrite' | 'calls' | 'conversations' | 'cost' | 'costCacheRead' | 'costCacheWrite' | 'costInput' | 'costOutput' | 'firstCall' | 'input' | 'lastCall' | 'output' | 'prompts' | 'subagentCost' | 'subagentTokens' | 'uncovered';
+export type Measure = 'activeDays' | 'activeMs' | 'cacheRead' | 'cacheWrite' | 'calls' | 'conversations' | 'cost' | 'costCacheRead' | 'costCacheWrite' | 'costInput' | 'costOutput' | 'firstCall' | 'input' | 'interrupted' | 'lastCall' | 'linesAdded' | 'linesRemoved' | 'output' | 'prompts' | 'subagentCost' | 'subagentTokens' | 'toolCalls' | 'toolErrors' | 'toolResults' | 'uncovered';
 
 /** What a call is told apart by; each call has one value of each. */
-export type Dimension = 'agent' | 'branch' | 'conversation' | 'effort' | 'entrypoint' | 'model' | 'project' | 'version';
+export type Dimension = 'agent' | 'branch' | 'conversation' | 'effort' | 'entrypoint' | 'model' | 'project' | 'skill' | 'version';
 
 /**
  * The `agent` of a subagent's call whose type was not recorded; no type can be named so. The main agent's calls have
@@ -73,7 +75,7 @@ export interface UsageQueryRow extends Partial<Record<Measure, number>> {
   branch?: string;
   /** Day (`YYYY-MM-DD`), weekday hour or the weekly window's start; absent without a grain. */
   bucket?: string;
-  /** The value of the dimension: a model, entrypoint or version as it is, or a key (`textKey`) of a project or branch, or a conversation's session id. */
+  /** The value of the dimension: a model, entrypoint, skill (or slash command) or version as it is, or a key (`textKey`) of a project or branch, or a conversation's session id. */
   key?: string;
   /** The models of a conversation's calls summed here, sorted by id. */
   models?: string[];
@@ -183,7 +185,10 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
   const [wantCostCacheRead, wantCostCacheWrite, wantCostInput, wantCostOutput] = (['costCacheRead', 'costCacheWrite', 'costInput', 'costOutput'] as const).map(measure => asked.has(measure));
   const wantParts = wantCostCacheRead || wantCostCacheWrite || wantCostInput || wantCostOutput;
   const [wantFirst, wantLast, wantSubagentCost, wantSubagentTokens] = (['firstCall', 'lastCall', 'subagentCost', 'subagentTokens'] as const).map(measure => asked.has(measure));
+  const [wantInterrupted, wantLinesAdded, wantLinesRemoved] = (['interrupted', 'linesAdded', 'linesRemoved'] as const).map(measure => asked.has(measure));
+  const [wantToolCalls, wantToolErrors, wantToolResults] = (['toolCalls', 'toolErrors', 'toolResults'] as const).map(measure => asked.has(measure));
   const projectFor = sessionProjects(index);
+  const skillFor = sessionSkills(index);
   const conversations = by === 'conversation' ? conversationTable(index).sessions : undefined;
 
   const valueOf = (dimension: Dimension): ((record: UsageRecord) => string) => ({
@@ -194,6 +199,7 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
     entrypoint: (record: UsageRecord) => record.entrypoint ?? '',
     model: (record: UsageRecord) => record.model,
     project: (record: UsageRecord) => projectKey(projectFor(record).path),
+    skill: (record: UsageRecord) => skillFor(record) ?? '',
     version: (record: UsageRecord) => record.version ?? '',
   })[dimension];
   const keyOf = by && valueOf(by);
@@ -293,6 +299,24 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
       row.calls!++;
     if (wantUncovered && !hasQualityFields(record))
       row.uncovered!++;
+    if (wantInterrupted && record.interrupted)
+      row.interrupted!++;
+    if (wantLinesAdded)
+      row.linesAdded! += record.linesAdded ?? 0;
+    if (wantLinesRemoved)
+      row.linesRemoved! += record.linesRemoved ?? 0;
+    if (wantToolCalls) {
+      for (const name in record.tools)
+        row.toolCalls! += record.tools[name]!;
+    }
+    if (wantToolErrors || wantToolResults) {
+      eachToolOutcome(record, (_name, results, failed) => {
+        if (wantToolErrors)
+          row.toolErrors! += failed;
+        if (wantToolResults)
+          row.toolResults! += results;
+      });
+    }
     const parts = wantParts ? costParts(record) : undefined;
     if (parts) {
       if (wantCostInput)

@@ -14,6 +14,27 @@ export function hasQualityFields(record: Pick<UsageRecord, 'format'>): boolean {
   return (record.format ?? 0) >= QUALITY_FORMAT;
 }
 
+/**
+ * Calls `add` for each tool of a message with a result back: its name, its results, the failed ones among them and
+ * those by reason (absent when none failed). Nothing for a message read before failures were kept
+ * (`hasQualityFields`), whose results say nothing of failing. Every share of failures (failed over results) is worked
+ * out from this, so that a blocked or refused call is a failure on every screen.
+ */
+export function eachToolOutcome(
+  record: Pick<UsageRecord, 'context' | 'errors' | 'format'>,
+  add: (name: string, results: number, failed: number, reasons: Partial<Record<ErrorKind, number>> | undefined) => void,
+): void {
+  if (!hasQualityFields(record))
+    return;
+  for (const name in record.context) {
+    const reasons = record.errors?.[name];
+    let failed = 0;
+    for (const count of Object.values(reasons ?? {}))
+      failed += count;
+    add(name, record.context[name]!.results, failed, reasons);
+  }
+}
+
 /** How a failed result's text is read: only its start, which holds the error. */
 const ERROR_TEXT_LENGTH = 300;
 /** The wrappers some tools put before the error. */

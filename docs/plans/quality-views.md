@@ -1,6 +1,6 @@
 # B87.2 Quality views
 
-Status: approved; boards chosen. Next: B87.2b.
+Status: approved; boards chosen. Next: B87.2c.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tools, the conversation page and
@@ -171,7 +171,7 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
 ## Checklist
 
 - [x] **B87.2a** Boards and options; the user chose and agreed to "Cards today" (see "Boards").
-- [ ] **B87.2b** The bench before any change (AC16); the new sums, the `skill` dimension and the shared
+- [x] **B87.2b** The bench before any change (AC16); the new sums, the `skill` dimension and the shared
   helper that counts failures (AC2, AC7, AC8). Check: `usageQuery` tests. Visible after: nothing: no view
   asks for them. Needs you: nothing.
 - [ ] **B87.2c** `core/toolUse.ts`, the `tools` view with its named queries and its section in `/api/range`,

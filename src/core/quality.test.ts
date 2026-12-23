@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { commandKind, errorKind, hasQualityFields, QUALITY_FORMAT } from './quality.ts';
+import { commandKind, eachToolOutcome, errorKind, hasQualityFields, QUALITY_FORMAT } from './quality.ts';
 
 describe('hasQualityFields', () => {
   it('is true from the quality format on', () => {
@@ -13,6 +13,33 @@ describe('hasQualityFields', () => {
     expect(hasQualityFields({ format: 10 })).toBe(false);
     expect(hasQualityFields({ format: 0 })).toBe(false);
     expect(hasQualityFields({})).toBe(false);
+  });
+});
+
+describe('eachToolOutcome', () => {
+  const sizes = (results: number) => ({ chars: 10, images: 0, results });
+  const outcomes = (record: Parameters<typeof eachToolOutcome>[0]) => {
+    const seen: Parameters<Parameters<typeof eachToolOutcome>[1]>[] = [];
+    eachToolOutcome(record, (...outcome) => seen.push(outcome));
+    return seen;
+  };
+
+  it('gives each tool with a result its results and its failed ones, blocked and refused calls included', () => {
+    const seen = outcomes({ context: { Bash: sizes(4), Read: sizes(1) }, errors: { Bash: { blocked: 1, failed: 1, rejected: 1 } }, format: QUALITY_FORMAT });
+    expect(seen).toHaveLength(2);
+    expect(seen).toEqual(expect.arrayContaining([
+      ['Bash', 4, 3, { blocked: 1, failed: 1, rejected: 1 }],
+      ['Read', 1, 0, undefined],
+    ]));
+  });
+
+  it('gives nothing for a call without a result yet', () => {
+    expect(outcomes({ format: QUALITY_FORMAT })).toEqual([]);
+  });
+
+  it('gives nothing for a call read before failures were kept, whose results say nothing of failing', () => {
+    expect(outcomes({ context: { Bash: sizes(2) } })).toEqual([]);
+    expect(outcomes({ context: { Bash: sizes(2) }, format: QUALITY_FORMAT - 1 })).toEqual([]);
   });
 });
 
