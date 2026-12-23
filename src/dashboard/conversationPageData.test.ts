@@ -97,12 +97,25 @@ describe('the chart\'s scale', () => {
 
 describe('the cards\' lines', () => {
   it('names the eight most called tools and sums the rest', () => {
-    const tools = Array.from({ length: 10 }, (_, i) => ({ name: `T${i}`, calls: 20 - i }));
-    const rows = toolFigures(tools);
+    const tools = Array.from({ length: 10 }, (_, i) => ({ name: `T${i}`, calls: 20 - i, errors: {} }));
+    const rows = toolFigures(tools, true);
     expect(rows).toHaveLength(9);
     expect(rows.at(-1)).toEqual({ name: '2 more tools', muted: true, value: 23 });
-    expect(toolFigures(tools.slice(0, 9)).at(-1)!.name).toBe('1 more tool');
-    expect(toolFigures(tools.slice(0, 8))).toHaveLength(8);
+    expect(toolFigures(tools.slice(0, 9), true).at(-1)!.name).toBe('1 more tool');
+    expect(toolFigures(tools.slice(0, 8), true)).toHaveLength(8);
+  });
+
+  it('gives a line its failures by reason, largest first, those of the rest summed', () => {
+    const tools = Array.from({ length: 10 }, (_, i) => ({ name: `T${i}`, calls: 20 - i, errors: {} }));
+    tools[1]!.errors = { failed: 1, timeout: 4 };
+    tools[8]!.errors = { failed: 2 };
+    tools[9]!.errors = { blocked: 1, failed: 1 };
+    const rows = toolFigures(tools, true);
+    expect(rows[1]!.failures).toEqual({ count: 5, reasons: [{ id: 'timeout', count: 4, label: 'Timed out' }, { id: 'failed', count: 1, label: 'Command failed' }] });
+    expect(rows.at(-1)!.failures).toEqual({ count: 4, reasons: [{ id: 'failed', count: 3, label: 'Command failed' }, { id: 'blocked', count: 1, label: 'Blocked before running' }] });
+    expect(rows.filter(row => row.failures)).toHaveLength(2);
+    // Past the limit of calls without the quality fields, no line says anything of failures.
+    expect(toolFigures(tools, false).filter(row => row.failures)).toEqual([]);
   });
 
   it('sorts the skills by the unit', () => {

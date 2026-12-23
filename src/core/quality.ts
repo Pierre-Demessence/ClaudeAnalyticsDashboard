@@ -44,6 +44,12 @@ export function eachToolOutcome(
   }
 }
 
+/** Adds failures counted by reason into another count of them. */
+export function addFailures(into: Partial<Record<ErrorKind, number>>, failures: Partial<Record<ErrorKind, number>> | undefined): void {
+  for (const reason in failures)
+    into[reason as ErrorKind] = (into[reason as ErrorKind] ?? 0) + failures[reason as ErrorKind]!;
+}
+
 /** How a failed result's text is read: only its start, which holds the error. */
 const ERROR_TEXT_LENGTH = 300;
 /** The wrappers some tools put before the error. */

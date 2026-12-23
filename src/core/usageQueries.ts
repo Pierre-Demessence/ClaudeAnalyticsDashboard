@@ -48,6 +48,8 @@ const TILES = [...TOKENS_AND_COST, 'conversations', 'costCacheRead', 'costCacheW
  * interruptions, and the calls that tell whether the period is covered.
  */
 const TOOL_TILES = ['calls', 'interrupted', 'linesAdded', 'linesRemoved', 'toolCalls', 'toolErrors', 'toolResults', 'uncovered'] as const satisfies readonly Measure[];
+/** What Browse says over the last 4 weeks: the tokens and the share of the tool results that failed, with its coverage. */
+const BROWSE_MEASURES = [...TOKENS, 'calls', 'toolErrors', 'toolResults', 'uncovered'] as const satisfies readonly Measure[];
 /** The views with a Project filter: a project page is one project, so it has none. */
 const PROJECT_FILTER_VIEWS = ['activity', 'conversations', 'insights', 'projects', 'tokens', 'tools'] as const;
 const TOKENS_VIEW = ['tokens'] as const;
@@ -228,7 +230,7 @@ export function summaryUsage(index: RecordIndex, now: number, ctx: QueryContext,
   const [lever] = buildTips(index, range, events, ctx);
   return {
     days: callDays(index, ctx.timeZone),
-    fourWeeks: runQuery(index, fourWeeks, { measures: TOKENS }, undefined, ctx),
+    fourWeeks: runQuery(index, fourWeeks, { measures: BROWSE_MEASURES }, undefined, ctx),
     ...lever && { lever },
     previous,
     projects: runQuery(index, fourWeeks, { by: 'project', measures: [] }, undefined, ctx).length,

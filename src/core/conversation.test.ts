@@ -81,7 +81,26 @@ describe('buildConversation', () => {
   });
 
   it('counts the calls per tool, an MCP server as one, subagents included', () => {
-    expect(page.tools).toEqual([{ name: 'Read', calls: 4 }, { name: 'Agent', calls: 2 }, { name: 'MCP ctx', calls: 2 }]);
+    expect(page.tools).toEqual([{ name: 'Read', calls: 4, errors: {} }, { name: 'Agent', calls: 2, errors: {} }, { name: 'MCP ctx', calls: 2, errors: {} }]);
+  });
+
+  it('counts the failed results per tool by reason, of calls with the quality fields only', () => {
+    const result = { chars: 1, images: 0, results: 2 };
+    const failing: Partial<UsageRecord> = { context: { Bash: result, mcp__ctx__a: result, mcp__ctx__b: result }, errors: { Bash: { failed: 1, timeout: 1 }, mcp__ctx__a: { failed: 1 }, mcp__ctx__b: { failed: 1 } }, tools: { Bash: 2, mcp__ctx__a: 2, mcp__ctx__b: 2 } };
+    const calls = [
+      rec('2026-10-01T10:00:00Z', { ...failing, format: 11 }),
+      rec('2026-10-01T10:01:00Z', { ...failing, agentId: 'a1', errors: { Bash: { blocked: 1 } }, format: 11, sidechain: true }),
+      // Read before failures were kept: its calls count, its errors say nothing.
+      rec('2026-10-01T10:02:00Z', failing),
+      // Its result has not arrived.
+      rec('2026-10-01T10:03:00Z', { format: 11, tools: { Read: 1 } }),
+      rec('2026-10-01T10:04:00Z', { ...failing, format: 11, sessionId: 'other' }),
+    ];
+    expect(buildConversation(createRecordIndex(calls), 's', [])!.tools).toEqual([
+      { name: 'MCP ctx', calls: 12, errors: { failed: 2 } },
+      { name: 'Bash', calls: 6, errors: { blocked: 1, failed: 1, timeout: 1 } },
+      { name: 'Read', calls: 1, errors: {} },
+    ]);
   });
 
   it('has no tool without a tool record', () => {

@@ -12,7 +12,7 @@ import type { UsageFilter } from './usageQuery.ts';
 import { sessionSkills } from './breakdown.ts';
 import { splitOutput, toolLabel } from './outputSplit.ts';
 import { costParts } from './pricing.ts';
-import { eachToolOutcome, userPrompt } from './quality.ts';
+import { addFailures, eachToolOutcome, userPrompt } from './quality.ts';
 import { spreadOf } from './spread.ts';
 import { median } from './stats.ts';
 import { SHELL_TOOLS } from './transcript.ts';
@@ -134,8 +134,7 @@ export function buildToolUse(index: RecordIndex, range: Range, { filter, previou
     eachToolOutcome(record, (name, results, failed, reasons) => {
       const tool = toolOf(name);
       tool.results += results;
-      for (const reason in reasons)
-        tool.errors[reason as ErrorKind] = (tool.errors[reason as ErrorKind] ?? 0) + reasons[reason as ErrorKind]!;
+      addFailures(tool.errors, reasons);
       if (SHELL_TOOLS.has(name)) {
         shellErrors += failed;
         shellResults += results;

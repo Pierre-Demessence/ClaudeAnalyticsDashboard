@@ -28,6 +28,8 @@ Noteworthy changes for users. The format follows
 - Tools shows why calls fail, which kinds of shell command fail, and how many calls your prompts take, with how often you interrupted.
 - Conversations lists every conversation of the period, with search, sorting on every column and a view of how their sizes spread.
 - Picking a conversation opens its page: its figures, the size of each call for the main agent and each type of subagent, its compactions, tools and skills.
+- A conversation's page shows how many calls of each tool failed; point at or tap one to see why.
+- On a phone, Browse's Tools row says the share of your tool calls that failed in the last 4 weeks.
 - Picking a project, on Projects or on Tokens, opens its page: figures, daily use, branches and largest conversations.
 - Insights opens on What to change: what long pauses, model switches, large tool results, small prompts and a project that reads little from the cache cost you, with a link to where it cost the most.
 - Insights shows your cache hit day by day against your usual one, what the cache writes cost and why they were written, in place of Cache efficiency.

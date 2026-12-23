@@ -13,6 +13,8 @@ import { DAY_MS, HOUR_MS } from '@/core/calibration';
 import { buildSummary } from '@/core/summary';
 import { Browse } from '@/dashboard/Browse';
 import { browseValues } from '@/dashboard/browseData';
+import { viewOver } from '@/dashboard/rangeTesting';
+import { toolTiles } from '@/dashboard/toolsData';
 
 const NOW = Date.now();
 
@@ -107,9 +109,54 @@ describe('browse', () => {
     expect(rowOf('Plans').getAttribute('href')).toBe('#/plans');
   });
 
-  it('gives Tools no value', () => {
-    renderBrowse(withWeeks(withPlanFit(summary()), 2, 12));
-    expect(valueOf('Tools')).toBeUndefined();
+  describe('tools', () => {
+    const now = Date.parse('2026-10-08T12:00:00Z');
+    /** A call with `results` Bash results back, `failed` of them failed. */
+    const call = (day: string, i: number, results: number, failed: number, extra: Partial<UsageRecord> = {}): UsageRecord => ({
+      ...records[0]!,
+      context: { Bash: { chars: 1, images: 0, results } },
+      errors: failed > 0 ? { Bash: { failed } } : {},
+      format: 11,
+      key: `${day}-${i}`,
+      tools: { Bash: results },
+      ts: `${day}T10:00:00Z`,
+      ...extra,
+    });
+    const input = (calls: UsageRecord[]) => ({ endpointEnabled: true, now, planHistory: [], records: calls, snapshots: [], timeZone: 'UTC' });
+    const dataOf = (calls: UsageRecord[]): Summary => ({ ...buildSummary(input(calls)), status: {} });
+    /** The Failed tile of Tools on "Last 4 weeks", without a filter. */
+    const toolsFigure = (calls: UsageRecord[]) => {
+      const { view } = viewOver(input(calls), { back: 0, kind: 'preset', preset: '4weeks' }, undefined, 'tools');
+      const { previous, tools, usage } = view.history;
+      return toolTiles({ ctx: view.ctx, previous, range: view.range, usage }, tools!.prompts);
+    };
+
+    beforeEach(() => vi.useFakeTimers({ now, toFake: ['Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    it('says the share of the tool calls that failed in the last 4 weeks, as the Tools tile does', () => {
+      // 1 Sept is older than the 4 weeks; a result not back yet is in neither sum.
+      const calls = [call('2026-09-01', 0, 10, 10), call('2026-09-20', 0, 30, 1), call('2026-10-06', 0, 8, 0), call('2026-10-07', 0, 0, 0, { context: undefined, tools: { Bash: 5 } })];
+      const tile = toolsFigure(calls);
+      expect(tile.known && tile.failed.value).toBeCloseTo(1 / 38, 12);
+      renderBrowse(dataOf(calls));
+      expect(valueOf('Tools')).toBe('2.6% failed');
+    });
+
+    it('says nothing without a result of a call with the quality fields', () => {
+      renderBrowse(dataOf([call('2026-09-01', 0, 10, 1), call('2026-10-06', 0, 0, 0, { context: undefined })]));
+      expect(valueOf('Tools')).toBeUndefined();
+    });
+
+    it('says nothing once 1 call in 100 lacks them, as the tile reads "—" there', () => {
+      const calls = (uncovered: number) => Array.from({ length: 100 }, (_, i) => call('2026-10-06', i, 1, 0, i < uncovered ? { format: undefined } : {}));
+      renderBrowse(dataOf(calls(0)));
+      expect(valueOf('Tools')).toBe('0% failed');
+      cleanup();
+      renderBrowse(dataOf(calls(1)));
+      expect(valueOf('Tools')).toBeUndefined();
+      expect(toolsFigure(calls(1)).known).toBe(false);
+    });
   });
 
   it('counts the tips of the last 4 weeks on Insights, and says nothing without one', () => {

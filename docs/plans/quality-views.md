@@ -1,6 +1,6 @@
 # B87.2 Quality views
 
-Status: approved; boards chosen. Next: B87.2f.
+Status: approved; boards chosen. Next: B87.2g.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tools, the conversation page and
@@ -202,9 +202,17 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
   Decided during the run: in a window about 768 to 800 px wide the Tools card draws no bar, so no red one when ranked
   by failed calls, because the bars ran under the call counts there. The alternative keeps them by narrowing the figure
   columns at that width, in place of the `@container (max-width: 481px)` rule of `tools.css`.
-- [ ] **B87.2f** Failures on the conversation page's Tools card, Browse's Tools value (AC1, AC12, AC13,
+- [x] **B87.2f** Failures on the conversation page's Tools card, Browse's Tools value (AC1, AC12, AC13,
   AC16). Check: `conversation`, page and `browseData` tests; the bench; screenshots. Visible after: both.
   Needs you: nothing.
+  Decided during the run: Browse gives no Tools value once 1 call in 100 of the last 4 weeks lacks the quality fields,
+  because the Failed tile of Tools reads "—" there and AC13 asks for the figure Tools shows. The alternative gives the
+  share over the covered calls, as a tool's row does: drop the `lacksPrompts` test in `browseData.ts`.
+  Decided during the run: the Tools card keeps the app's sizes where its board differs (rows 32 px apart against 30, a
+  180 px name column against 170 on desktop, 10 px between columns against 12, or 8 on the phone, and a first row 7 px
+  lower), because they are the sizes of the ranked lists and of this page, which Skills and commands beside it shares.
+  The alternative takes the board's on both cards, so that they stay alike: in `conversationPage.css`, no gap between
+  their rows, `--rank-name: min(170px, 40%)`, the board's column gaps and a card head without its 30 px minimum.
 - [ ] **B87.2g** README (what Tools shows, the views with filters); `AGENTS.md`, edited in place since it
   is at its 200 lines (the `tools` section beside `insights`, on the Conventions and `/api/range` lines);
   decisions: "The server answers named usage queries" (the section), rewritten in place, and one new

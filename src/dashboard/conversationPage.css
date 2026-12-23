@@ -379,6 +379,24 @@
   background: var(--text-tertiary);
 }
 
+/* A fourth column for the failed calls, each column one width over every line. */
+.conversation-figures.with-failures .rank-rows {
+  grid-template-columns: minmax(72px, var(--rank-name)) minmax(40px, 1fr) minmax(44px, max-content) minmax(64px, max-content);
+  column-gap: 10px;
+}
+
+.conversation-figures.with-failures .rank-row {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.rank-failed {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
 @media (max-width: 767px) {
   .conversation-cards .card-grid {
     gap: 12px;
@@ -386,5 +404,10 @@
 
   .conversation-figures {
     --rank-name: min(130px, 40%);
+  }
+
+  /* The names give the failures their room, so that the bars keep theirs. */
+  .conversation-figures.with-failures .rank-rows {
+    grid-template-columns: minmax(72px, min(92px, 40%)) minmax(30px, 1fr) minmax(30px, max-content) minmax(56px, max-content);
   }
 }

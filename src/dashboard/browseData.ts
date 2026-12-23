@@ -9,6 +9,8 @@ import { formatInteger, formatReadingPercent, formatTokenCount } from '@/dashboa
 import { plural } from '@/dashboard/insightsData';
 import { sessionStatus, statusNumber, weeklyStatus } from '@/dashboard/limitStatusData';
 import { canCompare, FIT_LABEL } from '@/dashboard/plansData';
+import { lacksPrompts } from '@/dashboard/tokensData';
+import { failedShare, formatFailureShare } from '@/dashboard/toolsData';
 import { tokensOf } from '@/dashboard/usageData';
 import { statusLabel } from '@/dashboard/verdict';
 
@@ -18,7 +20,7 @@ export interface BrowseValue {
   text: string;
 }
 
-/** The views' values, as the views and the status bar say them; a view without a value is absent. Tools has none. */
+/** The views' values, as the views and the status bar say them; a view without a value is absent. */
 export function browseValues(summary: Summary, now: number): Partial<Record<TabId, BrowseValue>> {
   const values: Partial<Record<TabId, BrowseValue>> = {};
 
@@ -52,12 +54,18 @@ export function browseValues(summary: Summary, now: number): Partial<Record<TabI
   if (summary.calibration)
     values.calibration = { text: `Fit ±${formatReadingPercent(summary.calibration.rmse)}` };
 
-  // All four over every call, as Tokens, Projects and Insights on "Last 4 weeks" and Activity read them without a filter.
+  // All five over every call, as Tokens, Projects, Tools and Insights on "Last 4 weeks" and Activity read them without
+  // a filter.
   if (summary.usage.projects)
     values.projects = { text: formatInteger(summary.usage.projects) };
   const [fourWeeks] = summary.usage.fourWeeks;
-  if (fourWeeks)
+  if (fourWeeks) {
     values.tokens = { text: `${formatTokenCount(tokensOf(fourWeeks))} in 4 weeks` };
+    // As the Failed tile of Tools: no share once too many calls were read without the quality fields.
+    const share = lacksPrompts(fourWeeks) ? undefined : failedShare(fourWeeks);
+    if (share !== undefined)
+      values.tools = { text: `${formatFailureShare(share)} failed` };
+  }
   const { current } = streaks(summary.usage.days, summary.blockedDays, { now, timeZone: summary.timeZone });
   if (current)
     values.activity = { text: `${current.days}-day streak` };

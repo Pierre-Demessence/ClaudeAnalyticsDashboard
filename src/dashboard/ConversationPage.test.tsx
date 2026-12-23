@@ -238,6 +238,56 @@ describe('conversation page', () => {
     expect(headings()).toEqual(['Tokens per call']);
   });
 
+  describe('failed tool calls', () => {
+    /** `calls` of each tool, `failed` of its results by reason. */
+    function toolCall(i: number, tools: Record<string, number>, errors: UsageRecord['errors'] = {}, extra: Partial<UsageRecord> = {}): UsageRecord {
+      const context = Object.fromEntries(Object.entries(tools).map(([name, calls]) => [name, { chars: 1, images: 0, results: calls }]));
+      return rec(i, { context, errors, tools, ...extra });
+    }
+    const toolRows = () => [...screen.getByRole('heading', { name: 'Tools' }).closest('section')!.querySelectorAll('li')];
+    const failing = [
+      toolCall(0, { Bash: 71, Edit: 54, Read: 96 }, { Bash: { failed: 4, timeout: 1 }, Edit: { invalid: 1 } }),
+      toolCall(1, { A: 9, B: 8, C: 7, D: 6, E: 5, F: 4, G: 3 }, { G: { failed: 1 } }),
+    ];
+
+    it('shows each tool\'s beside its calls, none on a tool without one, and they sum to the conversation\'s', () => {
+      show({ page: pageOf(failing) });
+      expect(toolRows().map(row => [...row.children].map(part => part.textContent).filter(Boolean))).toEqual([
+        ['Read', '96'],
+        ['Bash', '71', '5 failed'],
+        ['Edit', '54', '1 failed'],
+        ['A', '9'],
+        ['B', '8'],
+        ['C', '7'],
+        ['D', '6'],
+        ['E', '5'],
+        ['2 more tools', '7', '1 failed'],
+      ]);
+    });
+
+    it('reads a line\'s reasons in its readout, under the tool\'s name', () => {
+      show({ page: pageOf(failing) });
+      fireEvent.focus(toolRows()[1]!);
+      const readout = screen.getByRole('tooltip');
+      expect(readout.querySelector('strong')!.textContent).toBe('Bash');
+      expect([...readout.querySelectorAll('li')].map(reason => reason.textContent)).toEqual(['Command failed4', 'Timed out1']);
+      expect(toolRows()[0]!.hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('shows no failure figure once 1 call in 100 lacks the quality fields', () => {
+      const calls = (uncovered: number) => [
+        ...Array.from({ length: 100 - uncovered }, (_, i) => toolCall(i, { Bash: 1 }, { Bash: { failed: 1 } })),
+        ...Array.from({ length: uncovered }, (_, i) => toolCall(100 + i, { Bash: 1 }, { Bash: { failed: 1 } }, { format: undefined })),
+      ];
+      show({ page: pageOf(calls(0)) });
+      expect(toolRows()[0]!.textContent).toBe('Bash100100 failed');
+      cleanup();
+      show({ page: pageOf(calls(1)) });
+      expect(toolRows()[0]!.textContent).toBe('Bash100');
+      expect(screen.queryByText(/failed$/)).toBeNull();
+    });
+  });
+
   it('says so for a conversation that is not stored, with the way back', () => {
     show({ missing: true });
     expect(screen.getByText('No such conversation.')).toBeTruthy();

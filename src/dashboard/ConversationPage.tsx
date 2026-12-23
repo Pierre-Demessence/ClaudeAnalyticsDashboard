@@ -19,6 +19,7 @@ import { PageHead } from '@/dashboard/PageHead';
 import { RankCard } from '@/dashboard/RankCards';
 import { tabHref } from '@/dashboard/tabs';
 import { lacksPrompts } from '@/dashboard/tokensData';
+import { Reasons } from '@/dashboard/ToolsCard';
 import { TrendTile } from '@/dashboard/TrendTile';
 import { formatAmount, metricOf, tokensOf } from '@/dashboard/usageData';
 import { UsageEmpty } from '@/dashboard/UsageEmpty';
@@ -84,31 +85,35 @@ function Tiles({ page }: { page: Conversation }) {
   );
 }
 
-/** Lines of a name, a bar against the largest and the figure. */
+/** Lines of a name, a bar against the largest, the figure and, on a tool with failed calls, how many and why. */
 function FigureLines({ format, rows }: { format: (value: number) => string; rows: readonly NamedFigure[] }) {
   const tip = useTip();
   const largest = Math.max(0, ...rows.map(row => row.value));
-  return rows.map(row => (
-    <li className={row.muted ? 'rank-row muted' : 'rank-row'} key={row.name}>
-      <span className="rank-name" {...tip(row.name, { whenClipped: true })}>{row.name}</span>
-      <span className="rank-track"><span className="rank-fill" style={{ width: `${largest > 0 ? row.value / largest * 100 : 0}%` }} /></span>
-      <span className="rank-value">{format(row.value)}</span>
+  return rows.map(({ name, failures, muted, value }) => (
+    <li className={muted ? 'rank-row muted' : 'rank-row'} key={name} {...failures ? tip(<Reasons row={{ name, reasons: failures.reasons }} />) : {}}>
+      {/* The readout of a line that has one already gives the whole name. */}
+      <span className="rank-name" {...failures ? {} : tip(name, { whenClipped: true })}>{name}</span>
+      <span className="rank-track"><span className="rank-fill" style={{ width: `${largest > 0 ? value / largest * 100 : 0}%` }} /></span>
+      <span className="rank-value">{format(value)}</span>
+      {failures && <span className="rank-failed">{`${formatInteger(failures.count)} failed`}</span>}
     </li>
   ));
 }
 
 /** The tools and the skills of the conversation, each card only when there is something on it. */
 function Cards({ metric, page }: { metric: Metric; page: Conversation }) {
-  const tools = toolFigures(page.tools);
+  const tools = toolFigures(page.tools, !lacksPrompts(page.totals));
   const skills = skillFigures(page.skills, metric);
   if (tools.length === 0 && skills.length === 0)
     return null;
+  // A column for the failures only when a line has some.
+  const failed = tools.some(tool => tool.failures);
   return (
     <div className="conversation-cards">
       <CardGrid>
         {tools.length > 0 && (
           <Cell span={6}>
-            <RankCard className="conversation-figures" head={<span className="card-subtitle">by calls</span>} title="Tools">
+            <RankCard className={failed ? 'conversation-figures with-failures' : 'conversation-figures'} head={<span className="card-subtitle">by calls</span>} title="Tools">
               <FigureLines format={formatInteger} rows={tools} />
             </RankCard>
           </Cell>

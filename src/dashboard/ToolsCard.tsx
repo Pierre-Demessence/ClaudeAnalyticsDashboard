@@ -22,8 +22,8 @@ const PER_PAGE = 10;
 /** The phone's switch, in place of the heads a desktop sorts by. */
 const RANKS: ['calls' | 'failed', string][] = [['calls', 'By calls'], ['failed', 'By failed']];
 
-/** A tool's failures by reason, the readout of its row. */
-function Reasons({ row }: { row: ToolRow }) {
+/** A tool's failures by reason, the readout of its row, here and on a conversation's page. */
+export function Reasons({ row }: { row: Pick<ToolRow, 'name' | 'reasons'> }) {
   return (
     <>
       <strong>{row.name}</strong>

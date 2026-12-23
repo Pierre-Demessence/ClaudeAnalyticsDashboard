@@ -9,6 +9,7 @@ import type { Sort } from '@/dashboard/listSort';
 import type { Metric } from '@/dashboard/usageData';
 import type { PageState } from '@/dashboard/usePage';
 
+import { addFailures } from '@/core/quality';
 import { largestFirst, SKILLS_SHOWN } from '@/core/toolUse';
 import { lacksPrompts, periodFigures } from '@/dashboard/tokensData';
 import { amountOf } from '@/dashboard/usageData';
@@ -24,7 +25,7 @@ export function formatFailureShare(share: number) {
 export const formatPart = (share: number) => (share > 0 && share < 0.01 ? '<1%' : `${Math.round(share * 100)}%`);
 
 /** The share of the row's results that failed; absent without a result. */
-const failedShare = ({ toolErrors = 0, toolResults = 0 }: UsageQueryRow) => (toolResults > 0 ? toolErrors / toolResults : undefined);
+export const failedShare = ({ toolErrors = 0, toolResults = 0 }: UsageQueryRow) => (toolResults > 0 ? toolErrors / toolResults : undefined);
 
 /**
  * The tiles of Tools. `known` is false once too many calls were read without the quality fields (`lacksPrompts`): only
@@ -89,7 +90,7 @@ export const KIND_LABELS: Record<CommandKind, string> = {
 };
 
 /** Failures by reason as the views list them: named, largest first. */
-function namedReasons(errors: ToolUsage['errors']) {
+export function namedReasons(errors: ToolUsage['errors']) {
   return Object.entries(errors)
     .map(([kind, count]) => ({ id: kind, count, label: REASON_LABELS[kind as ErrorKind] }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
@@ -103,10 +104,8 @@ export interface ReasonRow extends BarRow {
 /** Why the calls failed, over every tool: each reason's bar against the largest one, and its part of all failures. */
 export function reasonRows(tools: readonly ToolUsage[]): ReasonRow[] {
   const errors: ToolUsage['errors'] = {};
-  for (const tool of tools) {
-    for (const [kind, count] of Object.entries(tool.errors))
-      errors[kind as ErrorKind] = (errors[kind as ErrorKind] ?? 0) + count;
-  }
+  for (const tool of tools)
+    addFailures(errors, tool.errors);
   const reasons = namedReasons(errors);
   const all = reasons.reduce((sum, reason) => sum + reason.count, 0);
   return reasons.map(({ id, count, label }) => ({ id, label, muted: false, part: count / all, share: count / reasons[0]!.count, value: count }));

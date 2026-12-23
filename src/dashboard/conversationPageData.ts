@@ -1,12 +1,16 @@
 import type { ConversationAgent, ConversationPage } from '@/core/conversation';
 import type { Family } from '@/core/family';
+import type { ToolUsage } from '@/core/toolUse';
 import type { Series } from '@/dashboard/models';
+import type { ToolRow } from '@/dashboard/toolsData';
 import type { Metric } from '@/dashboard/usageData';
 
 import { dayKey } from '@/core/aggregate';
 import { familyOf } from '@/core/family';
+import { addFailures } from '@/core/quality';
 import { formatClock, formatDay, formatDayTime, formatPercent, formatTokens, formatUsd, formatWeekday } from '@/dashboard/format';
 import { SERIES } from '@/dashboard/models';
+import { namedReasons } from '@/dashboard/toolsData';
 
 /** Where it ran: the project and the branch. */
 const placeOf = ({ branch, project }: ConversationPage) => (branch === undefined ? project.name : `${project.name} · ${branch}`);
@@ -129,6 +133,8 @@ export function lostShare(grade: ConversationPage['grade']): string | undefined 
 export interface NamedFigure {
   /** The line that sums the ones not named. */
   name: string;
+  /** The tool calls of the line that failed, and why, largest first; absent without a failure to show. */
+  failures?: { count: number; reasons: ToolRow['reasons'] };
   muted?: boolean;
   value: number;
 }
@@ -136,14 +142,28 @@ export interface NamedFigure {
 /** The tools named before the rest are summed. */
 const TOOL_ROWS = 8;
 
-/** The most called tools, then the others' calls in one line. */
-export function toolFigures(tools: ConversationPage['tools']): NamedFigure[] {
-  const named = tools.slice(0, TOOL_ROWS).map(({ name, calls }) => ({ name, value: calls }));
+/** A tool line; its failures only when `known`. */
+function toolFigure(name: string, value: number, errors: ToolUsage['errors'], known: boolean): NamedFigure {
+  const reasons = known ? namedReasons(errors) : [];
+  if (reasons.length === 0)
+    return { name, value };
+  return { name, failures: { count: reasons.reduce((sum, reason) => sum + reason.count, 0), reasons }, value };
+}
+
+/**
+ * The most called tools, then the others' calls and failures in one line. `known` is false once too many calls of the
+ * conversation were read without the quality fields: no line says anything of failures then.
+ */
+export function toolFigures(tools: ConversationPage['tools'], known: boolean): NamedFigure[] {
+  const named = tools.slice(0, TOOL_ROWS).map(({ name, calls, errors }) => toolFigure(name, calls, errors, known));
   const rest = tools.slice(TOOL_ROWS);
   if (rest.length === 0)
     return named;
   const name = `${rest.length} more ${rest.length === 1 ? 'tool' : 'tools'}`;
-  return [...named, { name, muted: true, value: rest.reduce((sum, tool) => sum + tool.calls, 0) }];
+  const errors: ToolUsage['errors'] = {};
+  for (const tool of rest)
+    addFailures(errors, tool.errors);
+  return [...named, { ...toolFigure(name, rest.reduce((sum, tool) => sum + tool.calls, 0), errors, known), muted: true }];
 }
 
 /** What ran under each skill or slash command, largest first in the unit. */

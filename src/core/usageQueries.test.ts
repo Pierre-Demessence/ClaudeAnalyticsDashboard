@@ -231,7 +231,7 @@ describe('summaryUsage', () => {
 
   it('sums the last 4 weeks and lists every stored day with a call', () => {
     const { days, fourWeeks } = summaryUsage(calls, now, ctx);
-    expect(fourWeeks).toEqual([{ cacheRead: 25, cacheWrite: 15, input: 10, output: 35 }]);
+    expect(fourWeeks).toEqual([{ cacheRead: 25, cacheWrite: 15, calls: 5, input: 10, output: 35, toolErrors: 0, toolResults: 0, uncovered: 5 }]);
     expect(days).toEqual(['2026-09-01', '2026-09-29', '2026-10-02', '2026-10-06', '2026-10-08']);
   });
 

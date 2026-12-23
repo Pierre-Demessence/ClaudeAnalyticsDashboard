@@ -4,6 +4,7 @@
 import type { CacheGrade } from './cacheWrites.ts';
 import type { Project, UsualFigures } from './conversations.ts';
 import type { RecordIndex } from './recordIndex.ts';
+import type { ToolUsage } from './toolUse.ts';
 import type { ApiEvent, UsageRecord } from './types.ts';
 import type { UsageQueryRow } from './usageQuery.ts';
 
@@ -11,6 +12,7 @@ import { sessionSkills } from './breakdown.ts';
 import { cacheGrade, cacheWrites, compactedCalls, contextOf } from './cacheWrites.ts';
 import { conversationTable, usualFigures } from './conversations.ts';
 import { toolLabel } from './outputSplit.ts';
+import { addFailures, eachToolOutcome } from './quality.ts';
 import { runQuery } from './usageQuery.ts';
 
 /** From this multiple of the median of the stored conversations, a conversation's tokens or cost is said to be over it. */
@@ -60,8 +62,11 @@ export interface ConversationPage {
   skills: { cost: number; name: string; tokens: number }[];
   /** Absent when it has none. */
   title?: string;
-  /** Calls per tool (an MCP server's tools as one), most called first; empty without a tool record. */
-  tools: { calls: number; name: string }[];
+  /**
+   * Calls per tool (an MCP server's tools as one), most called first; empty without a tool record. `errors` are its
+   * failed results by reason, of calls with the quality fields.
+   */
+  tools: Pick<ToolUsage, 'calls' | 'errors' | 'name'>[];
   totals: ConversationTotals;
   /** What it is compared with: over everything stored. */
   usual: UsualFigures;
@@ -85,7 +90,16 @@ export function buildConversation(index: RecordIndex, sessionId: string, events:
   // By subagent type, the main agent under `null`.
   const agents = new Map<null | string | undefined, { ids: Set<string>; position: number; unnumbered?: true }>();
   const models = new Map<string, number>();
-  const tools = new Map<string, number>();
+  const tools = new Map<string, ConversationPage['tools'][number]>();
+  const toolOf = (name: string) => {
+    const label = toolLabel(name);
+    let tool = tools.get(label);
+    if (!tool) {
+      tool = { name: label, calls: 0, errors: {} };
+      tools.set(label, tool);
+    }
+    return tool;
+  };
   const skills = new Map<string, ConversationPage['skills'][number]>();
   const records: UsageRecord[] = [];
 
@@ -114,10 +128,9 @@ export function buildConversation(index: RecordIndex, sessionId: string, events:
       models.set(record.model, model);
     }
 
-    for (const [name, count] of Object.entries(record.tools ?? {})) {
-      const label = toolLabel(name);
-      tools.set(label, (tools.get(label) ?? 0) + count);
-    }
+    for (const [name, count] of Object.entries(record.tools ?? {}))
+      toolOf(name).calls += count;
+    eachToolOutcome(record, (name, _results, _failed, reasons) => addFailures(toolOf(name).errors, reasons));
 
     const name = skillFor(record);
     if (name) {
@@ -145,7 +158,7 @@ export function buildConversation(index: RecordIndex, sessionId: string, events:
     sessionId,
     skills: [...skills.values()].sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name)),
     ...title === undefined ? {} : { title },
-    tools: [...tools].map(([name, count]) => ({ name, calls: count })).sort((a, b) => b.calls - a.calls || a.name.localeCompare(b.name)),
+    tools: [...tools.values()].sort((a, b) => b.calls - a.calls || a.name.localeCompare(b.name)),
     totals: totals as ConversationTotals,
     usual: usualFigures(index),
   };
