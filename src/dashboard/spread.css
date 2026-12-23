@@ -1,0 +1,115 @@
+/* A card on how a set spreads: its figures in the header and, per size band, two bars (`SpreadPlot.tsx`). Tokens live in styles.css. */
+
+.spread-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spread-card .card-head {
+  align-items: center;
+  min-height: 24px;
+  margin: 0;
+}
+
+.spread-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+
+.spread-stats strong {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.spread-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* One column per band, however many. */
+.spread-plot,
+.spread-axis {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.spread-plot {
+  align-items: end;
+  min-height: 118px;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  list-style: none;
+}
+
+/* A band's two bars: the share of the items, then the share of what they add up to. */
+.spread-band {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 10px;
+}
+
+.spread-bar {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 64px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.spread-bar.sum {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.spread-fill {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+}
+
+.spread-bar.count .spread-fill,
+.spread-key.count {
+  background: var(--text-tertiary);
+}
+
+.spread-bar.sum .spread-fill,
+.spread-key.sum {
+  background: var(--series-1);
+}
+
+.spread-axis {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.spread-card .legend {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.spread-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}

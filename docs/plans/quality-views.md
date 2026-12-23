@@ -1,6 +1,6 @@
 # B87.2 Quality views
 
-Status: approved; boards chosen. Next: B87.2e.
+Status: approved; boards chosen. Next: B87.2f.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash"); answers its AC1–AC3, AC5–AC7 and AC9–AC12 for Tools, the conversation page and
@@ -193,9 +193,15 @@ this holds for 92 % of the commands and 93 % of the shell failures. So a kind ha
   Decided during the run: past AC10's limit only the failure columns stop sorting, and Calls and Output
   still sort, since "ranks by calls only" is read as no rank by failures and the output needs no quality
   field. The alternative stops Output sorting too: give its column `sorts: known` in `ToolsCard`.
-- [ ] **B87.2e** Why calls fail, the shell commands and calls per prompt with the interruptions (AC1,
+- [x] **B87.2e** Why calls fail, the shell commands and calls per prompt with the interruptions (AC1,
   AC4–AC7, AC10, AC11, AC15, AC17). Check: `App` and view tests; screenshots. Visible after: Tools as its
   board draws it. Needs you: nothing.
+  Decided during the run: a period with no prompt of yours (a model filter that leaves subagents' calls alone, say) shows
+  "No prompt in this period." in place of the calls-per-prompt chart, with the interruptions still counted, since seven
+  empty bands say nothing. The alternative draws the empty chart: drop the `count > 0` test in `PromptsCard`.
+  Decided during the run: in a window about 768 to 800 px wide the Tools card draws no bar, so no red one when ranked
+  by failed calls, because the bars ran under the call counts there. The alternative keeps them by narrowing the figure
+  columns at that width, in place of the `@container (max-width: 481px)` rule of `tools.css`.
 - [ ] **B87.2f** Failures on the conversation page's Tools card, Browse's Tools value (AC1, AC12, AC13,
   AC16). Check: `conversation`, page and `browseData` tests; the bench; screenshots. Visible after: both.
   Needs you: nothing.

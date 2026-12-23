@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RangeChoice } from '@/core/range';
 import type { SummaryInput } from '@/core/summary';
-import type { ToolContext, UsageRecord } from '@/core/types';
+import type { CommandKind, ToolContext, UsageRecord } from '@/core/types';
 import type { UsageFilter } from '@/core/usageQuery';
 import type { LoadedView } from '@/dashboard/history';
 
@@ -96,10 +96,28 @@ const records = [...current, ...earlier];
 describe('tools tab', () => {
   afterEach(cleanup);
 
-  it('holds the tiles, the tools, the skills and where the output goes', () => {
-    renderView(records);
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Tools', 'Skills and commands', 'Where output goes']);
-    expect(tiles()).toHaveLength(4);
+  describe('its cards', () => {
+    const titles = () => screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+    const spans = () => screen.getAllByRole('heading', { level: 2 }).map(h => h.closest('.card-cell')!.className.replace('card-cell ', ''));
+    const withShell = [...records, ran(HOUR_MS, 'Bash', 1, 0, { commands: { git: 1 } })];
+
+    it('holds the tiles, then the tools, the shell commands, the reasons, the skills, the calls per prompt and the output', () => {
+      renderView(withShell);
+      expect(tiles()).toHaveLength(4);
+      expect(titles()).toEqual(['Tools', 'Shell commands', 'Why calls fail', 'Skills and commands', 'Calls per prompt', 'Where output goes']);
+      expect(spans()).toEqual(['span-7', 'span-5', 'span-5', 'span-7', 'span-7', 'span-5']);
+    });
+
+    it('puts them in the phone\'s order on a phone', () => {
+      renderView(withShell, { phone: true });
+      expect(titles()).toEqual(['Tools', 'Why calls fail', 'Shell commands', 'Calls per prompt', 'Skills and commands', 'Where output goes']);
+    });
+
+    it('has no card of shell commands without one, the skills taking the whole row', () => {
+      renderView(records);
+      expect(titles()).toEqual(['Tools', 'Why calls fail', 'Skills and commands', 'Calls per prompt', 'Where output goes']);
+      expect(spans()).toEqual(['span-7', 'span-5', 'span-12', 'span-7', 'span-5']);
+    });
   });
 
   it('shows an empty state for a period without usage', () => {
@@ -167,6 +185,8 @@ describe('tools tab', () => {
       expect(within(card('Tools')).getByRole('button', { name: 'Output' })).toBeTruthy();
       expect(bodyRows('Tools')[0]!.hasAttribute('tabindex')).toBe(false);
       expect(cells('Skills and commands')[0]).toEqual(['commit', '—', expect.any(String)]);
+      for (const name of ['Shell commands', 'Why calls fail', 'Calls per prompt'])
+        expect(card(name).textContent).toBe(`${name}Not recorded for all of this period.`);
     });
 
     it('counts them with fewer than 1 in 100', () => {
@@ -174,6 +194,8 @@ describe('tools tab', () => {
       expect(tiles()[1]).toBe('Failed1.0%');
       expect(cells('Tools')[0]!.slice(0, 4)).toEqual(['Bash', '100', '1', '1.0%']);
       expect(cells('Skills and commands')[0]!.slice(0, 2)).toEqual(['commit', '1']);
+      expect(within(card('Why calls fail')).getByRole('listitem').textContent).toBe('Command failed1100%');
+      expect(card('Calls per prompt').querySelector('.spread-stats')).toBeTruthy();
     });
 
     it('has no share without a covered call, and no switch to rank by failed on a phone', () => {
@@ -260,6 +282,97 @@ describe('tools tab', () => {
     });
   });
 
+  describe('why calls fail', () => {
+    const items = () => within(card('Why calls fail')).getAllByRole('listitem');
+
+    it('gives every reason over all the tools, largest first, with its part of the failures', () => {
+      renderView([
+        rec(HOUR_MS, { context: { Bash: back(20) }, errors: { Bash: { blocked: 5, failed: 6, invalid: 4, missing: 3 } }, tools: { Bash: 20 } }),
+        rec(HOUR_MS, { context: { Read: back(9) }, errors: { Read: { failed: 1, other: 2, rejected: 1, timeout: 2 } }, tools: { Read: 9 } }),
+      ]);
+      expect(items().map(item => Array.from(item.querySelectorAll('.insight-bar-label, strong, .insight-bar-after'), part => part.textContent))).toEqual([
+        ['Command failed', '7', '29%'],
+        ['Blocked before running', '5', '21%'],
+        ['Wrong input', '4', '17%'],
+        ['Not found', '3', '13%'],
+        ['Other error', '2', '8%'],
+        ['Timed out', '2', '8%'],
+        ['Refused by you', '1', '4%'],
+      ]);
+      // The largest reason fills its track.
+      expect(items()[0]!.querySelector('.insight-fill')!.getAttribute('style')).toBe('width: 100%;');
+    });
+
+    it('leaves out a reason without a failure, and says when none failed', () => {
+      renderView([ran(HOUR_MS, 'Bash', 4, 1)]);
+      expect(items().map(item => item.textContent)).toEqual(['Command failed1100%']);
+      cleanup();
+      renderView([ran(HOUR_MS, 'Bash', 4)]);
+      expect(card('Why calls fail').textContent).toBe('Why calls failNo tool call failed in this period.');
+    });
+  });
+
+  describe('shell commands', () => {
+    /** A call of `count` commands of one kind, one per Bash result, `failed` of them failing. */
+    const shell = (kind: CommandKind, count: number, failed = 0) => ran(HOUR_MS, 'Bash', count, failed, { commands: { [kind]: count } });
+
+    it('gives each kind with its calls and share of failures, the most run first, none under 20 results', () => {
+      renderView([shell('read', 40, 1), shell('check', 30), shell('edit', 25, 5), shell('web', 19, 3)]);
+      expect(heads('Shell commands')).toEqual(['Kind', 'Calls', '% failed']);
+      expect(cells('Shell commands')).toEqual([
+        ['Read files', '40', '2.5%'],
+        ['Lint and types', '30', '0%'],
+        ['Change files', '25', '20.0%'],
+        ['Web requests', '19', '—'],
+      ]);
+      expect(bodyRows('Shell commands')[2]!.querySelector('.insight-fill')!.getAttribute('style')).toBe('width: 62.5%;');
+      expect(within(card('Shell commands')).queryByRole('button')).toBeNull();
+    });
+
+    it('names every kind', () => {
+      renderView((['build', 'check', 'edit', 'git', 'install', 'other', 'read', 'run', 'system', 'test', 'web'] as const).map(kind => shell(kind, 1)));
+      expect(names('Shell commands').sort()).toEqual(['Builds', 'Change files', 'Git', 'Installs', 'Lint and types', 'Other', 'Read files', 'Run programs', 'System', 'Tests', 'Web requests']);
+    });
+  });
+
+  describe('calls per prompt', () => {
+    /** A prompt of `count` calls. */
+    const prompt = (id: string, count: number, extra: Partial<UsageRecord> = {}) => Array.from({ length: count }, (_, i) => rec(HOUR_MS + i, { promptId: id, ...extra }));
+    const figures = () => Array.from(card('Calls per prompt').querySelectorAll('.spread-stats > span'), figure => figure.textContent);
+    const bars = () => Array.from(card('Calls per prompt').querySelectorAll('.spread-band'), band => Array.from(band.querySelectorAll('.spread-bar'), bar => bar.textContent));
+
+    it('gives each band its share of the prompts beside its share of the calls', () => {
+      renderView([...prompt('a', 1), ...prompt('b', 2), ...prompt('c', 7)]);
+      expect(bars()).toEqual([['33%', '10%'], ['33%', '20%'], ['33%', '70%'], ['', ''], ['', ''], ['', ''], ['', '']]);
+      expect(Array.from(card('Calls per prompt').querySelectorAll('.spread-axis span'), label => label.textContent)).toEqual(['1', '2–5', '6–10', '11–25', '26–50', '51–100', '> 100']);
+      expect(card('Calls per prompt').querySelector('.legend')!.textContent).toBe('% of prompts% of calls');
+      expect(card('Calls per prompt').querySelector('.spread-band .visually-hidden')!.textContent).toBe('1 call: 33% of prompts, 10% of calls');
+    });
+
+    it('leaves the percent signs off the bars on a phone', () => {
+      renderView([...prompt('a', 1), ...prompt('b', 2), ...prompt('c', 7)], { phone: true });
+      expect(bars().slice(0, 3)).toEqual([['33', '10'], ['33', '20'], ['33', '70']]);
+    });
+
+    it('gives the 90th percentile from 10 prompts, and the interruptions', () => {
+      const many = (count: number) => Array.from({ length: count }, (_, i) => prompt(`p${i}`, i + 1)).flat();
+      renderView(many(9));
+      expect(figures()).toEqual(['90% under —', 'Interrupted 0 times']);
+      cleanup();
+      renderView([...many(10), rec(HOUR_MS, { interrupted: true, promptId: 'p0' })]);
+      expect(figures()).toEqual(['90% under 9', 'Interrupted 1 time']);
+      cleanup();
+      renderView([rec(HOUR_MS, { interrupted: true, promptId: 'a' }), rec(HOUR_MS, { interrupted: true, promptId: 'a' }), rec(8 * DAY_MS, { interrupted: true })]);
+      // The one of the week before is not of this period.
+      expect(figures()).toEqual(['90% under —', 'Interrupted 2 times']);
+    });
+
+    it('says so without a prompt, the interruptions still counted', () => {
+      renderView([rec(HOUR_MS, { interrupted: true })]);
+      expect(card('Calls per prompt').textContent).toBe('Calls per promptInterrupted 1 timeNo prompt in this period.');
+    });
+  });
+
   describe('skills and commands', () => {
     /** Ten skills, the two smallest in one same prompt, and a call under none. */
     const skilled = [
@@ -332,10 +445,19 @@ describe('tools tab', () => {
   });
 
   it('counts only the calls that match the filters, on every card', () => {
-    renderView([...records, ran(HOUR_MS, 'Grep', 2, 1, { model: 'claude-haiku-4-5', output: 500, promptId: 'h', skill: 'search' })], { filter: { models: ['claude-haiku-4-5'] } });
-    expect(tiles()[0]).toBe('Tool calls2');
-    expect(tiles()[1]).toBe('Failed50.0%');
-    expect(names('Tools')).toEqual(['Grep']);
+    const matching = [
+      ran(HOUR_MS, 'Grep', 2, 1, { interrupted: true, model: 'claude-haiku-4-5', output: 500, promptId: 'h', skill: 'search' }),
+      ran(HOUR_MS, 'PowerShell', 1, 0, { commands: { test: 1 }, model: 'claude-haiku-4-5', output: 0, promptId: 'h', skill: 'search' }),
+    ];
+    renderView([...records, ran(HOUR_MS, 'Bash', 1, 0, { commands: { git: 1 } }), ...matching], { filter: { models: ['claude-haiku-4-5'] } });
+    expect(tiles()[0]).toBe('Tool calls3');
+    expect(tiles()[1]).toBe('Failed33.3%');
+    expect(names('Tools')).toEqual(['Grep', 'PowerShell']);
+    expect(names('Shell commands')).toEqual(['Tests']);
+    expect(within(card('Why calls fail')).getByRole('listitem').textContent).toBe('Command failed1100%');
+    // One prompt of two calls, in the 2–5 band.
+    expect(Array.from(card('Calls per prompt').querySelectorAll('.spread-band .spread-bar.count'), bar => bar.textContent)).toEqual(['', '100%', '', '', '', '', '']);
+    expect(card('Calls per prompt').querySelector('.spread-stats')!.textContent).toContain('Interrupted 1 time');
     expect(names('Skills and commands')).toEqual(['search']);
     expect(card('Where output goes').querySelector('.card-head strong')!.textContent).toBe(formatTokenCount(500));
   });

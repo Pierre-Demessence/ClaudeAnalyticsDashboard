@@ -9,6 +9,8 @@ import '@/dashboard/insights.css';
 interface Props<Row extends BarRow> {
   className?: string;
   rows: readonly Row[];
+  /** A column after the amount. */
+  after?: (row: Row) => string;
   /** A column between the name and the bar. */
   detail?: (row: Row) => string;
   /** How an amount is written: dollars unless another is given. */
@@ -18,7 +20,7 @@ interface Props<Row extends BarRow> {
 }
 
 /** Rows of a name, a bar against the longest one and an amount. */
-export function BarList<Row extends BarRow>({ className, detail, format = formatUsdAmount, readout, rows }: Props<Row>) {
+export function BarList<Row extends BarRow>({ after, className, detail, format = formatUsdAmount, readout, rows }: Props<Row>) {
   const tip = useTip();
   return (
     <ul className={['insight-bars', detail && 'with-detail', className].filter(Boolean).join(' ')}>
@@ -30,6 +32,7 @@ export function BarList<Row extends BarRow>({ className, detail, format = format
             {row.value > 0 && <span className={row.muted ? 'insight-fill muted' : 'insight-fill'} style={{ width: `${row.share * 100}%` }} />}
           </span>
           <strong>{format(row.value)}</strong>
+          {after && <span className="insight-bar-after">{after(row)}</span>}
         </li>
       ))}
     </ul>

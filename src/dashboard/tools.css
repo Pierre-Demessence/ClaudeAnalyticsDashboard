@@ -1,7 +1,22 @@
-/* The Tools tab: its tools and its skills and commands as tables of one look, and where the output goes. */
+/* The Tools tab: its tools, shell commands and skills as tables of one look, why calls fail, the calls per prompt and where the output goes. */
+
+.tools-view {
+  display: grid;
+  gap: 20px;
+}
+
+/* A phone's tiles and cards stand closer, as on Insights. */
+@media (max-width: 767px) {
+  .tools-view,
+  .tools-view .card-grid {
+    gap: 12px;
+  }
+}
 
 .tools-card,
-.skills-card {
+.commands-card,
+.skills-card,
+.prompts-card {
   container-type: inline-size;
 }
 
@@ -81,13 +96,26 @@
   width: 74px;
 }
 
+.command-calls {
+  width: 68px;
+}
+
+.command-share {
+  width: 76px;
+}
+
 /* A name and, beside it, the bar that takes the room left. */
 .tool-first,
+.command-first,
 .skill-first {
   display: grid;
   grid-template-columns: minmax(116px, 200px) minmax(40px, 1fr);
   gap: 12px;
   align-items: center;
+}
+
+.command-first {
+  grid-template-columns: minmax(108px, 130px) minmax(30px, 1fr);
 }
 
 .skill-first {
@@ -128,6 +156,17 @@
   }
 }
 
+/* Where the figures leave a tool's name no room beside its bar: no bar, and the name takes what they leave. */
+@container (max-width: 481px) {
+  .tools-card .tool-first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tools-card .tool-first .insight-track {
+    display: none;
+  }
+}
+
 @container (max-width: 420px) {
   .skill-first {
     grid-template-columns: 112px minmax(40px, 1fr);
@@ -162,12 +201,28 @@
 
 @media (max-width: 767px) {
   .tools-card .tool-table th,
-  .tools-card .tool-table td {
+  .tools-card .tool-table td,
+  .commands-card .tool-table th,
+  .commands-card .tool-table td {
     padding-left: 8px;
   }
 
-  .tools-card .tool-table tr > :first-child {
+  .tools-card .tool-table tr > :first-child,
+  .commands-card .tool-table tr > :first-child {
     padding-left: 0;
+  }
+
+  .command-calls {
+    width: 64px;
+  }
+
+  .command-share {
+    width: 72px;
+  }
+
+  .command-first {
+    grid-template-columns: 108px minmax(30px, 1fr);
+    gap: 8px;
   }
 
   .tools-card .tool-table tbody tr {
@@ -183,6 +238,98 @@
   .tools-card .card-head .toggle button {
     height: 32px;
     padding: 0 10px;
+  }
+}
+
+/* The narrowest phones: less for each column of the shell commands, so that the table stays in its card. */
+@container (max-width: 300px) {
+  .command-calls {
+    width: 58px;
+  }
+
+  .command-share {
+    width: 68px;
+  }
+
+  .command-first {
+    grid-template-columns: 92px minmax(16px, 1fr);
+  }
+}
+
+/* Why calls fail: the lists of bars of Insights, in red, each with its part of the failures after its count. */
+.insight-bars.failure-bars {
+  grid-template-columns: minmax(156px, 170px) minmax(30px, 1fr) minmax(48px, max-content) minmax(42px, max-content);
+  column-gap: 12px;
+}
+
+.failure-bars .insight-fill {
+  background: var(--critical);
+}
+
+.insight-bar-after {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Seven bands where Conversations has six, and a taller plot. */
+.prompts-card .spread-plot {
+  min-height: 126px;
+}
+
+.prompts-card .spread-band {
+  padding: 0 8px;
+}
+
+.prompts-card .spread-bar {
+  max-width: 56px;
+}
+
+/* The legend stands off the axis as far as the parts of a card do. */
+.prompts-card .spread-body .legend {
+  margin-top: 8px;
+}
+
+/* A narrow card gives the room between the bands to their labels. */
+@container (max-width: 520px) {
+  .prompts-card .spread-band {
+    padding: 0 2px;
+  }
+}
+
+@media (max-width: 767px) {
+  .insight-bars.failure-bars {
+    grid-template-columns: 156px minmax(30px, 1fr) minmax(48px, max-content) minmax(42px, max-content);
+    column-gap: 8px;
+  }
+
+  .prompts-card .spread-plot {
+    min-height: 118px;
+  }
+
+  .prompts-card .spread-band {
+    gap: 1px;
+    padding: 0 1px;
+  }
+
+  .prompts-card .spread-bar {
+    font-size: 11px;
+    letter-spacing: -0.03em;
+  }
+}
+
+/* Under this, the labels of two bands of calls run into each other. */
+@media (max-width: 359px) {
+  .prompts-card .spread-axis {
+    font-size: 10px;
+  }
+}
+
+/* The narrowest phones: the reasons' columns take their content alone, after the phone's widths above. */
+@container (max-width: 300px) {
+  .insight-bars.failure-bars {
+    grid-template-columns: minmax(0, max-content) minmax(8px, 1fr) max-content max-content;
   }
 }
 

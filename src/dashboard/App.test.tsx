@@ -369,7 +369,8 @@ describe('app', () => {
       projects: ['1 project'],
       sessions: ['By day', 'Session list'],
       tokens: ['Tokens per day', 'By model', 'Value for the price', 'By project', 'By branch'],
-      tools: ['Tools', 'Skills and commands', 'Where output goes'],
+      // These calls were read without the quality fields: the shell commands say so rather than leave.
+      tools: ['Tools', 'Shell commands', 'Why calls fail', 'Skills and commands', 'Calls per prompt', 'Where output goes'],
     };
     for (const [id, headings] of Object.entries(cards)) {
       act(() => {

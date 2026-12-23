@@ -1,9 +1,10 @@
 import type { OutputKind } from '@/core/outputSplit';
 import type { Range, RangeContext } from '@/core/range';
 import type { ToolUsage, ToolUse } from '@/core/toolUse';
-import type { ErrorKind } from '@/core/types';
+import type { CommandKind, ErrorKind } from '@/core/types';
 import type { UsageAnswers } from '@/core/usageQueries';
 import type { UsageQueryRow } from '@/core/usageQuery';
+import type { BarRow } from '@/dashboard/insightsData';
 import type { Sort } from '@/dashboard/listSort';
 import type { Metric } from '@/dashboard/usageData';
 import type { PageState } from '@/dashboard/usePage';
@@ -44,6 +45,7 @@ export function toolTiles({ ctx, previous, range, usage }: { ctx: RangeContext; 
   return {
     calls,
     failed: { previous: comparable && before ? failedShare(before) : undefined, spark, sparkLabels, value: total && failedShare(total) },
+    interrupted: total?.interrupted ?? 0,
     known: true as const,
     lines: { ...figure(row => row.linesAdded ?? 0, comparable), removed: total?.linesRemoved ?? 0 },
     perPrompt: { change: comparable && before && median !== undefined && previousMedian ? (median - previousMedian) / previousMedian * 100 : undefined, value: median },
@@ -71,6 +73,45 @@ export const REASON_LABELS: Record<ErrorKind, string> = {
   timeout: 'Timed out',
 };
 
+/** A kind of shell command, as the views name it. */
+export const KIND_LABELS: Record<CommandKind, string> = {
+  build: 'Builds',
+  check: 'Lint and types',
+  edit: 'Change files',
+  git: 'Git',
+  install: 'Installs',
+  other: 'Other',
+  read: 'Read files',
+  run: 'Run programs',
+  system: 'System',
+  test: 'Tests',
+  web: 'Web requests',
+};
+
+/** Failures by reason as the views list them: named, largest first. */
+function namedReasons(errors: ToolUsage['errors']) {
+  return Object.entries(errors)
+    .map(([kind, count]) => ({ id: kind, count, label: REASON_LABELS[kind as ErrorKind] }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+export interface ReasonRow extends BarRow {
+  /** Of all the failures, 0–1. */
+  part: number;
+}
+
+/** Why the calls failed, over every tool: each reason's bar against the largest one, and its part of all failures. */
+export function reasonRows(tools: readonly ToolUsage[]): ReasonRow[] {
+  const errors: ToolUsage['errors'] = {};
+  for (const tool of tools) {
+    for (const [kind, count] of Object.entries(tool.errors))
+      errors[kind as ErrorKind] = (errors[kind as ErrorKind] ?? 0) + count;
+  }
+  const reasons = namedReasons(errors);
+  const all = reasons.reduce((sum, reason) => sum + reason.count, 0);
+  return reasons.map(({ id, count, label }) => ({ id, label, muted: false, part: count / all, share: count / reasons[0]!.count, value: count }));
+}
+
 export interface ToolRow {
   name: string;
   calls: number;
@@ -86,9 +127,7 @@ export interface ToolRow {
 
 export function toolRows(tools: readonly ToolUsage[], metric: Metric, known: boolean): ToolRow[] {
   return tools.map(({ name, calls, cost, errors, output, results }) => {
-    const reasons = Object.entries(errors)
-      .map(([kind, count]) => ({ count, label: REASON_LABELS[kind as ErrorKind] }))
-      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    const reasons = namedReasons(errors);
     const failed = reasons.reduce((sum, reason) => sum + reason.count, 0);
     return {
       name,

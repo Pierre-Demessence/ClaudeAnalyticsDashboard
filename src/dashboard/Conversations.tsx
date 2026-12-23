@@ -21,6 +21,7 @@ import { Pager } from '@/dashboard/Pager';
 import { RangeFrame } from '@/dashboard/RangePicker';
 import { Sheet } from '@/dashboard/Sheet';
 import { SortHead } from '@/dashboard/SortHead';
+import { SpreadPlot } from '@/dashboard/SpreadPlot';
 import { tabHref } from '@/dashboard/tabs';
 import { TrendTile } from '@/dashboard/TrendTile';
 import { cacheHitText, formatAmount, metricOf } from '@/dashboard/usageData';
@@ -52,14 +53,6 @@ function SpreadCard({ metric, spread }: { metric: Metric; spread: Spread }) {
   const { median, p90, top } = spreadTexts(spread, metric);
   const labels = BAND_LABELS[metric];
   const unit = UNIT_WORDS[metric];
-  // Every bar shares one scale.
-  const most = Math.max(...spread.bands.flatMap(band => [band.count, band.sum]));
-  const bar = (share: number, kind: string) => (
-    <span aria-hidden="true" className={`spread-bar ${kind}`}>
-      <span>{shareText(share)}</span>
-      <span className="spread-fill" style={{ height: share > 0 ? Math.max(2, share / most * 96) : 0 }} />
-    </span>
-  );
   return (
     <section className="card spread-card">
       <div className="card-head">
@@ -80,30 +73,12 @@ function SpreadCard({ metric, spread }: { metric: Metric; spread: Spread }) {
           </span>
         </p>
       </div>
-      <div className="spread-body">
-        <ul className="spread-plot">
-          {spread.bands.map((band, i) => (
-            <li className="spread-band" key={labels[i]}>
-              {bar(band.count, 'count')}
-              {bar(band.sum, 'sum')}
-              <span className="visually-hidden">{`${labels[i]!.replace('<', 'Under').replace('>', 'Over')}: ${shareText(band.count, '0%')} of conversations, ${shareText(band.sum, '0%')} of ${unit}`}</span>
-            </li>
-          ))}
-        </ul>
-        <div aria-hidden="true" className="spread-axis">
-          {labels.map(label => <span key={label}>{label}</span>)}
-        </div>
-        <ul aria-hidden="true" className="legend">
-          <li>
-            <span className="spread-key count" />
-            % of conversations
-          </li>
-          <li>
-            <span className="spread-key sum" />
-            {`% of ${unit}`}
-          </li>
-        </ul>
-      </div>
+      <SpreadPlot
+        bands={spread.bands}
+        labels={labels}
+        of={['conversations', unit]}
+        spoken={(band, i) => `${labels[i]!.replace('<', 'Under').replace('>', 'Over')}: ${shareText(band.count, '0%')} of conversations, ${shareText(band.sum, '0%')} of ${unit}`}
+      />
     </section>
   );
 }

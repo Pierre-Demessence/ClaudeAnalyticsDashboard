@@ -25,6 +25,7 @@ Noteworthy changes for users. The format follows
 - A Tokens | API $ switch shows Tokens, Activity, Projects, Conversations, Tools and Insights in dollars at API prices.
 - Tools opens on your tool calls, the share that failed, calls per prompt and lines changed, each compared with the previous period.
 - Tools lists every tool with its calls, failures and output; point at or tap one to see why its calls failed.
+- Tools shows why calls fail, which kinds of shell command fail, and how many calls your prompts take, with how often you interrupted.
 - Conversations lists every conversation of the period, with search, sorting on every column and a view of how their sizes spread.
 - Picking a conversation opens its page: its figures, the size of each call for the main agent and each type of subagent, its compactions, tools and skills.
 - Picking a project, on Projects or on Tokens, opens its page: figures, daily use, branches and largest conversations.
