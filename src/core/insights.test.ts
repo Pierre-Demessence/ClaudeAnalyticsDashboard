@@ -319,6 +319,25 @@ describe('tips', () => {
       expect(tip.amount).toBeCloseTo(0.045 * 10_000_000 * 4.8 / 1_000_000, 9);
     });
 
+    it('prices the gap on the tokens written, not on the whole prompt', () => {
+      // Large prompts read nearly all from a 1-hour cache, then small ones that only write.
+      const main = Array.from({ length: 200 }, (_, i) => call(i, { cacheRead: 199_000, cacheWrite1h: 1000, cwd: '/work/a', sessionId: 'a' }));
+      const agent = Array.from({ length: 200 }, (_, i) => call(i, { agentId: 'x', cacheWrite5m: 20_000, cwd: '/work/a', model: SONNET, sessionId: 'a', sidechain: true }));
+      const tip = tipOf(insights([...main, ...agent, rest(55_200_000, 800_000)]).tips, 'project')!;
+      expect(tip.usual).toBeCloseTo(0.95, 9);
+      // 2M of the 4.2M written, which cost $11.16 more than reading them.
+      expect(tip.amount).toBeCloseTo(2 / 4.2 * (0.2 * 7.8 + 4 * 2.4), 9);
+      expect(tip.amount).toBeLessThanOrEqual(0.2 * 8 + 4 * 2.5);
+    });
+
+    it('counts no more than the project wrote, and nothing for one that wrote nothing', () => {
+      const calls = (name: string, extra: Partial<UsageRecord>) => Array.from({ length: 100 }, (_, i) => call(i, { cwd: `/work/${name}`, sessionId: name, ...extra }));
+      const { tips } = insights([...calls('b', { input: 1_000_000 }), ...calls('a', { cacheWrite5m: 10_000, input: 90_000 }), rest(990_000_000, 10_000_000)]);
+      const tip = tipOf(tips, 'project')!;
+      expect(tip.project.name).toBe('a');
+      expect(tip.amount).toBeCloseTo(4.8, 9);
+    });
+
     it('needs 100 calls and a hit 3 points under', () => {
       expect(tipOf(insights([...project('a', 99), rest(9_900_000, 100_000)]).tips, 'project')).toBeUndefined();
       expect(tipOf(insights([...project('a', 100), rest(9_600_000, 400_000)]).tips, 'project')).toBeDefined();

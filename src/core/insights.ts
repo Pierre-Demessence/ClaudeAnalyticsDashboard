@@ -432,13 +432,16 @@ function smallPromptTip({ calls, index }: Source): Tip {
   return { amount, count: prompts.size, kind: 'prompts' };
 }
 
-/** The project whose cache hit, under the usual one, cost the most; none when no project is that far under. */
+/**
+ * The project whose cache hit, under the usual one, cost the most; none when no project is that far under. The cost is
+ * that of the tokens its gap stands for, at most those it wrote: none for a project that wrote nothing.
+ */
 function projectTip({ calls, index }: Source): Tip | undefined {
   const usual = usualCacheHit(index);
   if (usual === undefined)
     return undefined;
   const projectFor = sessionProjects(index);
-  const projects = new Map<string, { name: string; calls: number; input: number; read: number }>();
+  const projects = new Map<string, { name: string; calls: number; input: number; read: number; written: number }>();
   for (const i of calls) {
     const record = index.records[i]!;
     const { name, path } = projectFor(record);
@@ -447,21 +450,22 @@ function projectTip({ calls, index }: Source): Tip | undefined {
       continue;
     let project = projects.get(path);
     if (!project) {
-      project = { name, calls: 0, input: 0, read: 0 };
+      project = { name, calls: 0, input: 0, read: 0, written: 0 };
       projects.set(path, project);
     }
     project.calls++;
     project.input += contextOf(record);
     project.read += record.cacheRead;
+    project.written += record.cacheWrite5m + record.cacheWrite1h;
   }
 
-  // The projects far enough under the usual hit; `dearer` sums, over each of their calls' prompt, what writing a token
-  // cost more than reading it. Prices are read for their calls alone.
-  const under = new Map<string, { name: string; dearer: number; hit: number }>();
-  for (const [path, { name, calls, input, read }] of projects) {
+  // The projects far enough under the usual hit; `extra` sums what their calls' writes cost more than reading those
+  // tokens, and `share` is the part of the written tokens the gap stands for. Prices are read for their calls alone.
+  const under = new Map<string, { name: string; extra: number; hit: number; share: number }>();
+  for (const [path, { name, calls, input, read, written }] of projects) {
     // A gap of just 3 points must not fall under it by the floats' rounding.
-    if (calls >= PROJECT_CALLS && input > 0 && usual - read / input >= PROJECT_HIT_GAP - 1e-9)
-      under.set(path, { name, dearer: 0, hit: read / input });
+    if (calls >= PROJECT_CALLS && written > 0 && usual - read / input >= PROJECT_HIT_GAP - 1e-9)
+      under.set(path, { name, extra: 0, hit: read / input, share: Math.min(1, (usual - read / input) * input / written) });
   }
   if (under.size === 0)
     return undefined;
@@ -469,12 +473,12 @@ function projectTip({ calls, index }: Source): Tip | undefined {
     const record = index.records[i]!;
     const project = under.get(projectFor(record).path);
     if (project)
-      project.dearer += contextOf(record) * (cacheWritePrice(record) - cacheReadPrice(record));
+      project.extra += (record.cacheWrite5m + record.cacheWrite1h) * (cacheWritePrice(record) - cacheReadPrice(record));
   }
 
   let worst: Extract<Tip, { kind: 'project' }> | undefined;
-  for (const [path, { name, dearer, hit }] of under) {
-    const amount = (usual - hit) * dearer;
+  for (const [path, { name, extra, hit, share }] of under) {
+    const amount = share * extra;
     if (!worst || amount > worst.amount)
       worst = { amount, hit, kind: 'project', project: { name, key: projectKey(path), path }, usual };
   }

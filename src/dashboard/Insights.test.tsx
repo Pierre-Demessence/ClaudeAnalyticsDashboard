@@ -119,7 +119,7 @@ describe('insights tab', () => {
     });
 
     it('links a project reading less from the cache than usual to its page', () => {
-      const web = Array.from({ length: 100 }, (_, i) => rec(NOON - i * 60_000, { cacheRead: 80_000, cwd: 'S:\\Dev\\web', input: 20_000, output: 0, sessionId: 's2' }));
+      const web = Array.from({ length: 100 }, (_, i) => rec(NOON - i * 60_000, { cacheRead: 80_000, cacheWrite5m: 20_000, cwd: 'S:\\Dev\\web', output: 0, sessionId: 's2' }));
       renderView([...web, rec(HOUR_MS, { cacheRead: 9_900_000, input: 100_000 })]);
       const tips = card('What to change');
       expect(tips.textContent).toContain('web reads 80% from cache, your usual is 90%');
