@@ -980,9 +980,6 @@ describe('buildSummary', () => {
     const week = buildRanged(input, { from: Date.parse('2026-10-14T20:00:00Z'), to: Date.parse(RESET) }, undefined, { view: 'conversations' });
     expect(week.breakdown.total).toEqual({ conversations: 1, cost: 100, messages: 5 });
     expect(week.usage.conversationList![0]!.name).toBe('Daily work');
-    // Message costs share the Breakdown's range: 5 messages of $20.
-    expect(week.activity.messageCost.bins.reduce((a, b) => a + b)).toBe(5);
-    expect(week.activity.messageCost.outlierCount).toBe(5);
   });
 
   it('starts the week on local Monday before any reading', () => {
@@ -1000,7 +997,7 @@ describe('buildSummary', () => {
     expect(prepareSummary(input).weeks).toEqual([]);
     const ranged = buildRanged(input, { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-21T00:00:00Z') }, undefined, { view: 'activity' });
     expect(ranged.usage).toEqual({ branchOptions: [], days: [], hours: [], modelOptions: [], projectOptions: [] });
-    expect(ranged.activity.cache.week).toBeUndefined();
+    expect(ranged.activity).toEqual({ upgrades: [] });
     const tokens = buildRanged(input, { from: Date.parse('2026-09-01T00:00:00Z'), to: Date.parse('2026-10-21T00:00:00Z') }, undefined, { view: 'tokens' }).usage;
     expect(tokens).toMatchObject({ chartByDay: [], chartByWeek: [] });
     expect(Object.values(tokens).flat()).toEqual([]);

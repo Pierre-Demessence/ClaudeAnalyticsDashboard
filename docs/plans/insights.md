@@ -1,6 +1,6 @@
 # B86 Insights, with B29 and B6
 
-Status: approved; boards chosen. Next: B86h.
+Status: approved; boards chosen. Next: B86i.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Filters select
 calls", "Hash", "Hide names"); answers its AC1–AC3 and AC5–AC12 for Insights, the conversation
@@ -208,7 +208,7 @@ the week's biggest lever.
   - Decided during the run: a picked feed list that a new range leaves empty stays picked and reads "No conversations
     far above your usual in this period." (or "No calls"). Alternative: switch to the other list; change it in
     `FeedCard`.
-- [ ] **B86h** The filter row and unit switch on Insights; the fields under "Deleted once unread" go (AC1,
+- [x] **B86h** The filter row and unit switch on Insights; the fields under "Deleted once unread" go (AC1,
   AC9, AC10, AC13). Check: `tabs` and view tests; screenshots. Visible after: Insights as its board
   draws it. Needs you: nothing.
 - [ ] **B86i** The grade on the conversation page, Summary's Biggest lever, Browse's Insights value

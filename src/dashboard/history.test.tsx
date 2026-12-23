@@ -131,12 +131,14 @@ describe('useHistoryView', () => {
     expect([...new URL(fetch.mock.calls[0]![0], 'http://localhost').searchParams.keys()].sort()).toEqual(['from', 'to', 'tz']);
   });
 
-  it('asks Insights for its own section, against the previous period', async () => {
-    location.hash = '#/insights';
+  it('asks Insights for its own section, against the previous period, under the filters picked', async () => {
+    location.hash = '#/insights?project=p1&unit=usd';
     const fetch = serve();
     const { result } = renderHook(() => useHistoryView(summary, false, 'insights'));
     await waitFor(() => expect(result.current!.loading).toBe(false));
-    expect([...new URL(fetch.mock.calls[0]![0], 'http://localhost').searchParams.keys()].sort()).toEqual(['from', 'prevFrom', 'prevTo', 'to', 'tz', 'view']);
+    const params = new URL(fetch.mock.calls[0]![0], 'http://localhost').searchParams;
+    expect([...params.keys()].sort()).toEqual(['from', 'prevFrom', 'prevTo', 'project', 'to', 'tz', 'view']);
+    expect(params.get('project')).toBe('p1');
     expect(result.current!.history!.insights).toBeDefined();
   });
 

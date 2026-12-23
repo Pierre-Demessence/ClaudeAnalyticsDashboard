@@ -167,9 +167,9 @@ Pick a project to see its daily usage, branches and largest conversations. Pick 
 see its calls for the main agent and each type of subagent, with its compactions, tools and skills.
 
 The usage views and Weeks show the dates picked in the title row; the usage views share one
-range, and Weeks keeps its own. Tokens, Activity, Projects and Conversations can be filtered by
-project, model and branch, and switched from tokens to API dollars. Your plan, Settings, Hide names and the theme are in the menu
-at the foot of the side menu. On a narrow window the dashboard opens on Summary, with a bottom bar of Summary, Conversations and Browse; Browse lists every other view with its current value
+range, and Weeks keeps its own. Tokens, Activity, Projects, Conversations and Insights can be
+filtered by project, model and branch, and switched from tokens to API dollars. Your plan,
+Settings, Hide names and the theme are in the menu at the foot of the side menu. On a narrow window the dashboard opens on Summary, with a bottom bar of Summary, Conversations and Browse; Browse lists every other view with its current value
 and searches your projects and conversations.
 
 ## Taskbar widget (Windows)

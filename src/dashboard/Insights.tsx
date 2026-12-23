@@ -10,6 +10,7 @@ import { CacheCard, CacheCausesCard, CacheHitCard } from '@/dashboard/CacheCard'
 import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { ContextCard } from '@/dashboard/ContextCard';
 import { FeedCard } from '@/dashboard/FeedCard';
+import { clearFilters } from '@/dashboard/filtersData';
 import { FirstCallCard } from '@/dashboard/FirstCallCard';
 import { formatClock, formatInteger, formatWeekdayDate } from '@/dashboard/format';
 import { RangeFrame } from '@/dashboard/RangePicker';
@@ -47,6 +48,9 @@ export function Insights({ list, onList, phone, view }: Props) {
         const { breakdown, insights, usage } = loaded.history;
         if (breakdown.total.messages === 0 || !insights)
           return <UsageEmpty />;
+        // The period has usage and its agents none of it: the filters leave nothing.
+        if (usage.byAgent?.length === 0)
+          return <UsageEmpty onClear={() => clearFilters(loaded)} />;
         const metric = metricOf(loaded.filters?.unit);
         return (
           <div className="insights-view">

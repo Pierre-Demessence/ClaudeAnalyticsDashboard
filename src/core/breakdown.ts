@@ -1,15 +1,12 @@
 import type { RecordIndex } from './recordIndex.ts';
 import type { UsageRecord } from './types.ts';
 
-import { contextTokens } from './contextAdded.ts';
 import { splitOutput, toolLabel } from './outputSplit.ts';
 import { createRecordIndex } from './recordIndex.ts';
 
 /** Tools and skills listed one by one; the rest of each is grouped. */
 const TOP_TOOLS = 8;
 const TOP_SKILLS = 8;
-/** Known effort levels, lowest first; others sort after them. */
-const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /** Output tokens of the period by kind; the parts sum to `total`. */
 export interface OutputSplit {
@@ -25,17 +22,6 @@ export interface OutputSplit {
   untracked: number;
 }
 
-/** What the tools' results added to the context in the period, estimated. */
-export interface ContextSplit {
-  /** Screenshots across all tools. */
-  images: number;
-  /** Tools beyond the largest ones. */
-  otherTools: { count: number; images: number; tokens: number };
-  /** Each tool (an MCP server's tools as one), largest first. */
-  tokens: number;
-  tools: { name: string; images: number; tokens: number }[];
-}
-
 /** What messages under one skill or slash command cost. */
 export interface SkillUsage {
   name: string;
@@ -44,19 +30,8 @@ export interface SkillUsage {
   output: number;
 }
 
-/** What one subagent type's messages cost; `type` is absent when it was not recorded. */
-export interface SubagentTypeCost {
-  cost: number;
-  messages: number;
-  type?: string;
-}
-
 /** Where one period's usage went. Costs are API-equivalent USD. */
 export interface Breakdown {
-  agents: { main: number; subagents: number };
-  context: ContextSplit;
-  /** Main agent only: subagent messages carry no effort. */
-  effort: { cost: number; level: string }[];
   /** Messages outside any skill or command, subagents included. */
   noSkill: { cost: number; output: number };
   /** Skills and commands beyond the costliest ones. */
@@ -64,9 +39,6 @@ export interface Breakdown {
   output: OutputSplit;
   /** The costliest skills and commands. */
   skills: SkillUsage[];
-  /** Subagent cost by type, costliest first. */
-  subagentTypes: SubagentTypeCost[];
-  surfaces: { cost: number; entrypoint?: string }[];
   /** Thinking share of output tokens, 0–1. */
   thinkingShare: number;
   /** `conversations` counts those with a message in the period. */
@@ -183,23 +155,18 @@ export function sessionSkills(index: RecordIndex): (record: UsageRecord) => stri
 const byCost = <T extends { cost: number }>(a: T, b: T) => b.cost - a.cost;
 
 /**
- * Usage of the records from `from` (inclusive) to `to` (exclusive), by agent,
- * effort, surface, skill and tool.
+ * Usage of the records from `from` (inclusive) to `to` (exclusive), by skill and
+ * tool, with its totals.
  */
 export function buildBreakdown(records: readonly UsageRecord[], from = -Infinity, to = Infinity, index = createRecordIndex(records)): Breakdown {
   const skillFor = sessionSkills(index);
 
   const total = { conversations: 0, cost: 0, messages: 0 };
-  const agents = { main: 0, subagents: 0 };
-  const effort = new Map<string, number>();
-  const surfaces = new Map<string | undefined, number>();
-  const subagentTypes = new Map<string | undefined, SubagentTypeCost>();
   const conversations = new Set<string>();
   let output = 0;
   let thinking = 0;
   const split = { reply: 0, thinking: 0, untracked: 0 };
   const toolTokens = new Map<string, number>();
-  const toolContext = new Map<string, { images: number; tokens: number }>();
   const noSkill = { cost: 0, output: 0 };
   const skills = new Map<string, SkillUsage>();
 
@@ -220,13 +187,6 @@ export function buildBreakdown(records: readonly UsageRecord[], from = -Infinity
         split[part.kind] += part.tokens;
       }
     }
-    for (const [name, size] of Object.entries(record.context ?? {})) {
-      const label = toolLabel(name);
-      const sum = toolContext.get(label) ?? { images: 0, tokens: 0 };
-      sum.images += size.images;
-      sum.tokens += contextTokens(size, record.model);
-      toolContext.set(label, sum);
-    }
     const skillName = skillFor(record);
     if (skillName) {
       const skill = skills.get(skillName) ?? { name: skillName, cost: 0, output: 0 };
@@ -238,54 +198,22 @@ export function buildBreakdown(records: readonly UsageRecord[], from = -Infinity
       noSkill.cost += cost;
       noSkill.output += record.output;
     }
-    if (record.sidechain) {
-      agents.subagents += cost;
-      const subagentType = subagentTypes.get(record.agentType) ?? { cost: 0, messages: 0, type: record.agentType };
-      subagentType.cost += cost;
-      subagentType.messages++;
-      subagentTypes.set(record.agentType, subagentType);
-    }
-    else {
-      agents.main += cost;
-    }
-    if (record.effort && !record.sidechain)
-      effort.set(record.effort, (effort.get(record.effort) ?? 0) + cost);
-    surfaces.set(record.entrypoint, (surfaces.get(record.entrypoint) ?? 0) + cost);
     if (record.sessionId)
       conversations.add(record.sessionId);
   }
 
   total.conversations = conversations.size;
 
-  const rank = (level: string) => {
-    const index = EFFORT_ORDER.indexOf(level);
-    return index === -1 ? EFFORT_ORDER.length : index;
-  };
-
   const tools = [...toolTokens].map(([name, tokens]) => ({ name, tokens })).sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name));
   const otherTools = tools.slice(TOP_TOOLS);
-  const contextTools = [...toolContext]
-    .map(([name, size]) => ({ name, images: size.images, tokens: Math.round(size.tokens) }))
-    .sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name));
-  const otherContext = contextTools.slice(TOP_TOOLS);
   const rankedSkills = [...skills.values()].sort((a, b) => byCost(a, b) || a.name.localeCompare(b.name));
   const otherSkills = rankedSkills.slice(TOP_SKILLS);
 
   return {
-    agents,
-    effort: [...effort].map(([level, cost]) => ({ cost, level })).sort((a, b) => rank(a.level) - rank(b.level) || a.level.localeCompare(b.level)),
     noSkill,
     skills: rankedSkills.slice(0, TOP_SKILLS),
-    subagentTypes: [...subagentTypes.values()].sort((a, b) => byCost(a, b) || (a.type ?? '').localeCompare(b.type ?? '')),
-    surfaces: [...surfaces].map(([entrypoint, cost]) => ({ cost, entrypoint })).sort(byCost),
     thinkingShare: output > 0 ? thinking / output : 0,
     total,
-    context: {
-      images: contextTools.reduce((sum, tool) => sum + tool.images, 0),
-      otherTools: { count: otherContext.length, images: otherContext.reduce((sum, tool) => sum + tool.images, 0), tokens: otherContext.reduce((sum, tool) => sum + tool.tokens, 0) },
-      tokens: contextTools.reduce((sum, tool) => sum + tool.tokens, 0),
-      tools: contextTools.slice(0, TOP_TOOLS),
-    },
     otherSkills: {
       cost: otherSkills.reduce((sum, skill) => sum + skill.cost, 0),
       count: otherSkills.length,

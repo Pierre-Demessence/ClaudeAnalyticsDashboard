@@ -180,6 +180,15 @@ describe('extra cost and pause', () => {
     }
   });
 
+  it('prices the extra at the rates the call was billed at, a long Haiku 5.5 prompt included', () => {
+    // A 110k-token prompt pays Haiku 5.5's higher prices: written at $0.625/M instead of read at $0.05/M.
+    expect(worked([opening(), call(900, { model: 'claude-haiku-5-5', write5m: 110_000 })]).extra[1]).toBeCloseTo(10_000 * (0.625 - 0.05) / 1_000_000, 9);
+  });
+
+  it('charges nothing for a rewrite on an unpriced model', () => {
+    expect(worked([opening(), call(900, { model: 'mystery-1', write5m: 10_000 })]).extra[1]).toBe(0);
+  });
+
   it('charges nothing for a first call, a compaction or growth', () => {
     const records = [opening(), call(900, { write5m: 6000 }), call(930, { read: 6000, write5m: 500 })];
     expect([...worked(records, [compaction(100)]).extra]).toEqual([0, 0, 0]);

@@ -35,7 +35,7 @@ export interface ProjectPage {
 
 /** The views of the history tabs over one range. */
 export interface RangedSummary {
-  /** Cache and message costs over the range; upgrades within it. */
+  /** The Claude Code upgrades within the range. */
   activity: Activity;
   breakdown: Breakdown;
   /** What Insights works out from single calls and whole conversations; absent unless its view is asked. */
@@ -105,6 +105,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
     oldestWeek = Math.min(oldestWeek, Date.parse(week.start));
 
   return {
+    activity: buildActivity({ chartFrom: dayKey(range.from, timeZone), chartTo: dayKey(range.to - 1, timeZone), index, records, timeZone }),
     breakdown,
     insights,
     planCost: planCost({ apiCost: breakdown.total.cost, firstMessage: records.length > 0 ? first : undefined, now, planHistory: input.planHistory, range, subscriptionStart, timeZone }),
@@ -115,17 +116,5 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
     sessions: buildSessions({ hits: sessionHits, index, k: fiveHourCalibration?.k, limitThreshold, now, planHistory: input.planHistory, range, records, snapshots, spans: sessionWindows, timeZone }),
     usage,
     weekHistory,
-    activity: buildActivity({
-      cache: range,
-      chartFrom: dayKey(range.from, timeZone),
-      chartTo: dayKey(range.to - 1, timeZone),
-      events: input.events,
-      index,
-      messages: range,
-      now,
-      records,
-      timeZone,
-      weekStartOf,
-    }),
   };
 }

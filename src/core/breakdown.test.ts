@@ -92,35 +92,12 @@ describe('buildBreakdown', () => {
     expect(buildBreakdown(records).total.messages).toBe(2);
   });
 
-  it('splits main agent and subagents, effort for the main agent only, and thinking', () => {
+  it('gives the thinking share of the output', () => {
     const breakdown = buildBreakdown([
-      rec('2026-10-01T10:00:00Z', { effort: 'max', thinking: 500_000 }),
-      rec('2026-10-01T10:01:00Z', { effort: 'medium' }),
-      rec('2026-10-01T10:02:00Z', { effort: 'xhigh' }),
-      rec('2026-10-01T10:03:00Z', { effort: 'medium' }),
-      rec('2026-10-01T10:04:00Z', { sidechain: true }),
+      rec('2026-10-01T10:00:00Z', { thinking: 500_000 }),
+      rec('2026-10-01T10:01:00Z'),
     ]);
-    expect(breakdown.agents).toEqual({ main: 80, subagents: 20 });
-    expect(breakdown.effort).toEqual([
-      { cost: 40, level: 'medium' },
-      { cost: 20, level: 'xhigh' },
-      { cost: 20, level: 'max' },
-    ]);
-    expect(breakdown.thinkingShare).toBeCloseTo(0.1);
-  });
-
-  it('groups surfaces by cost, a missing one included', () => {
-    const breakdown = buildBreakdown([
-      rec('2026-10-01T10:00:00Z', { entrypoint: 'cli' }),
-      rec('2026-10-01T10:01:00Z', { entrypoint: 'claude-vscode' }),
-      rec('2026-10-01T10:02:00Z', { entrypoint: 'claude-vscode' }),
-      rec('2026-10-01T10:03:00Z'),
-    ]);
-    expect(breakdown.surfaces).toEqual([
-      { cost: 40, entrypoint: 'claude-vscode' },
-      { cost: 20, entrypoint: 'cli' },
-      { cost: 20, entrypoint: undefined },
-    ]);
+    expect(breakdown.thinkingShare).toBeCloseTo(0.25);
   });
 
   it('gives each conversation its cost of the period, with its title and majority branch', () => {
@@ -207,34 +184,6 @@ describe('buildBreakdown', () => {
     expect(output.otherTools).toEqual({ count: 4, tokens: 400 });
   });
 
-  it('estimates the context each tool added by its message\'s tokenizer, an MCP server as one, within the period', () => {
-    const { context } = buildBreakdown([
-      rec('2026-10-01T10:00:00Z', { context: { Read: { chars: 4800, images: 0, results: 2 } } }),
-      rec('2026-10-01T10:00:30Z', { context: { Read: { chars: 3000, images: 0, results: 1 } }, model: 'claude-haiku-4-5-20251001' }),
-      rec('2026-10-01T10:01:00Z', { context: { mcp__plugin_playwright_playwright__browser_click: { chars: 48, images: 0, results: 1 }, mcp__plugin_playwright_playwright__browser_take_screenshot: { chars: 72, images: 2, results: 2 }, Read: { chars: 480, images: 0, results: 1 } } }),
-      rec('2026-10-01T10:02:00Z', {}),
-      rec('2026-09-01T10:03:00Z', { context: { Edit: { chars: 99_999, images: 9, results: 1 } } }),
-    ], Date.parse('2026-09-28T00:00:00Z'));
-    expect(context.tools).toEqual([
-      { name: 'MCP playwright', images: 2, tokens: 3250 },
-      { name: 'Read', images: 0, tokens: 3200 },
-    ]);
-    expect(context).toMatchObject({ images: 2, otherTools: { count: 0, images: 0, tokens: 0 }, tokens: 6450 });
-  });
-
-  it('rounds a tool\'s context once, after adding up its messages', () => {
-    const { context } = buildBreakdown(['10:00', '10:01', '10:02'].map(time => rec(`2026-10-01T${time}:00Z`, { context: { Read: { chars: 4, images: 0, results: 1 } } })));
-    expect(context.tools).toEqual([{ name: 'Read', images: 0, tokens: 5 }]);
-  });
-
-  it('keeps the largest context tools and groups the rest', () => {
-    const context = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`Tool${String(i).padStart(2, '0')}`, { chars: 240 * (i + 1), images: i === 0 ? 1 : 0, results: 1 }]));
-    const split = buildBreakdown([rec('2026-10-01T10:00:00Z', { context })]).context;
-    expect(split.tools).toHaveLength(8);
-    expect(split.otherTools).toEqual({ count: 2, images: 0, tokens: 500 });
-    expect(split.tokens).toBe(5500 + 1600);
-  });
-
   it('splits cost and output tokens by skill, with the rest under no skill', () => {
     const breakdown = buildBreakdown([
       rec('2026-10-01T10:00:00Z', { output: 1_000_000, skill: '/commit' }),
@@ -301,33 +250,13 @@ describe('buildBreakdown', () => {
     expect(otherSkills).toEqual({ cost: 12, count: 3, output: 600_000 });
   });
 
-  it('splits subagent cost by type, costliest first, with unrecorded types apart', () => {
-    const { subagentTypes } = buildBreakdown([
-      rec('2026-10-01T10:00:00Z'),
-      rec('2026-10-01T10:01:00Z', { agentType: 'Explore', sidechain: true }),
-      rec('2026-10-01T10:02:00Z', { agentType: 'general-purpose', output: 3_000_000, sidechain: true }),
-      rec('2026-10-01T10:03:00Z', { agentType: 'Explore', sidechain: true }),
-      rec('2026-10-01T10:04:00Z', { sidechain: true }),
-    ]);
-    expect(subagentTypes).toEqual([
-      { cost: 60, messages: 1, type: 'general-purpose' },
-      { cost: 40, messages: 2, type: 'Explore' },
-      { cost: 20, messages: 1, type: undefined },
-    ]);
-  });
-
   it('is empty without usage in the period', () => {
     const breakdown = buildBreakdown([rec('2026-09-01T10:00:00Z')], Date.parse('2026-10-01T00:00:00Z'));
     expect(breakdown).toEqual({
-      agents: { main: 0, subagents: 0 },
-      context: { images: 0, otherTools: { count: 0, images: 0, tokens: 0 }, tokens: 0, tools: [] },
-      effort: [],
       noSkill: { cost: 0, output: 0 },
       otherSkills: { cost: 0, count: 0, output: 0 },
       output: { otherTools: { count: 0, tokens: 0 }, reply: 0, thinking: 0, tools: [], total: 0, untracked: 0 },
       skills: [],
-      subagentTypes: [],
-      surfaces: [],
       thinkingShare: 0,
       total: { conversations: 0, cost: 0, messages: 0 },
     });

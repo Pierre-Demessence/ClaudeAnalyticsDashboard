@@ -55,7 +55,7 @@ describe('buildRanged on the former default windows', () => {
   const weekStart = prepared.weekStartOf(NOW);
   const chartFrom = dayKey(NOW - 34 * DAY_MS, 'UTC');
   const former = {
-    activity: buildActivity({ chartFrom, events: input.events, index, now: NOW, records: input.records, timeZone: 'UTC', weekStart }),
+    activity: buildActivity({ chartFrom, index, records: input.records, timeZone: 'UTC' }),
     breakdown: buildBreakdown(input.records, weekStart, Infinity, index),
     daily: aggregate(index.between(startOfDay(chartFrom, 'UTC') - DAY_MS, Infinity), ms => dayKey(ms, 'UTC')).filter(row => row.bucket >= chartFrom),
     sessions: buildSessions({ hits: prepared.sessionHits, index, k: prepared.fiveHourCalibration?.k, limitThreshold: prepared.limitThreshold, now: NOW, planHistory: input.planHistory, records: input.records, snapshots: prepared.snapshots, spans: prepared.sessionWindowsFrom(-Infinity), timeZone: 'UTC' }),
@@ -80,13 +80,6 @@ describe('buildRanged on the former default windows', () => {
     expect(range.usage.chartByDay).toEqual(former.daily.map(({ messages, model, ...row }) => ({ ...row, calls: messages, key: model })));
     expect(range.activity.upgrades).toEqual(former.activity.upgrades);
   });
-
-  it('gives the cache chart and the message costs of the activity', () => {
-    expect(rangedOver(startOfDay('2026-10-07', 'UTC'), END_OF_TODAY).activity.cache.daily).toEqual(former.activity.cache.daily);
-    const week = rangedOver(WEEK_START, WEEK_START + WEEK_MS).activity;
-    expect(week.messageCost).toEqual(former.activity.messageCost);
-    expect(week.cache.week).toEqual(former.activity.cache.week);
-  });
 });
 
 describe('buildRanged over a past range', () => {
@@ -108,8 +101,6 @@ describe('buildRanged over a past range', () => {
     const long = rangedOver(startOfDay('2026-07-01', 'UTC'), END_OF_TODAY);
     expect(long.usage.chartByDay).toBeUndefined();
     expect(long.usage.chartByWeek!.length).toBeGreaterThan(10);
-    expect(long.activity.cache.bucket).toBe('week');
-    expect(september.activity.cache.bucket).toBe('day');
   });
 
   it('is empty for a range before the first message', () => {
@@ -119,7 +110,6 @@ describe('buildRanged over a past range', () => {
     expect(empty.usage.chartByDay).toEqual([]);
     expect(empty.sessions.windows).toEqual([]);
     expect(empty.weekHistory.weeks).toEqual([]);
-    expect(empty.activity.messageCost.bins.every(n => n === 0)).toBe(true);
   });
 
   it('shows the same weekly percent as the summary for a week it holds', () => {

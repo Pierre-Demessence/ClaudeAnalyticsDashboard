@@ -20,8 +20,8 @@ Noteworthy changes for users. The format follows
 - Activity shows your active days, current and longest streak, busiest day and hour, and a calendar of the past 12 months.
 - Calibration says when a model newer than the price list is counted at an older model's price.
 - Forecasts, time left, Calibration and Plans count Anthropic's 2× usage offer (21 December to 3 January), and its end.
-- Tokens, Activity, Projects and Conversations can be filtered by project, model and branch; on a phone, from a Filters button.
-- A Tokens | API $ switch shows Tokens, Activity, Projects and Conversations in dollars at API prices.
+- Tokens, Activity, Projects, Conversations and Insights can be filtered by project, model and branch; on a phone, from a Filters button.
+- A Tokens | API $ switch shows Tokens, Activity, Projects, Conversations and Insights in dollars at API prices.
 - Conversations lists every conversation of the period, with search, sorting on every column and a view of how their sizes spread.
 - Picking a conversation opens its page: its figures, the size of each call for the main agent and each type of subagent, its compactions, tools and skills.
 - Picking a project, on Projects or on Tokens, opens its page: figures, daily use, branches and largest conversations.

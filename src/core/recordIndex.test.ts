@@ -19,14 +19,12 @@ describe('createRecordIndex', () => {
   it('keeps records that come in time order as they are', () => {
     const index = createRecordIndex(records);
     expect(index.records).toBe(records);
-    expect(index.origin(2)).toBe(2);
   });
 
-  it('sorts others by time, ties in input order, and remembers where each stood', () => {
+  it('sorts others by time, ties in input order', () => {
     const input = [rec('2026-10-01T12:00:00Z', { key: 'late' }), rec('2026-10-01T10:00:00Z', { key: 'tie-a' }), rec('2026-10-01T10:00:00Z', { key: 'tie-b' })];
     const index = createRecordIndex(input);
     expect(index.records.map(r => r.key)).toEqual(['tie-a', 'tie-b', 'late']);
-    expect([0, 1, 2].map(i => index.origin(i))).toEqual([1, 2, 0]);
     expect(Array.from(index.times)).toEqual([at('2026-10-01T10:00:00Z'), at('2026-10-01T10:00:00Z'), at('2026-10-01T12:00:00Z')]);
     expect(input[0]!.key).toBe('late');
   });
@@ -42,7 +40,6 @@ describe('createRecordIndex', () => {
     const index = createRecordIndex([]);
     expect(index.between(0, Infinity)).toEqual([]);
     expect(index.costBetween(0, Infinity)).toBe(0);
-    expect(index.sessionsTouching(0, Infinity)).toEqual([]);
   });
 
   describe('between', () => {
@@ -129,23 +126,6 @@ describe('createRecordIndex', () => {
       expect(stamps(index.sessionRecords('long'))).toEqual(['10:00', '09:00', '11:00']);
       expect(index.sessionRecords('nobody')).toEqual([]);
     });
-
-    it('lists whole sessions that have a record in the span, even from before it', () => {
-      const index = createRecordIndex(conversation);
-      const touching = index.sessionsTouching(at('2026-10-10T00:00:00Z'), at('2026-10-11T00:00:00Z'));
-      expect(touching.map(r => `${r.sessionId}@${r.ts.slice(5, 10)}`)).toEqual(['long@10-01', 'long@10-10', 'long@10-10']);
-    });
-
-    it('counts a record on the start of the span, not one on its end', () => {
-      const index = createRecordIndex(conversation);
-      expect(index.sessionsTouching(at('2026-10-10T09:00:00Z'), at('2026-10-10T10:00:00Z')).map(r => r.sessionId)).toEqual(['long', 'long', 'long']);
-      expect(index.sessionsTouching(at('2026-10-10T09:00:01Z'), at('2026-10-10T11:00:00Z'))).toEqual([]);
-    });
-
-    it('leaves out records without a session', () => {
-      const index = createRecordIndex(conversation);
-      expect(index.sessionsTouching(-Infinity, Infinity).every(r => r.sessionId)).toBe(true);
-    });
   });
 });
 
@@ -156,11 +136,9 @@ describe('indexOf', () => {
     expect(kept.records).toEqual(built.records);
     expect([...kept.models]).toEqual([...built.models]);
     expect(kept.costBetween(-Infinity, Infinity)).toBe(built.costBetween(-Infinity, Infinity));
-    expect(kept.sessionsTouching(-Infinity, Infinity)).toEqual(built.sessionsTouching(-Infinity, Infinity));
     for (const id of new Set(built.records.map(r => r.sessionId)))
       expect(kept.sessionRecords(id ?? '')).toEqual(built.sessionRecords(id ?? ''));
     for (let i = 0; i < built.records.length; i++) {
-      expect(kept.origin(i)).toBe(built.origin(i));
       expect(kept.costBetween(built.times[i]!, built.times[built.records.length - 1]!)).toBe(built.costBetween(built.times[i]!, built.times[built.records.length - 1]!));
       expect(kept.lowerBound(built.times[i]!)).toBe(built.lowerBound(built.times[i]!));
     }

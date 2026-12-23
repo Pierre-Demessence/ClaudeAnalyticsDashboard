@@ -160,8 +160,8 @@ export function useHistoryView(summary: Summary | undefined, anonymous: boolean,
   const range = useMemo(() => (choice && ctx ? resolveRange(choice, ctx) : undefined), [choice, ctx]);
   // Reloads with the summary only while new messages can still change the range.
   const reloadKey = range && ctx && includesNow(range, ctx.now) ? summary?.generatedAt : undefined;
-  // Only a tab with the filters, and Insights, reads usage answers: another of the same name asks none.
-  let view = hasFilters(tab) || tab === 'insights' ? USAGE_VIEWS.find(known => known === tab) : undefined;
+  // Only a tab with the filters reads usage answers.
+  let view = hasFilters(tab) ? USAGE_VIEWS.find(known => known === tab) : undefined;
   if (projectPage)
     view = 'project';
   const previous = view && choice && ctx ? previousRange(choice, ctx) : undefined;

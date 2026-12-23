@@ -90,10 +90,6 @@ function masker(queries: MaskedQueries = USAGE_QUERIES) {
     listed,
     project: mask,
     projectPage: (page: RangedSummary['project']): RangedSummary['project'] => page && mask(page),
-    activity: (activity: RangedSummary['activity']): RangedSummary['activity'] => ({
-      ...activity,
-      messageCost: { ...activity.messageCost, outliers: maskAll(activity.messageCost.outliers) },
-    }),
     conversationPage: (page: ConversationPage): ConversationPage => ({
       ...page,
       project: mask(page.project),
@@ -158,7 +154,6 @@ export function anonymizeRanged(ranged: RangedSummary, queries?: MaskedQueries):
   const masks = masker(queries);
   return {
     ...ranged,
-    activity: masks.activity(ranged.activity),
     insights: masks.insights(ranged.insights),
     project: masks.projectPage(ranged.project),
     sessions: masks.sessions(ranged.sessions),

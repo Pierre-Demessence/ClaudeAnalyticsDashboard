@@ -16,7 +16,7 @@ export interface Derived<T> {
 /**
  * The stored messages sorted by time, with each one's time and cost worked out once.
  * Every step of the summary reads from it: a step bounded to a span takes a slice
- * (`between`, `sessionsTouching`) instead of walking, parsing and pricing every message again.
+ * (`between`) instead of walking, parsing and pricing every message again.
  */
 export interface RecordIndex {
   /** USD cost of each record, in the order of `records`. */
@@ -32,8 +32,6 @@ export interface RecordIndex {
   derived: <T>(id: string, build: (previous?: Derived<T>) => T) => T;
   /** Distinct model ids. */
   readonly models: ReadonlySet<string>;
-  /** Where the record at a position stood in the input the index was built from. */
-  origin: (position: number) => number;
   /** Index of the first record at or after `ms` (`records.length` past the last). */
   lowerBound: (ms: number) => number;
   /** Every record, oldest first; records of one time keep their input order. */
@@ -44,11 +42,6 @@ export interface RecordIndex {
   sessionPositions: (sessionId: string) => readonly number[];
   /** Every record of the session, oldest first. */
   sessionRecords: (sessionId: string) => readonly UsageRecord[];
-  /**
-   * The records of every session that has one with `from <= ts < to`, oldest first, whole sessions even when they
-   * started before `from`. Records without a session are left out. For steps that follow a conversation from its start.
-   */
-  sessionsTouching: (from: number, to: number) => readonly UsageRecord[];
   /** Time (ms) of each record, in the order of `records`. */
   readonly times: Float64Array;
 }
@@ -202,19 +195,8 @@ function assemble(records: readonly UsageRecord[], order: number[] | undefined, 
     times,
     between: (from, to) => (to <= from ? [] : records.slice(lowerBound(from), lowerBound(to))),
     costBetween: (from, to) => (to <= from ? 0 : cumulative[lowerBound(to)]! - cumulative[lowerBound(from)]!),
-    origin: position => order?.[position] ?? position,
     savings: position => savingsOf(records[position]!),
     sessionRecords: sessionId => positionsOf(sessionId).map(i => records[i]!),
-    sessionsTouching: (from, to) => {
-      const ids = new Set<string>();
-      for (let i = lowerBound(from), end = to <= from ? 0 : lowerBound(to); i < end; i++) {
-        const id = records[i]!.sessionId;
-        if (id)
-          ids.add(id);
-      }
-      const positions = Int32Array.from([...ids].flatMap(id => positionsOf(id))).sort();
-      return Array.from(positions, i => records[i]!);
-    },
   };
   const carry = () => new Map([...handed, ...[...values].map(([id, value]) => [id, { since: Infinity, value }] as const)]);
   return { index, parts: { carry, cumulative, firstOf, inOrder: !order, sessions: () => bySession } };

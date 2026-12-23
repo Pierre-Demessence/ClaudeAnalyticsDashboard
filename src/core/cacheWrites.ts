@@ -9,7 +9,7 @@ import type { ApiEvent, UsageRecord } from './types.ts';
 import { cacheReadPrice, costParts, priceOf } from './pricing.ts';
 
 /** How long each prompt cache lives without a hit. */
-export const CACHE_LIFETIME_MS = { fiveMinutes: 300_000, oneHour: 3_600_000 } as const;
+const CACHE_LIFETIME_MS = { fiveMinutes: 300_000, oneHour: 3_600_000 } as const;
 /** A call that reads, or whose prompt is, under this share of the previous call's prompt has lost that prompt. */
 const DROP_SHARE = 0.5;
 /** A lost prompt is a rewrite only when at least this share of what was no longer read was written back. */
@@ -80,14 +80,14 @@ export function compactedCalls(records: readonly UsageRecord[], times: readonly 
   return positions;
 }
 
-export const writtenBy = (record: UsageRecord) => record.cacheWrite5m + record.cacheWrite1h;
+const writtenBy = (record: UsageRecord) => record.cacheWrite5m + record.cacheWrite1h;
 
 /**
  * What the call's cache writes cost beyond reading the same tokens, at the price the call was billed at;
  * 0 for an unpriced model. Only the tokens written again count: the previous call's prompt, less what this
  * call still read. The rest of the write is the call's new tokens, which a live cache writes too.
  */
-export function extraCost(record: UsageRecord, previous: UsageRecord): number {
+function extraCost(record: UsageRecord, previous: UsageRecord): number {
   const tokens = writtenBy(record);
   const rewritten = Math.min(tokens, Math.max(0, contextOf(previous) - record.cacheRead));
   const price = priceOf(record);

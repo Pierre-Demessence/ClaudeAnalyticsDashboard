@@ -1,13 +1,17 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RangeChoice } from '@/core/range';
 import type { SummaryInput } from '@/core/summary';
 import type { ApiEvent, UsageRecord } from '@/core/types';
+import type { UsageFilter } from '@/core/usageQuery';
 import type { HistoryView } from '@/dashboard/history';
 
+import { projectOf } from '@/core/breakdown';
 import { DAY_MS, HOUR_MS } from '@/core/calibration';
+import { buildRanged } from '@/core/ranged';
+import { branchKey, projectKey } from '@/core/usageQuery';
 import { formatTokenCount } from '@/dashboard/format';
 import { Insights } from '@/dashboard/Insights';
 import { NEW_FEED_LIST } from '@/dashboard/insightsData';
@@ -50,14 +54,18 @@ const NOON = NOW - Date.parse(`${day(1)}T12:00:00Z`);
 interface Options {
   choice?: RangeChoice;
   events?: ApiEvent[];
+  filters?: UsageFilter;
+  onFilter?: HistoryView['onFilter'];
   phone?: boolean;
   unit?: 'usd';
 }
 
-/** The view of Insights with `choice` picked, this week by default; `s1` has a title. */
-function viewOf(records: UsageRecord[], { choice = { back: 0, kind: 'preset', preset: 'week' }, events, unit }: Options = {}) {
-  const { view } = viewOver({ ...inputOf(records), events, titles: { s1: { title: 'Port the physics step' } } }, choice, undefined, 'insights');
-  return unit ? { ...view, filters: { unit } } : view;
+/** The view of Insights with `choice` picked, this week by default, under `filters` as the server answers them; `s1` has a title. */
+function viewOf(records: UsageRecord[], { choice = { back: 0, kind: 'preset', preset: 'week' }, events, filters, onFilter, unit }: Options = {}): HistoryView {
+  const input = { ...inputOf(records), events, titles: { s1: { title: 'Port the physics step' } } };
+  const { view } = viewOver(input, choice, undefined, 'insights');
+  const history = filters ? buildRanged(input, view.range, filters, { previous: view.history.previous, view: 'insights' }) : view.history;
+  return { ...view, filters: { ...filters, ...unit && { unit } }, history, onFilter };
 }
 
 /** The tab with its feed's list and page held outside it, as the app holds them. */
@@ -442,6 +450,97 @@ describe('insights tab', () => {
       cleanup();
       renderView([rec(HOUR_MS)], { events: [overload(2 * HOUR_MS), overload(HOUR_MS)] });
       expect(screen.getByText(/^Claude was overloaded 2 times, last on .+ at \d\d:\d\d\.$/)).toBeTruthy();
+    });
+  });
+
+  describe('under the filters', () => {
+    const appPath = projectOf('S:\\Dev\\app', 'p').path;
+    const webPath = projectOf('S:\\Dev\\web', 'p').path;
+    const web = { cwd: 'S:\\Dev\\web', gitBranch: 'feat', model: 'claude-sonnet-5-6', sessionId: 's2' };
+    /**
+     * Opus in app, paused past its cache, with a large result and a subagent; Sonnet in web, two calls that read what
+     * they were given.
+     */
+    const records = [
+      rec(NOON, { cacheWrite1h: 500_000, context: { Read: { chars: 4_800_000, images: 0, results: 4 } }, gitBranch: 'main', output: 0 }),
+      rec(NOON - 2 * HOUR_MS, { cacheWrite1h: 500_000, gitBranch: 'main', output: 0 }),
+      rec(NOON - 3 * HOUR_MS, { agentType: 'Explore', gitBranch: 'main', sidechain: true }),
+      rec(NOON - HOUR_MS, { ...web, cacheRead: 900_000, context: { Bash: { chars: 400_000, images: 0, results: 1 } }, effort: 'high', input: 100_000, output: 2_000_000 }),
+      rec(NOON - 90 * 60_000, { ...web, cacheRead: 1_000_000, output: 0 }),
+    ];
+    const sonnet: UsageFilter = { models: ['claude-sonnet-5-6'] };
+
+    describe.each([['tokens', undefined], ['API $', 'usd']] as const)('in %s', (_, unit) => {
+      const amount = (tokens: number, usd: string) => (unit ? usd : formatTokenCount(tokens));
+      const filtered = () => renderView(records, { filters: sonnet, unit });
+
+      it('keeps the tips to them, in dollars', () => {
+        renderView(records, { unit });
+        expect(card('What to change').textContent).toContain('1 pause outlived the cache');
+        expect(card('What to change').querySelector('.insight-tip-amount')!.textContent).toMatch(/^\$/);
+        cleanup();
+        filtered();
+        expect(card('What to change').textContent).toContain('Nothing stands out in this period.');
+      });
+
+      it('keeps the cache hit and the cache writes to them', () => {
+        filtered();
+        // The desktop's one card holds both figures.
+        expect([...card('Cache hit').querySelectorAll('.insight-stat strong')].map(figure => figure.textContent)).toEqual(['95%', '$0.00']);
+      });
+
+      it('keeps the savings to them, in dollars', () => {
+        filtered();
+        expect(listItems(card('What it would have cost')).at(-1)).toBe('Your models, with cache$20.39');
+      });
+
+      it('keeps the first call to them', () => {
+        filtered();
+        expect(card('First call of a conversation').querySelector('.insight-stat strong')!.textContent).toBe(amount(1_000_000, '$0.29'));
+      });
+
+      it('keeps who spends it to them', () => {
+        filtered();
+        expect([...within(card('Who spends it')).getByRole('img').children].map(part => part.textContent)).toEqual([`Main agent 100% · ${amount(4_000_000, '$20.39')}`]);
+        expect(listItems(card('Who spends it'))).toEqual([`High${amount(3_000_000, '$20.29')}`]);
+      });
+
+      it('keeps what stays in the context to them', () => {
+        filtered();
+        const rows = within(card('What stays in the context')).getAllByRole('row').slice(1);
+        expect(rows.map(row => row.querySelector('th')!.textContent)).toEqual(['Bash']);
+        expect(rows[0]!.lastElementChild!.textContent!.startsWith('$')).toBe(unit === 'usd');
+      });
+
+      it('keeps what is far above your usual to them, in dollars', () => {
+        filtered();
+        expect(within(card('Far above your usual')).getByRole('button', { name: '1 call' })).toBeTruthy();
+        expect(within(card('Far above your usual')).getAllByRole('row').slice(1).map(row => row.querySelector('.list-unit')!.textContent)).toEqual(['$20.29']);
+      });
+
+      it('offers to clear them when nothing matches', () => {
+        const onFilter = vi.fn();
+        renderView(records, { filters: { models: ['claude-haiku-4-5'] }, onFilter, unit });
+        expect(screen.getByText('No usage matches these filters.')).toBeTruthy();
+        expect(screen.queryAllByRole('heading')).toEqual([]);
+        fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+        expect(onFilter).toHaveBeenCalledWith({ unit });
+      });
+    });
+
+    it.each([
+      ['Project', { projects: [projectKey(webPath)] }, 'Claude was overloaded once, on'],
+      ['Model', sonnet, undefined],
+      ['Branch', { branches: [branchKey(appPath, 'main')] }, undefined],
+    ])('tells the overloads a %s filter can place', (_, filters, told) => {
+      const overload = (ago: number, sessionId: string): ApiEvent => ({ key: `${sessionId}-${ago}`, kind: 'overload', sessionId, ts: new Date(NOW - ago).toISOString() });
+      renderView(records, { events: [overload(3 * HOUR_MS, 's1'), overload(2 * HOUR_MS, 's1'), overload(HOUR_MS, 's2')], filters });
+      // The filter leaves usage: the line's absence is not the empty card's.
+      expect(screen.getByRole('heading', { name: 'What to change' })).toBeTruthy();
+      if (told)
+        expect(screen.getByText(/overloaded/).textContent!.startsWith(told)).toBe(true);
+      else
+        expect(screen.queryByText(/overloaded/)).toBeNull();
     });
   });
 });

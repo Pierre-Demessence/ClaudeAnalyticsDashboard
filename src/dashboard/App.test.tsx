@@ -726,7 +726,7 @@ describe('app', () => {
         dispatchEvent(new HashChangeEvent('hashchange'));
       });
       expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href')))
-        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects?project=p1&unit=usd', '#/tools', '#/insights']);
+        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects?project=p1&unit=usd', '#/tools', '#/insights?project=p1&unit=usd']);
     });
 
     it('shows Overview on a desktop for #/browse', async () => {
