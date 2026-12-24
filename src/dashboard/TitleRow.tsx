@@ -38,12 +38,15 @@ export function TitleRow({ busy, onRefresh, onShare, onShareYear, onWhatIfChange
       {tab === 'year' && year && <YearSubtitle choice={year} />}
       <span className="title-spacer" />
       {tab === 'year' && year && <YearControls choice={year} onShare={onShareYear} />}
-      {view && <RangePicker view={view} />}
-      {tab === 'tokens' && view && (
-        <button aria-haspopup="dialog" onClick={onShare} type="button">
-          <Share2 aria-hidden="true" size={15} />
-          Share
-        </button>
+      {view && tab !== 'tokens' && <RangePicker view={view} />}
+      {view && tab === 'tokens' && (
+        <div className="title-share">
+          <RangePicker view={view} />
+          <button aria-haspopup="dialog" aria-label="Share" onClick={onShare} type="button">
+            <Share2 aria-hidden="true" size={15} />
+            <span>Share</span>
+          </button>
+        </div>
       )}
       {tab === 'plans' && summary && canCompare(summary.planFit) && <WhatIf input={summary.planFit} onChange={onWhatIfChange} value={whatIf} />}
       {tab === 'overview' && summary && (

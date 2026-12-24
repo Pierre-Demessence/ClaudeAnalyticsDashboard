@@ -99,6 +99,13 @@ describe('shareImageData', () => {
     expect(imageOf(preset('3months'), { filters: { models: ['claude-sonnet-5-5'] } }).facts[0]).toEqual({ label: 'Longest streak', value: '1 day' });
   });
 
+  it('counts a day the weekly limit took in the streak', () => {
+    // A call on 4 Dec, then the limit is hit that evening: 5 Dec has no call and could have none.
+    const events: SummaryInput['events'] = [{ key: 'hit', kind: 'limit', limitType: 'seven_day', resetsAt: '2026-12-06T09:00:00Z', ts: '2026-12-04T23:00:00Z' }];
+    const history = buildRanged({ ...input, events, records: [...input.records, rec('2026-12-04')] }, resolveRange(preset('4weeks'), ctx), undefined, { view: 'share' });
+    expect(imageOf(preset('4weeks'), { history }).facts[0]).toEqual({ label: 'Current streak', value: '6 days' });
+  });
+
   it('has a bar per day up to today, stacked by model from the one used most, with the busiest named', () => {
     const image = imageOf(preset('4weeks'));
     expect(image.title).toBe('Last 4 weeks');
@@ -155,6 +162,19 @@ describe('shareImageData', () => {
   it('names two values of a filter, then counts the rest', () => {
     const filters: PickedFilters = { models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] };
     expect(imageOf(preset('3months'), { filters }).picked).toBe('Opus 5.5, Sonnet 5.5, +1');
+  });
+
+  it('names a branch of two projects once and counts the other', () => {
+    const history = source(preset('3months')).history;
+    const byBranch = ['a', 'b'].map(key => ({ ...history.usage.byBranch![0]!, name: 'main', key }));
+    const image = shareImageData({ ...source(preset('3months'), { filters: { branches: ['a', 'b'] } }), history: { ...history, usage: { ...history.usage, byBranch } } });
+    expect((image as ShareImageData).picked).toBe('main, +1');
+  });
+
+  it('words what is picked a second time with projects and branches counted, for a line too long', () => {
+    const image = imageOf(preset('3months'), { filters: { ...picked, branches: [branchKey] } });
+    expect(image.picked).toBe('secret-tool, Sonnet 5.5, secret-branch');
+    expect(image.pickedCounted).toBe('1 project, Sonnet 5.5, 1 branch');
   });
 
   it('leaves the top project out and counts the picked projects and branches with names hidden', () => {

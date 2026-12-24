@@ -12,6 +12,9 @@ const RIGHT = IMAGE_WIDTH - LEFT;
 const INNER = RIGHT - LEFT;
 const CHART_BASE = 456;
 const CHART_HEIGHT = 196;
+/** The baseline of a line under the title, and how far the figures move down to leave it room. */
+const NOTE_BELOW = 97;
+const NOTE_DROP = 8;
 /** How far below the top of a line of text its baseline sits, as a share of the size. */
 const BASELINE = 0.85;
 const FIGURE_SIZE = 108;
@@ -36,6 +39,22 @@ function fit(text: string, room: number, size: number, measure: Measure): string
   while (shown.length > 0 && measure(`${shown}…`, size, 400) > room)
     shown = shown.slice(0, -1);
   return `${shown.trimEnd()}…`;
+}
+
+/**
+ * The dates and what is picked: beside the title where they fit, else whole on a line under it, where projects and
+ * branches are counted if their names would not fit there either. The dates and the models are never cut.
+ */
+function noteOf({ dates, picked, pickedCounted, title }: ShareImageData, measure: Measure) {
+  const lineOf = (values?: string) => [dates, values].filter(Boolean).join('  ·  ');
+  const named = lineOf(picked);
+  if (!named)
+    return undefined;
+  const width = measure(named, 21, 400);
+  const titleWidth = measure(title, 30, 700) - 0.02 * 30 * title.length;
+  if (width <= INNER - titleWidth - 14 - measure(brand.name, 21, 400) - 24)
+    return { text: named, x: LEFT + titleWidth + 14, y: 67 };
+  return { text: fit(width <= INNER ? named : lineOf(pickedCounted), INNER, 21, measure), x: LEFT, y: NOTE_BELOW };
 }
 
 /** The three headline numbers, spread over the width, each with its label beside it. */
@@ -80,9 +99,8 @@ function barRects({ bars, models }: ShareImageData, step: number, gap: number, m
 export function ShareImage({ color, data, fontCss, measure, ref }: Props) {
   const ink = color('--text-primary');
   const muted = color('--text-secondary');
-  const note = [data.dates, data.picked].filter(Boolean).join('  ·  ');
-  const titleWidth = measure(data.title, 30, 700) - 0.02 * 30 * data.title.length;
-  const room = INNER - titleWidth - 14 - measure(brand.name, 21, 400) - 24;
+  const note = noteOf(data, measure);
+  const drop = note?.y === NOTE_BELOW ? NOTE_DROP : 0;
   const figures = figuresOf(data.figures, measure);
 
   const step = INNER / Math.max(1, data.bars.length);
@@ -126,14 +144,14 @@ export function ShareImage({ color, data, fontCss, measure, ref }: Props) {
       <rect fill={color('--image-ground')} height={IMAGE_HEIGHT} width={IMAGE_WIDTH} />
 
       <text fill={ink} fontSize={30} fontWeight={700} letterSpacing="-0.02em" x={LEFT} y={67}>{data.title}</text>
-      {note && <text fill={muted} fontSize={21} x={LEFT + titleWidth + 14} y={67}>{fit(note, room, 21, measure)}</text>}
+      {note && <text fill={muted} fontSize={21} x={note.x} y={note.y}>{note.text}</text>}
       <text fill={muted} fontSize={21} textAnchor="end" x={RIGHT} y={67}>{brand.name}</text>
 
       {figures.at.map(({ figure, labelX, x }) => (
         <g key={figure.label.join(' ')}>
-          <text fill={ink} fontSize={figures.size} fontWeight={700} letterSpacing={`${SPACED}em`} x={x} y={98 + FIGURE_SIZE * BASELINE}>{figure.value}</text>
+          <text fill={ink} fontSize={figures.size} fontWeight={700} letterSpacing={`${SPACED}em`} x={x} y={98 + drop + FIGURE_SIZE * BASELINE}>{figure.value}</text>
           {figure.label.map((line, i) => line && (
-            <text fill={muted} fontSize={LABEL_SIZE} key={line} x={labelX} y={134 + 27 * i + LABEL_SIZE * BASELINE}>{line}</text>
+            <text fill={muted} fontSize={LABEL_SIZE} key={line} x={labelX} y={134 + drop + 27 * i + LABEL_SIZE * BASELINE}>{line}</text>
           ))}
         </g>
       ))}

@@ -137,6 +137,13 @@ describe('buildAchievements', () => {
     expect(track('streak', records)).toEqual({ id: 'streak', since: '2026-03-03', tier: 1, value: 4 });
   });
 
+  it('counts each time zone on its own over one index', () => {
+    // 00:30 in Paris is a night; 23:30 in UTC is not.
+    const index = indexOf([call({ ts: '2026-03-01T23:30:00Z' }), call()]);
+    const nights = (timeZone: string) => buildAchievements(index, [], timeZone).tracks.find(found => found.id === 'nights')!.value;
+    expect([nights(UTC), nights('Europe/Paris'), nights(UTC)]).toEqual([0, 1, 0]);
+  });
+
   it('counts anew when calls are added', () => {
     const records = [call({ input: 1 })];
     expect(track('tokens', records)!.value).toBe(1);

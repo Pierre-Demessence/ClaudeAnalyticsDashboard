@@ -187,6 +187,19 @@ describe('phone shell', () => {
     await closed();
   });
 
+  it('starts a page opened from a scrolled Browse at its top, and leaves Back to Browse as it was', () => {
+    const page = document.documentElement;
+    Object.defineProperty(page, 'scrollTop', { configurable: true, value: 60, writable: true });
+    const { goTo } = renderShell({ tab: 'browse' });
+    expect(page.scrollTop).toBe(60);
+    goTo('achievements');
+    expect(page.scrollTop).toBe(0);
+    page.scrollTop = 60;
+    goTo('browse');
+    expect(page.scrollTop).toBe(60);
+    delete (page as { scrollTop?: number }).scrollTop;
+  });
+
   it('opens a tab from the bar while a sheet is open, and closes the sheet', async () => {
     renderShell();
     fireEvent.click(screen.getByRole('button', { name: 'My dashboard' }));

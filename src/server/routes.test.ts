@@ -470,6 +470,16 @@ describe('api routes', () => {
       await expect(readFile(statusFile)).rejects.toThrow();
     });
 
+    it('counts a day the weekly limit took in the streak', async () => {
+      const store = new Store(process.env.CCA_DATA_DIR!);
+      const calls = ['2019-05-09', '2019-05-10'].map(day => ({ cacheRead: 0, cacheWrite1h: 0, cacheWrite5m: 0, input: 0, key: day, model: 'claude-opus-5-5', output: 1, project: 'p', sessionId: day, ts: `${day}T12:00:00Z` }));
+      await store.saveRecords(new Map(calls.map(record => [record.key, record])), ['2019-05']);
+      // Hit after the last call of 10 May: 11 to 16 May have none and could have none.
+      await store.saveEvents(new Map([['blocked', { key: 'blocked', kind: 'limit', limitType: 'seven_day', resetsAt: '2019-05-17T00:00:00Z', ts: '2019-05-10T13:00:00Z' }]]));
+      const { tracks } = await (await achievements('?tz=UTC')).json() as Achievements;
+      expect(tracks.find(track => track.id === 'streak')!.value).toBe(8);
+    });
+
     it('answers 400 for any parameter but the time zone', async () => {
       for (const query of ['?from=1&to=2', '?view=year', '?tz=UTC&key=page-1'])
         expect((await achievements(query)).status, query).toBe(400);

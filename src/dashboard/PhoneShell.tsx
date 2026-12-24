@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Calendar, Check, ChevronDown, ChevronLeft, CircleArrowUp, Eye, Moon, Settings, Share2, User } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import type { Summary } from '@/dashboard/api';
 import type { FilterKind } from '@/dashboard/filtersData';
@@ -164,6 +164,13 @@ export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, 
   // The filter whose list the Filters sheet shows.
   const [filterKind, setFilterKind] = useState<FilterKind>();
   const barRef = useRef<HTMLElement>(null);
+  // A page opened from far down Browse starts at its top; going back to Browse keeps its place.
+  const shownTabRef = useRef(tab);
+  useLayoutEffect(() => {
+    if (shownTabRef.current === 'browse' && tab !== 'browse')
+      document.documentElement.scrollTop = 0;
+    shownTabRef.current = tab;
+  }, [tab]);
   const titleTip = useTip();
   const close = () => setSheet(undefined);
   const openFilters = () => {

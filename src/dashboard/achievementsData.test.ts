@@ -38,6 +38,11 @@ describe('trackRow', () => {
     expect(row(track)).toMatchObject({ next, value });
   });
 
+  it('rounds a figure as elsewhere while no goal is read by it', () => {
+    expect(row({ id: 'dayTokens', tier: 4, value: 1_577_937_819 }).value).toBe('1.58bn');
+    expect(row({ id: 'conversationHours', tier: 1, value: 1.46 * HOUR_MS }).value).toBe('1.5 h');
+  });
+
   it('never rounds a figure up to the goal it has not reached', () => {
     expect(row({ id: 'tokens', since: '2026-11-11', tier: 1, value: 999_999_999 }).value).toBe('999m');
     expect(row({ id: 'conversationHours', tier: 0, value: HOUR_MS - 1 }).value).toBe('0.9 h');

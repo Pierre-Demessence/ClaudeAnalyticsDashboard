@@ -79,8 +79,10 @@ describe('yearFigures', () => {
     expect(figures.streak).toEqual({ bar: 341, days: 2 });
     const blocked = { ...history, blockedDays: [{ day: '2026-01-03', until: '2026-01-05T00:00:00Z' }] };
     expect(yearFigures(blocked, ctx)!.streak).toEqual({ bar: 0, days: 3 });
-    // A day of 2025 counts in 2025 alone.
-    expect(yearFigures(answerOf(records, 2025), ctx)!.streak!.days).toBe(1);
+    // A day of 2025 counts in 2025 alone, and so does a blocked one of 2026.
+    const before = answerOf(records, 2025);
+    expect(yearFigures(before, ctx)!.streak!.days).toBe(1);
+    expect(yearFigures({ ...before, blockedDays: [{ day: '2026-01-01', until: '2026-01-02T00:00:00Z' }] }, ctx)!.streak!.days).toBe(1);
   });
 
   it('starts its charts at the first stored day, and stops them today', () => {

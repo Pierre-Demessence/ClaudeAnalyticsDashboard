@@ -304,16 +304,16 @@ select {
 
 .busy,
 .note,
+.empty,
+small {
+  color: var(--text-secondary);
+}
+
 /* A page with nothing to show says so in its middle. */
 .page-empty {
   margin: 0;
   padding: 60px 0;
   text-align: center;
-}
-
-.empty,
-small {
-  color: var(--text-secondary);
 }
 
 .note {

@@ -96,7 +96,7 @@ function Days({ figures: { bars, from, models, months, peak, streak, year }, pho
           </>
         )}
       </div>
-      <div className="year-months">
+      <div className="year-review-months">
         {shownMonths.map(({ name, bar, total }, i) => (
           // A month after one of a few days is kept clear of its name.
           <span key={name} style={{ left: i === 1 && !phone ? `max(3.25em, ${percentOf(bar, count)})` : percentOf(bar, count) }}>
@@ -251,7 +251,7 @@ export function Year({ anonymous, choice, ctx, generatedAt, onShare, phone }: Pr
         {figures
           ? (
               // After a failure the page still holds the year before: it stays dimmed beside the error.
-              <div aria-busy={loading} className={loading || error ? 'year stale' : 'year'}>
+              <div aria-busy={loading} className={loading || error ? 'year-review stale' : 'year-review'}>
                 <Report figures={figures} phone={phone} />
               </div>
             )

@@ -10,8 +10,8 @@ const usd = new Intl.NumberFormat(LOCALE, { currency: 'USD', currencyDisplay: 'n
 const usdShort = new Intl.NumberFormat(LOCALE, { currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0, style: 'currency' });
 const compact = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1, notation: 'compact' });
 const compactFigures = new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 3, minimumSignificantDigits: 3, notation: 'compact' });
-// Cut off, never rounded up: a figure just under a goal must not read as the goal.
-const figures = new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 3, notation: 'compact', roundingMode: 'trunc' });
+const figures = new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 3, notation: 'compact' });
+const figuresCut = new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 3, notation: 'compact', roundingMode: 'trunc' });
 const fullDate = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 const dateTime = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', hour: '2-digit', minute: '2-digit', month: 'short', weekday: 'short' });
 const date = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
@@ -51,8 +51,11 @@ export const formatUsdAmount = (value: number) => (value < 100 ? usd.format(valu
 export const formatTokens = (value: number) => compact.format(value);
 /** A headline token count, to three figures ("3.21m", "24.8m"); under a thousand, the number itself. */
 export const formatTokenCount = (value: number) => (value < 1000 ? integer.format(value) : compactFigures.format(value));
-/** A count of millions or more, in three figures at most: "1.58bn", "100m". */
-export const formatFigureCount = (value: number) => figures.format(value);
+/** A count of millions or more, in three figures at most: "1.58bn", "100m". Cut off where rounding would read as `goal`, not yet reached. */
+export function formatFigureCount(value: number, goal?: number) {
+  const rounded = figures.format(value);
+  return goal !== undefined && value < goal && rounded === figures.format(goal) ? figuresCut.format(value) : rounded;
+}
 /** A local day (`YYYY-MM-DD`) with its year. */
 export const formatFullDay = (day: string) => fullDate.format(new Date(`${day}T12:00:00`));
 export const formatDateTime = (value: string | number) => dateTime.format(new Date(value));

@@ -113,6 +113,13 @@
   flex: none;
 }
 
+/* A short window shows every entry without scrolling. */
+@media (height < 730px) {
+  .side-nav a {
+    padding-block: 6px;
+  }
+}
+
 .user-button {
   width: 100%;
   height: auto;
@@ -491,6 +498,35 @@
 
 .title-spacer {
   flex: 1 1 0;
+}
+
+/* The range and Share wrap as one, so that Share stays at the right end of the row. */
+.title-share {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.title-share .range-picker {
+  min-width: 0;
+}
+
+.title-share > button {
+  flex: none;
+  margin: 1px 0 0 auto;
+}
+
+/* Where its label would push the Last 12 months range off the title's line. */
+@media (width < 1320px) {
+  .title-share > button {
+    width: 32px;
+    padding: 0;
+  }
+
+  .title-share > button span {
+    display: none;
+  }
 }
 
 /* Dialogs: the Settings form and the confirmation over it. */

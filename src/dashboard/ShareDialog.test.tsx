@@ -99,12 +99,13 @@ afterEach(() => {
 function open({ anonymous = false, filters, phone = false }: { anonymous?: boolean; filters?: PickedFilters; phone?: boolean } = {}) {
   const onClearFilters = vi.fn();
   const request: ShareRequest = { anonymous, choice: { back: 0, kind: 'preset', preset: '4weeks' }, ctx, filters, generatedAt: new Date(NOW).toISOString(), onClearFilters };
-  render(
+  const dialog = (generatedAt: string) => (
     <ToastProvider>
-      <ShareDialog onClose={() => {}} open phone={phone} request={request} />
-    </ToastProvider>,
+      <ShareDialog onClose={() => {}} open phone={phone} request={{ ...request, generatedAt }} />
+    </ToastProvider>
   );
-  return { onClearFilters };
+  const { rerender } = render(dialog(request.generatedAt));
+  return { onClearFilters, reload: (generatedAt: string) => rerender(dialog(generatedAt)) };
 }
 
 const hideNames = () => screen.findByRole('switch', { name: 'Hide names' });
@@ -123,6 +124,19 @@ describe('share dialog', () => {
     expect(image().textContent).toContain('Top project');
     expect(image().textContent).toContain('secret-app');
     expect(downloads).toEqual([{ name: expect.stringMatching(/^claude-usage-2026-\d\d-\d\d-2026-\d\d-\d\d\.png$/), href: 'blob:image' }]);
+  });
+
+  it('reads the period again once the dashboard has new data', async () => {
+    const { reload } = open();
+    await ready('Download');
+    const ranges = () => requests.filter(url => url.startsWith('/api/range')).length;
+    expect(ranges()).toBe(1);
+    const drawn = vi.mocked(HTMLCanvasElement.prototype.toBlob).mock.calls.length;
+    reload(new Date(NOW + 60_000).toISOString());
+    await waitFor(() => expect(ranges()).toBe(2));
+    // The image of the new answer is drawn before the test takes the canvas away.
+    await waitFor(() => expect(vi.mocked(HTMLCanvasElement.prototype.toBlob).mock.calls.length).toBeGreaterThan(drawn));
+    await ready('Download');
   });
 
   it('copies the same PNG and says so', async () => {

@@ -37,13 +37,17 @@ const TRACK_LOOKS: Record<TrackId, TrackLook> = {
 const goalsOf = new Map(TRACKS.map(({ id, goals }) => [id, goals]));
 
 /** A track's figure or goal. It never rounds up, so that none reads as a goal it has not reached. */
-function formatFigure(id: TrackId, value: number): string {
-  // Active time, in hours to one decimal.
-  if (id === 'conversationHours')
-    return `${Math.floor(value / (HOUR_MS / 10)) / 10} h`;
+function formatFigure(id: TrackId, value: number, goal?: number): string {
+  // Active time, in hours to one decimal, cut off where rounding would reach the goal.
+  if (id === 'conversationHours') {
+    const tenths = value / (HOUR_MS / 10);
+    const rounded = Math.round(tenths);
+    const short = goal !== undefined && value < goal && rounded >= goal / (HOUR_MS / 10) ? Math.floor(tenths) : rounded;
+    return `${short / 10} h`;
+  }
   const { unit } = TRACK_LOOKS[id];
   if (value >= 1e6)
-    return formatFigureCount(value);
+    return formatFigureCount(value, goal);
   return unit ? plural(value, unit) : formatInteger(value);
 }
 
@@ -79,7 +83,7 @@ export function trackRow({ id, since, tier, value }: Achievement, { now, timeZon
     reached,
     share: goal === undefined ? 1 : Math.min(1, value / goal),
     tier,
-    value: formatFigure(id, value),
+    value: formatFigure(id, value, goal),
   };
 }
 

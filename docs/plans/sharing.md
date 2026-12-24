@@ -1,7 +1,6 @@
 # B88 Sharing
 
-Status: approved; every design choice is made (B88b). Next: the full checks and the two reviews; B88d's screenshots and headless run are
-finished with the full checks, after B88i.
+Status: built and reviewed. Waits for the user's test on their data and their "finish".
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
 answers its AC3, AC5, AC6, AC9, AC11 and AC12.
@@ -10,8 +9,6 @@ answers its AC3, AC5, AC6, AC9, AC11 and AC12.
 
 The dashboard makes something to show others: an image of a period's usage, ready to paste in a chat. It
 also gains two pages to look back on: the year in review, and achievements earned from everything stored.
-
-Started at: 9fe421d
 
 ## Changes to the parent (written into it)
 
@@ -213,6 +210,10 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   week, so that a shared image claims no day to come; change `shown` in `shareImageData`.
   Decided during the run: Clear filters in the dialog keeps it open on the image without filters, which shows what
   the click did; close it in `onClearFilters` in `App.tsx`.
+  Decided during the run: where the dates and picked values do not fit beside the image's title, they take a line under
+  it, with projects and branches counted if their names would not fit there either; change `noteOf` in `ShareImage.tsx`.
+  Decided during the run: below 1320 px Tokens' Share shows its icon alone, so that the Last 12 months range stays on
+  the title's line; change the media query in `shell.css`.
 - [x] **B88e** The `year` view and section, the year's bounds and the kinds of user (AC7, AC8, AC11, AC12, AC14). Depends
   on: B88c. Check: core and `api` tests. Visible after: nothing: no page yet. Needs you: nothing.
 - [x] **B88f** The year in review at its chosen place, with its Share button (AC1, AC7, AC9, AC11, AC13).

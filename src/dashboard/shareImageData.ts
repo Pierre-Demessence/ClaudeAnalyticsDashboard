@@ -52,6 +52,8 @@ export interface ShareImageData {
   peak?: { bar: number; text: string };
   /** The values of the filters picked: their names, or how many with names hidden. */
   picked?: string;
+  /** `picked` with projects and branches counted, for where their names do not fit. */
+  pickedCounted?: string;
   title: string;
   to: string;
 }
@@ -80,11 +82,12 @@ export const clipName = (name: string) => (name.length > NAME_LENGTH ? `${name.s
 
 const counted = (count: number, one: string, many: string) => `${formatInteger(count)} ${count === 1 ? one : many}`;
 
-/** The picked values of one filter: the first named, the others counted. Without any name, their count alone. */
+/** The picked values of one filter: the first named, each name once, the others counted. Without any name, their count alone. */
 function pickedPart(keys: readonly string[] | undefined, nameOf: (key: string) => string | undefined, one: string, many: string): string[] {
   if (!keys?.length)
     return [];
-  const names = keys.map(nameOf).filter(name => name !== undefined).slice(0, PICKED_NAMED);
+  // Two projects' branches of one name read as that name and one more.
+  const names = [...new Set(keys.map(nameOf).filter(name => name !== undefined))].slice(0, PICKED_NAMED);
   const rest = keys.length - names.length;
   if (names.length === 0)
     return [counted(rest, one, many)];
@@ -163,6 +166,7 @@ export function shareImageData({ choice, ctx, filters, hidden, history, seen }: 
   // A preset stepped back or a custom range is no longer "Last …": its dates name it.
   const preset = choice.kind === 'preset' && choice.back === 0 ? PRESETS.find(known => known.id === choice.preset)?.label : undefined;
   const picked = pickedLine({ filters, hidden, seen, usage });
+  const pickedCounted = pickedLine({ filters, hidden: true, seen, usage });
 
   return {
     ...chart,
@@ -183,7 +187,7 @@ export function shareImageData({ choice, ctx, filters, hidden, history, seen }: 
       { label: ['', conversations === 1 ? 'conversation' : 'conversations'], value: formatInteger(conversations) },
       { label: ['active', stats.activeDays === 1 ? 'day' : 'days'], value: formatInteger(stats.activeDays) },
     ],
-    ...picked !== undefined && { picked },
+    ...picked !== undefined && { picked, pickedCounted },
     title: preset ?? rangeLabel(shown, ctx.timeZone),
     to,
   };
