@@ -107,10 +107,10 @@ function pickedLine({ filters, hidden, seen, usage }: { filters?: PickedFilters;
 }
 
 /** "73%", and "<1%" for a share that would round to nothing. */
-const shareText = (share: number) => (share > 0 && share < 0.5 ? '<1%' : formatPercent(share));
+export const shareText = (share: number) => (share > 0 && share < 0.5 ? '<1%' : formatPercent(share));
 
 /** The bars, their models and the busiest of them, from the chart's rows. */
-function chartOf(rows: readonly UsageQueryRow[], starts: readonly string[], period: 'day' | 'week', metric: Metric) {
+export function chartOf(rows: readonly UsageQueryRow[], starts: readonly string[], period: 'day' | 'week', metric: Metric) {
   const ranking = modelRanking(rows, metric);
   const slots = new Map(ranking.map(({ series }, slot) => [series.family, slot]));
   const bars = new Map(starts.map(start => [start, ranking.map(() => 0)]));

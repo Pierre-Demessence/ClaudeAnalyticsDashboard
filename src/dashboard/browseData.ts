@@ -4,6 +4,7 @@ import type { VerdictKind } from '@/dashboard/verdict';
 
 import { bestPlan, evaluatePlans } from '@/core/planFit';
 import { PLAN_LABELS } from '@/core/plans';
+import { openingYear } from '@/core/year';
 import { streaks } from '@/dashboard/activityData';
 import { formatInteger, formatReadingPercent, formatTokenCount } from '@/dashboard/format';
 import { plural } from '@/dashboard/insightsData';
@@ -72,6 +73,9 @@ export function browseValues(summary: Summary, now: number): Partial<Record<TabI
   const { tips } = summary.usage;
   if (tips > 0)
     values.insights = { text: plural(tips, 'tip') };
+  const year = openingYear(summary.usage.days, { now, timeZone: summary.timeZone });
+  if (year !== undefined)
+    values.year = { text: String(year) };
 
   return values;
 }

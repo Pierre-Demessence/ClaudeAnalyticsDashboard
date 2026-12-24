@@ -96,7 +96,7 @@ describe('browse', () => {
     expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Limits', 'Usage']);
     expect(groups.map(group => within(group).getAllByRole('link').map(link => link.getAttribute('href')))).toEqual([
       ['#/overview', '#/weeks', '#/sessions', '#/plans', '#/calibration'],
-      ['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights'],
+      ['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights', '#/year'],
     ]);
     expect(within(groups[0]!).getAllByRole('link').map(link => link.querySelector('svg')).every(Boolean)).toBe(true);
   });
@@ -401,6 +401,6 @@ describe('browse', () => {
 
   it('has the values as data, for the views that have one', () => {
     const data = withWeeks(withPlanFit(summary()), 1, 4);
-    expect(Object.keys(browseValues(data, NOW)).sort()).toEqual(['activity', 'overview', 'plans', 'projects', 'sessions', 'tokens', 'weeks']);
+    expect(Object.keys(browseValues(data, NOW)).sort()).toEqual(['activity', 'overview', 'plans', 'projects', 'sessions', 'tokens', 'weeks', 'year']);
   });
 });

@@ -58,7 +58,7 @@ function Harness({ data, phone }: { data: Summary; phone: boolean }) {
   const [whatIf, setWhatIf] = useState<WhatIfState>(DEFAULT_WHAT_IF);
   return (
     <TipProvider>
-      {!phone && <TitleRow busy={false} onRefresh={() => {}} onShare={() => {}} onWhatIfChange={setWhatIf} summary={data} tab="plans" whatIf={whatIf} />}
+      {!phone && <TitleRow busy={false} onRefresh={() => {}} onShare={() => {}} onShareYear={() => {}} onWhatIfChange={setWhatIf} summary={data} tab="plans" whatIf={whatIf} />}
       <Plans onWhatIfChange={setWhatIf} phone={phone} summary={data} whatIf={whatIf} />
     </TipProvider>
   );

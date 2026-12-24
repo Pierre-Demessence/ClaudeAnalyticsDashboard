@@ -101,6 +101,17 @@ export function ShareImage({ color, data, fontCss, measure, ref }: Props) {
     return { model, shareX: x + 23 + nameWidth + 7, x };
   });
 
+  // A month starting just after the label before it is pushed past it.
+  let axisEnd = -Infinity;
+  const axis = data.axis.map((label) => {
+    let x = LEFT + label.bar * step;
+    if (!label.end) {
+      x = Math.max(x, axisEnd + 14);
+      axisEnd = x + measure(label.text, 19, 400);
+    }
+    return { ...label, x };
+  });
+
   return (
     <svg
       aria-label={`${data.title}: ${data.figures.map(({ label, value }) => `${value} ${label.filter(Boolean).join(' ')}`).join(', ')}`}
@@ -135,8 +146,8 @@ export function ShareImage({ color, data, fontCss, measure, ref }: Props) {
           <text fill={ink} fontSize={21} fontWeight={700} textAnchor={flipped ? 'end' : 'start'} x={peakX + (flipped ? -10 : 10)} y={CHART_BASE - CHART_HEIGHT - 30 + 21 * BASELINE}>{data.peak.text}</text>
         </>
       )}
-      {data.axis.map(label => (
-        <text fill={muted} fontSize={19} key={`${label.bar}-${label.text}`} textAnchor={label.end ? 'end' : 'start'} x={LEFT + label.bar * step} y={CHART_BASE + 12 + 19 * BASELINE}>{label.text}</text>
+      {axis.map(label => (
+        <text fill={muted} fontSize={19} key={`${label.bar}-${label.text}`} textAnchor={label.end ? 'end' : 'start'} x={label.x} y={CHART_BASE + 12 + 19 * BASELINE}>{label.text}</text>
       ))}
 
       {legend.map(({ model, shareX, x }) => (

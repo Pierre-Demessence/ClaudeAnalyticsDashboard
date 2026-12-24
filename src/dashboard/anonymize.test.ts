@@ -98,6 +98,15 @@ describe('anonymizeSummary', () => {
   });
 });
 
+describe('anonymizeRanged on the year in review', () => {
+  it('names its projects as Projects does', () => {
+    const range = { from: Date.parse('2026-01-01T00:00:00Z'), to: Date.parse('2026-10-03T00:00:00Z') };
+    const named = (view: 'projects' | 'year') => anonymizeRanged(buildRanged(input, range, undefined, { view })).usage.projectList!.map(row => [row.key, row.name, row.path]);
+    expect(named('year')).toEqual(named('projects'));
+    expect(JSON.stringify(anonymizeRanged(buildRanged(input, range, undefined, { view: 'year' })))).not.toMatch(/secret|other-repo/);
+  });
+});
+
 describe('anonymizeSearch', () => {
   const real = () => buildSearch(createRecordIndex(input.records), input.titles);
 

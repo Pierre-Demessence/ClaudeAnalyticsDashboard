@@ -1,0 +1,473 @@
+/* The year in review: a report set straight on the page's ground, large figures and no card. */
+
+.year-since {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.year-empty {
+  margin: 0;
+  padding: 60px 0;
+  text-align: center;
+}
+
+.year {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 72px;
+  padding: 20px 0 40px;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.15s;
+}
+
+.year.stale {
+  opacity: 0.5;
+}
+
+.year p,
+.year ul,
+.year dl,
+.year dd {
+  margin: 0;
+  padding: 0;
+}
+
+.year ul {
+  list-style: none;
+}
+
+.year h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.year-section {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.year-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-bottom: 40px;
+  border-bottom: 1px solid var(--nav-border);
+}
+
+.year-numbers p {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.year-numbers strong {
+  margin-left: -0.03em;
+  font-size: 76px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.year-numbers span {
+  color: var(--text-secondary);
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+@container (min-width: 1300px) {
+  .year-numbers strong {
+    font-size: 144px;
+  }
+
+  .year-numbers span {
+    font-size: 22px;
+  }
+}
+
+.year-days {
+  position: relative;
+  height: 340px;
+  margin-top: 30px;
+  border-bottom: 1px solid var(--text-tertiary);
+}
+
+.year-days span {
+  position: absolute;
+}
+
+.year-peak-line {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  height: 26px;
+  border-left: 2px solid var(--text-primary);
+}
+
+.year-peak {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  margin-left: 12px;
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.year-peak.flipped {
+  margin: 0 10px 0 0;
+}
+
+.year-months {
+  position: relative;
+  height: 50px;
+  margin-top: -14px;
+  font-size: 17px;
+}
+
+.year-months > span {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.year-months > span > span {
+  color: var(--text-secondary);
+}
+
+.year-months strong {
+  font-weight: 600;
+}
+
+.year-streak {
+  position: relative;
+  height: 34px;
+  margin-top: -10px;
+  font-size: 17px;
+}
+
+.year-streak-line {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  height: 9px;
+  border: 2px solid var(--text-primary);
+  border-top: 0;
+}
+
+.year-streak p {
+  position: absolute;
+  top: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.year-strip {
+  display: flex;
+  gap: 3px;
+  height: 64px;
+}
+
+.year-strip span {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.year-families {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px 24px;
+  font-size: 17px;
+}
+
+.year-families li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.year-families li > span:last-child {
+  color: var(--text-secondary);
+}
+
+.year-families strong {
+  font-size: 56px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.year-family {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.year-family span {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.year-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.year-projects li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.year-projects p {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.year-projects strong {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.year-projects b {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.year-projects p > span {
+  min-width: 4.2em;
+  color: var(--text-secondary);
+  font-size: 17px;
+  text-align: right;
+}
+
+.year-track {
+  display: block;
+  height: 18px;
+  background: var(--track);
+}
+
+.year-track span {
+  display: block;
+  height: 100%;
+  background: var(--series-1);
+}
+
+.year-hours {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 200px;
+  border-bottom: 1px solid var(--text-tertiary);
+}
+
+.year-hours span {
+  flex: 1 1 0;
+  background: color-mix(in srgb, var(--series-1) 42%, var(--surface-0));
+}
+
+.year-hours span.marked {
+  background: var(--series-1);
+}
+
+.year-hour-axis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: -14px;
+  color: var(--text-secondary);
+  font-size: 17px;
+}
+
+.year .year-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  color: var(--link);
+  font-size: 72px;
+}
+
+.year-kind svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.year-kind strong {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.year-kind span {
+  margin-left: 8px;
+  color: var(--text-secondary);
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.year .year-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 44px;
+  color: var(--text-secondary);
+  font-size: 28px;
+  letter-spacing: -0.01em;
+  line-height: 1.6;
+}
+
+.year-facts span {
+  white-space: nowrap;
+}
+
+.year-facts strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+/* The phone's row under the title: the years at the left, Share at the right. */
+.year-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 0;
+}
+
+.year-head .year-share {
+  margin-left: auto;
+}
+
+@media (max-width: 767px) {
+  .year {
+    gap: 44px;
+    padding: 8px 4px 24px;
+  }
+
+  .year h2 {
+    font-size: 22px;
+  }
+
+  .year-section {
+    gap: 18px;
+  }
+
+  .year-numbers {
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 28px;
+  }
+
+  .year-numbers strong {
+    font-size: 72px;
+  }
+
+  .year-days {
+    height: 200px;
+  }
+
+  .year-peak {
+    font-size: 14px;
+  }
+
+  .year-months {
+    height: 18px;
+    margin-top: -8px;
+    font-size: 14px;
+  }
+
+  .year-streak {
+    margin-top: -8px;
+    font-size: 14px;
+  }
+
+  .year-month-totals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 20px;
+    font-size: 14px;
+  }
+
+  .year-month-totals div {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .year-month-totals dt {
+    color: var(--text-secondary);
+  }
+
+  .year-month-totals dd {
+    font-weight: 600;
+  }
+
+  .year-strip {
+    height: 40px;
+  }
+
+  .year-families {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 14px;
+  }
+
+  .year-families strong {
+    font-size: 36px;
+  }
+
+  .year-projects strong {
+    font-size: 20px;
+  }
+
+  .year-projects b {
+    font-size: 18px;
+  }
+
+  .year-projects p > span {
+    font-size: 14px;
+  }
+
+  .year-track {
+    height: 12px;
+  }
+
+  .year-hours {
+    gap: 3px;
+    height: 130px;
+  }
+
+  .year-hour-axis {
+    margin-top: -8px;
+    font-size: 13px;
+  }
+
+  .year .year-kind {
+    gap: 8px 12px;
+    font-size: 40px;
+  }
+
+  .year-kind span {
+    flex-basis: 100%;
+    margin-left: 0;
+    font-size: 15px;
+  }
+
+  .year .year-facts {
+    gap: 2px 22px;
+    font-size: 19px;
+  }
+}

@@ -1,6 +1,6 @@
 # B88 Sharing
 
-Status: approved; every design choice is made (B88b). Next: B88f; B88d's screenshots and headless run are
+Status: approved; every design choice is made (B88b). Next: B88g; B88d's screenshots and headless run are
 finished with the full checks, after B88i.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
@@ -215,9 +215,11 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   the click did; close it in `onClearFilters` in `App.tsx`.
 - [x] **B88e** The `year` view and section, the year's bounds and the kinds of user (AC7, AC8, AC11, AC12, AC14). Depends
   on: B88c. Check: core and `api` tests. Visible after: nothing: no page yet. Needs you: nothing.
-- [ ] **B88f** The year in review at its chosen place, with its Share button (AC1, AC7, AC9, AC11, AC13).
+- [x] **B88f** The year in review at its chosen place, with its Share button (AC1, AC7, AC9, AC11, AC13).
   Depends on: B88d, B88e. Check: view, `tabs` and `anonymize` tests; screenshots. Visible after: the year in
   review. Needs you: nothing.
+  Decided during the run: the year's charts have no readout on hover or tap, the board drawing a report to read;
+  add them to `Days` and the hours in `Year.tsx`.
 - [ ] **B88g** `core/achievements.ts` and `GET /api/achievements`, with its place in the `AGENTS.md` line that
   lists the stored-data routes (AC10 to AC12, AC14). Depends on: B88c (the bench before any change).
   Check: core and `api` tests. Visible after: nothing: no page yet. Needs you: nothing.

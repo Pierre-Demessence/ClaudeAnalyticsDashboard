@@ -105,9 +105,9 @@ describe('app', () => {
     expect(screen.queryByRole('heading', { name: 'Tokens per day' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview');
     const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
-    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration', 'Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights']);
+    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration', 'Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights', 'Year in review']);
     expect(within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('heading').map(h => h.textContent)).toEqual(['Limits', 'Usage']);
-    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', ...Array.from({ length: 10 }).fill(null)]);
+    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', ...Array.from({ length: 11 }).fill(null)]);
     expect(document.querySelector('.brand')!.textContent).toBe(brand.name);
     expect(document.querySelector('.status-bar')).toBeNull();
     // 95 % after 4 days: the trend fallback crosses the cap before reset.
@@ -694,7 +694,7 @@ describe('app', () => {
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Browse');
       expect(screen.getByRole('heading', { name: 'Usage' })).toBeTruthy();
       expect(within(screen.getByRole('navigation', { name: 'Limits' })).getByRole('link', { name: /^Overview/ }).textContent).toMatch(/95% · cap likely/);
-      expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights']);
+      expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights', '#/year']);
       expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Browse' }).getAttribute('aria-current')).toBe('page');
     });
 
@@ -727,7 +727,7 @@ describe('app', () => {
         dispatchEvent(new HashChangeEvent('hashchange'));
       });
       expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href')))
-        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects?project=p1&unit=usd', '#/tools?project=p1&unit=usd', '#/insights?project=p1&unit=usd']);
+        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects?project=p1&unit=usd', '#/tools?project=p1&unit=usd', '#/insights?project=p1&unit=usd', '#/year']);
     });
 
     it('shows Overview on a desktop for #/browse', async () => {
@@ -959,6 +959,44 @@ describe('share', () => {
     const [tokens] = rangeAsks(fetch, 'tokens');
     expect([shared!.get('from'), shared!.get('to'), shared!.getAll('model')]).toEqual([tokens!.get('from'), tokens!.get('to'), ['claude-opus-5-5']]);
     expect(await within(screen.getByRole('dialog')).findByRole('img', { name: /Last 12 months: \$/ })).toBeTruthy();
+  });
+
+  it('shows the year in review, with a Share button for the image of that year', async () => {
+    location.hash = '#/year';
+    const fetch = serve(fontFiles);
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Every day' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Year in review');
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    const year = new Date(NOW - DAY_MS).getUTCFullYear();
+    expect(await within(await screen.findByRole('dialog', { name: 'Share' })).findByRole('img', { name: new RegExp(`^${year}: `) })).toBeTruthy();
+    // The page's answer and the dialog's own, which masks by its own switch.
+    expect(rangeAsks(fetch, 'year')).toHaveLength(2);
+    expect(rangeAsks(fetch, 'share')).toHaveLength(0);
+  });
+
+  it('says so for a year without a call, and offers the others', async () => {
+    location.hash = '#/year?year=2019';
+    const fetch = serve(fontFiles);
+    render(<App />);
+    expect(await screen.findByText('No usage in 2019.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+    expect(rangeAsks(fetch, 'year')).toHaveLength(0);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Year' })).getByRole('button', { name: String(new Date(NOW - DAY_MS).getUTCFullYear()) }));
+    await act(async () => {
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByRole('heading', { name: 'Every day' })).toBeTruthy();
+  });
+
+  it('shows the year on a phone under its title, with the way back to Browse', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    location.hash = '#/year';
+    serve(fontFiles);
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Every day' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
+    expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Browse' }).getAttribute('aria-current')).toBe('true');
   });
 
   it('has no Share button on another tab', async () => {

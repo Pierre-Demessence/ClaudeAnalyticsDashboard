@@ -3,14 +3,14 @@ import { useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { defaultChoice, FILTER_TABS, filtersFromHash, hasFilters, hasRange, HISTORY_TABS, pageFromHash, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useFilterChoice, usePageKey, useRangeChoice, useView, viewFromHash } from '@/dashboard/tabs';
+import { defaultChoice, FILTER_TABS, filtersFromHash, hasFilters, hasRange, HISTORY_TABS, pageFromHash, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useFilterChoice, usePageKey, useRangeChoice, useView, viewFromHash, yearFromHash, yearHref } from '@/dashboard/tabs';
 
 describe('tabs', () => {
-  it('lists the eleven tabs in the menu\'s order, in its two groups', () => {
-    expect(TABS.map(t => t.id)).toEqual(['overview', 'weeks', 'sessions', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']);
+  it('lists the twelve tabs in the menu\'s order, in its two groups', () => {
+    expect(TABS.map(t => t.id)).toEqual(['overview', 'weeks', 'sessions', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights', 'year']);
     expect(TAB_GROUPS.map(g => [g.label, TABS.filter(t => t.group === g.id).map(t => t.label)])).toEqual([
       ['Limits', ['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration']],
-      ['Usage', ['Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights']],
+      ['Usage', ['Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights', 'Year in review']],
     ]);
   });
 
@@ -64,6 +64,14 @@ describe('tabFromHash', () => {
     expect(tabFromHash('#/nope')).toBe('overview');
     expect(tabFromHash('#/usage')).toBe('overview');
     expect(tabFromHash('#/breakdown?range=week')).toBe('overview');
+  });
+
+  it('reads the year of the year in review, and no other range', () => {
+    expect(tabFromHash('#/year?year=2025')).toBe('year');
+    expect(hasRange('year')).toBe(false);
+    expect([yearFromHash('#/year?year=2025'), yearFromHash(yearHref(2024))]).toEqual([2025, 2024]);
+    for (const hash of ['#/year', '#/year?year=25', '#/year?year=abcd', '#/year?year=20250', '#/year?year='])
+      expect(yearFromHash(hash), hash).toBeUndefined();
   });
 
   it('ignores the range after the tab', () => {

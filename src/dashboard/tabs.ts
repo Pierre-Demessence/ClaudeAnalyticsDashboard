@@ -18,6 +18,7 @@ export const TABS = [
   { id: 'conversations', group: 'usage', label: 'Conversations' },
   { id: 'tools', group: 'usage', label: 'Tools' },
   { id: 'insights', group: 'usage', label: 'Insights' },
+  { id: 'year', group: 'usage', label: 'Year in review' },
 ] as const;
 
 export type TabId = (typeof TABS)[number]['id'];
@@ -139,6 +140,15 @@ function viewPath(hash: string): { id: string; page?: string } {
   return key ? { id, page: decodeKey(key) } : { id };
 }
 
+/** The year in review of one year, at `#/year?year=2025`; `#/year` opens on the one the review picks. */
+export const yearHref = (year: number) => `#/year?year=${year}`;
+
+/** The year the hash asks the review for; undefined for none or one that is no four-digit year. */
+export function yearFromHash(hash: string): number | undefined {
+  const year = new URLSearchParams(splitHash(hash).query).get('year');
+  return year !== null && /^\d{4}$/.test(year) ? Number(year) : undefined;
+}
+
 /** The key of the page the hash opens; undefined on a tab itself. */
 export const pageFromHash = (hash: string): string | undefined => viewPath(hash).page;
 
@@ -191,6 +201,9 @@ const useHash = (): string => useSyncExternalStore(onHashChange, () => location.
 
 /** Active view, kept in the URL hash so the back button and bookmarks work. */
 export const useView = (phone: boolean): ViewId => viewFromHash(useHash(), phone);
+
+/** The year asked of the year in review, kept in the URL hash like the view. */
+export const useHashYear = (): number | undefined => yearFromHash(useHash());
 
 /** The key of the open page, kept in the URL hash like the view. */
 export const usePageKey = (): string | undefined => pageFromHash(useHash());

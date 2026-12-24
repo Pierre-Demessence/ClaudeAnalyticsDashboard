@@ -7,6 +7,7 @@ import type { SeenName } from '@/dashboard/filtersData';
 import type { PickedFilters } from '@/dashboard/tabs';
 
 import { includesNow, resolveRange } from '@/core/range';
+import { yearRange } from '@/core/year';
 import { useRangeData } from '@/dashboard/history';
 import { ShareImage } from '@/dashboard/ShareImage';
 import { shareImageData } from '@/dashboard/shareImageData';
@@ -14,6 +15,7 @@ import { imageColors, loadImageFont, measureText, svgToPng } from '@/dashboard/s
 import { Sheet } from '@/dashboard/Sheet';
 import { UsageEmpty } from '@/dashboard/UsageEmpty';
 import { useToast } from '@/dashboard/useToast';
+import { yearImageData } from '@/dashboard/yearData';
 import '@/dashboard/share.css';
 
 /** What the image is made of: the usage range, the filters and the unit picked. */
@@ -27,6 +29,8 @@ export interface ShareRequest {
   generatedAt: string;
   /** The names of the picked values the range may lack. */
   seen?: ReadonlyMap<string, SeenName>;
+  /** The image is of this whole year, in tokens, whatever the range and the filters. */
+  year?: number;
   onClearFilters: () => void;
 }
 
@@ -69,18 +73,20 @@ function download(blob: Blob, name: string) {
 }
 
 /** The image of the period, its Hide names switch, and Copy and Download. */
-function ShareBody({ anonymous, choice, ctx, filters, generatedAt, onClearFilters, seen }: ShareRequest) {
+function ShareBody({ anonymous, choice, ctx, filters, generatedAt, onClearFilters, seen, year }: ShareRequest) {
   // The dialog's own: it changes the image, never the dashboard's setting.
   const [hidden, setHidden] = useState(anonymous);
-  const range = useMemo(() => resolveRange(choice, ctx), [choice, ctx]);
+  const range = useMemo(() => (year === undefined ? resolveRange(choice, ctx) : yearRange(year, ctx)), [choice, ctx, year]);
   // The unit asks nothing of the server.
   const { unit: _unit, ...filter } = filters ?? {};
-  const { error, history, loading } = useRangeData(range, hidden, includesNow(range, ctx.now) ? generatedAt : undefined, { filter, view: 'share' });
+  const asked = year === undefined ? { filter, view: 'share' as const } : { view: 'year' as const };
+  const { error, history, loading } = useRangeData(range, hidden, includesNow(range, ctx.now) ? generatedAt : undefined, asked);
   const font = useImageFont();
-  const image = useMemo(
-    () => (history && !loading ? shareImageData({ choice, ctx, filters, hidden, history, seen }) : undefined),
-    [choice, ctx, filters, hidden, history, loading, seen],
-  );
+  const image = useMemo(() => {
+    if (!history || loading)
+      return undefined;
+    return year === undefined ? shareImageData({ choice, ctx, filters, hidden, history, seen }) : yearImageData(history, ctx, hidden);
+  }, [choice, ctx, filters, hidden, history, loading, seen, year]);
   const color = useMemo(() => (typeof image === 'object' ? imageColors() : undefined), [image]);
 
   const svgRef = useRef<SVGSVGElement>(null);

@@ -31,7 +31,7 @@ import { ShareDialog } from '@/dashboard/ShareDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
 import { StatusBar } from '@/dashboard/StatusBar';
 import { SummaryView } from '@/dashboard/Summary';
-import { defaultChoice, hasFilters, hasRange, tabHref, usePageKey, useView } from '@/dashboard/tabs';
+import { defaultChoice, hasFilters, hasRange, tabHref, useHashYear, usePageKey, useView } from '@/dashboard/tabs';
 import { useTheme } from '@/dashboard/theme';
 import { TipProvider } from '@/dashboard/Tip';
 import { TitleRow } from '@/dashboard/TitleRow';
@@ -46,6 +46,8 @@ import { usePhone } from '@/dashboard/usePhone';
 import { useSearch } from '@/dashboard/useSearch';
 import { useUpdate } from '@/dashboard/useUpdate';
 import { Weeks } from '@/dashboard/Weeks';
+import { Year } from '@/dashboard/Year';
+import { yearChoice } from '@/dashboard/yearData';
 import '@/dashboard/shell.css';
 
 const RELOAD_MS = 5 * 60_000;
@@ -60,7 +62,8 @@ export function App() {
   // Summary and Browse are phone pages without a tab: the data work below follows Overview, its tab.
   const tab = open === 'summary' || open === 'browse' ? 'overview' : open;
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  // What the Share dialog shows while open: the image of a year, else of the period.
+  const [sharing, setSharing] = useState<{ year?: number }>();
   // The Plans tab's what-if lives here: its menus are in the title row, outside the tab's content. It starts again from Opus on Sonnet, None moved, on each visit.
   const [whatIf, setWhatIf] = useState<WhatIfState>(DEFAULT_WHAT_IF);
   if (tab !== 'plans' && whatIf !== DEFAULT_WHAT_IF)
@@ -138,7 +141,11 @@ export function App() {
 
   const refresh = () => void run(refreshNow);
 
-  // The image is of the usage range, filters and unit last picked, from whichever view asks.
+  const askedYear = useHashYear();
+  const viewCtx = view?.ctx;
+  const year = useMemo(() => shown && viewCtx && yearChoice(shown.usage.days, viewCtx, askedYear), [askedYear, shown, viewCtx]);
+
+  // The period's image is of the usage range, filters and unit last picked, from whichever view asks.
   const usageChoice = useMemo(() => view?.picked?.usage ?? defaultChoice('tokens'), [view?.picked]);
   const shareRequest = view && shown && {
     anonymous,
@@ -151,8 +158,10 @@ export function App() {
       // Only a history tab can write the filters to the hash.
       location.hash = tabHref('tokens', view.picked, view.filters?.unit ? { unit: view.filters.unit } : undefined).slice(1);
     },
+    ...sharing?.year !== undefined && { year: sharing.year },
   };
-  const openShare = () => setSharing(true);
+  const openShare = () => setSharing({});
+  const openYearShare = (shared: number) => setSharing({ year: shared });
 
   const body = (
     <>
@@ -190,6 +199,7 @@ export function App() {
                 : <ConversationPage key={pageKey} phone={phone} state={conversation} view={view} />)}
               {tab === 'tools' && <Tools list={toolList} onList={setToolList} phone={phone} view={view} />}
               {tab === 'insights' && <Insights list={feedList} onList={setFeedList} phone={phone} view={view} />}
+              {tab === 'year' && year && <Year anonymous={anonymous} choice={year} ctx={view.ctx} generatedAt={shown.generatedAt} onShare={openYearShare} phone={phone} />}
             </>
           )
         : !error && <p className="empty">Loading…</p>}
@@ -262,14 +272,14 @@ export function App() {
                   {update.latest && update.noticeShown && <UpdateBar latest={update.latest} onClose={update.onCloseNotice} onUpdate={update.onOpenDialog} />}
                   {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
                   <main>
-                    {!onPage && <TitleRow busy={busy} onRefresh={refresh} onShare={openShare} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} />}
+                    {!onPage && <TitleRow busy={busy} onRefresh={refresh} onShare={openShare} onShareYear={openYearShare} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} year={year} />}
                     {view && hasFilters(tab) && !onPage && <FilterRow view={view} />}
                     {body}
                   </main>
                 </div>
               </div>
             )}
-        <ShareDialog onClose={() => setSharing(false)} open={sharing} phone={phone} request={shareRequest} />
+        <ShareDialog onClose={() => setSharing(undefined)} open={sharing !== undefined} phone={phone} request={shareRequest} />
         {update.latest && update.version && install && (
           <UpdateDialog install={install} latest={update.latest} onClose={closeUpdate} open={updateOpen} version={update.version} />
         )}

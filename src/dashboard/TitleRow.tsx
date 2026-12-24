@@ -4,12 +4,14 @@ import type { Summary } from '@/dashboard/api';
 import type { HistoryView } from '@/dashboard/history';
 import type { WhatIfState } from '@/dashboard/plansData';
 import type { TabId } from '@/dashboard/tabs';
+import type { YearChoice } from '@/dashboard/yearData';
 
 import { canCompare } from '@/dashboard/plansData';
 import { RangePicker } from '@/dashboard/RangePicker';
 import { LastReading, RefreshButton } from '@/dashboard/Refresh';
 import { TABS } from '@/dashboard/tabs';
 import { WhatIf } from '@/dashboard/WhatIf';
+import { YearControls, YearSubtitle } from '@/dashboard/Year';
 
 interface Props {
   busy: boolean;
@@ -19,18 +21,23 @@ interface Props {
   view?: HistoryView;
   /** The Plans tab's what-if. */
   whatIf: WhatIfState;
+  /** The year in review's year, on its tab. */
+  year?: YearChoice;
   onRefresh: () => void;
   onShare: () => void;
+  onShareYear: (year: number) => void;
   onWhatIfChange: (whatIf: WhatIfState) => void;
 }
 
-/** The open tab's name with its controls: the range picker on a history tab, with Share on Tokens, the what-if on Plans, the last reading and Refresh on Overview (the status bar holds them elsewhere). */
-export function TitleRow({ busy, onRefresh, onShare, onWhatIfChange, summary, tab, view, whatIf }: Props) {
+/** The open tab's name with its controls: the range picker on a history tab, with Share on Tokens, the year and Share on the year in review, the what-if on Plans, the last reading and Refresh on Overview (the status bar holds them elsewhere). */
+export function TitleRow({ busy, onRefresh, onShare, onShareYear, onWhatIfChange, summary, tab, view, whatIf, year }: Props) {
   const label = TABS.find(t => t.id === tab)!.label;
   return (
     <div className="title-row">
       <h1>{label}</h1>
+      {tab === 'year' && year && <YearSubtitle choice={year} />}
       <span className="title-spacer" />
+      {tab === 'year' && year && <YearControls choice={year} onShare={onShareYear} />}
       {view && <RangePicker view={view} />}
       {tab === 'tokens' && view && (
         <button aria-haspopup="dialog" onClick={onShare} type="button">
