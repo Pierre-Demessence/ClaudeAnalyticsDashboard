@@ -6,6 +6,17 @@
   --surface-0: #eff0f2;
   --surface-1: #f4f5f7;
   --surface-2: #ffffff;
+  /* The achievements' tiers, bronze to diamond, the same in both themes, each with the ink drawn on it. */
+  --tier-1: #a8623a;
+  --tier-1-ink: #ffffff;
+  --tier-2: #98a1af;
+  --tier-2-ink: #15171b;
+  --tier-3: #d9a514;
+  --tier-3-ink: #1c1605;
+  --tier-4: #2f8f9d;
+  --tier-4-ink: #ffffff;
+  --tier-5: #7a5fe0;
+  --tier-5-ink: #ffffff;
   /* The share image's ground, in the theme shown. */
   --image-ground: #ffffff;
   --border: #dcdee3;
@@ -293,6 +304,13 @@ select {
 
 .busy,
 .note,
+/* A page with nothing to show says so in its middle. */
+.page-empty {
+  margin: 0;
+  padding: 60px 0;
+  text-align: center;
+}
+
 .empty,
 small {
   color: var(--text-secondary);

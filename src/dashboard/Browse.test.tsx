@@ -96,7 +96,7 @@ describe('browse', () => {
     expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Limits', 'Usage']);
     expect(groups.map(group => within(group).getAllByRole('link').map(link => link.getAttribute('href')))).toEqual([
       ['#/overview', '#/weeks', '#/sessions', '#/plans', '#/calibration'],
-      ['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights', '#/year'],
+      ['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights', '#/year', '#/achievements'],
     ]);
     expect(within(groups[0]!).getAllByRole('link').map(link => link.querySelector('svg')).every(Boolean)).toBe(true);
   });
@@ -397,6 +397,14 @@ describe('browse', () => {
       renderBrowse({ ...summary(), calibration: undefined });
       expect(valueOf('Calibration')).toBeUndefined();
     });
+  });
+
+  it('says on Achievements the highest tier reached, once their answer is there', () => {
+    renderBrowse(summary());
+    expect(valueOf('Achievements')).toBeUndefined();
+    cleanup();
+    render(<Browse achievements={{ tracks: [{ id: 'tokens', since: '2026-12-01', tier: 2, value: 2e9 }, { id: 'streak', tier: 0, value: 1 }] }} onQuery={vi.fn()} query="" search={{}} summary={summary()} />);
+    expect(valueOf('Achievements')).toBe('1 silver');
   });
 
   it('has the values as data, for the views that have one', () => {

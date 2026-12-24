@@ -1,13 +1,14 @@
 import { CircleX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { Achievements } from '@/dashboard/Achievements';
 import type { Summary } from '@/dashboard/api';
 import type { WhatIfState } from '@/dashboard/plansData';
 
 import { checksForUpdates } from '@/core/versions';
 import { Activity } from '@/dashboard/Activity';
 import { anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
-import { addReading, deleteReading, loadStoredSummary, loadSummary, refreshNow, saveSettings } from '@/dashboard/api';
+import { addReading, deleteReading, loadAchievements, loadStoredSummary, loadSummary, refreshNow, saveSettings } from '@/dashboard/api';
 import { Browse } from '@/dashboard/Browse';
 import { Calibration } from '@/dashboard/Calibration';
 import { ConversationPage } from '@/dashboard/ConversationPage';
@@ -43,6 +44,7 @@ import { UpdateDialog } from '@/dashboard/UpdateDialog';
 import { UpdateBar } from '@/dashboard/UpdateNotice';
 import { useConversation } from '@/dashboard/useConversation';
 import { usePhone } from '@/dashboard/usePhone';
+import { useLoaded } from '@/dashboard/useLoaded';
 import { useSearch } from '@/dashboard/useSearch';
 import { useUpdate } from '@/dashboard/useUpdate';
 import { Weeks } from '@/dashboard/Weeks';
@@ -87,6 +89,8 @@ export function App() {
   const view = useHistoryView(shown, anonymous, tab, pageKey);
   const conversation = useConversation(tab === 'conversations' ? pageKey : undefined, anonymous, summary?.generatedAt);
   const search = useSearch(open === 'browse' && browseQuery !== undefined, anonymous, summary?.generatedAt);
+  // Browse's row says the highest tier reached.
+  const achievements = useLoaded(loadAchievements, open === 'achievements' || open === 'browse', summary?.generatedAt);
   const { closeDialog: closeUpdate, dialogOpen: updateOpen, install, view: update } = useUpdate(summary);
 
   // Overlapping requests (auto-reload during a save) may finish out of order: only the latest one counts.
@@ -175,7 +179,7 @@ export function App() {
         ? (
             <>
               {open === 'summary' && <SummaryView filters={view.filters} picked={view.picked} summary={shown} />}
-              {open === 'browse' && <Browse filters={view.filters} onQuery={setBrowseQuery} picked={view.picked} query={browseQuery ?? ''} search={search} summary={shown} />}
+              {open === 'browse' && <Browse achievements={achievements.answer} filters={view.filters} onQuery={setBrowseQuery} picked={view.picked} query={browseQuery ?? ''} search={search} summary={shown} />}
               {open === 'overview' && <Overview phone={phone} summary={shown} />}
               {tab === 'weeks' && <Weeks summary={shown} view={view} />}
               {tab === 'sessions' && <Sessions anonymous={anonymous} summary={shown} />}
@@ -200,6 +204,7 @@ export function App() {
               {tab === 'tools' && <Tools list={toolList} onList={setToolList} phone={phone} view={view} />}
               {tab === 'insights' && <Insights list={feedList} onList={setFeedList} phone={phone} view={view} />}
               {tab === 'year' && year && <Year anonymous={anonymous} choice={year} ctx={view.ctx} generatedAt={shown.generatedAt} onShare={openYearShare} phone={phone} />}
+              {tab === 'achievements' && <Achievements ctx={view.ctx} state={achievements} />}
             </>
           )
         : !error && <p className="empty">Loading…</p>}

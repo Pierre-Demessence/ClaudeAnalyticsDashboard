@@ -8,6 +8,7 @@ Noteworthy changes for users. The format follows
 
 ### Added
 
+- Achievements, in the Usage menu and in the phone's Browse, gives bronze to diamond medals for everything you have done, with the day each was reached and what the next one takes.
 - Year in review, in the Usage menu and in the phone's Browse, sums up a calendar year on one page, with a Share button for its image.
 - Share, on Tokens and in the phone's My dashboard menu, makes an image of the period to copy or download, with its own Hide names switch.
 - A refresh icon beside the version in the My dashboard menu checks for a new version right away, instead of waiting for the daily check. The icon appears only where the dashboard checks for updates.

@@ -1,3 +1,4 @@
+import type { Achievements } from '@/core/achievements';
 import type { Summary } from '@/dashboard/api';
 import type { TabId } from '@/dashboard/tabs';
 import type { VerdictKind } from '@/dashboard/verdict';
@@ -6,6 +7,7 @@ import { bestPlan, evaluatePlans } from '@/core/planFit';
 import { PLAN_LABELS } from '@/core/plans';
 import { streaks } from '@/core/streaks';
 import { openingYear } from '@/core/year';
+import { highestTier } from '@/dashboard/achievementsData';
 import { formatInteger, formatReadingPercent, formatTokenCount } from '@/dashboard/format';
 import { plural } from '@/dashboard/insightsData';
 import { sessionStatus, statusNumber, weeklyStatus } from '@/dashboard/limitStatusData';
@@ -22,7 +24,7 @@ export interface BrowseValue {
 }
 
 /** The views' values, as the views and the status bar say them; a view without a value is absent. */
-export function browseValues(summary: Summary, now: number): Partial<Record<TabId, BrowseValue>> {
+export function browseValues(summary: Summary, now: number, achievements?: Achievements): Partial<Record<TabId, BrowseValue>> {
   const values: Partial<Record<TabId, BrowseValue>> = {};
 
   const weekly = weeklyStatus(summary.current, now);
@@ -76,6 +78,10 @@ export function browseValues(summary: Summary, now: number): Partial<Record<TabI
   const year = openingYear(summary.usage.days, { now, timeZone: summary.timeZone });
   if (year !== undefined)
     values.year = { text: String(year) };
+  // Its own answer, which may come after the summary.
+  const tier = achievements && highestTier(achievements);
+  if (tier)
+    values.achievements = { text: tier };
 
   return values;
 }

@@ -234,10 +234,10 @@ export function Year({ anonymous, choice, ctx, generatedAt, onShare, phone }: Pr
 
   let content;
   if (year === undefined) {
-    content = <p className="empty year-empty">No usage yet.</p>;
+    content = <p className="empty page-empty">No usage yet.</p>;
   }
   else if (empty) {
-    content = <p className="empty year-empty">{`No usage in ${year}.`}</p>;
+    content = <p className="empty page-empty">{`No usage in ${year}.`}</p>;
   }
   else {
     content = (

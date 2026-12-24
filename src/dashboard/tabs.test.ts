@@ -6,11 +6,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defaultChoice, FILTER_TABS, filtersFromHash, hasFilters, hasRange, HISTORY_TABS, pageFromHash, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useFilterChoice, usePageKey, useRangeChoice, useView, viewFromHash, yearFromHash, yearHref } from '@/dashboard/tabs';
 
 describe('tabs', () => {
-  it('lists the twelve tabs in the menu\'s order, in its two groups', () => {
-    expect(TABS.map(t => t.id)).toEqual(['overview', 'weeks', 'sessions', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights', 'year']);
+  it('lists the thirteen tabs in the menu\'s order, in its two groups', () => {
+    expect(TABS.map(t => t.id)).toEqual(['overview', 'weeks', 'sessions', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights', 'year', 'achievements']);
     expect(TAB_GROUPS.map(g => [g.label, TABS.filter(t => t.group === g.id).map(t => t.label)])).toEqual([
       ['Limits', ['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration']],
-      ['Usage', ['Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights', 'Year in review']],
+      ['Usage', ['Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights', 'Year in review', 'Achievements']],
     ]);
   });
 
@@ -64,6 +64,12 @@ describe('tabFromHash', () => {
     expect(tabFromHash('#/nope')).toBe('overview');
     expect(tabFromHash('#/usage')).toBe('overview');
     expect(tabFromHash('#/breakdown?range=week')).toBe('overview');
+  });
+
+  it('opens the achievements at their hash, without a range or filters', () => {
+    expect(tabFromHash('#/achievements')).toBe('achievements');
+    expect(hasRange('achievements')).toBe(false);
+    expect(tabHref('achievements', {}, { models: ['m'], unit: 'usd' })).toBe('#/achievements');
   });
 
   it('reads the year of the year in review, and no other range', () => {

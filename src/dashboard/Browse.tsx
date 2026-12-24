@@ -1,5 +1,6 @@
 import { ChevronRight, Search } from 'lucide-react';
 
+import type { Achievements } from '@/core/achievements';
 import type { Summary } from '@/dashboard/api';
 import type { PickedFilters, PickedRanges } from '@/dashboard/tabs';
 import type { SearchState } from '@/dashboard/useSearch';
@@ -13,6 +14,8 @@ import '@/dashboard/filters.css';
 import '@/dashboard/browse.css';
 
 interface Props {
+  /** The achievements' answer, once it has loaded. */
+  achievements?: Achievements;
   /** The filters and unit picked, carried by the links of the filter tabs. */
   filters?: PickedFilters;
   /** The usage links carry the range picked so far. */
@@ -26,9 +29,9 @@ interface Props {
 }
 
 /** The phone's search, then its list of the views, in their two groups, each row with what that view says now. */
-export function Browse({ filters, onQuery, picked, query, search, summary }: Props) {
+export function Browse({ achievements, filters, onQuery, picked, query, search, summary }: Props) {
   const now = useNow();
-  const values = browseValues(summary, now);
+  const values = browseValues(summary, now, achievements);
   const typed = query.trim();
   return (
     <>

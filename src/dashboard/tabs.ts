@@ -19,6 +19,7 @@ export const TABS = [
   { id: 'tools', group: 'usage', label: 'Tools' },
   { id: 'insights', group: 'usage', label: 'Insights' },
   { id: 'year', group: 'usage', label: 'Year in review' },
+  { id: 'achievements', group: 'usage', label: 'Achievements' },
 ] as const;
 
 export type TabId = (typeof TABS)[number]['id'];

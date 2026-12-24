@@ -6,6 +6,7 @@ import type { SummaryInput } from '@/core/summary';
 import type { UsageView } from '@/core/usageQueries';
 import type { Summary } from '@/dashboard/api';
 
+import { buildAchievements } from '@/core/achievements';
 import { DAY_MS } from '@/core/calibration';
 import { buildConversation } from '@/core/conversation';
 import { buildRanged } from '@/core/ranged';
@@ -73,6 +74,8 @@ function serve(extra: (url: string) => Response | undefined = () => undefined) {
     const custom = extra(url);
     if (custom)
       return custom;
+    if (url.startsWith('/api/achievements'))
+      return Response.json(buildAchievements(createRecordIndex(input().records), [], 'UTC'));
     if (!url.startsWith('/api/range'))
       return Response.json(summary());
     const params = new URL(url, 'http://localhost').searchParams;
@@ -105,9 +108,9 @@ describe('app', () => {
     expect(screen.queryByRole('heading', { name: 'Tokens per day' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview');
     const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
-    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration', 'Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights', 'Year in review']);
+    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration', 'Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights', 'Year in review', 'Achievements']);
     expect(within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('heading').map(h => h.textContent)).toEqual(['Limits', 'Usage']);
-    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', ...Array.from({ length: 11 }).fill(null)]);
+    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', ...Array.from({ length: 12 }).fill(null)]);
     expect(document.querySelector('.brand')!.textContent).toBe(brand.name);
     expect(document.querySelector('.status-bar')).toBeNull();
     // 95 % after 4 days: the trend fallback crosses the cap before reset.
@@ -694,7 +697,7 @@ describe('app', () => {
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Browse');
       expect(screen.getByRole('heading', { name: 'Usage' })).toBeTruthy();
       expect(within(screen.getByRole('navigation', { name: 'Limits' })).getByRole('link', { name: /^Overview/ }).textContent).toMatch(/95% · cap likely/);
-      expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights', '#/year']);
+      expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights', '#/year', '#/achievements']);
       expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Browse' }).getAttribute('aria-current')).toBe('page');
     });
 
@@ -727,7 +730,7 @@ describe('app', () => {
         dispatchEvent(new HashChangeEvent('hashchange'));
       });
       expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href')))
-        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects?project=p1&unit=usd', '#/tools?project=p1&unit=usd', '#/insights?project=p1&unit=usd', '#/year']);
+        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects?project=p1&unit=usd', '#/tools?project=p1&unit=usd', '#/insights?project=p1&unit=usd', '#/year', '#/achievements']);
     });
 
     it('shows Overview on a desktop for #/browse', async () => {
@@ -973,6 +976,19 @@ describe('share', () => {
     // The page's answer and the dialog's own, which masks by its own switch.
     expect(rangeAsks(fetch, 'year')).toHaveLength(2);
     expect(rangeAsks(fetch, 'share')).toHaveLength(0);
+  });
+
+  it('shows the achievements, asked only on their page', async () => {
+    location.hash = '#/tokens';
+    const fetch = serve(fontFiles);
+    const asked = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/achievements'));
+    render(<App />);
+    await screen.findByRole('region', { name: 'Period totals' });
+    expect(asked()).toHaveLength(0);
+    await go('#/achievements');
+    expect(await screen.findByRole('heading', { name: 'Tokens in a day' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Achievements');
+    expect(asked().length).toBeGreaterThan(0);
   });
 
   it('says so for a year without a call, and offers the others', async () => {

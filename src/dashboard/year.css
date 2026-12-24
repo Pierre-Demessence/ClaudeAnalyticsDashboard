@@ -5,12 +5,6 @@
   font-size: 13px;
 }
 
-.year-empty {
-  margin: 0;
-  padding: 60px 0;
-  text-align: center;
-}
-
 .year {
   container-type: inline-size;
   display: flex;

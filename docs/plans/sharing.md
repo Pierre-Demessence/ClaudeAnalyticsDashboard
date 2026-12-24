@@ -1,6 +1,6 @@
 # B88 Sharing
 
-Status: approved; every design choice is made (B88b). Next: B88h; B88d's screenshots and headless run are
+Status: approved; every design choice is made (B88b). Next: B88i; B88d's screenshots and headless run are
 finished with the full checks, after B88i.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
@@ -223,8 +223,10 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
 - [x] **B88g** `core/achievements.ts` and `GET /api/achievements`, with its place in the `AGENTS.md` line that
   lists the stored-data routes (AC10 to AC12, AC14). Depends on: B88c (the bench before any change).
   Check: core and `api` tests. Visible after: nothing: no page yet. Needs you: nothing.
-- [ ] **B88h** Achievements at its chosen place (AC1, AC10, AC13). Depends on: B88g. Check: view and `tabs`
+- [x] **B88h** Achievements at its chosen place (AC1, AC10, AC13). Depends on: B88g. Check: view and `tabs`
   tests; screenshots. Visible after: achievements. Needs you: nothing.
+  Decided during the run: a tier reached before this year reads with its day and year ("3 Mar 2027"), where the
+  board shows the month alone, since AC10 asks for the day; change `trackRow`.
 - [ ] **B88i** README: the three features, a picture of a share image, and in "Privacy" that the image is made
   in the browser, sent nowhere, and hides names with its own switch. `AGENTS.md`, edited in place since it is at its 200 lines:
   the new files, and the image's own switch on the Hide names line. On "finish": B88 out of the backlog and the roadmap, this plan and the parent deleted, B88 being its last

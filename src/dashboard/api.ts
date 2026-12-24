@@ -1,6 +1,7 @@
 import type { ConversationPage } from '@/core/conversation';
 import type { Range } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
+import type { Achievements } from '@/core/achievements';
 import type { SearchAnswer } from '@/core/search';
 import type { DashboardSummary } from '@/core/summary';
 import type { PlanPeriod, Status, VersionAnswer } from '@/core/types';
@@ -87,6 +88,9 @@ export async function loadConversation(key: string, signal?: AbortSignal): Promi
 
 /** Every stored project and conversation, for Browse's search: what is typed in it is not sent. */
 export const loadSearch = (signal?: AbortSignal) => request<SearchAnswer>('/search', undefined, [], signal);
+
+/** The achievements' tracks, from every stored call. */
+export const loadAchievements = (signal?: AbortSignal) => request<Achievements>('/achievements', undefined, [], signal);
 
 /** Imports transcripts and calls the endpoint now, ignoring the throttle. */
 export const refreshNow = () => request('/collect', {});
