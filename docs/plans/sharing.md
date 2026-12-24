@@ -1,6 +1,7 @@
 # B88 Sharing
 
-Status: approved; B88a's references are on the canvas and wait for the user's pick of a direction (Report recommended). Next: B88b.
+Status: approved; the user picked Report (B88a) and asked to see the other directions too. B88b's options are on the canvas
+and wait for the user's choices. Next: record them in B88b, then B88c.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
 answers its AC3, AC5, AC6, AC9, AC11 and AC12.
@@ -56,10 +57,11 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   stored day, whatever the range. Check: tests against `tokensTiles` and `activityStats`, a past range included.
 - AC4 The preview has a Hide names switch. Each time it opens, the switch is as the dashboard's Hide names; it
   changes the preview, the download and the copy, never the dashboard's setting. With names shown, the image
-  names the top project and the picked projects and branches; hidden, it leaves the top project out and gives the
-  picked ones as a count ("1 project"), since a "Project 1" says nothing outside the dashboard. A picked value
-  without a call in the period is counted too. The period's dates and the picked models always show; a
-  conversation title or a path never does. Check: view tests of both starts and both changes, the dashboard's
+  names the top project (not when a project is picked, already named) and the picked projects and branches;
+  hidden, it leaves the top project out and gives the picked ones as a count ("1 project"), since a "Project 1"
+  says nothing outside the dashboard. A picked value without a call in the period is counted too. The period's dates
+  and the picked models always show; a conversation title or a path never does. Check: view tests of both starts
+  and both changes, the dashboard's
   setting unchanged; a test that with names hidden the exported SVG of an answer seeded with names holds none.
 - AC5 Download saves the image as a PNG, 2400 × 1260, named `claude-usage-<from>-<to>.png`; Copy puts the
   same PNG on the clipboard and says "Copied". Where the browser refuses the copy, a toast says to download
@@ -104,9 +106,9 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
 - **Two design gates.** The share image and the year in review are a kind of screen with a look of its own
   (Spotify Wrapped, GitHub's yearly recaps), which the dashboard lacks. So B88a shows real examples by
   direction and the user picks a direction, before B88b draws options in it.
-- **Questions of B88b**, 3 options each: how the image is composed; the form and the place of the year in
-  review (a menu entry, a page of Activity, or an entry of My dashboard); the form and the place of
-  achievements, among the same places. Every other point takes the answer given in this plan.
+- **Questions of B88b**: the look of the image and of the year in review, one option per direction at the user's
+  request; the look of achievements; the place of both pages (a menu entry, a page of Activity, or an entry of My
+  dashboard). Every other point takes the answer given in this plan.
 - **The image** is one landscape size, 1200 × 630 at 2×, a common shape for link previews. It
   follows the dashboard's theme. It holds the tokens (or API $), conversations, active days, the top model
   with its share, the top project (AC4), the streak, the calendar of the past 12 months from the first stored
@@ -166,13 +168,13 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
 
 ## Checklist
 
-- [ ] **B88a** Real examples of share images, yearly recaps and achievement pages on the canvas page "Sharing
+- [x] **B88a** Real examples of share images, yearly recaps and achievement pages on the canvas page "Sharing
   references (B88)" (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-sharing-refs>; sources in
   `.design/sharing/`), grouped in four directions (Stat card, Poster, Report, Object), each picture with its source link and the traits that make it read that
   way (`claude-design` skill, "References before a look"). The user picks one direction for the image and the
   year in review; achievements follow the dashboard's own look unless the user says otherwise. Check: the
   skill's board checks. Visible after: the canvas only. Needs you: pick a direction (stops the run).
-  Recommended: Report, with all the image's figures kept in tiles, a chart of the days in place of the
+  Picked: Report, as recommended, with all the image's figures kept, a chart of the days in place of the
   calendar, and the year's charts starting at the first stored month. Under Report, Poster and Object, B88b
   updates "The image" and "The year's image" to what its chosen boards hold.
 - [ ] **B88b** Options for the three questions on a new page "Sharing (B88)", with the figures above, in both
@@ -183,6 +185,11 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   (`.design/sharing/boards/`), the places and the hashes. Depends on: B88a. Check: the skill's board checks.
   Visible after: the canvas only. Needs you: choose the boards, the places, the tracks and the kinds of user
   (stops the run).
+  The options are on <https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-sharing> (sources in `.design/sharing/src/`,
+  `all.sh` renders them). Recommended: `ShLookA` (Report) for the image and the year in review, `ShAchB` (rows with a
+  bar to the next tier) for achievements, `ShPlaceA` (the last two entries of the menu's Usage group, and of Browse on
+  the phone), at `#/year` (`?year=2025` for another year) and `#/achievements`; the tracks, the kinds of user and the
+  fixed answers as written above.
 - [ ] **B88c** The bench before any change; the `share` view, `blockedDays` for it, and `shareImageData.ts`
   (AC3, AC4, AC12, AC14). Depends on: B88b. Check: `usageQueries`, `ranged`, `api` and data tests. Visible
   after: nothing: no button yet. Needs you: nothing.
