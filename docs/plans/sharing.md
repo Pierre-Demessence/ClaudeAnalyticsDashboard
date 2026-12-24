@@ -1,7 +1,8 @@
 # B88 Sharing
 
-Status: approved; the user picked Report (B88a) and asked to see the other directions too. B88b's options are on the canvas
-and wait for the user's choices. Next: record them in B88b, then B88c.
+Status: approved; the look of the image and of the year in review, the places, the tracks, the kinds of user and the
+fixed answers are chosen (B88b). Only the look of achievements waits, on a second round of options. Next: record it
+in B88b with the pictures of the chosen boards, then B88c.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
 answers its AC3, AC5, AC6, AC9, AC11 and AC12.
@@ -110,15 +111,16 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   request; the look of achievements; the place of both pages (a menu entry, a page of Activity, or an entry of My
   dashboard). Every other point takes the answer given in this plan.
 - **The image** is one landscape size, 1200 × 630 at 2×, a common shape for link previews. It
-  follows the dashboard's theme. It holds the tokens (or API $), conversations, active days, the top model
-  with its share, the top project (AC4), the streak, the calendar of the past 12 months from the first stored
-  month, labelled so, and the dashboard's name (`brand.json`).
-- **The year's image** holds the same, for the year: its own calendar (January to December, not
-  `yearCalendar`'s 12 months to today), its longest streak and the kind of user. It is in tokens.
+  follows the dashboard's theme. It holds the period and its dates, the picked filters, the tokens (or API $),
+  conversations and active days as three large numbers, a bar per day stacked by model with the busiest day
+  named, each model family's share, the streak, the top project (AC4) and the dashboard's name (`brand.json`).
+  A period over 62 days has a bar per weekly window, as Tokens' chart, and names its busiest week.
+- **The year's image** holds the same, for the year: a bar per day whatever its length, from the first stored day
+  when that is after 1 January, its longest streak and the kind of user. It is in tokens.
 - **The year's figures:** tokens in all and per month, the API value, conversations, prompts, active time, active
-  days, the longest streak, the busiest day, the usual hours, each model family's share, the three largest
-  projects, the longest conversation's active time (no title), tool calls, lines changed, the cache hit, and the
-  kind of user. B88b may drop some; this list and the queries are then cut to the chosen boards.
+  days, the longest streak, the busiest day, the usual hours (a bar per hour of the day), each model family's share,
+  the three largest projects, the longest conversation's active time (no title), tool calls, lines changed, the
+  cache hit, and the kind of user. The chosen page, Report, keeps them all.
 - **Making it** (`dashboard/ShareImage.tsx`, `shareImageData.ts`, `sharePng.ts`; `core/share.ts` is something
   else, the final weekly % of past weeks). The dialog's preview is the SVG that is exported. A
   detached SVG sees neither the page's CSS variables nor its fonts: the colors are read from the theme and
@@ -127,11 +129,11 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
 - **Data.** `share` and `year` join `USAGE_VIEWS`, each with `blockedDays`, as Activity has.
   - The dialog asks for its own answer, of `share` or `year`, through `useRangeData` with its own switch: that hook
     keeps the names and masks what it returns, so the switch can bring them back, and no name reaches a hidden image.
-  - `share` joins the views of `totals`, `chartByWeek` (summed by model, as on Tokens), `byProject`, `byBranch`
+  - `share` joins the views of `totals`, `chartByDay` and `chartByWeek` (the bars; summed by model, the shares), `byProject`, `byBranch`
     (the names of the picked branches) and `days`. Active days
     are counted from the `days` rows, as on Activity, whose whole days differ from the exact range on This week.
   - `year` joins those of `days`, `hours` and `projectList`, and has new queries for its totals (those of
-    Tokens and Tools, `activeMs`) and models. Months are summed from the days in the browser. The longest
+    Tokens and Tools, `activeMs`) and for its days by model, without `chartByDay`'s limit of 62 days. Months are summed from the days in the browser. The longest
     conversation is a figure of a `year` section (`core/year.ts`, with the year's bounds and the kinds of user),
     since a query by conversation answers thousands of rows with their titles.
   - The options of the filters (`branchOptions`, `modelOptions`) leave these two views, which have no filter
@@ -175,7 +177,7 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   year in review; achievements follow the dashboard's own look unless the user says otherwise. Check: the
   skill's board checks. Visible after: the canvas only. Needs you: pick a direction (stops the run).
   Picked: Report, as recommended, with all the image's figures kept, a chart of the days in place of the
-  calendar, and the year's charts starting at the first stored month. Under Report, Poster and Object, B88b
+  calendar, and the year's charts starting at the first stored day. Under Report, Poster and Object, B88b
   updates "The image" and "The year's image" to what its chosen boards hold.
 - [ ] **B88b** Options for the three questions on a new page "Sharing (B88)", with the figures above, in both
   themes, desktop and phone; four months of data and twelve; the year's image beside the period's; the states of
@@ -186,10 +188,12 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   Visible after: the canvas only. Needs you: choose the boards, the places, the tracks and the kinds of user
   (stops the run).
   The options are on <https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-sharing> (sources in `.design/sharing/src/`,
-  `all.sh` renders them). Recommended: `ShLookA` (Report) for the image and the year in review, `ShAchB` (rows with a
-  bar to the next tier) for achievements, `ShPlaceA` (the last two entries of the menu's Usage group, and of Browse on
-  the phone), at `#/year` (`?year=2025` for another year) and `#/achievements`; the tracks, the kinds of user and the
-  fixed answers as written above.
+  `all.sh` renders them). Chosen: `ShLookA` (Report) for the image and the year in review; `ShPlaceA` (the last two
+  entries of the menu's Usage group, and of Browse on the phone), at `#/year` (`?year=2025` for another year) and
+  `#/achievements`; the dialog `ShShare` and the states `ShStates`; the tracks, the kinds of user and the fixed answers
+  as written above. To choose: the look of achievements. The user prefers the medals of `ShAchA` but wants to see how
+  close the next tier is, as in `ShAchB`; the second round is `ShAchD` (a ring around the medal, recommended),
+  `ShAchE` (a bar under it) and `ShAchF` (small medals beside the figure, over a bar).
 - [ ] **B88c** The bench before any change; the `share` view, `blockedDays` for it, and `shareImageData.ts`
   (AC3, AC4, AC12, AC14). Depends on: B88b. Check: `usageQueries`, `ranged`, `api` and data tests. Visible
   after: nothing: no button yet. Needs you: nothing.
