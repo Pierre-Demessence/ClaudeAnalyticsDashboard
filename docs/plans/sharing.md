@@ -1,6 +1,6 @@
 # B88 Sharing
 
-Status: waiting for approval; next B88a.
+Status: approved; next B88a.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
 answers its AC3, AC5, AC6, AC9, AC11 and AC12.
@@ -18,8 +18,8 @@ also gains two pages to look back on: the year in review, and achievements earne
   lists the views that have them). Both count every call, in tokens; the API value is one figure of the year.
 - **Achievements have a route of their own**, as Browse's search has: they read every stored call, whatever
   the range.
-- **The share image holds no project, branch or conversation name, Hide names on or off**, which is stricter
-  than AC3: a file leaves the dashboard and cannot be masked afterwards.
+- **The share image has a Hide names switch of its own** (AC3), in its preview. It starts as the dashboard's
+  Hide names and changes the image alone, so one image can show or hide names without touching the dashboard.
 - **Achievements count what is known** (AC5): Prompts and Lines added sum the covered calls and show no "—".
   The figure is then a minimum, so a tier it reaches is earned, though maybe earlier than the day shown.
 
@@ -54,10 +54,13 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
 - AC3 The image's figures equal those Tokens and Activity show for the same range, filters and unit. Its
   streak is Activity's current streak or, without one, its longest, each labelled as there; both read every
   stored day, whatever the range. Check: tests against `tokensTiles` and `activityStats`, a past range included.
-- AC4 The image says what it covers: the period's dates, each picked model by name, and picked projects or
-  branches as a count ("1 project"). It holds no project, branch or conversation name and no path, with Hide
-  names on or off. Check: a test on an answer seeded with names, both ways; the image's input type has no
-  field for one.
+- AC4 The preview has a Hide names switch. Each time it opens, the switch is as the dashboard's Hide names; it
+  changes the preview, the download and the copy, never the dashboard's setting. With names shown, the image
+  names the top project and the picked projects and branches; hidden, it leaves the top project out and gives the
+  picked ones as a count ("1 project"), since a "Project 1" says nothing outside the dashboard. A picked value
+  without a call in the period is counted too. The period's dates and the picked models always show; a
+  conversation title or a path never does. Check: view tests of both starts and both changes, the dashboard's
+  setting unchanged; a test that with names hidden the exported SVG of an answer seeded with names holds none.
 - AC5 Download saves the image as a PNG, 2400 × 1260, named `claude-usage-<from>-<to>.png`; Copy puts the
   same PNG on the clipboard and says "Copied". Where the browser refuses the copy, a toast says to download
   it instead. When the image cannot be made, the dialog says so and offers neither. Check: view tests with a
@@ -106,11 +109,10 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   achievements, among the same places. Every other point takes the answer given in this plan.
 - **The image** is one landscape size, 1200 × 630 at 2×, a common shape for link previews. It
   follows the dashboard's theme. It holds the tokens (or API $), conversations, active days, the top model
-  with its share, the streak, the calendar of the past 12 months from the first stored month, labelled so, and
-  the dashboard's name (`brand.json`).
+  with its share, the top project (AC4), the streak, the calendar of the past 12 months from the first stored
+  month, labelled so, and the dashboard's name (`brand.json`).
 - **The year's image** holds the same, for the year: its own calendar (January to December, not
-  `yearCalendar`'s 12 months to today), its longest streak and the kind of user. It is drawn from the page's
-  own answer, in tokens.
+  `yearCalendar`'s 12 months to today), its longest streak and the kind of user. It is in tokens.
 - **The year's figures:** tokens in all and per month, the API value, conversations, prompts, active time, active
   days, the longest streak, the busiest day, the usual hours, each model family's share, the three largest
   projects, the longest conversation's active time (no title), tool calls, lines changed, the cache hit, and the
@@ -121,14 +123,17 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   written into it, and the bundled Figtree file is inlined. The PNG is made when the dialog opens, so that Copy
   runs within the click, as browsers require.
 - **Data.** `share` and `year` join `USAGE_VIEWS`, each with `blockedDays`, as Activity has.
-  - `share` joins the views of `totals`, `chartByWeek` (summed by model, as on Tokens) and `days`. Active days
+  - The dialog asks for its own answer, of `share` or `year`, through `useRangeData` with its own switch: that hook
+    keeps the names and masks what it returns, so the switch can bring them back, and no name reaches a hidden image.
+  - `share` joins the views of `totals`, `chartByWeek` (summed by model, as on Tokens), `byProject`, `byBranch`
+    (the names of the picked branches) and `days`. Active days
     are counted from the `days` rows, as on Activity, whose whole days differ from the exact range on This week.
   - `year` joins those of `days`, `hours` and `projectList`, and has new queries for its totals (those of
     Tokens and Tools, `activeMs`) and models. Months are summed from the days in the browser. The longest
     conversation is a figure of a `year` section (`core/year.ts`, with the year's bounds and the kinds of user),
     since a query by conversation answers thousands of rows with their titles.
   - The options of the filters (`branchOptions`, `modelOptions`) leave these two views, which have no filter
-    row: listed for every view today, they would send the branch names for nothing.
+    row: listed for every view today, they would be worked out for nothing.
 - **Kinds of user**, the first rule that holds: Night owl (25 % of the tokens between 00:00 and 05:00), Early
   bird (25 % between 05:00 and 09:00), Weekender (40 % on Saturday and Sunday), Marathoner (a conversation of 8
   active hours), Explorer (20 projects), One-model fan (80 % on one model family). On the data above: Night owl.
@@ -168,7 +173,9 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   skill's board checks. Visible after: the canvas only. Needs you: pick a direction (stops the run).
 - [ ] **B88b** Options for the three questions on a new page "Sharing (B88)", with the figures above, in both
   themes, desktop and phone; four months of data and twelve; the year's image beside the period's; the states of
-  AC4, AC7, AC10, AC11 and AC13; the dialog and the sheet; colors of the tiers checked with `color-pairs`. Record here the chosen boards, their pictures
+  AC4, AC7, AC10, AC11 and AC13; the dialog and the sheet, names shown and
+  hidden; what the plan leaves to be seen (one image size, no filters on the two pages, "Not included") said in
+  the page's note, for the user to confirm or change; colors of the tiers checked with `color-pairs`. Record here the chosen boards, their pictures
   (`.design/sharing/boards/`), the places and the hashes. Depends on: B88a. Check: the skill's board checks.
   Visible after: the canvas only. Needs you: choose the boards, the places, the tracks and the kinds of user
   (stops the run).
@@ -189,9 +196,8 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
 - [ ] **B88h** Achievements at its chosen place (AC1, AC10, AC13). Depends on: B88g. Check: view and `tabs`
   tests; screenshots. Visible after: achievements. Needs you: nothing.
 - [ ] **B88i** README: the three features, a picture of a share image, and in "Privacy" that the image is made
-  in the browser, holds no name and is sent nowhere. `AGENTS.md`, edited in place since it is at its 200 lines:
-  the new files and the no-name rule of the image. `decisions.md`: why the image never holds a
-  name. On "finish": B88 out of the backlog and the roadmap, this plan and the parent deleted, B88 being its last
+  in the browser, sent nowhere, and hides names with its own switch. `AGENTS.md`, edited in place since it is at its 200 lines:
+  the new files, and the image's own switch on the Hide names line. On "finish": B88 out of the backlog and the roadmap, this plan and the parent deleted, B88 being its last
   step. Depends on: B88f, B88h. Check: the diff; `npm run lint`, `npm test`, `npm run build`. Visible
   after: the README. Needs you: look at the three on your data, and paste an image in a chat you use (at the
   end).

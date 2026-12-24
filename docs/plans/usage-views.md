@@ -32,7 +32,7 @@ menu with Limits and Usage groups; the phone lands on Summary".
 - AC3 With Hide names on, no real project name, path, branch or conversation title shows on
   any new view, page, filter option, Summary card or Browse search result, nor in
   the address bar: the hash names a project, branch or conversation by an opaque key. A share
-  image holds none of them, Hide names on or off. Check:
+  image follows a Hide names switch of its own, which starts as the dashboard's. Check:
   `anonymize` tests per new field; a test that the hash holds no real name.
 - AC4 The data dir gains only flags, counts and labels from a fixed list (no message text,
   tool input or result, command, path of an edited file); README's Privacy table,
