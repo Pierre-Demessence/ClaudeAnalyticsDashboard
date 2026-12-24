@@ -1,8 +1,6 @@
 # B88 Sharing
 
-Status: approved; the look of the image and of the year in review, the places, the tracks, the kinds of user and the
-fixed answers are chosen (B88b). Only the look of achievements waits, on a second round of options. Next: record it
-in B88b with the pictures of the chosen boards, then B88c.
+Status: approved; every design choice is made (B88b). Next: B88c.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
 answers its AC3, AC5, AC6, AC9, AC11 and AC12.
@@ -83,8 +81,9 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
 - AC9 The year in review has a Share button that opens the same dialog with the image of that year ("The
   year's image" below), its figures those of the page, under AC4 to AC6. With Hide names on, its projects read as on Projects. Check: a view test; an `anonymize` test.
 - AC10 Achievements shows every track of "Tracks" below with its tier, the day that tier was reached and what
-  the next one takes; a track without a tier shows its first goal, and one at diamond no goal. The streak
-  counts blocked days, so that it equals Activity's longest. Check: core tests per track at, under and over a
+  the next one takes; a track without a tier shows its first goal, and one at diamond no goal. The ring around the
+  medal is the figure as a share of the next goal, from zero, in the next tier's color; it is full at diamond.
+  The streak counts blocked days, so that it equals Activity's longest. Check: core tests per track at, under and over a
   threshold, and of the streak over a blocked day; a view test.
 - AC11 In the year in review, prompts and lines read "—" once 1 call in 100 lacks the quality fields
   (`lacksPrompts`). In achievements they sum the covered calls; with none covered, the two tracks are absent.
@@ -179,7 +178,7 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   Picked: Report, as recommended, with all the image's figures kept, a chart of the days in place of the
   calendar, and the year's charts starting at the first stored day. Under Report, Poster and Object, B88b
   updates "The image" and "The year's image" to what its chosen boards hold.
-- [ ] **B88b** Options for the three questions on a new page "Sharing (B88)", with the figures above, in both
+- [x] **B88b** Options for the three questions on a new page "Sharing (B88)", with the figures above, in both
   themes, desktop and phone; four months of data and twelve; the year's image beside the period's; the states of
   AC4, AC7, AC10, AC11 and AC13; the dialog and the sheet, names shown and
   hidden; what the plan leaves to be seen (one image size, no filters on the two pages, "Not included") said in
@@ -188,12 +187,13 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   Visible after: the canvas only. Needs you: choose the boards, the places, the tracks and the kinds of user
   (stops the run).
   The options are on <https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-sharing> (sources in `.design/sharing/src/`,
-  `all.sh` renders them). Chosen: `ShLookA` (Report) for the image and the year in review; `ShPlaceA` (the last two
-  entries of the menu's Usage group, and of Browse on the phone), at `#/year` (`?year=2025` for another year) and
-  `#/achievements`; the dialog `ShShare` and the states `ShStates`; the tracks, the kinds of user and the fixed answers
-  as written above. To choose: the look of achievements. The user prefers the medals of `ShAchA` but wants to see how
-  close the next tier is, as in `ShAchB`; the second round is `ShAchD` (a ring around the medal, recommended),
-  `ShAchE` (a bar under it) and `ShAchF` (small medals beside the figure, over a bar).
+  `all.sh` renders them). Chosen: `ShLookA` (Report) for the image and the year in review; `ShAchD` (a medal in a ring
+  that shows how close the next tier is) for achievements; `ShPlaceA` (the last two entries of the menu's Usage group,
+  and of Browse on the phone), at `#/year` (`?year=2025` for another year) and `#/achievements`; the dialog `ShShare`
+  and the states `ShStates`; the tracks, the kinds of user and the fixed answers as written above. The pictures are in
+  `.design/sharing/boards/`, `<screen>-<width>-<theme>.png` and `image-<what>-<theme>.png` (`src/frames.cjs` lists them,
+  `r.sh boards f.json` makes them). Tier colors, the same in both themes and checked with `color-pairs`: bronze
+  `#a8623a`, silver `#98a1af`, gold `#d9a514`, platinum `#2f8f9d`, diamond `#7a5fe0`.
 - [ ] **B88c** The bench before any change; the `share` view, `blockedDays` for it, and `shareImageData.ts`
   (AC3, AC4, AC12, AC14). Depends on: B88b. Check: `usageQueries`, `ranged`, `api` and data tests. Visible
   after: nothing: no button yet. Needs you: nothing.
