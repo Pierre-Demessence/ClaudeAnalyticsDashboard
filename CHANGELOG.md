@@ -6,6 +6,8 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+## [0.7.0]
+
 ### Added
 
 - Achievements, in the Usage menu and in the phone's Browse, gives bronze to diamond medals for everything you have done, with the day each was reached and what the next one takes.
@@ -301,7 +303,8 @@ First public version: limit forecasts, budget pacing, subscription vs API
 prices, usage breakdowns, session and week history, plan fit, a Windows taskbar
 widget and a Docker setup.
 
-[Unreleased]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.5...HEAD
+[Unreleased]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.5...v0.7.0
 [0.6.5]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.2...v0.6.3
