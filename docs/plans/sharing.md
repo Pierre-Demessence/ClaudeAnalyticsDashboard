@@ -1,6 +1,6 @@
 # B88 Sharing
 
-Status: built and reviewed. Waits for the user's test on their data and their "finish".
+Status: B88a to B88i built and reviewed. B88j is drawn and waits for the user's choices.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
 answers its AC3, AC5, AC6, AC9, AC11 and AC12.
@@ -236,3 +236,11 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   step. Depends on: B88f, B88h. Check: the diff; `npm run lint`, `npm test`, `npm run build`. Visible
   after: the README. Needs you: look at the three on your data, and paste an image in a chat you use (at the
   end).
+- [ ] **B88j** More to share, asked by the user after the build: "it feels weird to see many things but be able to
+  share only the top part. You can't share the top three projects, the hours, the details at the bottom and not the
+  achievements." Options on <https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-sharing-more> (sources in
+  `.design/sharing/src/`: `boards-more.cjs` and `index-more.cjs`): the new images (Projects, Hours, Numbers,
+  Achievements) and three questions: how one is picked, a set or one tall image, where the achievements are shared.
+  Recommended: small pictures under the preview (`SmPickA`), a set, and achievements from their own page (`SmMedalA`).
+  Once chosen, "Not included" loses the image of the achievements, AC4, AC9 and AC13 gain the new images, and the
+  build gets its items here. Visible after: the canvas only. Needs you: the three choices (stops the run).
