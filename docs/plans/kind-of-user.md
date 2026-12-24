@@ -5,6 +5,8 @@
 Everyone's year in review names a kind of user, picked by what stands out most and shown with
 up to two more traits, a drawing that proves each, and an image of its own to share.
 
+Started at: 17af332
+
 ## Request
 
 > A friend doesn't have any "kind of user" at the end of his year in review, in which case can it happen ?
@@ -99,7 +101,7 @@ Boards: page "Kind of user" of the canvas (<https://claude.ai/artifact/Fw9e29Wbg
 
 ## Checklist
 
-- [ ] **B104.1** Core: the figures, `userKinds`, the `thinking` measure, `yearTotals`, `YearSummary.kinds`,
+- [x] **B104.1** Core: the figures, `userKinds`, the `thinking` measure, `yearTotals`, `YearSummary.kinds`,
   with tests at each start and just under it, for the order, ties, All-rounder with 0, 1 and 2 near
   kinds, and scripted conversations. The page and images read `kinds[0]` meanwhile.
 - [ ] **B104.2** Page: the section and the twelve drawings, and the Hours section without its kind

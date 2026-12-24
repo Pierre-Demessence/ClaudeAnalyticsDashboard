@@ -112,7 +112,8 @@ function Days({ figures: { bars, from, models, months, peak, streak, year }, pho
 
 /** The year as a report: its headline numbers, then its days, models, projects, hours and other figures. */
 function Report({ figures, phone }: { figures: YearFigures; phone: boolean }) {
-  const { activeDays, bars, conversations, facts, hours, kind, marked, models, projects, tokens } = figures;
+  const { activeDays, bars, conversations, facts, hours, kinds, marked, models, projects, tokens } = figures;
+  const [kind] = kinds;
   const Kind = kind && KIND_ICONS[kind.id];
   const busiest = Math.max(0, ...hours);
   const numbers = [
@@ -179,11 +180,11 @@ function Report({ figures, phone }: { figures: YearFigures; phone: boolean }) {
         <div aria-hidden="true" className="year-hour-axis">
           {['00:00', '06:00', '12:00', '18:00'].map(label => <span key={label}>{label}</span>)}
         </div>
-        {kind && Kind && (
+        {kind?.proof && Kind && (
           <p className="year-kind">
             <Kind aria-hidden="true" />
-            <strong>{kind.label}</strong>
-            <span>{kind.why.join(' ')}</span>
+            <strong>{kind.name}</strong>
+            <span>{`${kind.proof.figure} ${kind.proof.words}`}</span>
           </p>
         )}
       </section>

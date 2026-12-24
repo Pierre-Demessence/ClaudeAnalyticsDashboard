@@ -104,9 +104,9 @@ describe('yearFigures', () => {
 
   it('says what earns the kind, and marks the hours that make it', () => {
     const night = yearFigures(answerOf([rec('2026-12-09', { ts: '2026-12-09T02:00:00Z' })]), ctx)!;
-    expect(night.kind).toEqual({ id: 'night-owl', label: 'Night owl', why: ['100% of your tokens', 'between 00:00 and 05:00'] });
+    expect(night.kinds[0]).toEqual({ id: 'night-owl', name: 'Night owl', line: 'The best ideas come after midnight.', proof: { figure: '100%', words: 'of your tokens between 00:00 and 05:00' } });
     expect(night.marked).toEqual([0, 5]);
-    expect(figures.kind).toMatchObject({ id: 'one-model' });
+    expect(figures.kinds[0]).toMatchObject({ id: 'nine-to-fiver' });
     expect(figures).not.toHaveProperty('marked');
   });
 
@@ -161,6 +161,6 @@ describe('yearImagesData', () => {
 
   it('says what earns the kind to others, not to the user', () => {
     const { hours } = imagesOf(answerOf([rec('2026-12-09', { ts: '2026-12-09T02:00:00Z' })]), ctx, false);
-    expect(hours).toMatchObject({ kind: { label: 'Night owl', why: ['100% of the tokens', 'between 00:00 and 05:00'] }, marked: [0, 5] });
+    expect(hours).toMatchObject({ kind: { label: 'Night owl', why: ['100%', 'of the tokens between 00:00 and 05:00'] }, marked: [0, 5] });
   });
 });

@@ -18,9 +18,9 @@ import { weekBucketer, weekValidUntil } from './weekWindows.ts';
  * `uncovered` counts the calls read without the quality fields, whose turns are unknown. The `cost…` kinds split
  * `cost` by token kind; the `subagent…` ones are the part of subagents' calls. `toolCalls` counts the tool calls of
  * every call; `toolResults` and `toolErrors`, the results back and the failed ones, only those of calls with the
- * quality fields, so that one over the other is a share of failures.
+ * quality fields, so that one over the other is a share of failures. `thinking` is the part of `output` spent thinking.
  */
-export type Measure = 'activeDays' | 'activeMs' | 'cacheRead' | 'cacheWrite' | 'calls' | 'conversations' | 'cost' | 'costCacheRead' | 'costCacheWrite' | 'costInput' | 'costOutput' | 'firstCall' | 'input' | 'interrupted' | 'lastCall' | 'linesAdded' | 'linesRemoved' | 'output' | 'prompts' | 'subagentCost' | 'subagentTokens' | 'toolCalls' | 'toolErrors' | 'toolResults' | 'uncovered';
+export type Measure = 'activeDays' | 'activeMs' | 'cacheRead' | 'cacheWrite' | 'calls' | 'conversations' | 'cost' | 'costCacheRead' | 'costCacheWrite' | 'costInput' | 'costOutput' | 'firstCall' | 'input' | 'interrupted' | 'lastCall' | 'linesAdded' | 'linesRemoved' | 'output' | 'prompts' | 'subagentCost' | 'subagentTokens' | 'thinking' | 'toolCalls' | 'toolErrors' | 'toolResults' | 'uncovered';
 
 /** What a call is told apart by; each call has one value of each. */
 export type Dimension = 'agent' | 'branch' | 'conversation' | 'effort' | 'entrypoint' | 'model' | 'project' | 'skill' | 'version';
@@ -198,7 +198,7 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
   const [wantCostCacheRead, wantCostCacheWrite, wantCostInput, wantCostOutput] = (['costCacheRead', 'costCacheWrite', 'costInput', 'costOutput'] as const).map(measure => asked.has(measure));
   const wantParts = wantCostCacheRead || wantCostCacheWrite || wantCostInput || wantCostOutput;
   const [wantFirst, wantLast, wantSubagentCost, wantSubagentTokens] = (['firstCall', 'lastCall', 'subagentCost', 'subagentTokens'] as const).map(measure => asked.has(measure));
-  const [wantInterrupted, wantLinesAdded, wantLinesRemoved] = (['interrupted', 'linesAdded', 'linesRemoved'] as const).map(measure => asked.has(measure));
+  const [wantInterrupted, wantLinesAdded, wantLinesRemoved, wantThinking] = (['interrupted', 'linesAdded', 'linesRemoved', 'thinking'] as const).map(measure => asked.has(measure));
   const [wantToolCalls, wantToolErrors, wantToolResults] = (['toolCalls', 'toolErrors', 'toolResults'] as const).map(measure => asked.has(measure));
   const projectFor = sessionProjects(index);
   const skillFor = sessionSkills(index);
@@ -304,6 +304,8 @@ export function runQuery(index: RecordIndex, range: Range, query: UsageQuery, fi
       row.input! += record.input;
     if (wantOutput)
       row.output! += record.output;
+    if (wantThinking)
+      row.thinking! += Math.min(Math.max(record.thinking ?? 0, 0), record.output);
     if (wantCacheWrite)
       row.cacheWrite! += record.cacheWrite5m + record.cacheWrite1h;
     if (wantCacheRead)

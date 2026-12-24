@@ -101,8 +101,8 @@ export const USAGE_QUERIES = {
   conversationList: { query: { by: 'conversation', measures: [...TOKENS, 'activeMs', 'calls', 'cost', 'firstCall', 'lastCall', 'subagentCost', 'subagentTokens'] }, views: ['conversations', 'project'] },
   /** The Projects list, and the year's largest projects. */
   projectList: { query: { by: 'project', measures: [...TOKENS, 'activeDays', 'conversations', 'cost', 'lastCall'] }, views: ['projects', 'year'] },
-  /** The year's figures: those of the Tokens and Tools tiles, with the active time. */
-  yearTotals: { query: { measures: [...TOKENS, 'activeMs', 'calls', 'conversations', 'cost', 'linesAdded', 'linesRemoved', 'prompts', 'toolCalls', 'uncovered'] }, views: YEAR_VIEW },
+  /** The year's figures: those of the Tokens and Tools tiles, with the active time, and what two kinds of user read. */
+  yearTotals: { query: { measures: [...TOKENS, 'activeMs', 'calls', 'conversations', 'cost', 'linesAdded', 'linesRemoved', 'prompts', 'subagentTokens', 'thinking', 'toolCalls', 'uncovered'] }, views: YEAR_VIEW },
   /** The year's bars per day and model: a year is longer than `chartByDay` answers. */
   yearByDay: { query: { by: 'model', grain: 'day', measures: TOKENS }, views: YEAR_VIEW },
   /** A project page's active days, and its last call with the branch it ran on. */

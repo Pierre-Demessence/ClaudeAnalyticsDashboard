@@ -1,10 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
 
-import { CalendarDays, Compass, Moon, Star, Sunrise, Timer } from 'lucide-react';
+import { Brain, Briefcase, CalendarDays, Compass, House, MessagesSquare, Moon, Network, Shapes, Star, Sunrise, Timer } from 'lucide-react';
 
 import type { RangeContext } from '@/core/range';
 import type { UsageQueryRow } from '@/core/usageQuery';
-import type { UserKind } from '@/core/year';
+import type { FoundKind, UserKind } from '@/core/year';
 import type { History } from '@/dashboard/history';
 import type { ShareImageData } from '@/dashboard/shareImageData';
 
@@ -12,32 +12,55 @@ import { dayKey } from '@/core/aggregate';
 import { HOUR_MS } from '@/core/calibration';
 import { addDays } from '@/core/range';
 import { streaks } from '@/core/streaks';
-import { callYears, openingYear } from '@/core/year';
+import { callYears, KIND_SCALES, openingYear } from '@/core/year';
 import { formatDay, formatDuration, formatInteger, formatMonth, formatPercent, formatTokenCount, formatUsdAmount } from '@/dashboard/format';
 import { chartOf, clipName, shareText } from '@/dashboard/shareImageData';
 import { lacksPrompts, modelRanking } from '@/dashboard/tokensData';
 import { cacheHitOf, cacheHitText, tokensOf } from '@/dashboard/usageData';
 
-export const KIND_LABELS: Record<UserKind, string> = {
-  'early-bird': 'Early bird',
-  'explorer': 'Explorer',
-  'marathoner': 'Marathoner',
-  'night-owl': 'Night owl',
-  'one-model': 'One-model fan',
-  'weekender': 'Weekender',
+/** What names each kind of user, its icon, its line and the words after its figure; "your tokens" are the reader's. */
+const KINDS: Record<UserKind, { name: string; line: string; words: string }> = {
+  'all-rounder': { name: 'All-rounder', line: 'A bit of everything, at any hour.', words: '' },
+  'conductor': { name: 'Conductor', line: 'Why play when you can conduct?', words: 'of your tokens went to subagents' },
+  'deep-thinker': { name: 'Deep thinker', line: 'Never in a hurry to answer.', words: 'of what Claude wrote was thinking' },
+  'early-bird': { name: 'Early bird', line: 'Done before the first meeting.', words: 'of your tokens between 05:00 and 09:00' },
+  'explorer': { name: 'Explorer', line: 'There is always room for one more project.', words: 'projects with over 1% of your tokens each' },
+  'homebody': { name: 'Homebody', line: 'There is no place like the main project.', words: 'of your tokens on one project' },
+  'juggler': { name: 'Juggler', line: 'Never just one conversation at a time.', words: 'conversations on a usual day' },
+  'marathoner': { name: 'Marathoner', line: 'One more prompt, for hours.', words: 'in one conversation' },
+  'night-owl': { name: 'Night owl', line: 'The best ideas come after midnight.', words: 'of your tokens between 00:00 and 05:00' },
+  'nine-to-fiver': { name: 'Nine-to-fiver', line: 'Laptop closed, day done.', words: 'of your tokens on weekdays, 09:00–18:00' },
+  'one-model': { name: 'One-model fan', line: 'Why change a winning model?', words: 'of your tokens on' },
+  'weekender': { name: 'Weekender', line: 'Monday to Friday is just the warm-up.', words: 'of your tokens on Saturday and Sunday' },
 };
 
 export const KIND_ICONS: Record<UserKind, LucideIcon> = {
+  'all-rounder': Shapes,
+  'conductor': Network,
+  'deep-thinker': Brain,
   'early-bird': Sunrise,
   'explorer': Compass,
+  'homebody': House,
+  'juggler': MessagesSquare,
   'marathoner': Timer,
   'night-owl': Moon,
+  'nine-to-fiver': Briefcase,
   'one-model': Star,
   'weekender': CalendarDays,
 };
 
 /** The hours of the day that make a kind of user, `to` excluded: the Hours chart draws them solid. */
 const KIND_HOURS: Partial<Record<UserKind, [from: number, to: number]>> = { 'early-bird': [5, 9], 'night-owl': [0, 5] };
+
+/** A kind of user as the page and the images show it. */
+export interface KindCard {
+  id: UserKind;
+  /** "Night owl", or "Almost juggler". */
+  name: string;
+  line: string;
+  /** What earns it: the figure, then its words. An All-rounder has none. */
+  proof?: { figure: string; words: string };
+}
 
 /** The largest projects the page lists. */
 const PROJECTS_SHOWN = 3;
@@ -85,8 +108,8 @@ export interface YearFigures {
   from: string;
   /** The tokens of each hour of the day. */
   hours: number[];
-  /** `why` is what earns it, a line per part. */
-  kind?: { label: string; id: UserKind; why: string[] };
+  /** The kinds of user, the main one first. */
+  kinds: KindCard[];
   /** The hours drawn solid, `to` excluded. */
   marked?: [from: number, to: number];
   models: { name: string; color: string; share: string; total: string; weight: number }[];
@@ -117,21 +140,27 @@ function byHour(rows: readonly UsageQueryRow[]): number[] {
   return hours;
 }
 
-/** What earns the kind, a line per part. */
-function whyOf(kind: UserKind, { history, hours, total }: { history: History; hours: readonly number[]; total: number }): string[] {
-  const percent = (part: number) => formatPercent(total > 0 ? part / total * 100 : 0);
-  const sum = (from: number, to: number) => hours.slice(from, to).reduce((all, value) => all + value, 0);
-  switch (kind) {
-    case 'night-owl': return [`${percent(sum(0, 5))} of your tokens`, 'between 00:00 and 05:00'];
-    case 'early-bird': return [`${percent(sum(5, 9))} of your tokens`, 'between 05:00 and 09:00'];
-    case 'weekender': return [`${percent((history.usage.hours ?? []).filter(row => Number(row.bucket!.split('-')[0]) >= 5).reduce((all, row) => all + tokensOf(row), 0))} of your tokens`, 'on Saturday and Sunday'];
-    case 'marathoner': return ['A conversation', `of ${hoursText(history.year!.longestConversationMs)}`];
-    case 'explorer': return [`${formatInteger(history.usage.projectList?.length ?? 0)} projects`];
-    case 'one-model': {
-      const [top] = modelRanking(history.usage.yearByDay ?? []);
-      return [`${formatPercent(top?.share ?? 0)} of your tokens`, `on ${top?.series.label}`];
-    }
-  }
+/** A kind's figure as written. An "Almost" one never reads as having reached its start. */
+function figureOf({ id, almost, value }: FoundKind): string {
+  const start = KIND_SCALES.find(scale => scale.id === id)!.start;
+  if (id === 'marathoner')
+    return hoursText((almost ? Math.min(value, start - 0.1) : value) * HOUR_MS);
+  const whole = almost ? Math.min(Math.round(value), start - 1) : Math.round(value);
+  return id === 'explorer' || id === 'juggler' ? formatInteger(whole) : formatPercent(whole);
+}
+
+/** The year's kinds as shown, the main one first. */
+function kindCards(history: History): KindCard[] {
+  return (history.year?.kinds ?? []).map((found) => {
+    const { id, almost } = found;
+    const { name, line, words } = KINDS[id];
+    const card = { id, name: almost ? `Almost ${name.charAt(0).toLowerCase()}${name.slice(1)}` : name, line };
+    if (id === 'all-rounder')
+      return card;
+    // The family with the most tokens is the one a fan is of.
+    const of = id === 'one-model' ? ` ${modelRanking(history.usage.yearByDay ?? [])[0]!.series.label}` : '';
+    return { ...card, proof: { figure: figureOf(found), words: `${words}${of}` } };
+  });
 }
 
 /** What the page and the year's image say, from the answer of `view=year`; undefined for a year without a call. */
@@ -174,7 +203,8 @@ export function yearFigures(history: History, ctx: Pick<RangeContext, 'now' | 't
   const largest = projects[0] ? tokensOf(projects[0]) : 0;
 
   const hours = byHour(usage.hours ?? []);
-  const kind = history.year?.kind;
+  const kinds = kindCards(history);
+  const main = kinds[0]?.id;
   // Lines and prompts need the quality fields: once too many calls lack them, no sum of theirs stands for the year.
   const unknown = lacksPrompts(total);
   const counted = (id: FactId, value: number | undefined, one: string, many: string) => ({ id, label: value === 1 ? one : many, value: unknown ? '—' : formatInteger(value ?? 0) });
@@ -185,6 +215,7 @@ export function yearFigures(history: History, ctx: Pick<RangeContext, 'now' | 't
     conversations: total.conversations ?? 0,
     from,
     hours,
+    kinds,
     facts: [
       { id: 'cost', label: 'at API prices', value: formatUsdAmount(total.cost ?? 0) },
       counted('prompts', total.prompts, 'prompt', 'prompts'),
@@ -195,8 +226,7 @@ export function yearFigures(history: History, ctx: Pick<RangeContext, 'now' | 't
       counted('removed', total.linesRemoved, 'line removed', 'lines removed'),
       { id: 'cache', label: 'cache hit', value: cacheHitText({ cacheHit: cacheHitOf(total) }) },
     ],
-    ...kind && { kind: { id: kind, label: KIND_LABELS[kind], why: whyOf(kind, { history, hours, total: tokens }) } },
-    ...kind && KIND_HOURS[kind] && { marked: KIND_HOURS[kind] },
+    ...main && KIND_HOURS[main] && { marked: KIND_HOURS[main] },
     models: ranking.map(({ series, share, total: amount }) => ({ name: series.label, color: series.color, share: shareText(share), total: formatTokenCount(amount), weight: amount })),
     months: months.map(({ sum, ...month }) => ({ ...month, total: formatTokenCount(sum) })),
     ...chart.peak && { peak: chart.peak },
@@ -213,7 +243,7 @@ interface PartImage {
   title: string;
 }
 
-export type HoursImageData = PartImage & Pick<YearFigures, 'hours' | 'kind' | 'marked'>;
+export type HoursImageData = PartImage & Pick<YearFigures, 'hours' | 'marked'> & { kind?: { label: string; id: UserKind; why: string[] } };
 export type NumbersImageData = PartImage & { numbers: { label: string; value: string }[] };
 export type ProjectsImageData = PartImage & Pick<YearFigures, 'projects'>;
 
@@ -233,7 +263,8 @@ export function yearImagesData(history: History, ctx: Pick<RangeContext, 'now' |
   const figures = yearFigures(history, ctx);
   if (!figures)
     return 'empty';
-  const { facts, hours, kind, marked, projects, year } = figures;
+  const { facts, hours, kinds, marked, projects, year } = figures;
+  const [kind] = kinds;
   const usage = topImageData(figures, hidden);
   const dates = usage.dates ? `${year}, ${usage.dates}` : String(year);
   return {
@@ -244,7 +275,7 @@ export function yearImagesData(history: History, ctx: Pick<RangeContext, 'now' |
       dates,
       hours,
       // Others read the image: it never says "your".
-      ...kind && { kind: { ...kind, why: kind.why.map(line => line.replace(' your ', ' the ')) } },
+      ...kind?.proof && { kind: { id: kind.id, label: kind.name, why: [kind.proof.figure, kind.proof.words.replace(' your ', ' the ')] } },
       ...marked && { marked },
       title: 'Hours',
     },
@@ -260,7 +291,7 @@ export function yearImagesData(history: History, ctx: Pick<RangeContext, 'now' |
 }
 
 /** The image of the top of the page: its headline numbers, and its days from the first stored one. */
-function topImageData({ activeDays, bars, conversations, from, kind, models, months, peak, projects, streak, to, tokens, year }: YearFigures, hidden: boolean): ShareImageData {
+function topImageData({ activeDays, bars, conversations, from, kinds, models, months, peak, projects, streak, to, tokens, year }: YearFigures, hidden: boolean): ShareImageData {
   // A year cut short names its first day, then each month starting after it.
   const partial = from !== `${year}-01-01`;
   const [top] = projects;
@@ -276,7 +307,7 @@ function topImageData({ activeDays, bars, conversations, from, kind, models, mon
     facts: [
       { label: 'Longest streak', value: streak?.days === 1 ? '1 day' : `${streak?.days ?? 0} days` },
       ...hidden || !top ? [] : [{ label: 'Top project', value: clipName(top.name) }],
-      ...kind ? [{ label: 'Kind of user', value: kind.label }] : [],
+      ...kinds[0] ? [{ label: 'Kind of user', value: kinds[0].name }] : [],
     ],
     figures: [
       { label: ['', 'tokens'], value: formatTokenCount(tokens) },
