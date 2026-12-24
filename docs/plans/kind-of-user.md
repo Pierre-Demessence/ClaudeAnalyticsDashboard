@@ -5,8 +5,6 @@
 Everyone's year in review names a kind of user, picked by what stands out most and shown with
 up to two more traits, a drawing that proves each, and an image of its own to share.
 
-Started at: 17af332
-
 ## Request
 
 > A friend doesn't have any "kind of user" at the end of his year in review, in which case can it happen ?
@@ -106,9 +104,10 @@ Boards: page "Kind of user" of the canvas (<https://claude.ai/artifact/Fw9e29Wbg
   kinds, and scripted conversations. The page and images read `kinds[0]` meanwhile.
 - [x] **B104.2** Page: the section and the twelve drawings, and the Hours section without its kind
   (`Year.tsx`, `Year.css`, `yearData.ts`).
-  Decided during the run: an "Almost" figure never rounds up to the start it missed (44.6 % reads
-  44 %, not 45 %), so a page never shows a reached figure as missed. To change: `wholeFigure` and
-  `figureOf` in `yearData.ts`.
+  Decided during the run: an "Almost" figure is written as the rest of the page writes it, so a
+  44.6 % share reads 45 %, its kind's start, which the page never shows. The alternative, rounding
+  it down to 44 %, contradicts the same figure elsewhere on the page. To change: `figureOf` in
+  `yearData.ts`.
 - [x] **B104.3** Image: the "Kind of user" image, the Hours image alone, five images in the dialog and
   in the phone's strip (`YearImages.tsx`, `sharedImages.ts`, `SharedImageView.tsx`, `share.css`).
 - [x] **B104.4** Docs: `README.md` (five images), `CHANGELOG.md`, `AGENTS.md` if a convention changes,

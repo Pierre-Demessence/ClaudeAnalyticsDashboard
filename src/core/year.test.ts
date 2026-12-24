@@ -96,6 +96,8 @@ describe('userKinds', () => {
 
   it('lets a strength pass 1', () => {
     expect(ids({ longestConversationMs: 48 * HOUR_MS, projects: projects(100) })).toEqual(['marathoner', 'homebody']);
+    // Both are past their end: the one further past it comes first, though it is the later row.
+    expect(ids({ hours: hours(['0-00', 60]), longestConversationMs: 48 * HOUR_MS })).toEqual(['marathoner', 'night-owl']);
   });
 
   it('gives a tie to the earlier row of the table', () => {
@@ -106,6 +108,10 @@ describe('userKinds', () => {
   it('makes an All-rounder of who nothing stands out for, with the two kinds nearest', () => {
     expect(kinds()).toEqual([{ id: 'all-rounder', value: 0 }]);
     expect(ids({ conversationsPerDay: 9, longestConversationMs: 7 * HOUR_MS, totals: totals(30, 0) })).toEqual(['all-rounder', 'juggler', 'marathoner']);
+  });
+
+  it('puts the nearest of the almost kinds first, not the earlier row of the table', () => {
+    expect(ids({ conversationsPerDay: 8, longestConversationMs: 7.5 * HOUR_MS })).toEqual(['all-rounder', 'marathoner', 'juggler']);
   });
 
   it('calls almost a kind at three quarters of its start, and not under', () => {
@@ -190,6 +196,23 @@ describe('the year of /api/range', () => {
     ];
     const found = buildRanged({ ...input, records }, range, undefined, { view: 'year' }).year!.kinds;
     expect(found.find(kind => kind.id === 'juggler')).toEqual({ id: 'juggler', value: 10 });
+  });
+
+  it('takes the median of the conversations of the local days of the year', () => {
+    const on = (ts: string, count: number) => Array.from({ length: count }, (_, i) => rec(ts, { sessionId: `${ts}-${i}` }));
+    const records = [
+      // The year before counts for nothing.
+      ...on('2025-03-03T20:00:00Z', 50),
+      ...on('2026-03-02T20:00:00Z', 12),
+      // Already 3 March in Paris.
+      ...on('2026-03-02T23:30:00Z', 1),
+      ...on('2026-03-03T20:00:00Z', 10),
+      ...on('2026-03-05T20:00:00Z', 30),
+    ];
+    const paris = { ...input, records, timeZone: PARIS };
+    const found = buildRanged(paris, yearRange(2026, paris), undefined, { view: 'year' }).year!.kinds;
+    // Days of 12, 11 and 30.
+    expect(found.find(kind => kind.id === 'juggler')).toEqual({ id: 'juggler', value: 12 });
   });
 
   it('reads the tokens of subagents and the thinking of the year', () => {

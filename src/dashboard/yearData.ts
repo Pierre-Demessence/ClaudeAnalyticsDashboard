@@ -12,7 +12,7 @@ import { dayKey } from '@/core/aggregate';
 import { HOUR_MS } from '@/core/calibration';
 import { addDays } from '@/core/range';
 import { streaks } from '@/core/streaks';
-import { callYears, KIND_SCALES, openingYear } from '@/core/year';
+import { callYears, openingYear } from '@/core/year';
 import { formatDay, formatDuration, formatInteger, formatMonth, formatPercent, formatTokenCount, formatUsdAmount } from '@/dashboard/format';
 import { chartOf, clipName, shareText } from '@/dashboard/shareImageData';
 import { lacksPrompts, modelRanking } from '@/dashboard/tokensData';
@@ -149,6 +149,8 @@ const MOST_BLOCKS = 40;
 /** The part of a strip's width left between its two shares, and of a block's step left after a Marathoner's hour. */
 const STRIP_GAP = 0.5;
 const HOUR_GAP = 0.083;
+/** The least gap, as a share of the drawing: over a pixel on a phone, so that no two of its many blocks run together. */
+const LEAST_HOUR_GAP = 0.4;
 
 const HOUR_AXIS = ['00:00', '06:00', '12:00', '18:00'].map(label => ({ label, width: 25 }));
 const WEEK_AXIS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(label => ({ label, width: 100 / 7 }));
@@ -182,8 +184,9 @@ function stripOf(share: number, [part, rest]: [string, string]): Drawing {
 /** A block per hour of the conversation, the last one filled as far as its hour went. */
 function hourBlocks(hours: number): Block[] {
   const count = Math.min(MOST_BLOCKS, Math.ceil(hours));
-  const step = 100 / (count - HOUR_GAP);
-  const width = step * (1 - HOUR_GAP);
+  const gap = Math.max(100 * HOUR_GAP / (count - HOUR_GAP), LEAST_HOUR_GAP);
+  const width = (100 - gap * (count - 1)) / count;
+  const step = width + gap;
   return Array.from({ length: count }, (_, i) => {
     const filled = Math.min(1, hours - i);
     const block = { bottom: 0, height: 100, left: i * step };
@@ -208,20 +211,11 @@ function tokensBy(rows: readonly UsageQueryRow[], part: 'hour' | 'weekday'): num
   return sums;
 }
 
-/** A kind's figure as a whole number. An "Almost" one never reads as having reached its start. */
-function wholeFigure({ id, almost, value }: FoundKind): number {
-  const start = KIND_SCALES.find(scale => scale.id === id)!.start;
-  return almost ? Math.min(Math.round(value), start - 1) : Math.round(value);
-}
-
-/** A kind's figure as written. */
-function figureOf(found: FoundKind): string {
-  const { id, almost, value } = found;
-  if (id === 'marathoner') {
-    const start = KIND_SCALES.find(scale => scale.id === id)!.start;
-    return hoursText((almost ? Math.min(value, start - 0.1) : value) * HOUR_MS);
-  }
-  return id === 'explorer' || id === 'juggler' ? formatInteger(wholeFigure(found)) : formatPercent(wholeFigure(found));
+/** A kind's figure, written as the rest of the page writes it, an "Almost" one too. */
+function figureOf({ id, value }: FoundKind): string {
+  if (id === 'marathoner')
+    return hoursText(value * HOUR_MS);
+  return id === 'explorer' || id === 'juggler' ? formatInteger(value) : formatPercent(value);
 }
 
 /** The drawing of a kind, from the figures of the year shown. */
@@ -245,7 +239,7 @@ function drawingOf(found: FoundKind, history: History): Drawing {
       const sizes = (history.usage.projectList ?? []).map(tokensOf).filter(size => size * 100 > total).sort((a, b) => b - a);
       return { blocks: barsOf(sizes, () => true) };
     }
-    case 'juggler': return { blocks: conversationBlocks(wholeFigure(found)) };
+    case 'juggler': return { blocks: conversationBlocks(Math.round(value)) };
     case 'marathoner': return { blocks: hourBlocks(value) };
     // The family with the most tokens is the one a fan is of.
     case 'one-model': return stripOf(value, [modelRanking(history.usage.yearByDay ?? [])[0]!.series.label, 'Others']);

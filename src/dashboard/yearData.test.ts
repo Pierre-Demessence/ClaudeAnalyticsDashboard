@@ -131,12 +131,12 @@ describe('the kinds of a year', () => {
     expect(near).toMatchObject({ name: 'Almost one-model fan', proof: { figure: '70%', words: 'of your tokens on Opus' } });
   });
 
-  it('never writes an "Almost" figure as its start', () => {
+  it('writes an "Almost" figure as the rest of the page writes that figure', () => {
     const figure = (found: FoundKind) => cards([found])[0]!.proof!.figure;
-    expect(figure({ id: 'night-owl', almost: true, value: 24.6 })).toBe('24%');
+    expect(figure({ id: 'night-owl', almost: true, value: 24.6 })).toBe('25%');
     expect(figure({ id: 'night-owl', value: 25 })).toBe('25%');
-    expect(figure({ id: 'juggler', almost: true, value: 9.5 })).toBe('9');
-    expect(figure({ id: 'marathoner', almost: true, value: 7.99 })).toBe('7.9 h');
+    expect(figure({ id: 'juggler', almost: true, value: 9.5 })).toBe('10');
+    expect(figure({ id: 'marathoner', almost: true, value: 7.99 })).toBe('8 h');
     expect(figure({ id: 'marathoner', value: 10.8 })).toBe('10.8 h');
     expect(figure({ id: 'explorer', value: 15 })).toBe('15');
   });
@@ -199,6 +199,14 @@ describe('the kinds of a year', () => {
     expect(long).toHaveLength(40);
     expect(solid(long)).toHaveLength(40);
     expect(cards([{ id: 'marathoner', value: 100 }])[0]!.proof!.figure).toBe('100 h');
+  });
+
+  it('keeps a Marathoner\'s 40 blocks apart on the narrowest drawing', () => {
+    const { blocks } = drawingOf({ id: 'marathoner', value: 100 });
+    // 0.4 % of a phone's 330 px is over one pixel: a thinner gap can be lost, and the blocks run together.
+    for (const [i, block] of blocks.slice(1).entries())
+      expect(block.left - blocks[i]!.left - blocks[i]!.width).toBeGreaterThanOrEqual(0.399);
+    expect(blocks.at(-1)!.left + blocks.at(-1)!.width).toBeCloseTo(100);
   });
 
   it('draws a block per conversation of a Juggler, ten a row or half of them, 40 at most', () => {

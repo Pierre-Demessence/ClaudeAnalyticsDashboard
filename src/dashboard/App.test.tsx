@@ -982,6 +982,25 @@ describe('share', () => {
     expect(rangeAsks(fetch, 'share')).toHaveLength(0);
   });
 
+  it('shows the kind of user with what proves it, then the other traits', async () => {
+    location.hash = '#/year';
+    const kinds = [{ id: 'night-owl', value: 33 }, { id: 'juggler', value: 19 }, { id: 'conductor', value: 53 }];
+    serve((url) => {
+      if (!url.startsWith('/api/range'))
+        return undefined;
+      const params = new URL(url, 'http://localhost').searchParams;
+      const answer = buildRanged(input(), { from: Number(params.get('from')), to: Number(params.get('to')) }, undefined, { view: 'year' });
+      return Response.json({ ...answer, year: { ...answer.year, kinds } });
+    });
+    render(<App />);
+    const section = await screen.findByRole('region', { name: 'Kind of user' });
+    for (const text of ['Night owl', 'The best ideas come after midnight.', 'of your tokens between 00:00 and 05:00', '06:00'])
+      expect(section.textContent).toContain(text);
+    const traits = within(section).getAllByRole('listitem').map(item => item.textContent);
+    expect(traits).toEqual(['Juggler19 conversations on a usual day', 'Conductor53% of your tokens went to subagents']);
+    expect(section.querySelectorAll('.year-kind-drawing')).toHaveLength(3);
+  });
+
   it('shows the achievements, asked only on their page', async () => {
     location.hash = '#/tokens';
     const fetch = serve(fontFiles);
