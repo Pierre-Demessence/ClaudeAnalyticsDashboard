@@ -904,3 +904,98 @@ describe('app', () => {
     });
   });
 });
+
+/** The font files the share image inlines, and `/api/range` under its model filter, beside what `serve` answers. */
+function fontFiles(url: string): Response | undefined {
+  if (url.includes('figtree'))
+    return { ok: true, blob: async () => new Blob(['font']) } as Response;
+  if (!url.startsWith('/api/range'))
+    return undefined;
+  const params = new URL(url, 'http://localhost').searchParams;
+  const models = params.getAll('model');
+  return Response.json(buildRanged(input(), { from: Number(params.get('from')), to: Number(params.get('to')) }, models.length > 0 ? { models } : undefined, { view: (params.get('view') as null | UsageView) ?? undefined }));
+}
+
+/** The `/api/range` requests of one view, as their parameters. */
+function rangeAsks(fetch: ReturnType<typeof serve>, view: string) {
+  return fetch.mock.calls
+    .filter(([url]) => url.startsWith('/api/range'))
+    .map(([url]) => new URL(url, 'http://localhost').searchParams)
+    .filter(params => params.get('view') === view);
+}
+
+describe('share', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    // jsdom draws nothing: enough of a canvas for the dialog to make its PNG.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({ drawImage: () => {}, measureText: (text: string) => ({ width: text.length * 10 }) }) as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(new Blob(['png'], { type: 'image/png' })));
+    HTMLImageElement.prototype.decode = () => Promise.resolve();
+    URL.createObjectURL = () => 'blob:image';
+    URL.revokeObjectURL = () => {};
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    location.hash = '';
+  });
+
+  const go = (hash: string) => act(() => {
+    location.hash = hash;
+    dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+
+  it('opens from Tokens\' title row with the image of its range, filters and unit', async () => {
+    location.hash = '#/tokens?range=12months&model=claude-opus-5-5&unit=usd';
+    const fetch = serve(fontFiles);
+    render(<App />);
+    await screen.findByRole('region', { name: 'Period totals' });
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    expect(await screen.findByRole('dialog', { name: 'Share' })).toBeTruthy();
+    await waitFor(() => expect(rangeAsks(fetch, 'share')).toHaveLength(1));
+    const [shared] = rangeAsks(fetch, 'share');
+    const [tokens] = rangeAsks(fetch, 'tokens');
+    expect([shared!.get('from'), shared!.get('to'), shared!.getAll('model')]).toEqual([tokens!.get('from'), tokens!.get('to'), ['claude-opus-5-5']]);
+    expect(await within(screen.getByRole('dialog')).findByRole('img', { name: /Last 12 months: \$/ })).toBeTruthy();
+  });
+
+  it('has no Share button on another tab', async () => {
+    location.hash = '#/activity';
+    serve();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'When you work' });
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+  });
+
+  it('opens from the phone\'s menu on any view, over the Last 4 weeks while nothing is picked', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    location.hash = '#/summary';
+    const fetch = serve(fontFiles);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'My dashboard' }));
+    fireEvent.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Share' }));
+    expect(await within(await screen.findByRole('dialog', { name: 'Share' })).findByRole('img', { name: /^Last 4 weeks/ })).toBeTruthy();
+    expect(rangeAsks(fetch, 'share')).toHaveLength(1);
+  });
+
+  it('clears filters matching nothing from the phone\'s Summary, by opening Tokens without them', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    location.hash = '#/tokens?range=12months&model=nothing';
+    const fetch = serve(fontFiles);
+    render(<App />);
+    await screen.findByText('No usage matches these filters.');
+    go('#/summary');
+    fireEvent.click(await screen.findByRole('button', { name: 'My dashboard' }));
+    fireEvent.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Share' }));
+    const share = within(await screen.findByRole('dialog', { name: 'Share' }));
+    fireEvent.click(await share.findByRole('button', { name: 'Clear filters' }));
+    await act(async () => {
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(location.hash).toBe('#/tokens?range=12months');
+    expect(await share.findByRole('img', { name: /^Last 12 months/ })).toBeTruthy();
+    expect(rangeAsks(fetch, 'share').at(-1)!.has('model')).toBe(false);
+  });
+});

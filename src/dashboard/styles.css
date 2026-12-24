@@ -6,6 +6,8 @@
   --surface-0: #eff0f2;
   --surface-1: #f4f5f7;
   --surface-2: #ffffff;
+  /* The share image's ground, in the theme shown. */
+  --image-ground: #ffffff;
   --border: #dcdee3;
   --grid: #ebedf0;
   --track: #e4e6ea;
@@ -69,6 +71,7 @@
     --surface-0: #17181c;
     --surface-1: #26282e;
     --surface-2: #202127;
+    --image-ground: #111216;
     --border: #2e3037;
     --grid: #2a2c33;
     --track: #33363e;
@@ -121,6 +124,7 @@
   --surface-0: #17181c;
   --surface-1: #26282e;
   --surface-2: #202127;
+  --image-ground: #111216;
   --border: #2e3037;
   --grid: #2a2c33;
   --track: #33363e;

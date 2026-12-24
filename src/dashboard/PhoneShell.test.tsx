@@ -39,7 +39,7 @@ interface Options {
 }
 
 function renderShell({ anonymous = false, picked, summary: data = summary(), tab = 'overview', theme = 'light', update, view }: Options = {}) {
-  const handlers = { onChooseTheme: vi.fn(), onOpenSettings: vi.fn(), onRefresh: vi.fn(), onToggleAnonymous: vi.fn() };
+  const handlers = { onChooseTheme: vi.fn(), onOpenSettings: vi.fn(), onRefresh: vi.fn(), onShare: vi.fn(), onToggleAnonymous: vi.fn() };
   const shell = (shownTab: ViewId, shownView?: HistoryView) => (
     <TipProvider>
       <ToastProvider>
@@ -200,8 +200,8 @@ describe('phone shell', () => {
     expect(screen.getByRole('link', { name: 'Conversations' })).toBeTruthy();
   });
 
-  it('opens My dashboard with the plan and the collector, Hide names, Theme and Settings', async () => {
-    const { onChooseTheme, onOpenSettings, onToggleAnonymous } = renderShell({ summary: summary({ lastRunAt: new Date(NOW).toISOString() }), theme: 'dark' });
+  it('opens My dashboard with the plan and the collector, Share, Hide names, Theme and Settings', async () => {
+    const { onChooseTheme, onOpenSettings, onShare, onToggleAnonymous } = renderShell({ summary: summary({ lastRunAt: new Date(NOW).toISOString() }), theme: 'dark' });
     fireEvent.click(screen.getByRole('button', { name: 'My dashboard' }));
     const dialog = within(await sheet());
     expect(dialog.getByText('Max plan')).toBeTruthy();
@@ -216,6 +216,11 @@ describe('phone shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'My dashboard' }));
     fireEvent.click(within(await sheet()).getByRole('switch', { name: /Hide names/ }));
     expect(onToggleAnonymous).toHaveBeenCalledOnce();
+    await closed();
+
+    fireEvent.click(screen.getByRole('button', { name: 'My dashboard' }));
+    fireEvent.click(within(await sheet()).getByRole('button', { name: 'Share' }));
+    expect(onShare).toHaveBeenCalledOnce();
     await closed();
 
     fireEvent.click(screen.getByRole('button', { name: 'My dashboard' }));

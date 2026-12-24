@@ -156,10 +156,10 @@ export function shareImageData({ choice, ctx, filters, hidden, history, seen }: 
   const topProject = hidden || filters?.projects?.length ? undefined : projectRanking(usage.byProject ?? [], metric)[0]?.name;
   const conversations = total.conversations ?? 0;
 
-  const from = dayKey(range.from, ctx.timeZone);
-  const to = dayKey(range.to - 1, ctx.timeZone);
-  // The bars stop at today.
-  const lastBarDay = dayKey(Math.min(range.to - 1, ctx.now), ctx.timeZone);
+  // A running period stops at today: others read the image, and no usage can be dated later.
+  const shown = { from: range.from, to: Math.min(range.to, ctx.now + 1) };
+  const from = dayKey(shown.from, ctx.timeZone);
+  const to = dayKey(shown.to - 1, ctx.timeZone);
   // A preset stepped back or a custom range is no longer "Last …": its dates name it.
   const preset = choice.kind === 'preset' && choice.back === 0 ? PRESETS.find(known => known.id === choice.preset)?.label : undefined;
   const picked = pickedLine({ filters, hidden, seen, usage });
@@ -168,9 +168,9 @@ export function shareImageData({ choice, ctx, filters, hidden, history, seen }: 
     ...chart,
     axis: [
       { bar: 0, text: formatDay(from) },
-      ...(lastBarDay === from ? [] : [{ bar: chart.bars.length, end: true, text: formatDay(lastBarDay) }]),
+      ...(to === from ? [] : [{ bar: chart.bars.length, end: true, text: formatDay(to) }]),
     ],
-    ...preset !== undefined && { dates: rangeLabel(range, ctx.timeZone) },
+    ...preset !== undefined && { dates: rangeLabel(shown, ctx.timeZone) },
     from,
     facts: [
       { label: stats.current ? 'Current streak' : 'Longest streak', value: formatDayCount(streak?.days ?? 0) },
@@ -184,7 +184,7 @@ export function shareImageData({ choice, ctx, filters, hidden, history, seen }: 
       { label: ['active', stats.activeDays === 1 ? 'day' : 'days'], value: formatInteger(stats.activeDays) },
     ],
     ...picked !== undefined && { picked },
-    title: preset ?? rangeLabel(range, ctx.timeZone),
+    title: preset ?? rangeLabel(shown, ctx.timeZone),
     to,
   };
 }

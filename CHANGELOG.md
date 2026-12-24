@@ -8,6 +8,7 @@ Noteworthy changes for users. The format follows
 
 ### Added
 
+- Share, on Tokens and in the phone's My dashboard menu, makes an image of the period to copy or download, with its own Hide names switch.
 - A refresh icon beside the version in the My dashboard menu checks for a new version right away, instead of waiting for the daily check. The icon appears only where the dashboard checks for updates.
 - Projects lists every project of the period with its conversations, active days, tokens, cost, cache hit and last active day, sorting on every column and a CSV download.
 - On a phone, a Summary view shows the weekly and 5-hour use, this week's tokens, output, conversations and your streak, then your three latest conversations.

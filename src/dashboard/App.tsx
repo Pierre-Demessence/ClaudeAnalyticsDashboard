@@ -27,10 +27,11 @@ import { Projects } from '@/dashboard/Projects';
 import { isMissingProject, NEW_PROJECT_LIST } from '@/dashboard/projectsData';
 import { Sessions } from '@/dashboard/Sessions';
 import { SettingsDialog } from '@/dashboard/SettingsDialog';
+import { ShareDialog } from '@/dashboard/ShareDialog';
 import { SideMenu } from '@/dashboard/SideMenu';
 import { StatusBar } from '@/dashboard/StatusBar';
 import { SummaryView } from '@/dashboard/Summary';
-import { hasFilters, hasRange, tabHref, usePageKey, useView } from '@/dashboard/tabs';
+import { defaultChoice, hasFilters, hasRange, tabHref, usePageKey, useView } from '@/dashboard/tabs';
 import { useTheme } from '@/dashboard/theme';
 import { TipProvider } from '@/dashboard/Tip';
 import { TitleRow } from '@/dashboard/TitleRow';
@@ -59,6 +60,7 @@ export function App() {
   // Summary and Browse are phone pages without a tab: the data work below follows Overview, its tab.
   const tab = open === 'summary' || open === 'browse' ? 'overview' : open;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
   // The Plans tab's what-if lives here: its menus are in the title row, outside the tab's content. It starts again from Opus on Sonnet, None moved, on each visit.
   const [whatIf, setWhatIf] = useState<WhatIfState>(DEFAULT_WHAT_IF);
   if (tab !== 'plans' && whatIf !== DEFAULT_WHAT_IF)
@@ -136,6 +138,22 @@ export function App() {
 
   const refresh = () => void run(refreshNow);
 
+  // The image is of the usage range, filters and unit last picked, from whichever view asks.
+  const usageChoice = useMemo(() => view?.picked?.usage ?? defaultChoice('tokens'), [view?.picked]);
+  const shareRequest = view && shown && {
+    anonymous,
+    choice: usageChoice,
+    ctx: view.ctx,
+    filters: view.filters,
+    generatedAt: shown.generatedAt,
+    seen: view.seen,
+    onClearFilters: () => {
+      // Only a history tab can write the filters to the hash.
+      location.hash = tabHref('tokens', view.picked, view.filters?.unit ? { unit: view.filters.unit } : undefined).slice(1);
+    },
+  };
+  const openShare = () => setSharing(true);
+
   const body = (
     <>
       {error && (
@@ -211,6 +229,7 @@ export function App() {
                 onChooseTheme={chooseTheme}
                 onOpenSettings={() => setSettingsOpen(true)}
                 onRefresh={refresh}
+                onShare={openShare}
                 onToggleAnonymous={toggleAnonymous}
                 filters={view?.filters}
                 page={phonePage}
@@ -243,13 +262,14 @@ export function App() {
                   {update.latest && update.noticeShown && <UpdateBar latest={update.latest} onClose={update.onCloseNotice} onUpdate={update.onOpenDialog} />}
                   {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
                   <main>
-                    {!onPage && <TitleRow busy={busy} onRefresh={refresh} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} />}
+                    {!onPage && <TitleRow busy={busy} onRefresh={refresh} onShare={openShare} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} />}
                     {view && hasFilters(tab) && !onPage && <FilterRow view={view} />}
                     {body}
                   </main>
                 </div>
               </div>
             )}
+        <ShareDialog onClose={() => setSharing(false)} open={sharing} phone={phone} request={shareRequest} />
         {update.latest && update.version && install && (
           <UpdateDialog install={install} latest={update.latest} onClose={closeUpdate} open={updateOpen} version={update.version} />
         )}

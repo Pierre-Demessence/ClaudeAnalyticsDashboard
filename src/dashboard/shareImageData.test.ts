@@ -118,6 +118,13 @@ describe('shareImageData', () => {
     expect(image.peak!.text).toMatch(/^Week of \d+ \w+, /);
   });
 
+  it('stops the dates of a running period at today', () => {
+    const image = imageOf(preset('4weeks'));
+    expect(image.to).toBe('2026-12-09');
+    expect(image.dates).toMatch(/9 Dec 2026$/);
+    expect(image.axis.at(-1)?.text).toBe('9 Dec');
+  });
+
   it('names a period that is no longer the last one by its dates', () => {
     const image = imageOf(preset('week', 1));
     expect(image.title).toMatch(/^\d+ \w+ – \d+ \w+ 2026$/);

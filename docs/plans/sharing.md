@@ -1,6 +1,7 @@
 # B88 Sharing
 
-Status: approved; every design choice is made (B88b). Next: B88c.
+Status: approved; every design choice is made (B88b). Next: B88e; B88d's screenshots and headless run are
+finished with the full checks, after B88i.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
 answers its AC3, AC5, AC6, AC9, AC11 and AC12.
@@ -98,10 +99,12 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   test each, that of Clear filters from `#/summary`.
 - AC14 `npm run bench` gains the share image, the year and achievements. After a write, the first two take at
   most 15 % longer than Tokens over the same dates, achievements at most as long as Tokens over 28 days, and
-  `summary` at most 5 % longer than before. Check: the bench output, before in B88c's commit message, after in
-  B88c's, B88e's and B88g's.
-- AC15 Each item adds its CHANGELOG lines and passes `npm run lint`, `npm test` and `npm run build` with no
-  new warning, and `package.json` gains no dependency (parent AC12). Check: the commands; the diff.
+  `summary` at most 5 % longer than before. Check: the bench output, before in B88c's commit message, after once,
+  in the commit that ends the run.
+- AC15 Each item adds its CHANGELOG lines and passes its related tests and the type check. `npm run lint`,
+  `npm test` and `npm run build` run after the last item and again after the review fixes, with no new warning;
+  the headless run and the screenshots come with the first of those. `package.json` gains no dependency (parent
+  AC12). Check: the commands; the diff.
 
 ## Design
 
@@ -203,17 +206,21 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   weeks" would be wrong; change it in `shareImageData`.
   Decided during the run: each filter names two picked values and counts the others (`dashboard +2`), and a value
   whose name the dashboard does not know is counted, so that the line fits; change `PICKED_NAMED`.
-- [ ] **B88d** The image, its export and the dialog; Share on Tokens and in the My dashboard sheet (AC1, AC2,
+- [x] **B88d** The image, its export and the dialog; Share on Tokens and in the My dashboard sheet (AC1, AC2,
   AC4 to AC6, AC13). Depends on: B88c. Check: view tests; the headless run; screenshots. Visible after: Share
   works on both. Needs you: nothing.
+  Decided during the run: the image's dates and file name stop at today, although the page's range ends with the
+  week, so that a shared image claims no day to come; change `shown` in `shareImageData`.
+  Decided during the run: Clear filters in the dialog keeps it open on the image without filters, which shows what
+  the click did; close it in `onClearFilters` in `App.tsx`.
 - [ ] **B88e** The `year` view and section, the year's bounds and the kinds of user (AC7, AC8, AC11, AC12, AC14). Depends
-  on: B88c. Check: core and `api` tests; the bench. Visible after: nothing: no page yet. Needs you: nothing.
+  on: B88c. Check: core and `api` tests. Visible after: nothing: no page yet. Needs you: nothing.
 - [ ] **B88f** The year in review at its chosen place, with its Share button (AC1, AC7, AC9, AC11, AC13).
   Depends on: B88d, B88e. Check: view, `tabs` and `anonymize` tests; screenshots. Visible after: the year in
   review. Needs you: nothing.
 - [ ] **B88g** `core/achievements.ts` and `GET /api/achievements`, with its place in the `AGENTS.md` line that
   lists the stored-data routes (AC10 to AC12, AC14). Depends on: B88c (the bench before any change).
-  Check: core and `api` tests; the bench. Visible after: nothing: no page yet. Needs you: nothing.
+  Check: core and `api` tests. Visible after: nothing: no page yet. Needs you: nothing.
 - [ ] **B88h** Achievements at its chosen place (AC1, AC10, AC13). Depends on: B88g. Check: view and `tabs`
   tests; screenshots. Visible after: achievements. Needs you: nothing.
 - [ ] **B88i** README: the three features, a picture of a share image, and in "Privacy" that the image is made

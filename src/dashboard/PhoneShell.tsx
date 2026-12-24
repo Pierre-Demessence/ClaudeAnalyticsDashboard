@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { Calendar, Check, ChevronDown, ChevronLeft, CircleArrowUp, Eye, Moon, Settings, User } from 'lucide-react';
+import { Calendar, Check, ChevronDown, ChevronLeft, CircleArrowUp, Eye, Moon, Settings, Share2, User } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import type { Summary } from '@/dashboard/api';
@@ -60,6 +60,7 @@ interface Props {
   onChooseTheme: (theme: Theme) => void;
   onOpenSettings: () => void;
   onRefresh: () => void;
+  onShare: () => void;
   onToggleAnonymous: () => void;
 }
 
@@ -158,7 +159,7 @@ function PhoneRange({ onFilters, onOpen, view }: { onFilters?: () => void; onOpe
 }
 
 /** The layout under 768 px: a large title with Refresh and My dashboard, a bottom bar of Summary, Conversations and Browse, and sheets for My dashboard and the range. */
-export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, onOpenSettings, onRefresh, onToggleAnonymous, page, picked, summary, tab, theme, update, view }: Props) {
+export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, onOpenSettings, onRefresh, onShare, onToggleAnonymous, page, picked, summary, tab, theme, update, view }: Props) {
   const [sheet, setSheet] = useState<SheetId>();
   // The filter whose list the Filters sheet shows.
   const [filterKind, setFilterKind] = useState<FilterKind>();
@@ -236,6 +237,16 @@ export function PhoneShell({ anonymous, busy, children, filters, onChooseTheme, 
             {`Update to ${update.latest}`}
           </SheetItem>
         )}
+        <SheetItem
+          disabled={!summary}
+          icon={Share2}
+          onClick={() => {
+            close();
+            onShare();
+          }}
+        >
+          Share
+        </SheetItem>
         <SheetItem
           icon={Eye}
           onClick={() => {

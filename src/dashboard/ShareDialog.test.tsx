@@ -1,0 +1,226 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { SummaryInput } from '@/core/summary';
+import type { UsageRecord } from '@/core/types';
+import type { ShareRequest } from '@/dashboard/ShareDialog';
+import type { PickedFilters } from '@/dashboard/tabs';
+
+import { buildRanged } from '@/core/ranged';
+import { buildSummary } from '@/core/summary';
+import { rangeContext } from '@/dashboard/history';
+import { ShareDialog } from '@/dashboard/ShareDialog';
+import { ToastProvider } from '@/dashboard/Toasts';
+
+/** Wednesday 9 Dec 2026. */
+const NOW = Date.parse('2026-12-09T12:00:00Z');
+const CWD = 'S:\\Dev\\secret-app';
+
+function rec(key: string, day: string): UsageRecord {
+  return { cacheRead: 600_000, cacheWrite1h: 0, cacheWrite5m: 200_000, cwd: CWD, input: 100_000, key, model: 'claude-opus-5-5', output: 100_000, project: 'p', sessionId: `s-${key}`, ts: `${day}T10:00:00Z` };
+}
+
+const input: SummaryInput = {
+  endpointEnabled: false,
+  events: [],
+  limitThreshold: 95,
+  now: NOW,
+  planHistory: [],
+  records: [rec('a', '2026-12-08'), rec('b', '2026-12-09')],
+  snapshots: [],
+  timeZone: 'UTC',
+  titles: { 's-a': { title: 'secret title' } },
+};
+
+const ctx = rangeContext({ ...buildSummary(input), status: {} });
+
+/** The last image drawn, as the canvas would be given it. */
+let serialized = '';
+let written: ClipboardItem[] = [];
+let downloads: { href: string; name: string }[] = [];
+let requests: string[] = [];
+let refuseCopy = false;
+let fontFails = false;
+
+beforeEach(() => {
+  serialized = '';
+  written = [];
+  downloads = [];
+  requests = [];
+  refuseCopy = false;
+  fontFails = false;
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    requests.push(url);
+    if (!url.startsWith('/api/range'))
+      return fontFails ? new Response(null, { status: 404 }) : { ok: true, blob: async () => new Blob(['font-bytes']) };
+    const params = new URL(url, 'http://localhost').searchParams;
+    const filter = { models: params.getAll('model'), projects: params.getAll('project') };
+    return Response.json(buildRanged(input, { from: Number(params.get('from')), to: Number(params.get('to')) }, { models: filter.models.length ? filter.models : undefined, projects: filter.projects.length ? filter.projects : undefined }, { view: 'share' }));
+  }));
+  const drawing = { font: '', drawImage: () => {}, measureText: (text: string) => ({ width: text.length * 10 }) };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => drawing as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(new Blob(['png'], { type: 'image/png' })));
+  HTMLImageElement.prototype.decode = () => Promise.resolve();
+  URL.createObjectURL = vi.fn(() => 'blob:image');
+  URL.revokeObjectURL = vi.fn();
+  const serialize = XMLSerializer.prototype.serializeToString;
+  vi.spyOn(XMLSerializer.prototype, 'serializeToString').mockImplementation(function (this: XMLSerializer, node) {
+    serialized = serialize.call(this, node);
+    return serialized;
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    downloads.push({ name: this.download, href: this.href });
+  });
+  vi.stubGlobal('ClipboardItem', class {
+    readonly items: Record<string, Blob>;
+    constructor(items: Record<string, Blob>) {
+      this.items = items;
+    }
+  });
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      write: async (items: ClipboardItem[]) => {
+        if (refuseCopy)
+          throw new DOMException('Refused', 'NotAllowedError');
+        written.push(...items);
+      },
+    },
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+function open({ anonymous = false, filters, phone = false }: { anonymous?: boolean; filters?: PickedFilters; phone?: boolean } = {}) {
+  const onClearFilters = vi.fn();
+  const request: ShareRequest = { anonymous, choice: { back: 0, kind: 'preset', preset: '4weeks' }, ctx, filters, generatedAt: new Date(NOW).toISOString(), onClearFilters };
+  render(
+    <ToastProvider>
+      <ShareDialog onClose={() => {}} open phone={phone} request={request} />
+    </ToastProvider>,
+  );
+  return { onClearFilters };
+}
+
+const hideNames = () => screen.findByRole('switch', { name: 'Hide names' });
+const image = () => screen.getByRole('img', { name: /Last 4 weeks/ });
+/** The button, once the PNG is made. */
+async function ready(name: string) {
+  const button = await screen.findByRole<HTMLButtonElement>('button', { name });
+  await waitFor(() => expect(button.disabled).toBe(false));
+  return button;
+}
+
+describe('share dialog', () => {
+  it('shows the image and saves it as a PNG named by the period', async () => {
+    open();
+    fireEvent.click(await ready('Download'));
+    expect(image().textContent).toContain('Top project');
+    expect(image().textContent).toContain('secret-app');
+    expect(downloads).toEqual([{ name: expect.stringMatching(/^claude-usage-2026-\d\d-\d\d-2026-\d\d-\d\d\.png$/), href: 'blob:image' }]);
+  });
+
+  it('copies the same PNG and says so', async () => {
+    open();
+    fireEvent.click(await ready('Copy'));
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+    expect(written).toHaveLength(1);
+    expect((written[0] as unknown as { items: Record<string, Blob> }).items['image/png']!.type).toBe('image/png');
+  });
+
+  it('says to download when the browser refuses the copy', async () => {
+    refuseCopy = true;
+    open();
+    fireEvent.click(await ready('Copy'));
+    expect(await screen.findByText('Your browser refused the copy. Download the image instead.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull();
+  });
+
+  it('sends nothing but the range request and the font files', async () => {
+    open();
+    fireEvent.click(await ready('Download'));
+    fireEvent.click(await ready('Copy'));
+    expect(requests.filter(url => url.startsWith('/api/range'))).toHaveLength(1);
+    expect(requests.filter(url => !url.startsWith('/api/range'))).toEqual([expect.stringContaining('figtree-latin-ext'), expect.stringContaining('figtree-latin-wght')]);
+  });
+
+  it('carries its font in the exported SVG', async () => {
+    open();
+    await ready('Download');
+    expect(serialized).toMatch(/@font-face\{font-family:'CcaImage'.*src:url\(data:/);
+    expect(serialized).toContain('width="2400"');
+  });
+
+  it.each([
+    ['names shown', false],
+    ['names hidden', true],
+  ])('starts as the dashboard does, with %s, and changes the image alone', async (_, anonymous) => {
+    open({ anonymous });
+    const toggle = await hideNames() as HTMLInputElement;
+    expect(toggle.checked).toBe(anonymous);
+    expect(image().textContent!.includes('secret-app')).toBe(!anonymous);
+
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(!anonymous);
+    expect(image().textContent!.includes('secret-app')).toBe(anonymous);
+    expect(localStorage.length).toBe(0);
+    expect(requests.filter(url => url.startsWith('/api/range'))).toHaveLength(1);
+  });
+
+  it('exports no name with names hidden', async () => {
+    open({ anonymous: true });
+    await ready('Download');
+    expect(serialized).toContain('<svg');
+    expect(serialized).not.toContain('secret');
+  });
+
+  it('makes the PNG again when the switch changes the image', async () => {
+    open();
+    await ready('Download');
+    expect(serialized).toContain('secret-app');
+    fireEvent.click(await hideNames());
+    await waitFor(() => expect(serialized).not.toContain('secret-app'));
+    await ready('Copy');
+  });
+
+  it('says the image could not be made, and offers neither button', async () => {
+    fontFails = true;
+    open();
+    expect(await screen.findByText('The image could not be made.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Copy|Download/ })).toBeNull();
+  });
+
+  it('says filters matching nothing as Tokens does, with a way to clear them', async () => {
+    const { onClearFilters } = open({ filters: { projects: ['nothing'] } });
+    expect(await screen.findByText('No usage matches these filters.')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Copy|Download/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(onClearFilters).toHaveBeenCalledOnce();
+  });
+
+  it('is a sheet on a phone, with the same content', async () => {
+    open({ phone: true });
+    await ready('Download');
+    expect(within(screen.getByRole('dialog')).getByRole('img', { name: /Last 4 weeks/ })).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).getByRole('switch', { name: 'Hide names' })).toBeTruthy();
+  });
+});
+
+describe('share dialog over a period without usage', () => {
+  it('says so, without an image or its buttons', async () => {
+    const request: ShareRequest = { anonymous: false, choice: { from: '2026-01-01', kind: 'custom', to: '2026-01-31' }, ctx, generatedAt: new Date(NOW).toISOString(), onClearFilters: () => {} };
+    render(
+      <ToastProvider>
+        <ShareDialog onClose={() => {}} open phone={false} request={request} />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('No usage in this period.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Copy|Download|Clear/ })).toBeNull();
+  });
+});

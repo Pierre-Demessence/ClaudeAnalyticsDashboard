@@ -1,0 +1,112 @@
+/* The Share dialog, and its sheet on a phone. */
+.dialog-popup.share-dialog {
+  width: min(760px, calc(100vw - 24px));
+}
+
+.share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 10px 24px;
+}
+
+.share-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.share-close {
+  border: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--text-secondary);
+}
+
+.share-body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.share-dialog .share-body {
+  padding: 0 23px 18px;
+}
+
+/* The image scales with the frame: its own size is 1200 × 630. */
+.share-frame {
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.share-frame svg {
+  display: block;
+  width: 100%;
+}
+
+.share-names {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.share-names span {
+  flex: 1;
+}
+
+.share-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.share-actions button {
+  height: 34px;
+}
+
+.share-message {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* The empty states of the views, without their card inside the dialog. */
+.share-body .usage-empty {
+  min-height: 220px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* The sheet: the buttons share its width, and are sized for a thumb. */
+.sheet-popup .share-body {
+  padding: 0 6px 4px;
+}
+
+.sheet-popup .share-names {
+  min-height: 50px;
+  font-size: 15px;
+}
+
+.sheet-popup .share-actions button {
+  flex: 1;
+  height: 46px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+.sheet-popup .share-message,
+.sheet-popup .usage-empty {
+  min-height: 170px;
+}
