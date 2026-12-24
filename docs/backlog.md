@@ -1,6 +1,6 @@
 # Backlog
 
-Next ID: B104
+Next ID: B105
 
 Everything not done yet. One line per item; delete an item in the same commit
 that completes it. Sections say what kind of work an item is; `docs/roadmap.md`
@@ -30,6 +30,7 @@ New capabilities.
 - B3 claude.ai vs Claude Code split per week from `claudeCodeShare`, which today feeds the fit and shows only per reading (Calibration tab, `ReadingsCard.tsx`). Design board: `Split.dc.html`.
 - B79 The taskbar widget shows neither its version nor that a newer one is out (`widget/`); the dashboard shows both.
 - B89 `[usage]` Small usage extras: terminal `today` / `week` commands, output tokens per second and time to first response per model, a glossary of the token kinds, a keyboard shortcut for Hide names.
+- B104 `[usage]` A kind of user for everyone in Year in review, with up to two more traits, a drawing for each and an image to share (`userKind`, `src/core/year.ts`). Plan: `docs/plans/kind-of-user.md`.
 
 ## Enhancements
 
