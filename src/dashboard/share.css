@@ -49,17 +49,15 @@
   width: 100%;
 }
 
+/* As wide as its content, so that the switch reads as the label's. */
 .share-names {
+  align-self: flex-start;
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 42px;
   font-weight: 500;
   cursor: pointer;
-}
-
-.share-names span {
-  flex: 1;
 }
 
 .share-actions {

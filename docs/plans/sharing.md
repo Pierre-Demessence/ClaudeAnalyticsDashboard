@@ -214,6 +214,8 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   it, with projects and branches counted if their names would not fit there either; change `noteOf` in `ShareImage.tsx`.
   Decided during the run: below 1320 px Tokens' Share shows its icon alone, so that the Last 12 months range stays on
   the title's line; change the media query in `shell.css`.
+  Changed after the run, at the user's request: the dialog's Hide names switch sits beside its label, where the board
+  `ShShare` puts it at the far right.
 - [x] **B88e** The `year` view and section, the year's bounds and the kinds of user (AC7, AC8, AC11, AC12, AC14). Depends
   on: B88c. Check: core and `api` tests. Visible after: nothing: no page yet. Needs you: nothing.
 - [x] **B88f** The year in review at its chosen place, with its Share button (AC1, AC7, AC9, AC11, AC13).
