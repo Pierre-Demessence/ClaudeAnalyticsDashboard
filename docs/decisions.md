@@ -830,6 +830,10 @@ prompt, less what the call still read from the cache, at the write price instead
 the read price. The rest of the write is the call's new tokens, which a live cache
 writes as well.
 
+The tip on pauses leaves subagents' pauses out, which the card by cause counts: a
+subagent pauses while it waits for a slow tool, so compacting before a break or
+starting a new conversation changes nothing for it.
+
 ## Output split by tool: weighted by input size, per scan
 
 Claude Code writes one transcript line per content block, each with the whole

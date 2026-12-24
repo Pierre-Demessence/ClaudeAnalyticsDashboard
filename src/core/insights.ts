@@ -103,8 +103,9 @@ export type FeedConversation = ConversationRef & {
 };
 
 /**
- * What would save money, with what it is about: the calls rewritten after a pause or a model switch, the large tool
- * results, the small prompts on Opus or Fable, or the project whose cache hit is under the usual one.
+ * What would save money, with what it is about: the calls rewritten after a pause (the main conversation's) or a model
+ * switch, the large tool results, the small prompts on Opus or Fable, or the project whose cache hit is under the usual
+ * one.
  */
 export type Tip
   = | { amount: number; conversation?: ConversationRef; count: number; kind: 'pauses' | 'results' | 'switches' }
@@ -378,7 +379,8 @@ function rewriteTips({ calls, index, refOf, writes }: Source): Tip[] {
   const switches = tally();
   for (const i of calls) {
     const cause = writes.causes[i];
-    if (cause === 'idle')
+    // A subagent's pause is its wait for a slow tool: the tip's advice cannot shorten it.
+    if (cause === 'idle' && !index.records[i]!.sidechain)
       pauses.add(writes.extra[i]!, 1, index.records[i]!.sessionId);
     else if (cause === 'model')
       switches.add(writes.extra[i]!, 1, index.records[i]!.sessionId);

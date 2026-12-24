@@ -22,7 +22,7 @@ export const plural = (count: number, one: string, many = `${one}s`) => `${forma
 export function tipText(tip: Tip): { advice: string; title: string } {
   switch (tip.kind) {
     case 'pauses':
-      return { advice: 'Compact before a long break, or start a new conversation after it.', title: `${plural(tip.count, 'pause')} outlived the cache` };
+      return { advice: 'Compact before a long break, or start a new conversation after it. Subagents\' pauses are not counted.', title: `${plural(tip.count, 'pause')} outlived the cache` };
     case 'switches':
       return { advice: 'Switch in a new conversation: the new model writes the whole context again.', title: `${plural(tip.count, 'model switch', 'model switches')} during a conversation` };
     case 'results':

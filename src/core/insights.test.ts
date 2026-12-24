@@ -229,6 +229,17 @@ describe('tips', () => {
     expect(tipOf(tips, 'switches')!.amount).toBeCloseTo(500_000 * 2.4 / 1_000_000, 9);
   });
 
+  it('leaves a subagent\'s pauses out of the pauses tip: its count, its amount and the conversation it links', () => {
+    const agent: Partial<UsageRecord> = { agentId: 'a', sessionId: 's2', sidechain: true };
+    const { tips } = insights([
+      ...paused(300_000),
+      call(0, { cacheWrite5m: 500_000, ...agent }),
+      call(1000, { cacheWrite5m: 500_000, ...agent }),
+    ]);
+    expect(tipOf(tips, 'pauses')).toMatchObject({ conversation: { sessionId: 's1' }, count: 1 });
+    expect(tipOf(tips, 'pauses')!.amount).toBeCloseTo(300_000 * 4.8 / 1_000_000, 9);
+  });
+
   it('gives alone the tips the section has without a filter', () => {
     const context = { Read: { chars: 4_800_000, images: 0, results: 100 } };
     const later = [2060, 2120, 2180].map(seconds => call(seconds, { cacheRead: 1000 }));
