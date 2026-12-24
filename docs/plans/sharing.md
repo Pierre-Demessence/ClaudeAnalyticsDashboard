@@ -1,6 +1,6 @@
 # B88 Sharing
 
-Status: approved; every design choice is made (B88b). Next: B88e; B88d's screenshots and headless run are
+Status: approved; every design choice is made (B88b). Next: B88f; B88d's screenshots and headless run are
 finished with the full checks, after B88i.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
@@ -213,7 +213,7 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   week, so that a shared image claims no day to come; change `shown` in `shareImageData`.
   Decided during the run: Clear filters in the dialog keeps it open on the image without filters, which shows what
   the click did; close it in `onClearFilters` in `App.tsx`.
-- [ ] **B88e** The `year` view and section, the year's bounds and the kinds of user (AC7, AC8, AC11, AC12, AC14). Depends
+- [x] **B88e** The `year` view and section, the year's bounds and the kinds of user (AC7, AC8, AC11, AC12, AC14). Depends
   on: B88c. Check: core and `api` tests. Visible after: nothing: no page yet. Needs you: nothing.
 - [ ] **B88f** The year in review at its chosen place, with its Share button (AC1, AC7, AC9, AC11, AC13).
   Depends on: B88d, B88e. Check: view, `tabs` and `anonymize` tests; screenshots. Visible after: the year in

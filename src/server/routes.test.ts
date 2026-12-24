@@ -289,6 +289,18 @@ describe('api routes', () => {
       expect(await usageOf('&view=share')).toHaveProperty('totals');
     });
 
+    it('answers the share image and the year in review without running the collector', async () => {
+      const now = Date.now();
+      const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
+      await rm(statusFile, { force: true });
+      const viewOf = async (view: string) => await (await range(now - day, now + day, `&view=${view}`)).json() as { usage: Record<string, unknown>; year?: unknown };
+      expect((await viewOf('share')).usage).toHaveProperty('totals');
+      const year = await viewOf('year');
+      expect(year.usage).toHaveProperty('yearTotals');
+      expect(year).toHaveProperty('year.longestConversationMs');
+      await expect(readFile(statusFile)).rejects.toThrow();
+    });
+
     it('adds the insights section to its view alone, under the filter, without running the collector', async () => {
       const now = Date.now();
       const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');

@@ -17,8 +17,8 @@ import { matchingCalls, runQuery } from './usageQuery.ts';
 /** The views with filters. */
 const FILTER_VIEWS = ['activity', 'conversations', 'insights', 'project', 'projects', 'tokens', 'tools'] as const;
 
-/** The views that read usage queries; `/api/range` answers one at a time. `share` is the share image's. */
-export const USAGE_VIEWS = [...FILTER_VIEWS, 'share'] as const;
+/** The views that read usage queries; `/api/range` answers one at a time. `share` is the share image's, `year` the year in review's. */
+export const USAGE_VIEWS = [...FILTER_VIEWS, 'share', 'year'] as const;
 
 export type UsageView = typeof USAGE_VIEWS[number];
 
@@ -56,7 +56,6 @@ const BROWSE_MEASURES = [...TOKENS, 'calls', 'toolErrors', 'toolResults', 'uncov
 /** The views with a Project filter: a project page is one project, so it has none. */
 const PROJECT_FILTER_VIEWS = ['activity', 'conversations', 'insights', 'projects', 'tokens', 'tools'] as const;
 const TOKENS_VIEW = ['tokens'] as const;
-const ACTIVITY_VIEW = ['activity'] as const;
 const INSIGHTS_VIEW = ['insights'] as const;
 const TOOLS_VIEW = ['tools'] as const;
 /** A project page shows the Tokens tiles' and chart's figures over its own calls. */
@@ -64,8 +63,9 @@ const TOKENS_AND_PROJECT = ['project', 'tokens'] as const;
 /** What the share image shows as Tokens has it: the totals and the bars. */
 const TOTALS_AND_SHARE = [...TOKENS_AND_PROJECT, 'share'] as const;
 const TOKENS_AND_SHARE = ['share', 'tokens'] as const;
-/** The share image's streak and active days are Activity's. */
-const ACTIVITY_AND_SHARE = ['activity', 'share'] as const;
+/** The streak and the active days of the share image and of the year in review are Activity's. */
+const STREAK_VIEWS = ['activity', 'share', 'year'] as const;
+const YEAR_VIEW = ['year'] as const;
 
 const byDay = (range: Range) => rangeDays(range) <= DAILY_RANGE_MAX_DAYS;
 
@@ -94,13 +94,17 @@ export const USAGE_QUERIES = {
   byProject: { query: { by: 'project', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_AND_SHARE },
   byVersion: { query: { by: 'version', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_VIEW },
   /** Activity's calendar, streaks and busiest day. */
-  days: { query: { measures: [...TOKENS, 'calls', 'cost'] }, span: 'stored', views: ACTIVITY_AND_SHARE },
-  /** Activity's hour grid and busiest hour. */
-  hours: { query: { grain: 'hour', measures: TOKENS_AND_COST }, span: 'days', views: ACTIVITY_VIEW },
+  days: { query: { measures: [...TOKENS, 'calls', 'cost'] }, span: 'stored', views: STREAK_VIEWS },
+  /** Activity's hour grid and busiest hour, and the year's usual hours. */
+  hours: { query: { grain: 'hour', measures: TOKENS_AND_COST }, span: 'days', views: ['activity', 'year'] },
   /** Every conversation with a call in the range: the Conversations list, and a project page's largest. */
   conversationList: { query: { by: 'conversation', measures: [...TOKENS, 'activeMs', 'calls', 'cost', 'firstCall', 'lastCall', 'subagentCost', 'subagentTokens'] }, views: ['conversations', 'project'] },
-  /** The Projects list. */
-  projectList: { query: { by: 'project', measures: [...TOKENS, 'activeDays', 'conversations', 'cost', 'lastCall'] }, views: ['projects'] },
+  /** The Projects list, and the year's largest projects. */
+  projectList: { query: { by: 'project', measures: [...TOKENS, 'activeDays', 'conversations', 'cost', 'lastCall'] }, views: ['projects', 'year'] },
+  /** The year's figures: those of the Tokens and Tools tiles, with the active time. */
+  yearTotals: { query: { measures: [...TOKENS, 'activeMs', 'calls', 'conversations', 'cost', 'linesAdded', 'linesRemoved', 'prompts', 'toolCalls', 'uncovered'] }, views: YEAR_VIEW },
+  /** The year's bars per day and model: a year is longer than `chartByDay` answers. */
+  yearByDay: { query: { by: 'model', grain: 'day', measures: TOKENS }, views: YEAR_VIEW },
   /** A project page's active days, and its last call with the branch it ran on. */
   activeDays: { query: { measures: ['activeDays'] }, views: ['project'] },
   lastByBranch: { query: { by: 'branch', measures: ['lastCall'] }, views: ['project'] },

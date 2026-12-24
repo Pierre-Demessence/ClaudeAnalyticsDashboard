@@ -12,6 +12,7 @@ import type { ToolUse } from './toolUse.ts';
 import type { NamedQueryOptions, UsageAnswers } from './usageQueries.ts';
 import type { UsageFilter } from './usageQuery.ts';
 import type { WeekHistory } from './weekHistory.ts';
+import type { YearSummary } from './year.ts';
 
 import { buildActivity } from './activity.ts';
 import { dayKey } from './aggregate.ts';
@@ -27,6 +28,7 @@ import { buildToolUse } from './toolUse.ts';
 import { runNamedQueries } from './usageQueries.ts';
 import { projectKey } from './usageQuery.ts';
 import { buildWeekHistory } from './weekHistory.ts';
+import { buildYear } from './year.ts';
 
 /** The project a project page is about. */
 export interface ProjectPage {
@@ -40,7 +42,7 @@ export interface ProjectPage {
 export interface RangedSummary {
   /** The Claude Code upgrades within the range. */
   activity: Activity;
-  /** Every stored day without a call that the weekly limit took; absent unless Activity or the share image is asked. */
+  /** Every stored day without a call that the weekly limit took; absent unless a view with a streak is asked. */
   blockedDays?: BlockedDay[];
   breakdown: Breakdown;
   /** What Insights works out from single calls and whole conversations; absent unless its view is asked. */
@@ -60,6 +62,8 @@ export interface RangedSummary {
   /** The answer of each named usage query of the view asked that applies to the range (`usageQueries.ts`). */
   usage: UsageAnswers;
   weekHistory: WeekHistory;
+  /** What the year in review says besides `usage`; absent unless its view is asked. */
+  year?: YearSummary;
 }
 
 /** Found among every stored project: a page keeps its project's name over a range without a call of it. */
@@ -73,7 +77,7 @@ function projectPage(index: RecordIndex, key: string): ProjectPage | undefined {
 
 /**
  * What the history tabs show for a range. `asked` picks whose usage queries are answered, the period they compare
- * with and the project of a project page; the `insights` and `tools` views add a section of their own. `filter`
+ * with and the project of a project page; the `insights`, `tools` and `year` views add a section of their own. `filter`
  * narrows `usage`, `insights` and `tools` only, and that page `usage` only: every other section counts all calls.
  */
 export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFilter, asked?: Pick<NamedQueryOptions, 'page' | 'previous' | 'view'>): RangedSummary {
@@ -114,7 +118,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
 
   return {
     activity: buildActivity({ chartFrom: dayKey(range.from, timeZone), chartTo: dayKey(range.to - 1, timeZone), index, records, timeZone }),
-    blockedDays: asked?.view === 'activity' || asked?.view === 'share' ? blockedDays() : undefined,
+    blockedDays: asked?.view === 'activity' || asked?.view === 'share' || asked?.view === 'year' ? blockedDays() : undefined,
     breakdown,
     insights,
     planCost: planCost({ apiCost: breakdown.total.cost, firstMessage: records.length > 0 ? first : undefined, now, planHistory: input.planHistory, range, subscriptionStart, timeZone }),
@@ -126,5 +130,6 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
     tools,
     usage,
     weekHistory,
+    year: asked?.view === 'year' ? buildYear(index, range, usage, ctx) : undefined,
   };
 }

@@ -306,7 +306,7 @@ function pageOf(query: URLSearchParams, view: UsageView | undefined): string | u
 
 /**
  * The history tabs' numbers over `from`–`to` (ms, `to` excluded), from the stored data only. `view` picks the usage
- * queries answered, `insights` and `tools` adding a section of their own, and `prevFrom`–`prevTo` (both or neither) the
+ * queries answered, `insights`, `tools` and `year` adding a section of their own, and `prevFrom`–`prevTo` (both or neither) the
  * period they compare with; `project`, `model` and `branch` (keys, each repeatable) filter the `usage`, `insights` and
  * `tools` sections alone, and `page` (a project key) narrows `usage` to a project page's project.
  */
