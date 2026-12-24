@@ -1,6 +1,6 @@
 # B88 Sharing
 
-Status: approved; next B88a.
+Status: approved; B88a's references are on the canvas and wait for the user's pick of a direction (Report recommended). Next: B88b.
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
 answers its AC3, AC5, AC6, AC9, AC11 and AC12.
@@ -166,11 +166,15 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
 
 ## Checklist
 
-- [ ] **B88a** Real examples of share images, yearly recaps and achievement pages on the canvas's references
-  page, grouped in 3 or 4 directions, each picture with its source link and the traits that make it read that
+- [ ] **B88a** Real examples of share images, yearly recaps and achievement pages on the canvas page "Sharing
+  references (B88)" (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-sharing-refs>; sources in
+  `.design/sharing/`), grouped in four directions (Stat card, Poster, Report, Object), each picture with its source link and the traits that make it read that
   way (`claude-design` skill, "References before a look"). The user picks one direction for the image and the
   year in review; achievements follow the dashboard's own look unless the user says otherwise. Check: the
   skill's board checks. Visible after: the canvas only. Needs you: pick a direction (stops the run).
+  Recommended: Report, with all the image's figures kept in tiles, a chart of the days in place of the
+  calendar, and the year's charts starting at the first stored month. Under Report, Poster and Object, B88b
+  updates "The image" and "The year's image" to what its chosen boards hold.
 - [ ] **B88b** Options for the three questions on a new page "Sharing (B88)", with the figures above, in both
   themes, desktop and phone; four months of data and twelve; the year's image beside the period's; the states of
   AC4, AC7, AC10, AC11 and AC13; the dialog and the sheet, names shown and
