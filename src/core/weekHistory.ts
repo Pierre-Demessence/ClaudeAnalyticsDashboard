@@ -102,7 +102,7 @@ export interface WeekRow {
   unusedEstimated?: true;
   /**
    * USD the weekly limit left unused at the reset, at the list price of the plan the week ran on (see `unusedValueOf`);
-   * for the window in progress, what the room left in its running part is worth. Absent without a % to take it from.
+   * for the window in progress, what the limit still to use on its running plan is worth. Absent without a % to take it from.
    */
   unusedValue?: number;
 }
@@ -176,11 +176,12 @@ function pressureByCost(spend: Building['spend'], k: number): { at: string; perc
 const sumOnPlan = (parts: readonly PartPercent[], plan: Plan) => parts.reduce((sum, part) => sum + convertWeekly(part.percent, part.plan, plan), 0);
 
 /**
- * What the part of a week's limit left unused at the reset was worth: each part (the whole week without parts) at the list price of
- * its own plan per week (`PLAN_PRICES × 12 / 52`, as `planCost` does), prorated by its length, × the % left on its own plan. A part
- * the limit stopped (`hitAt`) is worth 0: the reading can stop short of 100 % then, and that last bit was not usable. A part that only
- * reached the hit threshold keeps its value. Only the weekly all-models limit counts: the 5-hour windows and the Fable cap sit inside it, so room left there is not money left.
- * Time before the subscription start is not counted. For the window in progress, only the running (last) part is valued: what its
+ * What the part of a week's limit left unused at the reset was worth: each stretch on one plan (the whole week without a plan change)
+ * at that plan's list price per week (`PLAN_PRICES × 12 / 52`, as `planCost` does), prorated by its length, × the % left. The price
+ * buys one limit, so the parts a free reset makes on one plan add their % up: the room it gives on top is free, and leaving it is no
+ * loss. A stretch the limit stopped (`hitAt`) is worth 0: the reading can stop short of 100 % then, and that last bit was not usable.
+ * One that only reached the hit threshold keeps its value. Only the weekly all-models limit counts: the 5-hour windows and the Fable cap sit inside it, so room left there is not money left.
+ * Time before the subscription start is not counted. For the window in progress, only the running (last) plan is valued: what its
  * room left is worth, not a loss. No value without a % (or with one estimated from transcripts that start after the week's start),
  * nor when the week ended before the subscription start. `price` is what the counted time costs at those prices, used or not.
  */
@@ -194,23 +195,31 @@ function unusedValueOf(week: WeekRow, subscriptionStart: number | undefined): { 
     : week.plan !== undefined && week.planPercent !== undefined
       ? [{ end, estimated: week.percentEstimated === true, percent: week.planPercent, plan: week.plan, start, stopped: week.hitAt !== undefined }]
       : [];
-  let amount = 0;
-  let estimated = false;
-  let counted = false;
-  let price = 0;
-  for (const segment of week.inProgress ? segments.slice(-1) : segments) {
+  const stretches: typeof segments = [];
+  for (const segment of segments) {
     const from = Math.max(segment.start, start, subscriptionStart ?? -Infinity);
     if (!(from < segment.end))
       continue;
-    counted = true;
-    const segmentPrice = PLAN_PRICES[segment.plan] * 12 / 52 * ((segment.end - from) / WEEK_MS);
-    price += segmentPrice;
-    const value = segment.stopped ? 0 : segmentPrice * Math.max(0, 100 - segment.percent) / 100;
+    const last = stretches.at(-1);
+    if (last?.plan === segment.plan)
+      stretches[stretches.length - 1] = { end: segment.end, estimated: last.estimated || segment.estimated, percent: last.percent + segment.percent, plan: last.plan, start: last.start, stopped: last.stopped || segment.stopped };
+    else
+      stretches.push({ ...segment, start: from });
+  }
+  if (stretches.length === 0)
+    return undefined;
+  let amount = 0;
+  let estimated = false;
+  let price = 0;
+  for (const stretch of week.inProgress ? stretches.slice(-1) : stretches) {
+    const stretchPrice = PLAN_PRICES[stretch.plan] * 12 / 52 * ((stretch.end - stretch.start) / WEEK_MS);
+    price += stretchPrice;
+    const value = stretch.stopped ? 0 : stretchPrice * Math.max(0, 100 - stretch.percent) / 100;
     amount += value;
-    if (segment.estimated && value > 0)
+    if (stretch.estimated && value > 0)
       estimated = true;
   }
-  return counted ? { amount, estimated, price } : undefined;
+  return { amount, estimated, price };
 }
 
 /** The weekly windows starting in a range, or the last 12: final %, cost per day, sessions and projects. */

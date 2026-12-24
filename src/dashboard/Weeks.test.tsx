@@ -339,7 +339,8 @@ describe('weeks tab', () => {
 
     it('values each week in its column: empty for a hit or without a %, the room left of the week in progress greyed', () => {
       renderTab(tab(records, snapshots));
-      expect(within(card('Week list')).getByRole('columnheader', { name: /Unused value/ })).toBeTruthy();
+      const header = within(card('Week list')).getByRole('columnheader', { name: /Unused value/ });
+      expect(tipOf(within(header).getByRole('button', { name: 'About unused value' }))).toBe('What the weekly limit left unused was worth, without the bonus of a free reset.\nThe week in progress: what is left to use.');
       // Pro: $20 a month, so $4.62 a week; 60% of it is left in the week in progress.
       expect(unusedCells().map(cell => cell.textContent)).toEqual(['$2.77', '', '']);
       expect(unusedCells()[0]!.className).toContain('left');

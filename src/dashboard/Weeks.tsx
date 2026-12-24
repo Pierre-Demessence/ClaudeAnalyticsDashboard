@@ -300,7 +300,7 @@ function List({ summary, view }: { summary: Summary; view: LoadedView }) {
                 <th scope="col">
                   <span className="week-head">
                     Unused value
-                    <InfoTip label="About unused value">{'What the weekly limit left unused at the reset was worth.\nThe week in progress: what its room left is worth.'}</InfoTip>
+                    <InfoTip label="About unused value">{'What the weekly limit left unused was worth, without the bonus of a free reset.\nThe week in progress: what is left to use.'}</InfoTip>
                   </span>
                 </th>
               )}

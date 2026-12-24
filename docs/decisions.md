@@ -602,7 +602,8 @@ tab shows the same windows with more. A week whose usage restarted keeps its one
 slot but draws one bar per part, each on its own plan with its own label and tooltip (its
 span and estimate without the limit), names the restart on a line under its date ("Pro →
 Max", "free reset"), and the list shows each part's peak ("100% → 57%") and estimate without the
-limit ("136% → –"); its amounts (cost, sessions, unused value) add the parts up. The parts' total on the current
+limit ("136% → –"); its amounts (cost, sessions) add the parts up, and its unused value
+has its own rule (see "Unused value"). The parts' total on the current
 plan is shown nowhere, while the median peak and the typical week count it. A total on one plan matches
 neither part: the whole week's estimate on Max read 85% for a week whose Pro part alone needed 136%. Rejected:
 one bar of the total, which read 77% in red for a week that hit Pro and then ran on Max,
@@ -659,8 +660,11 @@ points of rise before it has a fit and drops the readings before the credit.
 ## Unused value: list prices, a week the limit stopped is worth nothing
 
 The Weeks tab values the weekly limit left unused at each reset at the list price of
-the plan the week ran on (`PLAN_PRICES × 12 / 52` a week, each part of a restarted
-week prorated to its length), times the % left. A week the limit stopped (`hitAt`) is
+the plan the week ran on (`PLAN_PRICES × 12 / 52` a week, each plan of a week with a plan
+change prorated to its length), times the % left. The price buys one limit a week and a
+free reset gives room on top, so the parts it makes on one plan add their % up: 100% then
+0% is worth 0, and 60% then 30% leaves 10%. Rejected: valuing each part's room by its
+length, which charged a fully used week for a gift left unused. A week the limit stopped (`hitAt`) is
 worth exactly 0, even when its reading stopped short of 100%: that last bit could not be
 used. A week that only reached the hit threshold keeps the value of its % left and
 counts in the total: the threshold is a setting, and at 95% the room left adds up over
