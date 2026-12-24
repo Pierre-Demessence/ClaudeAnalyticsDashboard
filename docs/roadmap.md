@@ -6,9 +6,5 @@ Order of the milestones. A milestone that needs design gets its own plan in
 
 ## Next
 
-The usage views: the dashboard grows from limits and cost into a general usage dashboard,
-tokens first. Ideas from other dashboards: `docs/design/references/other-dashboards.md`.
-
-Plan: `docs/plans/usage-views.md` (its steps, their order and what each depends on).
-
-1. B88 Sharing
+Nothing is scheduled: pick from `docs/backlog.md`. Ideas from other dashboards:
+`docs/design/references/other-dashboards.md`.

@@ -1218,3 +1218,20 @@ failures, measured on those calls, and no count of them, which would miss the mi
 Rejected: storing the failures per kind, which adds only the last 8 % of the commands, for a
 `SCAN_FORMAT` bump that re-reads every transcript and leaves the calls whose transcript is gone
 unknown.
+
+## A share image is a set of small ones, with a Hide names switch of its own
+
+Others read a shared image, in a chat that shows it small. So the year in review has four images to
+pick from (`sharedImages.ts`), each readable at that size, and achievements have theirs on their own
+page: they count everything since the first call, not one year. The dialog's Hide names switch starts
+as the dashboard's and changes the images alone, so one can show or hide names without touching the
+dashboard. Hidden projects are numbered by rank there, since the dashboard's own numbers mean nothing
+to others. Rejected: one tall image, which a chat shrinks until nothing can be read; every image at
+once, each with its own buttons; and a Share button on each section of the page.
+
+## Achievements sum the calls whose figures are known
+
+Prompts and Lines added need fields that calls read before the quality scan may lack. The other views
+show "—" for a period with too many such calls; achievements sum the others instead. The figure is
+then a minimum: a tier it reaches is earned, though maybe earlier than the day shown. Rejected: "—",
+which one lost month would leave there for good, since achievements cover all time.
