@@ -970,6 +970,7 @@ describe('share', () => {
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Every day' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Year in review');
+    expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(['Kind of user', 'Every day', 'Models', 'Projects', 'Hours']);
     fireEvent.click(screen.getByRole('button', { name: 'Share' }));
     const year = new Date(NOW - DAY_MS).getUTCFullYear();
     expect(await within(await screen.findByRole('dialog', { name: 'Share' })).findByRole('img', { name: new RegExp(`^${year}: `) })).toBeTruthy();

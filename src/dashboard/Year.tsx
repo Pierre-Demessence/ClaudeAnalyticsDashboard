@@ -4,7 +4,7 @@ import { CircleX, LoaderCircle } from 'lucide-react';
 import { useMemo } from 'react';
 
 import type { RangeContext } from '@/core/range';
-import type { YearChoice, YearFigures } from '@/dashboard/yearData';
+import type { Block, KindCard, YearChoice, YearFigures } from '@/dashboard/yearData';
 
 import { includesNow } from '@/core/range';
 import { yearRange } from '@/core/year';
@@ -110,11 +110,75 @@ function Days({ figures: { bars, from, models, months, peak, streak, year }, pho
   );
 }
 
-/** The year as a report: its headline numbers, then its days, models, projects, hours and other figures. */
+const blockClass = ({ round, soft }: Block) => [soft && 'soft', round && 'round'].filter(Boolean).join(' ') || undefined;
+
+/** A kind's figure and the drawing of it, which says nothing the words do not. */
+function Proof({ labelled, proof: { drawing: { axis, blocks }, figure, words } }: { labelled?: boolean; proof: NonNullable<KindCard['proof']> }) {
+  return (
+    <div className="year-kind-proof">
+      <p>
+        <strong>{figure}</strong>
+        {' '}
+        {words}
+      </p>
+      <div aria-hidden="true" className="year-kind-drawing">
+        {blocks.map((block, i) => (
+          // eslint-disable-next-line react/no-array-index-key -- a block is its place
+          <span className={blockClass(block)} key={i} style={{ bottom: percentOf(block.bottom, 100), height: percentOf(block.height, 100), left: percentOf(block.left, 100), width: percentOf(block.width, 100) }} />
+        ))}
+      </div>
+      {labelled && axis && (
+        <div aria-hidden="true" className="year-kind-axis">
+          {axis.map(({ label, width }) => (
+            <span key={label} style={{ width: percentOf(width, 100) }}><span>{label}</span></span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The kind of user large, with its line and what proves it, then the other traits. */
+function KindOfUser({ kinds: [main, ...others] }: { kinds: KindCard[] }) {
+  if (!main)
+    return null;
+  const Icon = KIND_ICONS[main.id];
+  return (
+    <section aria-labelledby="year-kind" className="year-section year-kinds">
+      <h2 id="year-kind">Kind of user</h2>
+      <div className={main.proof ? 'year-kind-main proven' : 'year-kind-main'}>
+        <div className="year-kind-said">
+          <p className="year-kind-name">
+            <Icon aria-hidden="true" />
+            <strong>{main.name}</strong>
+          </p>
+          <p className="year-kind-line">{main.line}</p>
+        </div>
+        {main.proof && <Proof labelled proof={main.proof} />}
+      </div>
+      {others.length > 0 && (
+        <ul className="year-kind-others">
+          {others.map(({ id, name, proof }) => {
+            const Trait = KIND_ICONS[id];
+            return (
+              <li key={id}>
+                <p className="year-kind-trait">
+                  <Trait aria-hidden="true" />
+                  {name}
+                </p>
+                {proof && <Proof proof={proof} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The year as a report: its headline numbers, then its kind of user, days, models, projects, hours and other figures. */
 function Report({ figures, phone }: { figures: YearFigures; phone: boolean }) {
-  const { activeDays, bars, conversations, facts, hours, kinds, marked, models, projects, tokens } = figures;
-  const [kind] = kinds;
-  const Kind = kind && KIND_ICONS[kind.id];
+  const { activeDays, bars, conversations, facts, hours, kinds, models, projects, tokens } = figures;
   const busiest = Math.max(0, ...hours);
   const numbers = [
     [formatTokenCount(tokens), 'tokens'],
@@ -132,6 +196,7 @@ function Report({ figures, phone }: { figures: YearFigures; phone: boolean }) {
           </p>
         ))}
       </div>
+      <KindOfUser kinds={kinds} />
       <section aria-labelledby="year-every-day" className="year-section">
         <h2 id="year-every-day">Every day</h2>
         <Days figures={figures} phone={phone} />
@@ -174,19 +239,12 @@ function Report({ figures, phone }: { figures: YearFigures; phone: boolean }) {
         <div aria-label="Tokens of each hour of the day" className="year-hours" role="img">
           {hours.map((value, hour) => (
             // eslint-disable-next-line react/no-array-index-key -- an hour is its place
-            <span className={marked && hour >= marked[0] && hour < marked[1] ? 'marked' : undefined} key={hour} style={{ height: percentOf(value, busiest) }} />
+            <span key={hour} style={{ height: percentOf(value, busiest) }} />
           ))}
         </div>
         <div aria-hidden="true" className="year-hour-axis">
           {['00:00', '06:00', '12:00', '18:00'].map(label => <span key={label}>{label}</span>)}
         </div>
-        {kind?.proof && Kind && (
-          <p className="year-kind">
-            <Kind aria-hidden="true" />
-            <strong>{kind.name}</strong>
-            <span>{`${kind.proof.figure} ${kind.proof.words}`}</span>
-          </p>
-        )}
       </section>
       <p className="year-facts">
         {facts.map(({ id, label, value }) => (

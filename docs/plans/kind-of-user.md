@@ -104,7 +104,7 @@ Boards: page "Kind of user" of the canvas (<https://claude.ai/artifact/Fw9e29Wbg
 - [x] **B104.1** Core: the figures, `userKinds`, the `thinking` measure, `yearTotals`, `YearSummary.kinds`,
   with tests at each start and just under it, for the order, ties, All-rounder with 0, 1 and 2 near
   kinds, and scripted conversations. The page and images read `kinds[0]` meanwhile.
-- [ ] **B104.2** Page: the section and the twelve drawings, and the Hours section without its kind
+- [x] **B104.2** Page: the section and the twelve drawings, and the Hours section without its kind
   (`Year.tsx`, `Year.css`, `yearData.ts`).
 - [ ] **B104.3** Image: the "Kind of user" image, the Hours image alone, five images in the dialog and
   in the phone's strip (`YearImages.tsx`, `sharedImages.ts`, `SharedImageView.tsx`, `share.css`).

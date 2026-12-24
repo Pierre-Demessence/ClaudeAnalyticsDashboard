@@ -52,16 +52,6 @@ export const KIND_ICONS: Record<UserKind, LucideIcon> = {
 /** The hours of the day that make a kind of user, `to` excluded: the Hours chart draws them solid. */
 const KIND_HOURS: Partial<Record<UserKind, [from: number, to: number]>> = { 'early-bird': [5, 9], 'night-owl': [0, 5] };
 
-/** A kind of user as the page and the images show it. */
-export interface KindCard {
-  id: UserKind;
-  /** "Night owl", or "Almost juggler". */
-  name: string;
-  line: string;
-  /** What earns it: the figure, then its words. An All-rounder has none. */
-  proof?: { figure: string; words: string };
-}
-
 /** The largest projects the page lists. */
 const PROJECTS_SHOWN = 3;
 
@@ -132,21 +122,140 @@ function hoursText(ms: number): string {
   return `${hours < 100 ? (Math.round(hours * 10) / 10).toString() : formatInteger(hours)} h`;
 }
 
-/** The tokens of each hour of the day, from the weekday-hour rows. */
-function byHour(rows: readonly UsageQueryRow[]): number[] {
-  const hours = Array.from<number>({ length: 24 }).fill(0);
-  for (const row of rows)
-    hours[Number(row.bucket!.split('-')[1])]! += tokensOf(row);
-  return hours;
+/** A block of a drawing, as percentages of its box, from its left and its bottom. */
+export interface Block {
+  bottom: number;
+  height: number;
+  left: number;
+  round?: true;
+  /** In the lighter shade: what the figure leaves out. */
+  soft?: true;
+  width: number;
 }
 
-/** A kind's figure as written. An "Almost" one never reads as having reached its start. */
-function figureOf({ id, almost, value }: FoundKind): string {
+/** What proves a kind: blocks in a box, and the labels under it, each over its share of the width. */
+export interface Drawing {
+  axis?: { label: string; width: number }[];
+  blocks: Block[];
+}
+
+/** A kind of user as the page and the images show it. */
+export interface KindCard {
+  id: UserKind;
+  /** "Night owl", or "Almost juggler". */
+  name: string;
+  line: string;
+  /** What earns it: the figure, its words and the drawing of them. An All-rounder has none. */
+  proof?: { drawing: Drawing; figure: string; words: string };
+}
+
+/** The most blocks of a drawing that has one per hour or per conversation; its figure stays exact. */
+const MOST_BLOCKS = 40;
+/** The part of a strip's width left between its two shares, and of a block's step left after a Marathoner's hour. */
+const STRIP_GAP = 0.5;
+const HOUR_GAP = 0.083;
+
+const HOUR_AXIS = ['00:00', '06:00', '12:00', '18:00'].map(label => ({ label, width: 25 }));
+const WEEK_AXIS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(label => ({ label, width: 100 / 7 }));
+/** What the two shares of a strip are. */
+const STRIPS: Partial<Record<UserKind, [part: string, rest: string]>> = {
+  'conductor': ['Subagents', 'Main conversation'],
+  'deep-thinker': ['Thinking', 'Answers and tool calls'],
+  'homebody': ['Largest project', 'All the others'],
+};
+
+/** A bar per value across the box, the highest as tall as it. */
+function barsOf(values: readonly number[], solid: (i: number) => boolean): Block[] {
+  const step = 100 / values.length;
+  const most = Math.max(1, ...values);
+  return values.map((value, i) => ({ bottom: 0, height: value / most * 100, left: i * step, width: step * 0.8, ...!solid(i) && { soft: true } }));
+}
+
+/** The box split at `share` percent: that part solid, the rest beside it. */
+function stripOf(share: number, [part, rest]: [string, string]): Drawing {
+  const at = Math.min(100, Math.max(0, share));
+  const gap = at > 0 && at < 100 ? STRIP_GAP / 2 : 0;
+  return {
+    axis: [{ label: part, width: at }, { label: rest, width: 100 - at }],
+    blocks: [
+      { bottom: 0, height: 100, left: 0, width: Math.max(0, at - gap) },
+      { bottom: 0, height: 100, left: at + gap, soft: true, width: Math.max(0, 100 - at - gap) },
+    ],
+  };
+}
+
+/** A block per hour of the conversation, the last one filled as far as its hour went. */
+function hourBlocks(hours: number): Block[] {
+  const count = Math.min(MOST_BLOCKS, Math.ceil(hours));
+  const step = 100 / (count - HOUR_GAP);
+  const width = step * (1 - HOUR_GAP);
+  return Array.from({ length: count }, (_, i) => {
+    const filled = Math.min(1, hours - i);
+    const block = { bottom: 0, height: 100, left: i * step };
+    return filled < 1 ? [{ ...block, soft: true as const, width }, { ...block, width: width * filled }] : [{ ...block, width }];
+  }).flat();
+}
+
+/** A block per conversation, in one row, or in two once they pass ten a row. */
+function conversationBlocks(conversations: number): Block[] {
+  const count = Math.min(MOST_BLOCKS, conversations);
+  const perRow = Math.max(10, Math.ceil(count / 2));
+  return Array.from({ length: count }, (_, i) => ({ bottom: i < perRow ? 54 : 0, height: 44, left: (i % perRow) * 100 / perRow, round: true as const, width: 82 / perRow }));
+}
+
+/** The tokens of each hour of the day, or of each weekday (Monday first), from the weekday-hour rows. */
+function tokensBy(rows: readonly UsageQueryRow[], part: 'hour' | 'weekday'): number[] {
+  const sums = Array.from<number>({ length: part === 'hour' ? 24 : 7 }).fill(0);
+  for (const row of rows) {
+    const [weekday, hour] = row.bucket!.split('-').map(Number) as [number, number];
+    sums[part === 'hour' ? hour : weekday]! += tokensOf(row);
+  }
+  return sums;
+}
+
+/** A kind's figure as a whole number. An "Almost" one never reads as having reached its start. */
+function wholeFigure({ id, almost, value }: FoundKind): number {
   const start = KIND_SCALES.find(scale => scale.id === id)!.start;
-  if (id === 'marathoner')
+  return almost ? Math.min(Math.round(value), start - 1) : Math.round(value);
+}
+
+/** A kind's figure as written. */
+function figureOf(found: FoundKind): string {
+  const { id, almost, value } = found;
+  if (id === 'marathoner') {
+    const start = KIND_SCALES.find(scale => scale.id === id)!.start;
     return hoursText((almost ? Math.min(value, start - 0.1) : value) * HOUR_MS);
-  const whole = almost ? Math.min(Math.round(value), start - 1) : Math.round(value);
-  return id === 'explorer' || id === 'juggler' ? formatInteger(whole) : formatPercent(whole);
+  }
+  return id === 'explorer' || id === 'juggler' ? formatInteger(wholeFigure(found)) : formatPercent(wholeFigure(found));
+}
+
+/** The drawing of a kind, from the figures of the year shown. */
+function drawingOf(found: FoundKind, history: History): Drawing {
+  const { id, value } = found;
+  const rows = history.usage.hours ?? [];
+  switch (id) {
+    case 'night-owl': return { axis: HOUR_AXIS, blocks: barsOf(tokensBy(rows, 'hour'), hour => hour < 5) };
+    case 'early-bird': return { axis: HOUR_AXIS, blocks: barsOf(tokensBy(rows, 'hour'), hour => hour >= 5 && hour < 9) };
+    case 'nine-to-fiver': {
+      // Every day's hours, with the weekdays' part of the office hours solid over them.
+      const all = tokensBy(rows, 'hour');
+      const most = Math.max(1, ...all);
+      const weekdays = tokensBy(rows.filter(row => Number(row.bucket!.split('-')[0]) < 5), 'hour');
+      const solid = barsOf(all, () => true).map((bar, hour) => ({ ...bar, height: weekdays[hour]! / most * 100 })).slice(9, 18);
+      return { axis: HOUR_AXIS, blocks: [...barsOf(all, () => false), ...solid] };
+    }
+    case 'weekender': return { axis: WEEK_AXIS, blocks: barsOf(tokensBy(rows, 'weekday'), weekday => weekday >= 5) };
+    case 'explorer': {
+      const total = tokensOf(history.usage.yearTotals![0]!);
+      const sizes = (history.usage.projectList ?? []).map(tokensOf).filter(size => size * 100 > total).sort((a, b) => b - a);
+      return { blocks: barsOf(sizes, () => true) };
+    }
+    case 'juggler': return { blocks: conversationBlocks(wholeFigure(found)) };
+    case 'marathoner': return { blocks: hourBlocks(value) };
+    // The family with the most tokens is the one a fan is of.
+    case 'one-model': return stripOf(value, [modelRanking(history.usage.yearByDay ?? [])[0]!.series.label, 'Others']);
+    default: return stripOf(value, STRIPS[id]!);
+  }
 }
 
 /** The year's kinds as shown, the main one first. */
@@ -157,9 +266,9 @@ function kindCards(history: History): KindCard[] {
     const card = { id, name: almost ? `Almost ${name.charAt(0).toLowerCase()}${name.slice(1)}` : name, line };
     if (id === 'all-rounder')
       return card;
-    // The family with the most tokens is the one a fan is of.
-    const of = id === 'one-model' ? ` ${modelRanking(history.usage.yearByDay ?? [])[0]!.series.label}` : '';
-    return { ...card, proof: { figure: figureOf(found), words: `${words}${of}` } };
+    const drawing = drawingOf(found, history);
+    const of = id === 'one-model' ? ` ${drawing.axis![0]!.label}` : '';
+    return { ...card, proof: { drawing, figure: figureOf(found), words: `${words}${of}` } };
   });
 }
 
@@ -202,7 +311,7 @@ export function yearFigures(history: History, ctx: Pick<RangeContext, 'now' | 't
   const projects = [...usage.projectList ?? []].sort((a, b) => tokensOf(b) - tokensOf(a)).slice(0, PROJECTS_SHOWN);
   const largest = projects[0] ? tokensOf(projects[0]) : 0;
 
-  const hours = byHour(usage.hours ?? []);
+  const hours = tokensBy(usage.hours ?? [], 'hour');
   const kinds = kindCards(history);
   const main = kinds[0]?.id;
   // Lines and prompts need the quality fields: once too many calls lack them, no sum of theirs stands for the year.

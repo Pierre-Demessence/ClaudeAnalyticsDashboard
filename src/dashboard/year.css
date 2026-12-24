@@ -277,10 +277,6 @@
   background: color-mix(in srgb, var(--series-1) 42%, var(--surface-0));
 }
 
-.year-hours span.marked {
-  background: var(--series-1);
-}
-
 .year-hour-axis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -289,32 +285,157 @@
   font-size: 17px;
 }
 
-.year-review .year-kind {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
-  color: var(--link);
-  font-size: 72px;
+.year-kinds {
+  --soft: color-mix(in srgb, var(--series-1) 45%, var(--surface-0));
+  gap: 24px;
+  font-size: 18px;
+  line-height: 1.4;
 }
 
-.year-kind svg {
+.year-kind-main,
+.year-kind-said,
+.year-kind-proof {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.year-kind-main {
+  gap: 18px;
+}
+
+.year-kind-said {
+  gap: 16px;
+}
+
+.year-review .year-kind-name {
+  display: flex;
+  align-items: center;
+  gap: 0.22em;
+  color: var(--link);
+  font-size: min(100px, 12cqi);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.year-kind-name strong {
+  font-weight: inherit;
+}
+
+.year-kind-name svg,
+.year-kind-trait svg {
   flex: none;
   width: 1em;
   height: 1em;
 }
 
-.year-kind strong {
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1;
+.year-kind-line {
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
 }
 
-.year-kind span {
-  margin-left: 8px;
+.year-kind-proof {
+  gap: 10px;
   color: var(--text-secondary);
-  font-size: 20px;
-  line-height: 1.4;
+}
+
+.year-kind-proof strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.year-kind-drawing {
+  position: relative;
+  height: 140px;
+}
+
+.year-kind-drawing span {
+  position: absolute;
+  background: var(--series-1);
+}
+
+.year-kind-drawing span.soft {
+  background: var(--soft);
+}
+
+.year-kind-drawing span.round {
+  border-radius: 3px;
+}
+
+.year-kind-axis {
+  display: flex;
+  font-size: 15px;
+}
+
+/* A label too wide for its part wraps under the line the part shows: it is left out. */
+.year-kind-axis > span {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1.4em;
+  overflow: hidden;
+}
+
+.year-kind-axis > span::before {
+  content: '';
+  height: 1.4em;
+}
+
+.year-kind-axis > span > span {
+  white-space: nowrap;
+}
+
+.year-review .year-kind-others {
+  display: grid;
+  gap: 18px;
+}
+
+.year-kind-others li {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.year-kind-trait {
+  display: flex;
+  align-items: center;
+  gap: 0.32em;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.year-kind-others .year-kind-proof {
+  gap: 11px;
+}
+
+.year-kind-others .year-kind-drawing {
+  height: 56px;
+}
+
+/* Room for the name and its drawing side by side, and for two traits a row. */
+@container (min-width: 820px) {
+  .year-kind-main.proven {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 48px;
+  }
+
+  .year-kind-main.proven .year-kind-name {
+    font-size: min(76px, 6cqi);
+  }
+
+  .year-review .year-kind-others {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 48px;
+    padding-top: 12px;
+  }
 }
 
 .year-review .year-facts {
@@ -438,15 +559,37 @@
     font-size: 13px;
   }
 
-  .year-review .year-kind {
-    gap: 8px 12px;
-    font-size: 40px;
+  .year-kinds {
+    gap: 16px;
+    font-size: 15px;
   }
 
-  .year-kind span {
-    flex-basis: 100%;
-    margin-left: 0;
-    font-size: 15px;
+  .year-kind-said {
+    gap: 10px;
+  }
+
+  .year-review .year-kind-name {
+    font-size: min(48px, 12cqi);
+  }
+
+  .year-kind-line {
+    font-size: 20px;
+  }
+
+  .year-kind-drawing {
+    height: 90px;
+  }
+
+  .year-kind-axis {
+    font-size: 13px;
+  }
+
+  .year-kind-trait {
+    font-size: 22px;
+  }
+
+  .year-kind-others .year-kind-drawing {
+    height: 40px;
   }
 
   .year-review .year-facts {
