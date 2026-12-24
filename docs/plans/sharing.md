@@ -10,6 +10,8 @@ answers its AC3, AC5, AC6, AC9, AC11 and AC12.
 The dashboard makes something to show others: an image of a period's usage, ready to paste in a chat. It
 also gains two pages to look back on: the year in review, and achievements earned from everything stored.
 
+Started at: 9fe421d
+
 ## Changes to the parent (written into it)
 
 - **B88 also answers AC5, AC6 and AC9:** two of its figures need the quality fields, it adds an answer to
@@ -194,9 +196,13 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   `.design/sharing/boards/`, `<screen>-<width>-<theme>.png` and `image-<what>-<theme>.png` (`src/frames.cjs` lists them,
   `r.sh boards f.json` makes them). Tier colors, the same in both themes and checked with `color-pairs`: bronze
   `#a8623a`, silver `#98a1af`, gold `#d9a514`, platinum `#2f8f9d`, diamond `#7a5fe0`.
-- [ ] **B88c** The bench before any change; the `share` view, `blockedDays` for it, and `shareImageData.ts`
+- [x] **B88c** The bench before any change; the `share` view, `blockedDays` for it, and `shareImageData.ts`
   (AC3, AC4, AC12, AC14). Depends on: B88b. Check: `usageQueries`, `ranged`, `api` and data tests. Visible
   after: nothing: no button yet. Needs you: nothing.
+  Decided during the run: a preset stepped back or a custom range titles the image with its dates, since "Last 4
+  weeks" would be wrong; change it in `shareImageData`.
+  Decided during the run: each filter names two picked values and counts the others (`dashboard +2`), and a value
+  whose name the dashboard does not know is counted, so that the line fits; change `PICKED_NAMED`.
 - [ ] **B88d** The image, its export and the dialog; Share on Tokens and in the My dashboard sheet (AC1, AC2,
   AC4 to AC6, AC13). Depends on: B88c. Check: view tests; the headless run; screenshots. Visible after: Share
   works on both. Needs you: nothing.

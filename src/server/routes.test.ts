@@ -285,6 +285,8 @@ describe('api routes', () => {
       expect(await usageOf('&view=tokens')).not.toHaveProperty('days');
       expect(await usageOf('&view=activity')).toHaveProperty('days');
       expect(await usageOf('&view=activity')).not.toHaveProperty('totals');
+      expect(await usageOf('&view=share')).toHaveProperty('days');
+      expect(await usageOf('&view=share')).toHaveProperty('totals');
     });
 
     it('adds the insights section to its view alone, under the filter, without running the collector', async () => {

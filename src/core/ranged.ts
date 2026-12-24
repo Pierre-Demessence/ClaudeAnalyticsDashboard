@@ -40,7 +40,7 @@ export interface ProjectPage {
 export interface RangedSummary {
   /** The Claude Code upgrades within the range. */
   activity: Activity;
-  /** Every stored day without a call that the weekly limit took; absent unless Activity is asked. */
+  /** Every stored day without a call that the weekly limit took; absent unless Activity or the share image is asked. */
   blockedDays?: BlockedDay[];
   breakdown: Breakdown;
   /** What Insights works out from single calls and whole conversations; absent unless its view is asked. */
@@ -114,7 +114,7 @@ export function buildRanged(input: SummaryInput, range: Range, filter?: UsageFil
 
   return {
     activity: buildActivity({ chartFrom: dayKey(range.from, timeZone), chartTo: dayKey(range.to - 1, timeZone), index, records, timeZone }),
-    blockedDays: asked?.view === 'activity' ? blockedDays() : undefined,
+    blockedDays: asked?.view === 'activity' || asked?.view === 'share' ? blockedDays() : undefined,
     breakdown,
     insights,
     planCost: planCost({ apiCost: breakdown.total.cost, firstMessage: records.length > 0 ? first : undefined, now, planHistory: input.planHistory, range, subscriptionStart, timeZone }),

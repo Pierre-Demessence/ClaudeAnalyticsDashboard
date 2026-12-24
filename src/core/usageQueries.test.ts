@@ -70,6 +70,13 @@ describe('runNamedQueries', () => {
     expect(runNamedQueries(index, short, ctx, undefined, { view: 'tokens' })).not.toHaveProperty('previousTotals');
   });
 
+  it('answers the share image with its totals, bars, rankings and days, and no filter option', () => {
+    const share = runNamedQueries(index, short, ctx, { models: ['claude-opus-5-5'] }, { previous: before, view: 'share' });
+    expect(Object.keys(share).sort()).toEqual(['byBranch', 'byProject', 'chartByDay', 'chartByWeek', 'days', 'totals']);
+    expect(share.totals![0]!.calls).toBe(2);
+    expect(share.days!.map(row => [row.bucket, row.calls])).toEqual([['2026-10-01', 1], ['2026-10-03', 1]]);
+  });
+
   it('answers Insights with the input per day or week, who spends it and the filter options', () => {
     const insights = runNamedQueries(index, short, ctx, undefined, { previous: before, view: 'insights' });
     expect(Object.keys(insights).sort()).toEqual(['branchOptions', 'byAgent', 'cacheByDay', 'modelOptions', 'projectOptions']);

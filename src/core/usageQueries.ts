@@ -14,8 +14,11 @@ import { buildTips } from './insights.ts';
 import { addDays, DAILY_RANGE_MAX_DAYS, previousRange, rangeDays, resolveRange } from './range.ts';
 import { matchingCalls, runQuery } from './usageQuery.ts';
 
-/** The views that read usage queries; `/api/range` answers one at a time. */
-export const USAGE_VIEWS = ['activity', 'conversations', 'insights', 'project', 'projects', 'tokens', 'tools'] as const;
+/** The views with filters. */
+const FILTER_VIEWS = ['activity', 'conversations', 'insights', 'project', 'projects', 'tokens', 'tools'] as const;
+
+/** The views that read usage queries; `/api/range` answers one at a time. `share` is the share image's. */
+export const USAGE_VIEWS = [...FILTER_VIEWS, 'share'] as const;
 
 export type UsageView = typeof USAGE_VIEWS[number];
 
@@ -58,6 +61,11 @@ const INSIGHTS_VIEW = ['insights'] as const;
 const TOOLS_VIEW = ['tools'] as const;
 /** A project page shows the Tokens tiles' and chart's figures over its own calls. */
 const TOKENS_AND_PROJECT = ['project', 'tokens'] as const;
+/** What the share image shows as Tokens has it: the totals and the bars. */
+const TOTALS_AND_SHARE = [...TOKENS_AND_PROJECT, 'share'] as const;
+const TOKENS_AND_SHARE = ['share', 'tokens'] as const;
+/** The share image's streak and active days are Activity's. */
+const ACTIVITY_AND_SHARE = ['activity', 'share'] as const;
 
 const byDay = (range: Range) => rangeDays(range) <= DAILY_RANGE_MAX_DAYS;
 
@@ -72,21 +80,21 @@ function wholeDays({ from, to }: Range, timeZone: string): Range {
 /** Each usage card's query by name: a card reads its answer, never its own pass over the records. */
 export const USAGE_QUERIES = {
   /** The Tokens chart's bars per day and model; ranges too long for a bar per day have none. */
-  chartByDay: { query: { by: 'model', grain: 'day', measures: TOKENS_AND_COST }, views: TOKENS_AND_PROJECT, when: byDay },
+  chartByDay: { query: { by: 'model', grain: 'day', measures: TOKENS_AND_COST }, views: TOTALS_AND_SHARE, when: byDay },
   /** The Tokens chart's bars per weekly window and model. */
-  chartByWeek: { query: { by: 'model', grain: 'week', measures: TOKENS_AND_COST }, views: TOKENS_AND_PROJECT },
+  chartByWeek: { query: { by: 'model', grain: 'week', measures: TOKENS_AND_COST }, views: TOTALS_AND_SHARE },
   /** The Tokens tiles' sums, those of the period their change compares with, and their sparklines. */
   previousTotals: { query: { measures: TILES }, span: 'previous', views: TOKENS_AND_PROJECT },
   tilesByDay: { query: { grain: 'day', measures: TILES }, views: TOKENS_AND_PROJECT, when: byDay },
   tilesByWeek: { query: { grain: 'week', measures: TILES }, views: TOKENS_AND_PROJECT, when: range => !byDay(range) },
-  totals: { query: { measures: TILES }, views: TOKENS_AND_PROJECT },
+  totals: { query: { measures: TILES }, views: TOTALS_AND_SHARE },
   /** The rankings, each row split by model for its bar. */
-  byBranch: { query: { by: 'branch', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_AND_PROJECT },
+  byBranch: { query: { by: 'branch', measures: TOKENS_AND_COST, split: 'model' }, views: TOTALS_AND_SHARE },
   byEntrypoint: { query: { by: 'entrypoint', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_VIEW },
-  byProject: { query: { by: 'project', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_VIEW },
+  byProject: { query: { by: 'project', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_AND_SHARE },
   byVersion: { query: { by: 'version', measures: TOKENS_AND_COST, split: 'model' }, views: TOKENS_VIEW },
   /** Activity's calendar, streaks and busiest day. */
-  days: { query: { measures: [...TOKENS, 'calls', 'cost'] }, span: 'stored', views: ACTIVITY_VIEW },
+  days: { query: { measures: [...TOKENS, 'calls', 'cost'] }, span: 'stored', views: ACTIVITY_AND_SHARE },
   /** Activity's hour grid and busiest hour. */
   hours: { query: { grain: 'hour', measures: TOKENS_AND_COST }, span: 'days', views: ACTIVITY_VIEW },
   /** Every conversation with a call in the range: the Conversations list, and a project page's largest. */
@@ -109,8 +117,8 @@ export const USAGE_QUERIES = {
   /** Skills and commands: what ran under each (key `''` under none), and in how many prompts. */
   bySkill: { query: { by: 'skill', measures: [...TOKENS, 'cost', 'prompts'] }, views: TOOLS_VIEW },
   /** The values the filters offer. */
-  branchOptions: { query: { by: 'branch', measures: TOKENS }, unfiltered: true, views: USAGE_VIEWS },
-  modelOptions: { query: { by: 'model', measures: TOKENS }, unfiltered: true, views: USAGE_VIEWS },
+  branchOptions: { query: { by: 'branch', measures: TOKENS }, unfiltered: true, views: FILTER_VIEWS },
+  modelOptions: { query: { by: 'model', measures: TOKENS }, unfiltered: true, views: FILTER_VIEWS },
   projectOptions: { query: { by: 'project', measures: TOKENS }, unfiltered: true, views: PROJECT_FILTER_VIEWS },
 } satisfies Record<string, NamedQuery>;
 

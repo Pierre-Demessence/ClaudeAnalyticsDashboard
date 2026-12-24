@@ -206,6 +206,8 @@ const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   [`project ${RANGE_DAYS}d filtered`]: viewBuild('project', { models: filter.models }, page),
   [`projects ${RANGE_DAYS}d`]: viewBuild('projects'),
   [`projects ${RANGE_DAYS}d filtered`]: viewBuild('projects', filter),
+  // The share image's answer, held against Tokens over the same dates.
+  [`share ${RANGE_DAYS}d`]: viewBuild('share'),
   [`tokens ${RANGE_DAYS}d`]: viewBuild('tokens'),
   [`tokens ${RANGE_DAYS}d filtered`]: viewBuild('tokens', filter),
   [`tools ${RANGE_DAYS}d`]: viewBuild('tools'),
