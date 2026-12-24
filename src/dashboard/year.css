@@ -336,22 +336,6 @@
   font-weight: 700;
 }
 
-/* The phone's row under the title: the years at the left, Share at the right. */
-.year-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 4px 0;
-}
-
-/* A phone's: as tall as the header's buttons above it. */
-.year-head .year-share {
-  min-height: 40px;
-  margin-left: auto;
-  padding-inline: 16px;
-}
-
 @media (max-width: 767px) {
   .year-review {
     gap: 44px;

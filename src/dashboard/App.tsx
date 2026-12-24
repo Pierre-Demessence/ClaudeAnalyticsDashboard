@@ -64,8 +64,8 @@ export function App() {
   // Summary and Browse are phone pages without a tab: the data work below follows Overview, its tab.
   const tab = open === 'summary' || open === 'browse' ? 'overview' : open;
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // What the Share dialog shows while open: the image of a year, else of the period.
-  const [sharing, setSharing] = useState<{ year?: number }>();
+  // What the Share dialog shows: the images of a year, the achievements', else the period's. It keeps them while it closes.
+  const [sharing, setSharing] = useState<{ achievements?: true; open: boolean; year?: number }>({ open: false });
   // The Plans tab's what-if lives here: its menus are in the title row, outside the tab's content. It starts again from Opus on Sonnet, None moved, on each visit.
   const [whatIf, setWhatIf] = useState<WhatIfState>(DEFAULT_WHAT_IF);
   if (tab !== 'plans' && whatIf !== DEFAULT_WHAT_IF)
@@ -151,6 +151,8 @@ export function App() {
 
   // The period's image is of the usage range, filters and unit last picked, from whichever view asks.
   const usageChoice = useMemo(() => view?.picked?.usage ?? defaultChoice('tokens'), [view?.picked]);
+  // Right after the first call, the achievements can be there before the summary's days.
+  const firstDay = shown?.usage.days[0];
   const shareRequest = view && shown && {
     anonymous,
     choice: usageChoice,
@@ -162,10 +164,12 @@ export function App() {
       // Only a history tab can write the filters to the hash.
       location.hash = tabHref('tokens', view.picked, view.filters?.unit ? { unit: view.filters.unit } : undefined).slice(1);
     },
-    ...sharing?.year !== undefined && { year: sharing.year },
+    ...sharing.achievements && achievements.answer && firstDay !== undefined && { achievements: { answer: achievements.answer, since: firstDay } },
+    ...sharing.year !== undefined && { year: sharing.year },
   };
-  const openShare = () => setSharing({});
-  const openYearShare = (shared: number) => setSharing({ year: shared });
+  const openShare = () => setSharing({ open: true });
+  const openAchievementsShare = achievements.answer?.tracks.length && firstDay !== undefined ? () => setSharing({ achievements: true, open: true }) : undefined;
+  const openYearShare = (shared: number) => setSharing({ open: true, year: shared });
 
   const body = (
     <>
@@ -204,7 +208,7 @@ export function App() {
               {tab === 'tools' && <Tools list={toolList} onList={setToolList} phone={phone} view={view} />}
               {tab === 'insights' && <Insights list={feedList} onList={setFeedList} phone={phone} view={view} />}
               {tab === 'year' && year && <Year anonymous={anonymous} choice={year} ctx={view.ctx} generatedAt={shown.generatedAt} onShare={openYearShare} phone={phone} />}
-              {tab === 'achievements' && <Achievements ctx={view.ctx} state={achievements} />}
+              {tab === 'achievements' && <Achievements ctx={view.ctx} onShare={phone ? openAchievementsShare : undefined} state={achievements} />}
             </>
           )
         : !error && <p className="empty">Loading…</p>}
@@ -277,14 +281,14 @@ export function App() {
                   {update.latest && update.noticeShown && <UpdateBar latest={update.latest} onClose={update.onCloseNotice} onUpdate={update.onOpenDialog} />}
                   {shown && tab !== 'overview' && <StatusBar busy={busy} onRefresh={refresh} summary={shown} />}
                   <main>
-                    {!onPage && <TitleRow busy={busy} onRefresh={refresh} onShare={openShare} onShareYear={openYearShare} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} year={year} />}
+                    {!onPage && <TitleRow busy={busy} onRefresh={refresh} onShare={openShare} onShareAchievements={openAchievementsShare} onShareYear={openYearShare} onWhatIfChange={setWhatIf} summary={shown} tab={tab} view={hasRange(tab) ? view : undefined} whatIf={whatIf} year={year} />}
                     {view && hasFilters(tab) && !onPage && <FilterRow view={view} />}
                     {body}
                   </main>
                 </div>
               </div>
             )}
-        <ShareDialog onClose={() => setSharing(undefined)} open={sharing !== undefined} phone={phone} request={shareRequest} />
+        <ShareDialog onClose={() => setSharing(last => ({ ...last, open: false }))} open={sharing.open} phone={phone} request={shareRequest} />
         {update.latest && update.version && install && (
           <UpdateDialog install={install} latest={update.latest} onClose={closeUpdate} open={updateOpen} version={update.version} />
         )}

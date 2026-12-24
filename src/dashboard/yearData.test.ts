@@ -7,7 +7,7 @@ import { QUALITY_FORMAT } from '@/core/quality';
 import { buildRanged } from '@/core/ranged';
 import { yearRange } from '@/core/year';
 import { formatInteger, formatTokenCount } from '@/dashboard/format';
-import { yearChoice, yearFigures, yearImageData } from '@/dashboard/yearData';
+import { yearChoice, yearFigures, yearImagesData } from '@/dashboard/yearData';
 
 /** Wednesday 9 Dec 2026. */
 const NOW = Date.parse('2026-12-09T12:00:00Z');
@@ -104,7 +104,7 @@ describe('yearFigures', () => {
 
   it('says what earns the kind, and marks the hours that make it', () => {
     const night = yearFigures(answerOf([rec('2026-12-09', { ts: '2026-12-09T02:00:00Z' })]), ctx)!;
-    expect(night.kind).toEqual({ id: 'night-owl', label: 'Night owl', why: '100% of your tokens between 00:00 and 05:00' });
+    expect(night.kind).toEqual({ id: 'night-owl', label: 'Night owl', why: ['100% of your tokens', 'between 00:00 and 05:00'] });
     expect(night.marked).toEqual([0, 5]);
     expect(figures.kind).toMatchObject({ id: 'one-model' });
     expect(figures).not.toHaveProperty('marked');
@@ -112,18 +112,24 @@ describe('yearFigures', () => {
 
   it('is absent for a year without a call', () => {
     expect(yearFigures(answerOf(records, 2024), ctx)).toBeUndefined();
-    expect(yearImageData(answerOf(records, 2024), ctx, false)).toBe('empty');
+    expect(yearImagesData(answerOf(records, 2024), ctx, false)).toBe('empty');
   });
 });
 
-describe('yearImageData', () => {
+/** The images of a year that has calls. */
+function imagesOf(...args: Parameters<typeof yearImagesData>) {
+  const images = yearImagesData(...args);
+  if (typeof images === 'string')
+    throw new Error(images);
+  return images;
+}
+
+describe('yearImagesData', () => {
   const history = answerOf([rec('2026-09-28'), rec('2026-10-02', { cwd: 'S:\\Dev\\tool' }), rec('2026-12-09')]);
 
   it('draws the year of the page, naming its first day and the months after it', () => {
-    const image = yearImageData(history, ctx, false);
+    const image = imagesOf(history, ctx, false).usage;
     expect(image).toMatchObject({ dates: 'since 28 Sept', from: '2026-09-28', title: '2026', to: '2026-12-09' });
-    if (typeof image === 'string')
-      return;
     expect(image.axis.map(label => label.text)).toEqual(['28 Sept', 'Oct', 'Nov', 'Dec']);
     expect(image.figures.map(figure => figure.value)).toEqual([formatTokenCount(3_000_000), '3', '3']);
     expect(image.facts.map(fact => fact.label)).toEqual(['Longest streak', 'Top project', 'Kind of user']);
@@ -131,11 +137,30 @@ describe('yearImageData', () => {
   });
 
   it('names a whole year by its months alone, and leaves the top project out with names hidden', () => {
-    const whole = yearImageData(answerOf([rec('2025-12-31'), rec('2026-03-05')]), ctx, true);
-    if (typeof whole === 'string')
-      throw new Error(whole);
+    const { numbers, usage: whole } = imagesOf(answerOf([rec('2025-12-31'), rec('2026-03-05')]), ctx, true);
+    expect(numbers.dates).toBe('2026');
     expect(whole).not.toHaveProperty('dates');
     expect(whole.axis[0]!.text).toBe('Jan');
     expect(whole.facts.map(fact => fact.label)).not.toContain('Top project');
+  });
+
+  it('gives the projects, the hours and the other figures of the page, each under the year and its first day', () => {
+    const figures = yearFigures(history, ctx)!;
+    const { hours, numbers, projects } = imagesOf(history, ctx, false);
+    expect([hours, numbers, projects].map(({ dates, title }) => `${title}: ${dates}`)).toEqual(['Hours: 2026, since 28 Sept', 'Numbers: 2026, since 28 Sept', 'Top projects: 2026, since 28 Sept']);
+    expect(projects.projects).toEqual(figures.projects);
+    expect(hours.hours).toEqual(figures.hours);
+    // The same figures in the image's own order.
+    expect(numbers.numbers.map(({ value }) => value).toSorted()).toEqual(figures.facts.map(({ value }) => value).toSorted());
+    expect(numbers.numbers.map(({ label }) => label)).toEqual(['at API prices', 'prompts', 'active', 'longest conversation', 'tool calls', 'cache hit', 'lines added', 'lines removed']);
+  });
+
+  it('numbers the projects by rank with names hidden', () => {
+    expect(imagesOf(history, ctx, true).projects.projects.map(({ name, total }) => [name, total])).toEqual([['Project 1', formatTokenCount(2_000_000)], ['Project 2', formatTokenCount(1_000_000)]]);
+  });
+
+  it('says what earns the kind to others, not to the user', () => {
+    const { hours } = imagesOf(answerOf([rec('2026-12-09', { ts: '2026-12-09T02:00:00Z' })]), ctx, false);
+    expect(hours).toMatchObject({ kind: { label: 'Night owl', why: ['100% of the tokens', 'between 00:00 and 05:00'] }, marked: [0, 5] });
   });
 });

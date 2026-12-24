@@ -1,6 +1,6 @@
 # B88 Sharing
 
-Status: B88a to B88i built and reviewed. B88j is drawn and waits for the user's choices.
+Status: B88a to B88l built. Waits for the user's look and their "finish".
 
 Step of `docs/plans/usage-views.md` (its Design: "Design per step", "One query", "Hash", "Hide names");
 answers its AC3, AC5, AC6, AC9, AC11 and AC12.
@@ -55,14 +55,15 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   streak is Activity's current streak or, without one, its longest, each labelled as there; both read every
   stored day, whatever the range. Check: tests against `tokensTiles` and `activityStats`, a past range included.
 - AC4 The preview has a Hide names switch. Each time it opens, the switch is as the dashboard's Hide names; it
-  changes the preview, the download and the copy, never the dashboard's setting. With names shown, the image
+  changes the preview, the download and the copy of every image the dialog offers, never the dashboard's setting. The
+  achievements' image holds no name, and its dialog no switch. With names shown, the image
   names the top project (not when a project is picked, already named) and the picked projects and branches;
-  hidden, it leaves the top project out and gives the picked ones as a count ("1 project"), since a "Project 1"
+  hidden, it leaves the top project out (a year's Projects image numbers its projects by rank, "Project 1" to "Project 3", not as the dashboard does) and gives the picked ones as a count ("1 project"), since a "Project 1"
   says nothing outside the dashboard. A picked value without a call in the period is counted too. The period's dates
   and the picked models always show; a conversation title or a path never does. Check: view tests of both starts
   and both changes, the dashboard's
   setting unchanged; a test that with names hidden the exported SVG of an answer seeded with names holds none.
-- AC5 Download saves the image as a PNG, 2400 × 1260, named `claude-usage-<from>-<to>.png`; Copy puts the
+- AC5 Download saves the image as a PNG, 2400 × 1260, named `claude-usage-<from>-<to>.png` (`claude-projects-…`, `claude-hours-…`, `claude-numbers-…` and `claude-achievements-…` for the others); Copy puts the
   same PNG on the clipboard and says "Copied". Where the browser refuses the copy, a toast says to download
   it instead. When the image cannot be made, the dialog says so and offers neither. Check: view tests with a
   stubbed canvas and clipboard, and that the exported SVG holds the font; a headless Chrome run that reads the
@@ -78,13 +79,16 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
 - AC8 The year's figures ("The year's figures" below) equal those of the usage views over the same dates. Its
   streak is the longest within the year, cut at both ends, blocked days counted as on Activity. The kind of user shown follows "Kinds of user" below, and none shows when no rule holds. Check: core
   tests against the named queries; a test per rule at and under its threshold, and of their order.
-- AC9 The year in review has a Share button that opens the same dialog with the image of that year ("The
-  year's image" below), its figures those of the page, under AC4 to AC6. With Hide names on, its projects read as on Projects. Check: a view test; an `anonymize` test.
+- AC9 The year in review has a Share button that opens the same dialog with four images of that year ("The
+  year's images" below), their figures those of the page, under AC4 to AC6. On a wide window a small picture of each
+  is under the preview; on a phone they are swiped. The one picked is the one copied and downloaded. With Hide names
+  on, the page's projects read as on Projects. Check: a view test; an `anonymize` test.
 - AC10 Achievements shows every track of "Tracks" below with its tier, the day that tier was reached and what
   the next one takes; a track without a tier shows its first goal, and one at diamond no goal. The ring around the
   medal is the figure as a share of the next goal, from zero, in the next tier's color; it is full at diamond.
-  The streak counts blocked days, so that it equals Activity's longest. Check: core tests per track at, under and over a
-  threshold, and of the streak over a blocked day; a view test.
+  The streak counts blocked days, so that it equals Activity's longest.  Its Share button, absent without any stored call, opens the dialog with one image of every track's medal, figure
+  and tier, made of the page's answer without a request. Check: core tests per track at, under and over a
+  threshold, and of the streak over a blocked day; view tests.
 - AC11 In the year in review, prompts and lines read "—" once 1 call in 100 lacks the quality fields
   (`lacksPrompts`). In achievements they sum the covered calls; with none covered, the two tracks are absent.
   Check: core and view tests at and over the limit, and without a covered call.
@@ -116,13 +120,16 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   conversations and active days as three large numbers, a bar per day stacked by model with the busiest day
   named, each model family's share, the streak, the top project (AC4) and the dashboard's name (`brand.json`).
   A period over 62 days has a bar per weekly window, as Tokens' chart, and names its busiest week.
-- **The year's image** holds the same, for the year: a bar per day whatever its length, from the first stored day
-  when that is after 1 January, its longest streak and the kind of user. It is in tokens.
+- **The year's images**, in tokens, all of one size. Year holds the same as the period's: a bar per day whatever its
+  length, from the first stored day when that is after 1 January, its longest streak and the kind of user. Projects
+  holds the three largest with a bar each; Hours the kind of user and what earns it above the bar per hour, or the bars
+  alone without a kind; Numbers the other figures of the page. Each says "of the tokens", never "of your tokens".
 - **The year's figures:** tokens in all and per month, the API value, conversations, prompts, active time, active
   days, the longest streak, the busiest day, the usual hours (a bar per hour of the day), each model family's share,
   the three largest projects, the longest conversation's active time (no title), tool calls, lines changed, the
   cache hit, and the kind of user. The chosen page, Report, keeps them all.
-- **Making it** (`dashboard/ShareImage.tsx`, `shareImageData.ts`, `sharePng.ts`; `core/share.ts` is something
+- **Making it** (`dashboard/sharedImages.ts` lists the images; `ShareImage.tsx`, `YearImages.tsx` and
+  `AchievementsImage.tsx` draw them in an `ImageFrame`; `shareImageData.ts`, `sharePng.ts`; `core/share.ts` is something
   else, the final weekly % of past weeks). The dialog's preview is the SVG that is exported. A
   detached SVG sees neither the page's CSS variables nor its fonts: the colors are read from the theme and
   written into it, and the bundled Figtree file is inlined. The PNG is made when the dialog opens, so that Copy
@@ -166,8 +173,8 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
 - **Known limit.** B102 applies here as on every history tab: without a stored weekly reset time (the endpoint
   off), the three answers take seconds longer on a large data dir. It stays in the backlog, being a fix of
   `weekWindows.ts` that helps every view.
-- **Not included:** a notice when a tier is reached (it would need a stored "seen" state), an image of the
-  achievements, a public link or upload, and a comparison with the previous year, which no stored data has.
+- **Not included:** a notice when a tier is reached (it would need a stored "seen" state), a
+  public link or upload, and a comparison with the previous year, which no stored data has.
 
 ## Checklist
 
@@ -236,11 +243,20 @@ drawn on a canvas and saved as a 2400 × 1260 PNG of about 100 KB, in the right 
   step. Depends on: B88f, B88h. Check: the diff; `npm run lint`, `npm test`, `npm run build`. Visible
   after: the README. Needs you: look at the three on your data, and paste an image in a chat you use (at the
   end).
-- [ ] **B88j** More to share, asked by the user after the build: "it feels weird to see many things but be able to
+- [x] **B88j** More to share, asked by the user after the build: "it feels weird to see many things but be able to
   share only the top part. You can't share the top three projects, the hours, the details at the bottom and not the
   achievements." Options on <https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV#page-sharing-more> (sources in
   `.design/sharing/src/`: `boards-more.cjs` and `index-more.cjs`): the new images (Projects, Hours, Numbers,
   Achievements) and three questions: how one is picked, a set or one tall image, where the achievements are shared.
-  Recommended: small pictures under the preview (`SmPickA`), a set, and achievements from their own page (`SmMedalA`).
-  Once chosen, "Not included" loses the image of the achievements, AC4, AC9 and AC13 gain the new images, and the
-  build gets its items here. Visible after: the canvas only. Needs you: the three choices (stops the run).
+  Chosen, as recommended: small pictures under the preview, swiped on a phone (`SmPickA`); a set of separate images;
+  achievements shared from their own page (`SmMedalA`). Visible after: the canvas only.
+- [x] **B88k** The images of `SmImages` and the year's dialog of `SmPickA` (AC1, AC4 to AC6, AC9). Depends on: B88j.
+  Check: data and view tests; screenshots beside the boards; the saved files; swipes in a headless phone. Visible
+  after: Share on the year in review offers four images. Needs you: nothing.
+  Decided during the run: with names hidden, Projects numbers them by rank, as the board draws them, where the page
+  says Project 5 or Project 11; change `yearImagesData`.
+  Decided during the run: the year's dialog moves up on a window lower than 808 px, to fit 1280 × 720 as drawn; the
+  others stay where every dialog opens; change `.share-set` in `share.css`. Hide names and the buttons share one row
+  in every Share dialog, Tokens' too, as `SmDialog` draws it.
+- [x] **B88l** Share on Achievements, as `SmMedalA` (AC1, AC5, AC10). Depends on: B88k. Check: view tests; screenshots.
+  Visible after: the button and its image. Needs you: look at the new images on your data.

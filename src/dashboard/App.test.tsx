@@ -975,6 +975,9 @@ describe('share', () => {
     expect(await within(await screen.findByRole('dialog', { name: 'Share' })).findByRole('img', { name: new RegExp(`^${year}: `) })).toBeTruthy();
     // The page's answer and the dialog's own, which masks by its own switch.
     expect(rangeAsks(fetch, 'year')).toHaveLength(2);
+    // Closing it does not turn it into the period's.
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(rangeAsks(fetch, 'share')).toHaveLength(0);
   });
 
@@ -989,6 +992,30 @@ describe('share', () => {
     expect(await screen.findByRole('heading', { name: 'Tokens in a day' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Achievements');
     expect(asked().length).toBeGreaterThan(0);
+  });
+
+  it('shares the achievements from their page, without a request of its own nor a Hide names switch', async () => {
+    location.hash = '#/achievements';
+    const fetch = serve(fontFiles);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Share' }));
+    const share = within(await screen.findByRole('dialog', { name: 'Share' }));
+    expect(await share.findByRole('img', { name: /^Achievements: Tokens .+ (Bronze|No tier yet)/ })).toBeTruthy();
+    expect(share.queryByRole('switch')).toBeNull();
+    expect(share.queryByRole('group', { name: 'Image' })).toBeNull();
+    expect(rangeAsks(fetch, 'share')).toHaveLength(0);
+    expect(rangeAsks(fetch, 'year')).toHaveLength(0);
+  });
+
+  it.each([['a wide window', false], ['a phone', true]])('offers no Share on achievements earned since the summary was read, on %s', async (_, phone) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: phone, addEventListener: () => {}, removeEventListener: () => {} }));
+    location.hash = '#/achievements';
+    // The summary of a new install, read before its first call.
+    const early = summary();
+    serve(url => (/^\/api\/(?:range|achievements)/.test(url) ? undefined : Response.json({ ...early, usage: { ...early.usage, days: [] } })));
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Tokens in a day' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
   });
 
   it('says so for a year without a call, and offers the others', async () => {

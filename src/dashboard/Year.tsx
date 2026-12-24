@@ -1,30 +1,20 @@
-import type { LucideIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
-import { CalendarDays, CircleX, Compass, LoaderCircle, Moon, Share2, Star, Sunrise, Timer } from 'lucide-react';
+import { CircleX, LoaderCircle } from 'lucide-react';
 import { useMemo } from 'react';
 
 import type { RangeContext } from '@/core/range';
-import type { UserKind } from '@/core/year';
 import type { YearChoice, YearFigures } from '@/dashboard/yearData';
 
 import { includesNow } from '@/core/range';
 import { yearRange } from '@/core/year';
 import { formatInteger, formatTokenCount } from '@/dashboard/format';
 import { useRangeData } from '@/dashboard/history';
+import { ShareButton } from '@/dashboard/ShareButton';
 import { yearHref } from '@/dashboard/tabs';
 import { Toggle } from '@/dashboard/Toggle';
-import { yearFigures } from '@/dashboard/yearData';
+import { KIND_ICONS, yearFigures } from '@/dashboard/yearData';
 import '@/dashboard/year.css';
-
-const KIND_ICONS: Record<UserKind, LucideIcon> = {
-  'early-bird': Sunrise,
-  'explorer': Compass,
-  'marathoner': Timer,
-  'night-owl': Moon,
-  'one-model': Star,
-  'weekender': CalendarDays,
-};
 
 /** The most months whose full names fit under the phone's chart. */
 const PHONE_MONTHS = 6;
@@ -53,12 +43,7 @@ export function YearControls({ choice: { empty, year, years }, onShare }: { choi
           value={String(year)}
         />
       )}
-      {!empty && (
-        <button aria-haspopup="dialog" className="year-share" onClick={() => onShare(year)} type="button">
-          <Share2 aria-hidden="true" size={15} />
-          Share
-        </button>
-      )}
+      {!empty && <ShareButton onClick={() => onShare(year)} />}
     </>
   );
 }
@@ -198,13 +183,13 @@ function Report({ figures, phone }: { figures: YearFigures; phone: boolean }) {
           <p className="year-kind">
             <Kind aria-hidden="true" />
             <strong>{kind.label}</strong>
-            <span>{kind.why}</span>
+            <span>{kind.why.join(' ')}</span>
           </p>
         )}
       </section>
       <p className="year-facts">
-        {facts.map(({ label, value }) => (
-          <span key={label}>
+        {facts.map(({ id, label, value }) => (
+          <span key={id}>
             <strong>{value}</strong>
             {' '}
             {label}
@@ -268,7 +253,7 @@ export function Year({ anonymous, choice, ctx, generatedAt, onShare, phone }: Pr
   return (
     <>
       {phone && year !== undefined && (
-        <div className="year-head">
+        <div className="phone-row">
           <YearSubtitle choice={choice} />
           <YearControls choice={choice} onShare={onShare} />
         </div>

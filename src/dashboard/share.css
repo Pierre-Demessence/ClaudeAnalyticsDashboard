@@ -3,6 +3,13 @@
   width: min(760px, calc(100vw - 24px));
 }
 
+/* A set of images needs the height: it moves up on a low window. */
+.dialog-popup.share-set {
+  --top: clamp(12px, calc(50vh - 314px), 90px);
+  top: var(--top);
+  max-height: calc(100vh - 2 * var(--top));
+}
+
 .share-head {
   display: flex;
   align-items: center;
@@ -28,7 +35,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
   overflow-y: auto;
 }
 
@@ -44,26 +51,145 @@
   border-radius: 6px;
 }
 
-.share-frame svg {
+.share-frame > svg {
   display: block;
   width: 100%;
 }
 
+/* The other images of a set, small: the one shown large has its frame in ink. */
+.share-thumbs {
+  flex: none;
+  display: flex;
+  gap: 12px;
+}
+
+.share-body .share-thumb {
+  flex: 1 1 0;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.share-thumb > span {
+  overflow: hidden;
+  border: 2px solid var(--border);
+  border-radius: 6px;
+}
+
+.share-thumb:hover > span {
+  border-color: var(--text-tertiary);
+}
+
+.share-thumb > span > svg,
+.share-slide > svg {
+  display: block;
+  width: 100%;
+}
+
+.share-body .share-thumb[aria-pressed='true'] {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.share-thumb[aria-pressed='true'] > span {
+  border-color: var(--accent);
+}
+
+/* The same set on a phone, swiped one image at a time, as wide as the sheet, with the next one in sight. */
+.share-strip {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 10px;
+  margin: 0 -14px;
+  padding: 0 calc((100% - var(--slide)) / 2);
+  --slide: calc(100% - 68px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.share-body .share-slide {
+  flex: none;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: none;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .share-strip {
+    scroll-behavior: smooth;
+  }
+}
+
+.share-at {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.share-dots {
+  display: flex;
+  gap: 7px;
+}
+
+.share-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+  opacity: 0.45;
+}
+
+.share-dots .on {
+  background: var(--text-primary);
+  opacity: 1;
+}
+
+.share-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  padding-top: 2px;
+}
+
 /* As wide as its content, so that the switch reads as the label's. */
 .share-names {
-  align-self: flex-start;
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 42px;
+  min-height: 34px;
   font-weight: 500;
   cursor: pointer;
 }
 
 .share-actions {
   display: flex;
-  justify-content: flex-end;
   gap: 10px;
+  margin-left: auto;
 }
 
 .share-actions button {
@@ -87,9 +213,29 @@
   box-shadow: none;
 }
 
-/* The sheet: the buttons share its width, and are sized for a thumb. */
+/* The sheet: the switch above the buttons, which share its width and are sized for a thumb. */
 .sheet-popup .share-body {
+  gap: 10px;
   padding: 0 6px 4px;
+}
+
+/* The strip of images reaches the edges of the screen. */
+.sheet-content:has(.share-strip) {
+  margin: 0 -8px;
+}
+
+.sheet-popup .share-body:has(.share-strip) {
+  padding: 0 14px 4px;
+}
+
+.sheet-popup .share-foot {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.sheet-popup .share-actions {
+  align-self: stretch;
+  margin: 0;
 }
 
 .sheet-popup .share-names {

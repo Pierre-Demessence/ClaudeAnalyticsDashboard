@@ -22,7 +22,7 @@ const data: ShareImageData = {
 
 /** The line of dates and picked values as drawn, every character 10 wide: about 668 are left beside the title, 1088 under it. */
 function noteOf(picked: string, pickedCounted = picked) {
-  render(<ShareImage color={name => name} data={{ ...data, picked, pickedCounted }} fontCss="" measure={text => text.length * 10} />);
+  render(<ShareImage color={name => name} data={{ ...data, picked, pickedCounted }} fontCss="" label="Last 3 months" measure={text => text.length * 10} />);
   const note = screen.getByText(text => text.startsWith(DATES));
   return { text: note.textContent, x: note.getAttribute('x'), y: note.getAttribute('y') };
 }

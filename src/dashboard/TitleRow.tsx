@@ -9,6 +9,7 @@ import type { YearChoice } from '@/dashboard/yearData';
 import { canCompare } from '@/dashboard/plansData';
 import { RangePicker } from '@/dashboard/RangePicker';
 import { LastReading, RefreshButton } from '@/dashboard/Refresh';
+import { ShareButton } from '@/dashboard/ShareButton';
 import { TABS } from '@/dashboard/tabs';
 import { WhatIf } from '@/dashboard/WhatIf';
 import { YearControls, YearSubtitle } from '@/dashboard/Year';
@@ -25,12 +26,14 @@ interface Props {
   year?: YearChoice;
   onRefresh: () => void;
   onShare: () => void;
+  /** Absent while there are no achievements to share. */
+  onShareAchievements?: () => void;
   onShareYear: (year: number) => void;
   onWhatIfChange: (whatIf: WhatIfState) => void;
 }
 
-/** The open tab's name with its controls: the range picker on a history tab, with Share on Tokens, the year and Share on the year in review, the what-if on Plans, the last reading and Refresh on Overview (the status bar holds them elsewhere). */
-export function TitleRow({ busy, onRefresh, onShare, onShareYear, onWhatIfChange, summary, tab, view, whatIf, year }: Props) {
+/** The open tab's name with its controls: the range picker on a history tab, with Share on Tokens, the year and Share on the year in review, Share on achievements, the what-if on Plans, the last reading and Refresh on Overview (the status bar holds them elsewhere). */
+export function TitleRow({ busy, onRefresh, onShare, onShareAchievements, onShareYear, onWhatIfChange, summary, tab, view, whatIf, year }: Props) {
   const label = TABS.find(t => t.id === tab)!.label;
   return (
     <div className="title-row">
@@ -38,6 +41,7 @@ export function TitleRow({ busy, onRefresh, onShare, onShareYear, onWhatIfChange
       {tab === 'year' && year && <YearSubtitle choice={year} />}
       <span className="title-spacer" />
       {tab === 'year' && year && <YearControls choice={year} onShare={onShareYear} />}
+      {tab === 'achievements' && onShareAchievements && <ShareButton onClick={onShareAchievements} />}
       {view && tab !== 'tokens' && <RangePicker view={view} />}
       {view && tab === 'tokens' && (
         <div className="title-share">

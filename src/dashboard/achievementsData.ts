@@ -12,6 +12,7 @@ import { formatDay, formatFigureCount, formatFullDay, formatInteger } from '@/da
 import { plural } from '@/dashboard/insightsData';
 
 export const TIER_NAMES = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'] as const;
+const NO_TIER = 'No tier yet';
 
 interface TrackLook {
   name: string;
@@ -70,7 +71,7 @@ export interface TrackRow {
 export function trackRow({ id, since, tier, value }: Achievement, { now, timeZone }: { now: number; timeZone: string }): TrackRow {
   const { name, icon } = TRACK_LOOKS[id];
   const goal = goalsOf.get(id)![tier];
-  let reached = 'No tier yet';
+  let reached = NO_TIER;
   if (tier > 0 && since !== undefined) {
     const thisYear = since.slice(0, 4) === dayKey(now, timeZone).slice(0, 4);
     reached = `${TIER_NAMES[tier - 1]} since ${thisYear ? formatDay(since) : formatFullDay(since)}`;
@@ -84,6 +85,34 @@ export function trackRow({ id, since, tier, value }: Achievement, { now, timeZon
     share: goal === undefined ? 1 : Math.min(1, value / goal),
     tier,
     value: formatFigure(id, value, goal),
+  };
+}
+
+/** What the image of the achievements shows: each track's figure and its tier alone, over everything stored. */
+export interface AchievementsImageData {
+  dates: string;
+  /** The first stored day, for the file's name. */
+  from: string;
+  title: string;
+  /** Today. */
+  to: string;
+  /** `medal` is the tier's name, or that there is none yet. */
+  tracks: (Pick<TrackRow, 'icon' | 'id' | 'name' | 'share' | 'tier' | 'value'> & { medal: string })[];
+}
+
+/** `since` is the first stored day. */
+export function achievementsImageData({ tracks }: Achievements, since: string, ctx: { now: number; timeZone: string }): AchievementsImageData {
+  const to = dayKey(ctx.now, ctx.timeZone);
+  const start = since.slice(0, 4) === to.slice(0, 4) ? formatDay(since) : formatFullDay(since);
+  return {
+    dates: since === to ? formatFullDay(to) : `${start} – ${formatFullDay(to)}`,
+    from: since,
+    title: 'Achievements',
+    to,
+    tracks: tracks.map((track) => {
+      const { id, name, icon, share, tier, value } = trackRow(track, ctx);
+      return { id, name, icon, medal: tier > 0 ? TIER_NAMES[tier - 1]! : NO_TIER, share, tier, value };
+    }),
   };
 }
 

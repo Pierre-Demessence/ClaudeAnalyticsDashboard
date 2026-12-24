@@ -4,15 +4,18 @@ import type { Achievements as Answer } from '@/core/achievements';
 import type { Loaded } from '@/dashboard/useLoaded';
 
 import { trackRow } from '@/dashboard/achievementsData';
+import { ShareButton } from '@/dashboard/ShareButton';
 import '@/dashboard/achievements.css';
 
 interface Props {
   ctx: { now: number; timeZone: string };
   state: Loaded<Answer>;
+  /** A phone's, above the medals: a wide window has Share in the title's row. */
+  onShare?: () => void;
 }
 
 /** Every track over everything stored: its medal in a ring that fills toward the next tier. */
-export function Achievements({ ctx, state: { answer, error } }: Props) {
+export function Achievements({ ctx, onShare, state: { answer, error } }: Props) {
   const alert = error && (
     <p className="error" role="alert">
       <CircleX aria-hidden="true" className="icon-inline" size={16} />
@@ -33,6 +36,7 @@ export function Achievements({ ctx, state: { answer, error } }: Props) {
 
   return (
     <div className="achievements-page">
+      {onShare && <div className="phone-row"><ShareButton onClick={onShare} /></div>}
       {alert}
       <ul className="achievements">
         {answer.tracks.map((track) => {

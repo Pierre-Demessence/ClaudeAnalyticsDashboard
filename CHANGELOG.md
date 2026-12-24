@@ -9,8 +9,8 @@ Noteworthy changes for users. The format follows
 ### Added
 
 - Achievements, in the Usage menu and in the phone's Browse, gives bronze to diamond medals for everything you have done, with the day each was reached and what the next one takes.
-- Year in review, in the Usage menu and in the phone's Browse, sums up a calendar year on one page, with a Share button for its image.
-- Share, on Tokens and in the phone's My dashboard menu, makes an image of the period to copy or download, with its own Hide names switch.
+- Year in review, in the Usage menu and in the phone's Browse, sums up a calendar year on one page, with four images to share: the year, its top projects, its hours and its numbers.
+- Share, on Tokens, Year in review, Achievements and in the phone's My dashboard menu, makes an image to copy or download, with its own Hide names switch.
 - A refresh icon beside the version in the My dashboard menu checks for a new version right away, instead of waiting for the daily check. The icon appears only where the dashboard checks for updates.
 - Projects lists every project of the period with its conversations, active days, tokens, cost, cache hit and last active day, sorting on every column and a CSV download.
 - On a phone, a Summary view shows the weekly and 5-hour use, this week's tokens, output, conversations and your streak, then your three latest conversations.

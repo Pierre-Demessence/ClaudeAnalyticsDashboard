@@ -1,45 +1,17 @@
-import type { Ref } from 'react';
-
+import type { ImageProps } from '@/dashboard/ImageFrame';
 import type { ImageFigure, ShareImageData } from '@/dashboard/shareImageData';
 import type { Measure } from '@/dashboard/sharePng';
 
-import { IMAGE_FONT, IMAGE_HEIGHT, IMAGE_WIDTH } from '@/dashboard/sharePng';
+import { ImageFrame } from '@/dashboard/ImageFrame';
+import { BASELINE, besideTitle, fit, INNER, LEFT, NOTE_SIZE, SPACED, textWidth } from '@/dashboard/imageLayout';
 
-import brand from '../../brand.json';
-
-const LEFT = 56;
-const RIGHT = IMAGE_WIDTH - LEFT;
-const INNER = RIGHT - LEFT;
 const CHART_BASE = 456;
 const CHART_HEIGHT = 196;
 /** The baseline of a line under the title, and how far the figures move down to leave it room. */
 const NOTE_BELOW = 97;
 const NOTE_DROP = 8;
-/** How far below the top of a line of text its baseline sits, as a share of the size. */
-const BASELINE = 0.85;
 const FIGURE_SIZE = 108;
 const LABEL_SIZE = 22;
-const SPACED = -0.045;
-
-interface Props {
-  /** A CSS variable to its value in the theme shown. */
-  data: ShareImageData;
-  color: (variable: string) => string;
-  /** The `@font-face` rules, their files inlined. */
-  fontCss: string;
-  measure: Measure;
-  ref?: Ref<SVGSVGElement>;
-}
-
-/** `text`, cut with an ellipsis where it would be wider than `room`. */
-function fit(text: string, room: number, size: number, measure: Measure): string {
-  if (measure(text, size, 400) <= room)
-    return text;
-  let shown = text;
-  while (shown.length > 0 && measure(`${shown}…`, size, 400) > room)
-    shown = shown.slice(0, -1);
-  return `${shown.trimEnd()}…`;
-}
 
 /**
  * The dates and what is picked: beside the title where they fit, else whole on a line under it, where projects and
@@ -50,16 +22,16 @@ function noteOf({ dates, picked, pickedCounted, title }: ShareImageData, measure
   const named = lineOf(picked);
   if (!named)
     return undefined;
-  const width = measure(named, 21, 400);
-  const titleWidth = measure(title, 30, 700) - 0.02 * 30 * title.length;
-  if (width <= INNER - titleWidth - 14 - measure(brand.name, 21, 400) - 24)
-    return { text: named, x: LEFT + titleWidth + 14, y: 67 };
-  return { text: fit(width <= INNER ? named : lineOf(pickedCounted), INNER, 21, measure), x: LEFT, y: NOTE_BELOW };
+  const width = measure(named, NOTE_SIZE, 400);
+  const beside = besideTitle(title, measure);
+  if (width <= beside.room)
+    return { text: named, x: beside.x };
+  return { text: fit(width <= INNER ? named : lineOf(pickedCounted), INNER, { size: NOTE_SIZE }, measure), x: LEFT, y: NOTE_BELOW };
 }
 
 /** The three headline numbers, spread over the width, each with its label beside it. */
 function figuresOf(figures: readonly ImageFigure[], measure: Measure) {
-  const widthOf = (text: string, size: number) => measure(text, size, 700) + SPACED * size * text.length;
+  const widthOf = (text: string, size: number) => textWidth(text, { size, spacing: SPACED, weight: 700 }, measure);
   const labels = figures.map(({ label }) => Math.max(...label.map(line => measure(line, LABEL_SIZE, 400))));
   const units = figures.reduce((sum, { value }) => sum + widthOf(value, 1), 0);
   const fixed = labels.reduce((sum, width) => sum + 14 + width, 0);
@@ -92,11 +64,9 @@ function barRects({ bars, models }: ShareImageData, step: number, gap: number, m
   });
 }
 
-/**
- * The share image, 1200 × 630: the dialog shows this very SVG and the PNG is drawn from it. Its colors are written
- * into it and its font travels with it.
- */
-export function ShareImage({ color, data, fontCss, measure, ref }: Props) {
+/** The image of a period or of a year: its headline numbers, its days or weeks by model, and its other facts. */
+export function ShareImage({ data, ...image }: ImageProps & { data: ShareImageData }) {
+  const { color, measure } = image;
   const ink = color('--text-primary');
   const muted = color('--text-secondary');
   const note = noteOf(data, measure);
@@ -131,22 +101,7 @@ export function ShareImage({ color, data, fontCss, measure, ref }: Props) {
   });
 
   return (
-    <svg
-      aria-label={`${data.title}: ${data.figures.map(({ label, value }) => `${value} ${label.filter(Boolean).join(' ')}`).join(', ')}`}
-      fontFamily={`${IMAGE_FONT}, 'Figtree Variable', sans-serif`}
-      ref={ref}
-      role="img"
-      style={{ fontVariantNumeric: 'tabular-nums' }}
-      viewBox={`0 0 ${IMAGE_WIDTH} ${IMAGE_HEIGHT}`}
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <style>{fontCss}</style>
-      <rect fill={color('--image-ground')} height={IMAGE_HEIGHT} width={IMAGE_WIDTH} />
-
-      <text fill={ink} fontSize={30} fontWeight={700} letterSpacing="-0.02em" x={LEFT} y={67}>{data.title}</text>
-      {note && <text fill={muted} fontSize={21} x={note.x} y={note.y}>{note.text}</text>}
-      <text fill={muted} fontSize={21} textAnchor="end" x={RIGHT} y={67}>{brand.name}</text>
-
+    <ImageFrame {...image} note={note} title={data.title}>
       {figures.at.map(({ figure, labelX, x }) => (
         <g key={figure.label.join(' ')}>
           <text fill={ink} fontSize={figures.size} fontWeight={700} letterSpacing={`${SPACED}em`} x={x} y={98 + drop + FIGURE_SIZE * BASELINE}>{figure.value}</text>
@@ -183,6 +138,6 @@ export function ShareImage({ color, data, fontCss, measure, ref }: Props) {
           <tspan dx={9} fill={ink} fontWeight={700} key={`${fact.label}-value`}>{fact.value}</tspan>,
         ])}
       </text>
-    </svg>
+    </ImageFrame>
   );
 }

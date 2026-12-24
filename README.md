@@ -176,7 +176,8 @@ and a grade from A to F for its cache use.
 behind it, and the kind of user that makes you. **Achievements** gives bronze to diamond
 medals for everything you have done, with the day you reached each and what the next one takes.
 
-**Share**, on Tokens and on the year in review, makes an image to copy into a chat or download.
+**Share**, on Tokens, Year in review and Achievements, makes an image to copy into a chat or download.
+The year has four: the year itself, its top projects, its hours and its numbers.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/share-dark.png">

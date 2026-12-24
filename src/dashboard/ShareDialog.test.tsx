@@ -55,7 +55,7 @@ beforeEach(() => {
       return fontFails ? new Response(null, { status: 404 }) : { ok: true, blob: async () => new Blob(['font-bytes']) };
     const params = new URL(url, 'http://localhost').searchParams;
     const filter = { models: params.getAll('model'), projects: params.getAll('project') };
-    return Response.json(buildRanged(input, { from: Number(params.get('from')), to: Number(params.get('to')) }, { models: filter.models.length ? filter.models : undefined, projects: filter.projects.length ? filter.projects : undefined }, { view: 'share' }));
+    return Response.json(buildRanged(input, { from: Number(params.get('from')), to: Number(params.get('to')) }, { models: filter.models.length ? filter.models : undefined, projects: filter.projects.length ? filter.projects : undefined }, { view: params.get('view') as 'share' | 'year' }));
   }));
   const drawing = { font: '', drawImage: () => {}, measureText: (text: string) => ({ width: text.length * 10 }) };
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => drawing as never);
@@ -96,9 +96,9 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function open({ anonymous = false, filters, phone = false }: { anonymous?: boolean; filters?: PickedFilters; phone?: boolean } = {}) {
+function open({ anonymous = false, filters, phone = false, ...shared }: { anonymous?: boolean; filters?: PickedFilters; phone?: boolean } & Pick<ShareRequest, 'achievements' | 'year'> = {}) {
   const onClearFilters = vi.fn();
-  const request: ShareRequest = { anonymous, choice: { back: 0, kind: 'preset', preset: '4weeks' }, ctx, filters, generatedAt: new Date(NOW).toISOString(), onClearFilters };
+  const request: ShareRequest = { anonymous, choice: { back: 0, kind: 'preset', preset: '4weeks' }, ctx, filters, generatedAt: new Date(NOW).toISOString(), onClearFilters, ...shared };
   const dialog = (generatedAt: string) => (
     <ToastProvider>
       <ShareDialog onClose={() => {}} open phone={phone} request={{ ...request, generatedAt }} />
@@ -223,6 +223,102 @@ describe('share dialog', () => {
     await ready('Download');
     expect(within(screen.getByRole('dialog')).getByRole('img', { name: /Last 4 weeks/ })).toBeTruthy();
     expect(within(screen.getByRole('dialog')).getByRole('switch', { name: 'Hide names' })).toBeTruthy();
+  });
+});
+
+describe('share dialog of a year', () => {
+  const small = (name: string) => within(screen.getByRole('group', { name: 'Image' })).getByRole('button', { name });
+
+  it('shows the image picked among the small ones, and copies and saves that one', async () => {
+    open({ year: 2026 });
+    await ready('Download');
+    expect(within(screen.getByRole('group', { name: 'Image' })).getAllByRole('button').map(button => button.textContent)).toEqual([expect.stringMatching(/Year$/), expect.stringMatching(/Projects$/), expect.stringMatching(/Hours$/), expect.stringMatching(/Numbers$/)]);
+    expect(small('Year').getAttribute('aria-pressed')).toBe('true');
+    // The small pictures repeat the large one: only that one is read out.
+    expect(screen.getAllByRole('img').map(img => img.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^2026: /)]);
+
+    for (const [name, title, file] of [['Projects', 'Top project', 'projects'], ['Hours', 'Hours', 'hours'], ['Numbers', 'Numbers', 'numbers'], ['Year', '2026', 'usage']] as const) {
+      fireEvent.click(small(name));
+      expect(small(name).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByRole('img', { name: new RegExp(`^${title}: `) })).toBeTruthy();
+      await waitFor(() => expect(serialized).toContain(`>${title}</text>`));
+      expect(serialized).toContain('@font-face');
+      fireEvent.click(await ready('Download'));
+      expect(downloads.at(-1)!.name).toMatch(new RegExp(`^claude-${file}-2026-12-08-2026-12-09\\.png$`));
+      fireEvent.click(await ready('Copy'));
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+    }
+    expect(written).toHaveLength(4);
+    expect(requests.filter(url => url.startsWith('/api/range'))).toHaveLength(1);
+  });
+
+  it('keeps Copy and Download off until the PNG of the image picked is made', async () => {
+    open({ year: 2026 });
+    await ready('Download');
+    let made: BlobCallback | undefined;
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation(done => (made = done));
+    fireEvent.click(small('Hours'));
+    await waitFor(() => expect(made).toBeDefined());
+    const disabled = () => ['Copy', 'Download'].map(name => screen.getByRole<HTMLButtonElement>('button', { name }).disabled);
+    expect(disabled()).toEqual([true, true]);
+    made!(new Blob(['hours'], { type: 'image/png' }));
+    await waitFor(() => expect(disabled()).toEqual([false, false]));
+  });
+
+  it('hides the names of every image at once', async () => {
+    open({ anonymous: true, year: 2026 });
+    for (const name of ['Year', 'Projects', 'Hours', 'Numbers']) {
+      serialized = '';
+      if (name !== 'Year') {
+        await ready('Download');
+        serialized = '';
+        fireEvent.click(small(name));
+      }
+      await ready('Download');
+      await waitFor(() => expect(serialized).toContain('<svg'));
+      expect(serialized).not.toContain('secret');
+    }
+    expect(screen.getByRole('dialog').innerHTML).not.toContain('secret');
+
+    fireEvent.click(small('Projects'));
+    expect(screen.getByRole('img', { name: 'Top project: Project 1 100%' })).toBeTruthy();
+    fireEvent.click(await hideNames());
+    expect(screen.getByRole('img', { name: 'Top project: secret-app 100%' })).toBeTruthy();
+    await waitFor(() => expect(serialized).toContain('secret-app'));
+  });
+
+  it('is swiped on a phone, the image in the middle being the one saved', async () => {
+    open({ phone: true, year: 2026 });
+    await ready('Download');
+    const strip = screen.getByRole('group', { name: 'Image' });
+    const slides = within(strip).getAllByRole('button');
+    expect(slides.map(slide => slide.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
+    // jsdom lays nothing out: slides of 322 with 10 between them, in a strip of 390.
+    Object.defineProperty(strip, 'clientWidth', { value: 390 });
+    slides.forEach((slide, i) => {
+      Object.defineProperty(slide, 'offsetLeft', { value: 34 + i * 332 });
+      Object.defineProperty(slide, 'offsetWidth', { value: 322 });
+    });
+    strip.scrollLeft = 2 * 332 - 40;
+    fireEvent.scroll(strip);
+    expect(slides.map(slide => slide.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false']);
+    fireEvent.click(await ready('Download'));
+    expect(downloads.at(-1)!.name).toMatch(/^claude-hours-/);
+    // A tap on the next one brings it to the middle.
+    fireEvent.click(slides[3]!);
+    expect(strip.scrollLeft).toBe(3 * 332);
+  });
+});
+
+describe('share dialog of the achievements', () => {
+  it('holds one image, no switch, and asks the server nothing', async () => {
+    open({ achievements: { answer: { tracks: [{ id: 'tokens', since: '2026-11-11', tier: 3, value: 35.6e9 }, { id: 'streak', tier: 0, value: 2 }] }, since: '2026-09-28' } });
+    fireEvent.click(await ready('Download'));
+    expect(screen.getByRole('img', { name: 'Achievements: Tokens 35.6bn Gold, Longest streak 2 days No tier yet' }).textContent).toContain('28 Sept – 9 Dec 2026');
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Image' })).toBeNull();
+    expect(downloads.at(-1)!.name).toBe('claude-achievements-2026-09-28-2026-12-09.png');
+    expect(requests.filter(url => url.startsWith('/api/'))).toEqual([]);
   });
 });
 

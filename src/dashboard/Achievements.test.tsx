@@ -1,5 +1,5 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Achievements as Answer } from '@/core/achievements';
 
@@ -39,6 +39,15 @@ describe('achievements', () => {
     expect(arc('Projects').getAttribute('class')).toContain('tier-5');
     expect(arc('Projects').getAttribute('stroke-dasharray')).toBe('100 100');
     expect(card('Longest streak').querySelector('.medal')!.getAttribute('class')).toBe('medal');
+  });
+
+  it('has Share above the medals on a phone, and none before the first call', () => {
+    const onShare = vi.fn();
+    const { rerender } = render(<Achievements ctx={ctx} onShare={onShare} state={{ answer }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    expect(onShare).toHaveBeenCalledOnce();
+    rerender(<Achievements ctx={ctx} onShare={onShare} state={{ answer: { tracks: [] } }} />);
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
   });
 
   it('says there is no usage yet without any stored call', () => {

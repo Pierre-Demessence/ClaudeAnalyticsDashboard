@@ -350,6 +350,26 @@
   }
 }
 
+/* A page's own controls under the title: the years at the left, Share at the right. */
+.phone-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 0;
+}
+
+.achievements-page .phone-row {
+  padding-bottom: 14px;
+}
+
+/* As tall as the header's buttons above it. */
+.phone-row .share-button {
+  min-height: 40px;
+  margin-left: auto;
+  padding-inline: 16px;
+}
+
 /* Tables stack their rows on a phone: the first cell is the row's title, the others read "head: value" (labels set by TableScroll). */
 @media (max-width: 767px) {
   .table-scroll {

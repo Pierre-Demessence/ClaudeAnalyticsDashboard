@@ -2,24 +2,30 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Check, Copy, Download, Eye, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import type { Achievements } from '@/core/achievements';
 import type { RangeChoice, RangeContext } from '@/core/range';
 import type { SeenName } from '@/dashboard/filtersData';
+import type { SharedImage } from '@/dashboard/sharedImages';
 import type { PickedFilters } from '@/dashboard/tabs';
 
 import { includesNow, resolveRange } from '@/core/range';
 import { yearRange } from '@/core/year';
 import { useRangeData } from '@/dashboard/history';
-import { ShareImage } from '@/dashboard/ShareImage';
+import { achievementsImages, periodImages, yearImages } from '@/dashboard/sharedImages';
+import { SharedImageView } from '@/dashboard/SharedImageView';
 import { shareImageData } from '@/dashboard/shareImageData';
+import { ShareStrip, ShareThumbs } from '@/dashboard/SharePick';
 import { imageColors, loadImageFont, measureText, svgToPng } from '@/dashboard/sharePng';
 import { Sheet } from '@/dashboard/Sheet';
 import { UsageEmpty } from '@/dashboard/UsageEmpty';
 import { useToast } from '@/dashboard/useToast';
-import { yearImageData } from '@/dashboard/yearData';
+import { yearImagesData } from '@/dashboard/yearData';
 import '@/dashboard/share.css';
 
-/** What the image is made of: the usage range, the filters and the unit picked. */
+/** What the images are made of: the usage range, the filters and the unit picked, unless a year or the achievements are shared. */
 export interface ShareRequest {
+  /** The image is of these, whatever the range; `since` is the first stored day. */
+  achievements?: { answer: Achievements; since: string };
   /** Whether the dashboard hides names: what the image's own switch starts as. */
   anonymous: boolean;
   choice: RangeChoice;
@@ -29,7 +35,7 @@ export interface ShareRequest {
   generatedAt: string;
   /** The names of the picked values the range may lack. */
   seen?: ReadonlyMap<string, SeenName>;
-  /** The image is of this whole year, in tokens, whatever the range and the filters. */
+  /** The images are of this whole year, in tokens, whatever the range and the filters. */
   year?: number;
   onClearFilters: () => void;
 }
@@ -61,7 +67,6 @@ function useImageFont(): { css?: string; failed: boolean } {
   return font;
 }
 
-/** Saves the PNG under the period's dates. */
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -72,30 +77,31 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/** The image of the period, its Hide names switch, and Copy and Download. */
-function ShareBody({ anonymous, choice, ctx, filters, generatedAt, onClearFilters, seen, year }: ShareRequest) {
-  // The dialog's own: it changes the image, never the dashboard's setting.
-  const [hidden, setHidden] = useState(anonymous);
-  const range = useMemo(() => (year === undefined ? resolveRange(choice, ctx) : yearRange(year, ctx)), [choice, ctx, year]);
-  // The unit asks nothing of the server.
-  const { unit: _unit, ...filter } = filters ?? {};
-  const asked = year === undefined ? { filter, view: 'share' as const } : { view: 'year' as const };
-  const { error, history, loading } = useRangeData(range, hidden, includesNow(range, ctx.now) ? generatedAt : undefined, asked);
+interface ImagesProps {
+  /** Absent while they load. */
+  failed?: boolean;
+  images?: 'empty' | 'nomatch' | SharedImage[];
+  /** The Hide names switch; absent where no image holds a name. */
+  names?: { hidden: boolean; onChange: (hidden: boolean) => void };
+  phone: boolean;
+  onClearFilters?: () => void;
+}
+
+/** The images: the one picked large, its Hide names switch, and Copy and Download. */
+function ShareImages({ failed, images, names, onClearFilters, phone }: ImagesProps) {
+  const [picked, setPicked] = useState<SharedImage['id']>();
   const font = useImageFont();
-  const image = useMemo(() => {
-    if (!history || loading)
-      return undefined;
-    return year === undefined ? shareImageData({ choice, ctx, filters, hidden, history, seen }) : yearImageData(history, ctx, hidden);
-  }, [choice, ctx, filters, hidden, history, loading, seen, year]);
-  const color = useMemo(() => (typeof image === 'object' ? imageColors() : undefined), [image]);
+  const set = typeof images === 'object' ? images : undefined;
+  const image = set?.find(({ id }) => id === picked) ?? set?.[0];
+  const color = useMemo(() => set && imageColors(), [set]);
 
   const svgRef = useRef<SVGSVGElement>(null);
   // Made as soon as the image shows, so that Copy writes it within the click, as browsers require.
-  const [png, setPng] = useState<{ blob?: Blob; of: typeof image }>();
+  const [png, setPng] = useState<{ blob?: Blob; of: SharedImage }>();
   const [copied, setCopied] = useState<Blob>();
   const toast = useToast();
   useEffect(() => {
-    if (typeof image !== 'object' || !font.css || !svgRef.current)
+    if (!image || !font.css || !svgRef.current)
       return;
     let cancelled = false;
     svgToPng(svgRef.current).then(
@@ -106,13 +112,14 @@ function ShareBody({ anonymous, choice, ctx, filters, generatedAt, onClearFilter
       cancelled = true;
     };
   }, [font.css, image]);
-  const blob = png && png.of === image ? png.blob : undefined;
+  const made = png && png.of === image ? png : undefined;
+  const blob = made?.blob;
 
-  if (error || font.failed || (png && png.of === image && !png.blob))
+  if (failed || font.failed || (made && !blob))
     return <p className="share-message" role="alert">{NOT_MADE}</p>;
-  if (image === 'empty' || image === 'nomatch')
-    return <UsageEmpty onClear={image === 'nomatch' ? onClearFilters : undefined} />;
-  if (!image || !color || !font.css)
+  if (images === 'empty' || images === 'nomatch')
+    return <UsageEmpty onClear={images === 'nomatch' ? onClearFilters : undefined} />;
+  if (!set || !image || !color || !font.css)
     return <p className="share-message">Loading…</p>;
 
   const copy = async () => {
@@ -125,29 +132,71 @@ function ShareBody({ anonymous, choice, ctx, filters, generatedAt, onClearFilter
     }
   };
   const isCopied = blob !== undefined && copied === blob;
+  const pick = { color, image, images: set, onPick: setPicked };
 
   return (
     <>
-      <div className="share-frame">
-        <ShareImage color={color} data={image} fontCss={font.css} measure={measureText} ref={svgRef} />
-      </div>
-      <label className="share-names">
-        <Eye aria-hidden="true" size={18} />
-        <span>Hide names</span>
-        <input checked={hidden} className="switch" onChange={e => setHidden(e.target.checked)} role="switch" type="checkbox" />
-      </label>
-      <div className="share-actions">
-        <button disabled={!blob} onClick={() => void copy()} type="button">
-          {isCopied ? <Check aria-hidden="true" size={16} /> : <Copy aria-hidden="true" size={16} />}
-          {isCopied ? 'Copied' : 'Copy'}
-        </button>
-        <button className="primary" disabled={!blob} onClick={() => download(blob!, `claude-usage-${image.from}-${image.to}.png`)} type="button">
-          <Download aria-hidden="true" size={16} />
-          Download
-        </button>
+      {phone && set.length > 1
+        ? <ShareStrip {...pick} fontCss={font.css} ref={svgRef} />
+        : (
+            <div className="share-frame">
+              <SharedImageView color={color} fontCss={font.css} image={image} measure={measureText} ref={svgRef} />
+            </div>
+          )}
+      {!phone && set.length > 1 && <ShareThumbs {...pick} />}
+      <div className="share-foot">
+        {names && (
+          <label className="share-names">
+            <Eye aria-hidden="true" size={18} />
+            <span>Hide names</span>
+            <input checked={names.hidden} className="switch" onChange={e => names.onChange(e.target.checked)} role="switch" type="checkbox" />
+          </label>
+        )}
+        <div className="share-actions">
+          <button disabled={!blob} onClick={() => void copy()} type="button">
+            {isCopied ? <Check aria-hidden="true" size={16} /> : <Copy aria-hidden="true" size={16} />}
+            {isCopied ? 'Copied' : 'Copy'}
+          </button>
+          <button className="primary" disabled={!blob} onClick={() => download(blob!, image.file)} type="button">
+            <Download aria-hidden="true" size={16} />
+            Download
+          </button>
+        </div>
       </div>
     </>
   );
+}
+
+/** Images made of what the server answers for a period or a year. */
+function RangeImages({ phone, request: { anonymous, choice, ctx, filters, generatedAt, onClearFilters, seen, year } }: { phone: boolean; request: ShareRequest }) {
+  // The dialog's own: it changes the images, never the dashboard's setting.
+  const [hidden, setHidden] = useState(anonymous);
+  const range = useMemo(() => (year === undefined ? resolveRange(choice, ctx) : yearRange(year, ctx)), [choice, ctx, year]);
+  // The unit asks nothing of the server.
+  const { unit: _unit, ...filter } = filters ?? {};
+  const asked = year === undefined ? { filter, view: 'share' as const } : { view: 'year' as const };
+  const { error, history, loading } = useRangeData(range, hidden, includesNow(range, ctx.now) ? generatedAt : undefined, asked);
+  const images = useMemo(() => {
+    if (!history || loading)
+      return undefined;
+    if (year === undefined) {
+      const data = shareImageData({ choice, ctx, filters, hidden, history, seen });
+      return typeof data === 'string' ? data : periodImages(data);
+    }
+    const data = yearImagesData(history, ctx, hidden);
+    return typeof data === 'string' ? data : yearImages(data);
+  }, [choice, ctx, filters, hidden, history, loading, seen, year]);
+  return <ShareImages failed={error !== undefined} images={images} names={{ hidden, onChange: setHidden }} onClearFilters={onClearFilters} phone={phone} />;
+}
+
+function AchievementsImages({ achievements: { answer, since }, ctx, phone }: { achievements: NonNullable<ShareRequest['achievements']>; ctx: RangeContext; phone: boolean }) {
+  const images = useMemo(() => achievementsImages(answer, since, ctx), [answer, ctx, since]);
+  return <ShareImages images={images} phone={phone} />;
+}
+
+function ShareBody({ phone, request }: { phone: boolean; request: ShareRequest }) {
+  const { achievements, ctx } = request;
+  return achievements ? <AchievementsImages achievements={achievements} ctx={ctx} phone={phone} /> : <RangeImages phone={phone} request={request} />;
 }
 
 /** Share: a dialog on a wide window, a bottom sheet on a phone. Its content lives only while it is open. */
@@ -155,7 +204,7 @@ export function ShareDialog({ onClose, open, phone, request }: Props) {
   if (phone) {
     return (
       <Sheet label="Share" onClose={onClose} open={open && request !== undefined} title="Share">
-        <div className="share-body">{request && <ShareBody {...request} />}</div>
+        <div className="share-body">{request && <ShareBody phone={phone} request={request} />}</div>
       </Sheet>
     );
   }
@@ -163,14 +212,14 @@ export function ShareDialog({ onClose, open, phone, request }: Props) {
     <Dialog.Root onOpenChange={next => !next && onClose()} open={open && request !== undefined}>
       <Dialog.Portal>
         <Dialog.Backdrop className="dialog-backdrop" />
-        <Dialog.Popup className="dialog-popup share-dialog">
+        <Dialog.Popup className={request?.year === undefined ? 'dialog-popup share-dialog' : 'dialog-popup share-dialog share-set'}>
           <div className="share-head">
             <Dialog.Title className="share-title">Share</Dialog.Title>
             <Dialog.Close aria-label="Close" className="icon-button share-close">
               <X aria-hidden="true" size={18} />
             </Dialog.Close>
           </div>
-          <div className="share-body">{request && <ShareBody {...request} />}</div>
+          <div className="share-body">{request && <ShareBody phone={phone} request={request} />}</div>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
