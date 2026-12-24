@@ -33,6 +33,8 @@ limits, and shows where the usage goes. Nothing leaves your machine.
   Whether Pro, Max or Ultra would have fit your last weeks.
 - **Taskbar widget**\
   Both limits at a glance on Windows, always visible.
+- **Something to show**\
+  An image of any period to paste in a chat, your year in review, and achievements.
 - **Costs no usage**\
   It never calls Claude, so it uses no tokens and doesn't count toward your limits.
 - **Private by design**\
@@ -101,8 +103,9 @@ else works without readings.
 
 ## Tour
 
-Eleven views, in a side menu with two groups. **Limits** holds Overview, Weeks, 5-hour
-sessions, Plans and Calibration; **Usage** holds Tokens, Activity, Projects, Conversations, Tools and Insights.
+Thirteen views, in a side menu with two groups. **Limits** holds Overview, Weeks, 5-hour
+sessions, Plans and Calibration; **Usage** holds Tokens, Activity, Projects, Conversations, Tools, Insights,
+Year in review and Achievements.
 **Overview**, pictured at the top, shows both limits with their projection at reset, the
 room left a day, and this week's cost and top projects.
 
@@ -169,6 +172,17 @@ Pick a project to see its daily usage, branches and largest conversations. Pick 
 see its calls for the main agent and each type of subagent, with its compactions, tools and skills,
 and a grade from A to F for its cache use.
 
+**Year in review** sums up a calendar year on one page: every day, the models, projects and hours
+behind it, and the kind of user that makes you. **Achievements** gives bronze to diamond
+medals for everything you have done, with the day you reached each and what the next one takes.
+
+**Share**, on Tokens and on the year in review, makes an image to copy into a chat or download.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/share-dark.png">
+  <img alt="A shared image of the last 4 weeks: its tokens, conversations and active days, a bar per day by model, and the current streak" src="docs/screenshots/share-light.png" width="600">
+</picture>
+
 The usage views and Weeks show the dates picked in the title row; the usage views share one
 range, and Weeks keeps its own. Tokens, Activity, Projects, Conversations, Tools and Insights can
 be filtered by project, model and branch, and switched from tokens to API dollars. Your plan,
@@ -222,7 +236,8 @@ day, and keeps the answer in memory. Turn it off with "Check for new versions" i
 The Docker setup listens on `127.0.0.1` only and mounts `~/.claude` read-only.
 
 Hide names, in the menu at the foot of the side menu, masks project names, paths,
-branches and conversation titles, for sharing screenshots.
+branches and conversation titles, for sharing screenshots. A shared image is made in your
+browser and sent nowhere, and has its own Hide names switch.
 
 ## Good to know
 

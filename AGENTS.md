@@ -36,7 +36,7 @@ considering work done.
 - `src/core/` — pure logic, no Node or DOM APIs, one file per concern. `buildSummary`
   builds the dashboard's view and `range.ts`/`ranged.ts` a history range's, both through
   `prepareSummary`; `recordIndex.ts` sorts and prices the records once, keeps that index
-  while the records are the same or only extended, and the what-if's savings per record object; `usageQuery.ts` sums a range's calls (measures × a dimension × a grain, under a filter), `usageQueries.ts` names each card's query and the views reading it, `daysCube.ts` sums every stored day, `conversations.ts` every stored conversation, `conversation.ts` one conversation call by call, `insights.ts` what Insights works out beyond the queries, `cacheWrites.ts` why each call wrote to the cache.
+  while the records are the same or only extended, and the what-if's savings per record object; `usageQuery.ts` sums a range's calls (measures × a dimension × a grain, under a filter), `usageQueries.ts` names each card's query and the views reading it, `daysCube.ts` sums every stored day, `conversations.ts` every stored conversation, `conversation.ts` one conversation call by call, `insights.ts` what Insights works out beyond the queries, `cacheWrites.ts` why each call wrote to the cache, `year.ts` the year in review, `achievements.ts` the achievement tracks, `streaks.ts` days in a row.
 - `src/collector/` — Node: transcript scan, endpoint client, data-dir store, lock, hook
   installer, `recordCache.ts` (parsed months kept between requests); entry `cli.ts`.
 - `src/server/` — `api.ts`, the Vite plugin serving `/api/*` in dev and preview and
@@ -50,7 +50,7 @@ considering work done.
   `usage-endpoint.md` (every field of the endpoint's answer), `stored-data.md`, `docker.md`,
   `widget.md`, `release.md`, `updates.md`. `screenshots/`: the README's images, each view it shows (named
   as in `TABS`) as `<tab>-light.png` and `<tab>-dark.png`, Hide names on, 1280 px wide at 2×
-  scale, cut below the last whole card.
+  scale, cut below the last whole card; `share-<theme>.png` is a shared image as Download saves it.
 - `Dockerfile` — the one image. `docker-compose.yml` — the always-on dashboard behind
   Traefik; `docker/compose.yaml` — the users' file (`docs/technical/docker.md`).
 - `scripts/` — `pack-check.ts`, `image-check.ts`, `release-*.ts`, `share-*` (friends' data, kept in the git-ignored `share-data/`); `.github/workflows/`.
@@ -109,7 +109,7 @@ considering work done.
 - Hide names (the user menu's switch) masks project names, paths, branches and conversation titles in one
   place: `anonymizeSummary` (`dashboard/anonymize.ts`, applied in `App.tsx`), `anonymizeRanged` (`useHistoryView`),
   `anonymizeConversation` (`useConversation`) and `anonymizeSearch` (`useSearch`). A new field showing one is added
-  there, and views read it from those four only. Of `summary.usage`, only `recent` and `lever` are masked: its queries take no `by`.
+  there, and views read it from those four only. Of `summary.usage`, only `recent` and `lever` are masked: its queries take no `by`. The share image has its own switch (`ShareDialog.tsx`), which masks the dialog's own answer.
 - Claude Design (maintainer only): one canvas, "Claude Code Analytics redesign"
   (<https://claude.ai/artifact/Fw9e29WbgMikfa9CK5WyfV>); a new design is a page in it,
   never a new artifact. Contributors show UI changes with screenshots in the PR.
