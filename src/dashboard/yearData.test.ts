@@ -104,12 +104,10 @@ describe('yearFigures', () => {
     expect(facts[6]!.value).toBe(lines === '—' ? '—' : '100');
   });
 
-  it('says what earns the kind, and marks the hours that make it', () => {
+  it('says what earns the kind, the main one first', () => {
     const night = yearFigures(answerOf([rec('2026-12-09', { ts: '2026-12-09T02:00:00Z' })]), ctx)!;
     expect(night.kinds[0]).toMatchObject({ id: 'night-owl', name: 'Night owl', line: 'The best ideas come after midnight.', proof: { figure: '100%', words: 'of your tokens between 00:00 and 05:00' } });
-    expect(night.marked).toEqual([0, 5]);
     expect(figures.kinds[0]).toMatchObject({ id: 'nine-to-fiver' });
-    expect(figures).not.toHaveProperty('marked');
   });
 
   it('is absent for a year without a call', () => {
@@ -258,8 +256,11 @@ describe('yearImagesData', () => {
     expect(imagesOf(history, ctx, true).projects.projects.map(({ name, total }) => [name, total])).toEqual([['Project 1', formatTokenCount(2_000_000)], ['Project 2', formatTokenCount(1_000_000)]]);
   });
 
-  it('says what earns the kind to others, not to the user', () => {
-    const { hours } = imagesOf(answerOf([rec('2026-12-09', { ts: '2026-12-09T02:00:00Z' })]), ctx, false);
-    expect(hours).toMatchObject({ kind: { label: 'Night owl', why: ['100%', 'of the tokens between 00:00 and 05:00'] }, marked: [0, 5] });
+  it('says what earns each kind to others, not to the user', () => {
+    const history = answerOf([rec('2026-12-09', { ts: '2026-12-09T02:00:00Z' })]);
+    const { kind } = imagesOf(history, ctx, false);
+    expect(kind).toMatchObject({ dates: '2026, since 9 Dec', title: 'Kind of user' });
+    expect(kind.kinds.map(found => found.id)).toEqual(yearFigures(history, ctx)!.kinds.map(found => found.id));
+    expect(kind.kinds[0]).toMatchObject({ name: 'Night owl', proof: { figure: '100%', words: 'of the tokens between 00:00 and 05:00' } });
   });
 });

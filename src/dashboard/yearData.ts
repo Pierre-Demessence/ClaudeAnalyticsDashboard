@@ -49,9 +49,6 @@ export const KIND_ICONS: Record<UserKind, LucideIcon> = {
   'weekender': CalendarDays,
 };
 
-/** The hours of the day that make a kind of user, `to` excluded: the Hours chart draws them solid. */
-const KIND_HOURS: Partial<Record<UserKind, [from: number, to: number]>> = { 'early-bird': [5, 9], 'night-owl': [0, 5] };
-
 /** The largest projects the page lists. */
 const PROJECTS_SHOWN = 3;
 
@@ -100,8 +97,6 @@ export interface YearFigures {
   hours: number[];
   /** The kinds of user, the main one first. */
   kinds: KindCard[];
-  /** The hours drawn solid, `to` excluded. */
-  marked?: [from: number, to: number];
   models: { name: string; color: string; share: string; total: string; weight: number }[];
   months: YearMonth[];
   peak?: { bar: number; text: string };
@@ -313,7 +308,6 @@ export function yearFigures(history: History, ctx: Pick<RangeContext, 'now' | 't
 
   const hours = tokensBy(usage.hours ?? [], 'hour');
   const kinds = kindCards(history);
-  const main = kinds[0]?.id;
   // Lines and prompts need the quality fields: once too many calls lack them, no sum of theirs stands for the year.
   const unknown = lacksPrompts(total);
   const counted = (id: FactId, value: number | undefined, one: string, many: string) => ({ id, label: value === 1 ? one : many, value: unknown ? '—' : formatInteger(value ?? 0) });
@@ -325,6 +319,8 @@ export function yearFigures(history: History, ctx: Pick<RangeContext, 'now' | 't
     from,
     hours,
     kinds,
+    models: ranking.map(({ series, share, total: amount }) => ({ name: series.label, color: series.color, share: shareText(share), total: formatTokenCount(amount), weight: amount })),
+    months: months.map(({ sum, ...month }) => ({ ...month, total: formatTokenCount(sum) })),
     facts: [
       { id: 'cost', label: 'at API prices', value: formatUsdAmount(total.cost ?? 0) },
       counted('prompts', total.prompts, 'prompt', 'prompts'),
@@ -335,9 +331,6 @@ export function yearFigures(history: History, ctx: Pick<RangeContext, 'now' | 't
       counted('removed', total.linesRemoved, 'line removed', 'lines removed'),
       { id: 'cache', label: 'cache hit', value: cacheHitText({ cacheHit: cacheHitOf(total) }) },
     ],
-    ...main && KIND_HOURS[main] && { marked: KIND_HOURS[main] },
-    models: ranking.map(({ series, share, total: amount }) => ({ name: series.label, color: series.color, share: shareText(share), total: formatTokenCount(amount), weight: amount })),
-    months: months.map(({ sum, ...month }) => ({ ...month, total: formatTokenCount(sum) })),
     ...chart.peak && { peak: chart.peak },
     projects: projects.map(row => ({ id: row.key!, name: row.name ?? '', share: shareText(tokens > 0 ? tokensOf(row) / tokens * 100 : 0), total: formatTokenCount(tokensOf(row)), width: largest > 0 ? tokensOf(row) / largest : 0 })),
     ...longest && streakBar >= 0 && { streak: { bar: streakBar, days: longest.days } },
@@ -352,13 +345,15 @@ interface PartImage {
   title: string;
 }
 
-export type HoursImageData = PartImage & Pick<YearFigures, 'hours' | 'marked'> & { kind?: { label: string; id: UserKind; why: string[] } };
+export type HoursImageData = PartImage & Pick<YearFigures, 'hours'>;
+export type KindImageData = PartImage & Pick<YearFigures, 'kinds'>;
 export type NumbersImageData = PartImage & { numbers: { label: string; value: string }[] };
 export type ProjectsImageData = PartImage & Pick<YearFigures, 'projects'>;
 
-/** The images of a year: the top of the page, then its projects, its hours and its other figures. */
+/** The images of a year: the top of the page, then its kinds of user, its projects, its hours and its other figures. */
 export interface YearImagesData {
   hours: HoursImageData;
+  kind: KindImageData;
   numbers: NumbersImageData;
   projects: ProjectsImageData;
   usage: ShareImageData;
@@ -372,22 +367,16 @@ export function yearImagesData(history: History, ctx: Pick<RangeContext, 'now' |
   const figures = yearFigures(history, ctx);
   if (!figures)
     return 'empty';
-  const { facts, hours, kinds, marked, projects, year } = figures;
-  const [kind] = kinds;
+  const { facts, hours, kinds, projects, year } = figures;
   const usage = topImageData(figures, hidden);
   const dates = usage.dates ? `${year}, ${usage.dates}` : String(year);
   return {
     // Hidden names are numbered by rank here: the numbers the dashboard gives them mean nothing to others.
     projects: { dates, projects: hidden ? projects.map((project, i) => ({ ...project, name: `Project ${i + 1}` })) : projects, title: projects.length === 1 ? 'Top project' : 'Top projects' },
     usage,
-    hours: {
-      dates,
-      hours,
-      // Others read the image: it never says "your".
-      ...kind?.proof && { kind: { id: kind.id, label: kind.name, why: [kind.proof.figure, kind.proof.words.replace(' your ', ' the ')] } },
-      ...marked && { marked },
-      title: 'Hours',
-    },
+    // Others read the image: it never says "your".
+    hours: { dates, hours, title: 'Hours' },
+    kind: { dates, kinds: kinds.map(kind => (kind.proof ? { ...kind, proof: { ...kind.proof, words: kind.proof.words.replace(' your ', ' the ') } } : kind)), title: 'Kind of user' },
     numbers: {
       dates,
       title: 'Numbers',

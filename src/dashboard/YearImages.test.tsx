@@ -1,9 +1,10 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { HoursImageData } from '@/dashboard/yearData';
+import type { UserKind } from '@/core/year';
+import type { HoursImageData, KindCard } from '@/dashboard/yearData';
 
-import { HoursImage, NumbersImage, ProjectsImage } from '@/dashboard/YearImages';
+import { HoursImage, KindImage, NumbersImage, ProjectsImage } from '@/dashboard/YearImages';
 
 afterEach(cleanup);
 
@@ -32,22 +33,7 @@ describe('image of the hours', () => {
   const data: HoursImageData = { dates: '2026', hours, title: 'Hours' };
   const bars = (container: HTMLElement) => [...container.querySelectorAll('rect[fill="--series-1"]')];
 
-  it('draws the hours of the kind solid, under its name', () => {
-    const { container } = render(<HoursImage {...image} data={{ ...data, kind: { id: 'night-owl', label: 'Night owl', why: ['33% of the tokens', 'between 00:00 and 05:00'] }, marked: [0, 5] }} />);
-    expect(screen.getByText('Night owl')).toBeTruthy();
-    expect(bars(container).map(bar => number(bar, 'fill-opacity') === 1)).toEqual(hours.map(hour => hour < 5));
-    expect(number(bars(container)[23]!, 'height')).toBe(262);
-  });
-
-  it('keeps the longest kind and what earns it inside the image', () => {
-    // As wide as bold letters are.
-    render(<HoursImage {...image} measure={(text, size) => text.length * size * 0.6} data={{ ...data, kind: { id: 'one-model', label: 'One-model fan', why: ['100% of the tokens', 'on Sonnet'] } }} />);
-    const why = screen.getByText('100% of the tokens');
-    expect(number(screen.getByText('One-model fan'), 'font-size')).toBeLessThan(112);
-    expect(number(why, 'x') + why.textContent!.length * 28 * 0.6).toBeLessThanOrEqual(RIGHT);
-  });
-
-  it('is the hours alone, taller, without a kind', () => {
+  it('is the hours alone, none drawn solid', () => {
     const { container } = render(<HoursImage {...image} data={data} />);
     expect(number(bars(container)[23]!, 'height')).toBe(410);
     expect(bars(container).every(bar => number(bar, 'fill-opacity') < 1)).toBe(true);
@@ -56,6 +42,43 @@ describe('image of the hours', () => {
   it('draws no bar for a year whose hours are all empty', () => {
     const { container } = render(<HoursImage {...image} data={{ ...data, hours: hours.map(() => 0) }} />);
     expect(bars(container).every(bar => number(bar, 'height') === 0)).toBe(true);
+  });
+});
+
+describe('image of the kind of user', () => {
+  const drawing = { blocks: [{ bottom: 0, height: 100, left: 0, width: 50 }, { bottom: 0, height: 50, left: 50, soft: true as const, width: 50 }] };
+  const card = (id: UserKind, name: string): KindCard => ({ id, name, line: `The line of ${name}.`, proof: { drawing, figure: `${name} figure`, words: 'of the tokens' } });
+  const allRounder: KindCard = { id: 'all-rounder', name: 'All-rounder', line: 'A bit of everything, at any hour.' };
+  const show = (kinds: KindCard[]) => render(<KindImage {...image} data={{ dates: '2026', kinds, title: 'Kind of user' }} />).container;
+  /** The solid and the lighter blocks of every drawing, by their width. */
+  const widths = (container: HTMLElement) => [...container.querySelectorAll('rect[fill="--series-1"]')].map(block => number(block, 'width'));
+  const texts = (container: HTMLElement) => [...container.querySelectorAll('text')].map(text => text.textContent);
+  const divider = (container: HTMLElement) => container.querySelector('rect[fill="--nav-border"]');
+
+  it('draws the main kind with its line, and the other traits by their figures alone', () => {
+    const container = show([card('conductor', 'Conductor'), card('night-owl', 'Night owl'), card('marathoner', 'Marathoner')]);
+    expect(texts(container).slice(3)).toEqual(['Conductor', 'The line of Conductor.', 'Conductor figure of the tokens', 'Night owl', 'Night owl figure of the tokens', 'Marathoner', 'Marathoner figure of the tokens']);
+    // The main drawing alone, over the width of the image.
+    expect(widths(container)).toEqual([544, 544]);
+    expect(divider(container)).toBeTruthy();
+  });
+
+  it('draws the two kinds an All-rounder nears', () => {
+    const container = show([allRounder, card('nine-to-fiver', 'Almost nine-to-fiver'), card('juggler', 'Almost juggler')]);
+    expect(texts(container).slice(3, 6)).toEqual(['All-rounder', 'A bit of everything, at any hour.', 'Almost nine-to-fiver']);
+    expect(widths(container)).toEqual([262, 262, 262, 262]);
+  });
+
+  it('gives a kind alone the whole height, with no line under it', () => {
+    const alone = show([card('night-owl', 'Night owl')]);
+    const [first] = alone.querySelectorAll('rect[fill="--series-1"]');
+    expect(number(first!, 'y') + number(first!, 'height')).toBe(554);
+    expect(divider(alone)).toBeNull();
+    cleanup();
+    const nothing = show([allRounder]);
+    expect(texts(nothing).slice(3)).toEqual(['All-rounder', 'A bit of everything, at any hour.']);
+    expect(widths(nothing)).toEqual([]);
+    expect(divider(nothing)).toBeNull();
   });
 });
 

@@ -232,12 +232,12 @@ describe('share dialog of a year', () => {
   it('shows the image picked among the small ones, and copies and saves that one', async () => {
     open({ year: 2026 });
     await ready('Download');
-    expect(within(screen.getByRole('group', { name: 'Image' })).getAllByRole('button').map(button => button.textContent)).toEqual([expect.stringMatching(/Year$/), expect.stringMatching(/Projects$/), expect.stringMatching(/Hours$/), expect.stringMatching(/Numbers$/)]);
+    expect(within(screen.getByRole('group', { name: 'Image' })).getAllByRole('button').map(button => button.textContent)).toEqual([expect.stringMatching(/Year$/), expect.stringMatching(/Kind of user$/), expect.stringMatching(/Projects$/), expect.stringMatching(/Hours$/), expect.stringMatching(/Numbers$/)]);
     expect(small('Year').getAttribute('aria-pressed')).toBe('true');
     // The small pictures repeat the large one: only that one is read out.
     expect(screen.getAllByRole('img').map(img => img.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^2026: /)]);
 
-    for (const [name, title, file] of [['Projects', 'Top project', 'projects'], ['Hours', 'Hours', 'hours'], ['Numbers', 'Numbers', 'numbers'], ['Year', '2026', 'usage']] as const) {
+    for (const [name, title, file] of [['Kind of user', 'Kind of user', 'kind'], ['Projects', 'Top project', 'projects'], ['Hours', 'Hours', 'hours'], ['Numbers', 'Numbers', 'numbers'], ['Year', '2026', 'usage']] as const) {
       fireEvent.click(small(name));
       expect(small(name).getAttribute('aria-pressed')).toBe('true');
       expect(screen.getByRole('img', { name: new RegExp(`^${title}: `) })).toBeTruthy();
@@ -248,7 +248,7 @@ describe('share dialog of a year', () => {
       fireEvent.click(await ready('Copy'));
       expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
     }
-    expect(written).toHaveLength(4);
+    expect(written).toHaveLength(5);
     expect(requests.filter(url => url.startsWith('/api/range'))).toHaveLength(1);
   });
 
@@ -267,7 +267,7 @@ describe('share dialog of a year', () => {
 
   it('hides the names of every image at once', async () => {
     open({ anonymous: true, year: 2026 });
-    for (const name of ['Year', 'Projects', 'Hours', 'Numbers']) {
+    for (const name of ['Year', 'Kind of user', 'Projects', 'Hours', 'Numbers']) {
       serialized = '';
       if (name !== 'Year') {
         await ready('Download');
@@ -292,21 +292,21 @@ describe('share dialog of a year', () => {
     await ready('Download');
     const strip = screen.getByRole('group', { name: 'Image' });
     const slides = within(strip).getAllByRole('button');
-    expect(slides.map(slide => slide.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
+    expect(slides.map(slide => slide.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false']);
     // jsdom lays nothing out: slides of 322 with 10 between them, in a strip of 390.
     Object.defineProperty(strip, 'clientWidth', { value: 390 });
     slides.forEach((slide, i) => {
       Object.defineProperty(slide, 'offsetLeft', { value: 34 + i * 332 });
       Object.defineProperty(slide, 'offsetWidth', { value: 322 });
     });
-    strip.scrollLeft = 2 * 332 - 40;
+    strip.scrollLeft = 3 * 332 - 40;
     fireEvent.scroll(strip);
-    expect(slides.map(slide => slide.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false']);
+    expect(slides.map(slide => slide.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'true', 'false']);
     fireEvent.click(await ready('Download'));
     expect(downloads.at(-1)!.name).toMatch(/^claude-hours-/);
     // A tap on the next one brings it to the middle.
-    fireEvent.click(slides[3]!);
-    expect(strip.scrollLeft).toBe(3 * 332);
+    fireEvent.click(slides[4]!);
+    expect(strip.scrollLeft).toBe(4 * 332);
   });
 });
 
