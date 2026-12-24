@@ -343,8 +343,11 @@
   padding: 4px 4px 0;
 }
 
+/* A phone's: as tall as the header's buttons above it. */
 .year-head .year-share {
+  min-height: 40px;
   margin-left: auto;
+  padding-inline: 16px;
 }
 
 @media (max-width: 767px) {

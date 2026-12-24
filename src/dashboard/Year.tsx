@@ -97,7 +97,7 @@ function Days({ figures: { bars, from, models, months, peak, streak, year }, pho
         )}
       </div>
       <div className="year-months">
-        {shownMonths.map(({ bar, name, total }, i) => (
+        {shownMonths.map(({ name, bar, total }, i) => (
           // A month after one of a few days is kept clear of its name.
           <span key={name} style={{ left: i === 1 && !phone ? `max(3.25em, ${percentOf(bar, count)})` : percentOf(bar, count) }}>
             <span>{initials ? name.slice(0, 1) : name}</span>
@@ -153,10 +153,10 @@ function Report({ figures, phone }: { figures: YearFigures; phone: boolean }) {
       <section aria-labelledby="year-models" className="year-section">
         <h2 id="year-models">Models</h2>
         <div aria-hidden="true" className="year-strip">
-          {models.map(({ color, name, weight }) => <span key={name} style={{ background: color, flexGrow: weight }} />)}
+          {models.map(({ name, color, weight }) => <span key={name} style={{ background: color, flexGrow: weight }} />)}
         </div>
         <ul className="year-families">
-          {models.map(({ color, name, share, total }) => (
+          {models.map(({ name, color, share, total }) => (
             <li key={name}>
               <span className="year-family">
                 <span aria-hidden="true" style={{ background: color }} />

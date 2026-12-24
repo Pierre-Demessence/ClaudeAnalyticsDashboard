@@ -1,7 +1,7 @@
+import type { Achievements } from '@/core/achievements';
 import type { ConversationPage } from '@/core/conversation';
 import type { Range } from '@/core/range';
 import type { RangedSummary } from '@/core/ranged';
-import type { Achievements } from '@/core/achievements';
 import type { SearchAnswer } from '@/core/search';
 import type { DashboardSummary } from '@/core/summary';
 import type { PlanPeriod, Status, VersionAnswer } from '@/core/types';

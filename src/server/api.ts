@@ -343,7 +343,7 @@ function assertOnlyTimeZone(query: URLSearchParams, route: string): void {
 async function achievements(store: Store, query: URLSearchParams, timeZone: string) {
   assertOnlyTimeZone(query, 'achievements');
   // The summary's input, for the days the weekly limit took.
-  const { index, blockedDays } = prepareSummary((await loadInput(store, timeZone)).input);
+  const { blockedDays, index } = prepareSummary((await loadInput(store, timeZone)).input);
   return buildAchievements(index, blockedDays(), timeZone);
 }
 

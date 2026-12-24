@@ -1,11 +1,11 @@
 import { CircleX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Achievements } from '@/dashboard/Achievements';
 import type { Summary } from '@/dashboard/api';
 import type { WhatIfState } from '@/dashboard/plansData';
 
 import { checksForUpdates } from '@/core/versions';
+import { Achievements } from '@/dashboard/Achievements';
 import { Activity } from '@/dashboard/Activity';
 import { anonymizeSummary, useAnonymize } from '@/dashboard/anonymize';
 import { addReading, deleteReading, loadAchievements, loadStoredSummary, loadSummary, refreshNow, saveSettings } from '@/dashboard/api';
@@ -43,8 +43,8 @@ import { NEW_TOOL_LIST } from '@/dashboard/toolsData';
 import { UpdateDialog } from '@/dashboard/UpdateDialog';
 import { UpdateBar } from '@/dashboard/UpdateNotice';
 import { useConversation } from '@/dashboard/useConversation';
-import { usePhone } from '@/dashboard/usePhone';
 import { useLoaded } from '@/dashboard/useLoaded';
+import { usePhone } from '@/dashboard/usePhone';
 import { useSearch } from '@/dashboard/useSearch';
 import { useUpdate } from '@/dashboard/useUpdate';
 import { Weeks } from '@/dashboard/Weeks';

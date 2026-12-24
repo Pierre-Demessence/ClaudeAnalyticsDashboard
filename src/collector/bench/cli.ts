@@ -214,14 +214,14 @@ const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   [`projects ${RANGE_DAYS}d`]: viewBuild('projects'),
   [`projects ${RANGE_DAYS}d filtered`]: viewBuild('projects', filter),
   // The share image and the year in review, each held against Tokens over the same dates. Neither compares periods.
-  [`share ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, range, undefined, { view: 'share' }),
-  'year': rows => buildRanged({ ...input, records: rows }, year, undefined, { view: 'year' }),
-  'tokens year': rows => buildRanged({ ...input, records: rows }, year, undefined, { previous: yearBefore, view: 'tokens' }),
   [`tokens ${RANGE_DAYS}d`]: viewBuild('tokens'),
   [`tokens ${RANGE_DAYS}d filtered`]: viewBuild('tokens', filter),
   [`tools ${RANGE_DAYS}d`]: viewBuild('tools'),
   [`tools ${RANGE_DAYS}d filtered`]: viewBuild('tools', filter),
   [`range ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, range),
+  [`share ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, range, undefined, { view: 'share' }),
+  'tokens year': rows => buildRanged({ ...input, records: rows }, year, undefined, { previous: yearBefore, view: 'tokens' }),
+  'year': rows => buildRanged({ ...input, records: rows }, year, undefined, { view: 'year' }),
   // As their routes build them, off the kept index.
   'longest conversation': rows => buildConversation(indexOf(rows), longest, input.events ?? [], titles[longest]?.title),
   'search': rows => buildSearch(indexOf(rows), titles),

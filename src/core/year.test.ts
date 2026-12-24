@@ -105,6 +105,9 @@ describe('the year of /api/range', () => {
     limitThreshold: 95,
     now: Date.parse('2026-12-09T12:00:00Z'),
     planHistory: [],
+    snapshots: [],
+    timeZone: 'UTC',
+    titles: {},
     records: [
       // One conversation across New Year: only its part of 2026 counts.
       rec('2025-12-31T23:50:00Z'),
@@ -114,9 +117,6 @@ describe('the year of /api/range', () => {
       rec('2026-12-09T11:00:00Z', { sessionId: 'u' }),
       rec('2026-12-09T11:05:00Z', { sessionId: 'u' }),
     ],
-    snapshots: [],
-    timeZone: 'UTC',
-    titles: {},
   };
   const range = yearRange(2026, input);
   const year = buildRanged(input, range, undefined, { view: 'year' });

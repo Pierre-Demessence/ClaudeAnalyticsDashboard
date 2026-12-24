@@ -2,8 +2,8 @@
 import type { BlockedDay } from './blockedDays.ts';
 import type { RecordIndex } from './recordIndex.ts';
 
-import { localTimeOf } from './activity.ts';
 import { IDLE_GAP_MS } from './activeTime.ts';
+import { localTimeOf } from './activity.ts';
 import { sessionProjects } from './breakdown.ts';
 import { HOUR_MS } from './calibration.ts';
 import { hasQualityFields, userPrompt } from './quality.ts';

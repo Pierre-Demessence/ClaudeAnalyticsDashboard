@@ -52,8 +52,8 @@ export function yearChoice(days: readonly string[], ctx: Pick<RangeContext, 'now
 
 export interface YearMonth {
   /** The bar its first day has. */
-  bar: number;
   name: string;
+  bar: number;
   /** Its tokens, as written. */
   total: string;
 }
@@ -144,7 +144,7 @@ export function yearFigures(history: History, ctx: Pick<RangeContext, 'now' | 't
   days.forEach((day, bar) => {
     const name = formatMonth(day);
     if (months.at(-1)?.name !== name)
-      months.push({ bar, name, sum: 0, total: '' });
+      months.push({ name, bar, sum: 0, total: '' });
     months.at(-1)!.sum += chart.bars[bar]!.reduce((all, value) => all + value, 0);
   });
 
@@ -167,6 +167,8 @@ export function yearFigures(history: History, ctx: Pick<RangeContext, 'now' | 't
     activeDays: active.length,
     bars: chart.bars,
     conversations: total.conversations ?? 0,
+    from,
+    hours,
     facts: [
       { label: 'at API prices', value: formatUsdAmount(total.cost ?? 0) },
       counted(total.prompts, 'prompt', 'prompts'),
@@ -177,8 +179,6 @@ export function yearFigures(history: History, ctx: Pick<RangeContext, 'now' | 't
       counted(total.linesRemoved, 'line removed', 'lines removed'),
       { label: 'cache hit', value: cacheHitText({ cacheHit: cacheHitOf(total) }) },
     ],
-    from,
-    hours,
     ...kind && { kind: { id: kind, label: KIND_LABELS[kind], why: whyOf(kind, { history, hours, total: tokens }) } },
     ...kind && KIND_HOURS[kind] && { marked: KIND_HOURS[kind] },
     models: ranking.map(({ series, share, total: amount }) => ({ name: series.label, color: series.color, share: shareText(share), total: formatTokenCount(amount), weight: amount })),
@@ -202,12 +202,14 @@ export function yearImageData(history: History, ctx: Pick<RangeContext, 'now' | 
   const partial = from !== `${year}-01-01`;
   const [top] = projects;
   return {
+    bars,
     axis: [
       ...partial ? [{ bar: 0, text: formatDay(from) }] : [],
-      ...months.slice(partial ? 1 : 0).map(({ bar, name }) => ({ bar, text: name })),
+      ...months.slice(partial ? 1 : 0).map(({ name, bar }) => ({ bar, text: name })),
     ],
-    bars,
     ...partial && { dates: `since ${formatDay(from)}` },
+    from,
+    models: figures.models.map(({ name, color, share }) => ({ name, color, share })),
     facts: [
       { label: 'Longest streak', value: streak?.days === 1 ? '1 day' : `${streak?.days ?? 0} days` },
       ...hidden || !top ? [] : [{ label: 'Top project', value: clipName(top.name) }],
@@ -218,8 +220,6 @@ export function yearImageData(history: History, ctx: Pick<RangeContext, 'now' | 
       { label: ['', conversations === 1 ? 'conversation' : 'conversations'], value: formatInteger(conversations) },
       { label: ['active', activeDays === 1 ? 'day' : 'days'], value: formatInteger(activeDays) },
     ],
-    from,
-    models: figures.models.map(({ name, color, share }) => ({ name, color, share })),
     ...peak && { peak },
     title: String(year),
     to,
