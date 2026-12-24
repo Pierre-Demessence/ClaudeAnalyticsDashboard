@@ -13,13 +13,14 @@ import { collect } from '../collector/collect.ts';
 import { DEAD_LOCK_MS, waitForLock } from '../collector/lock.ts';
 import { recordCacheOf } from '../collector/recordCache.ts';
 import { claudeDir, dataDir, Store } from '../collector/store.ts';
+import { buildAchievements } from '../core/achievements.ts';
 import { buildConversation } from '../core/conversation.ts';
 import { PLANS } from '../core/plans.ts';
 import { MAX_RANGE_MS } from '../core/range.ts';
 import { buildRanged } from '../core/ranged.ts';
 import { indexOf } from '../core/recordIndex.ts';
 import { buildSearch } from '../core/search.ts';
-import { buildSummary } from '../core/summary.ts';
+import { buildSummary, prepareSummary } from '../core/summary.ts';
 import { USAGE_VIEWS } from '../core/usageQueries.ts';
 import { MAX_FILTER_VALUE_LENGTH, MAX_FILTER_VALUES } from '../core/usageQuery.ts';
 import { widgetView } from '../core/widget.ts';
@@ -332,13 +333,26 @@ async function conversation(store: Store, query: URLSearchParams) {
   return page;
 }
 
+/** For a route over all the stored data, which takes no parameter but the time zone every request carries. */
+function assertOnlyTimeZone(query: URLSearchParams, route: string): void {
+  if ([...query.keys()].some(name => name !== 'tz'))
+    throw new HttpError(400, `${route} takes no parameter`);
+}
+
+/** Every achievement track, from the stored data only. */
+async function achievements(store: Store, query: URLSearchParams, timeZone: string) {
+  assertOnlyTimeZone(query, 'achievements');
+  // The summary's input, for the days the weekly limit took.
+  const { index, blockedDays } = prepareSummary((await loadInput(store, timeZone)).input);
+  return buildAchievements(index, blockedDays(), timeZone);
+}
+
 /**
  * Every stored project and conversation, for Browse's search, from the stored data only. It takes no parameter but
  * the time zone every request carries: the typed text is matched in the browser and never sent.
  */
 async function search(store: Store, query: URLSearchParams) {
-  if ([...query.keys()].some(name => name !== 'tz'))
-    throw new HttpError(400, 'search takes no parameter');
+  assertOnlyTimeZone(query, 'search');
   const [records, titles] = await Promise.all([recordCacheOf(store).load(), store.loadSessions()]);
   return buildSearch(indexOf(records), titles);
 }
@@ -376,6 +390,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, { deadLockMs, l
     return send(res, 200, await conversation(store, url.searchParams));
   if (req.method === 'GET' && url.pathname === '/search')
     return send(res, 200, await search(store, url.searchParams));
+  if (req.method === 'GET' && url.pathname === '/achievements')
+    return send(res, 200, await achievements(store, url.searchParams, timeZone));
   if (req.method === 'GET' && url.pathname === '/version' && versionInfo) {
     // A newer version is reported only while the check is on: turning it off hides the notice at once.
     const { updateCheck } = await store.loadSettings();

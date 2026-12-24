@@ -4,8 +4,8 @@ import type { VerdictKind } from '@/dashboard/verdict';
 
 import { bestPlan, evaluatePlans } from '@/core/planFit';
 import { PLAN_LABELS } from '@/core/plans';
+import { streaks } from '@/core/streaks';
 import { openingYear } from '@/core/year';
-import { streaks } from '@/dashboard/activityData';
 import { formatInteger, formatReadingPercent, formatTokenCount } from '@/dashboard/format';
 import { plural } from '@/dashboard/insightsData';
 import { sessionStatus, statusNumber, weeklyStatus } from '@/dashboard/limitStatusData';

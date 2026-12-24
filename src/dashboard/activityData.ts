@@ -1,10 +1,11 @@
 import type { BlockedDay } from '@/core/blockedDays';
 import type { Range, RangeContext } from '@/core/range';
+import type { Streaks } from '@/core/streaks';
 import type { UsageQueryRow } from '@/core/usageQuery';
 import type { Metric } from '@/dashboard/usageData';
 
-import { dayKey } from '@/core/aggregate';
-import { addDays, resolveRange } from '@/core/range';
+import { resolveRange } from '@/core/range';
+import { streaks } from '@/core/streaks';
 import { formatWeekday } from '@/dashboard/format';
 import { amountOf, bucketStarts } from '@/dashboard/usageData';
 
@@ -33,36 +34,6 @@ export function hourGrid(rows: readonly UsageQueryRow[], range: Range, ctx: Rang
     grid[weekday]![hour] = amountOf(row, metric) / Math.max(1, weekdays[weekday]!);
   }
   return grid;
-}
-
-/** Days in a row with a call, or that the weekly limit took after one. */
-export interface Streak {
-  days: number;
-  from: string;
-  to: string;
-}
-
-export interface Streaks {
-  /** The streak that reaches today, or yesterday while today has no call. */
-  current?: Streak;
-  /** The longest of all the stored days, the latest of equals. */
-  longest?: Streak;
-}
-
-/** The streaks of the stored days with a call, given oldest first. A blocked day carries a streak on and counts in it, but starts none. */
-export function streaks(days: readonly string[], blocked: readonly BlockedDay[], { now, timeZone }: Pick<RangeContext, 'now' | 'timeZone'>): Streaks {
-  const blockedDays = new Set(blocked.map(({ day }) => day));
-  let run: Streak | undefined;
-  let longest: Streak | undefined;
-  for (const day of days) {
-    run = run && addDays(run.to, 1) === day ? { days: run.days + 1, from: run.from, to: day } : { days: 1, from: day, to: day };
-    for (let next = addDays(run.to, 1); blockedDays.has(next); next = addDays(next, 1))
-      run = { days: run.days + 1, from: run.from, to: next };
-    if (!longest || run.days >= longest.days)
-      longest = run;
-  }
-  const yesterday = addDays(dayKey(now, timeZone), -1);
-  return { current: run && run.to >= yesterday ? run : undefined, longest };
 }
 
 export interface ActivityStats extends Streaks {

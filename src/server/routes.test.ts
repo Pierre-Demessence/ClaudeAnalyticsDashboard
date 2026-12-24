@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { Achievements } from '../core/achievements.ts';
 import type { SearchAnswer } from '../core/search.ts';
 import type { UpdateChecker, Updater } from './update.ts';
 
@@ -452,6 +453,31 @@ describe('api routes', () => {
 
     it('takes GET alone', async () => {
       expect((await post('/search', {})).status).toBe(404);
+    });
+  });
+
+  describe('achievements', () => {
+    const achievements = (query = '') => fetch(`${base}/achievements${query}`);
+
+    it('counts the tracks over the stored data, without running the collector', async () => {
+      const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
+      await rm(statusFile, { force: true });
+      const response = await achievements('?tz=Europe/Paris');
+      expect(response.status).toBe(200);
+      const { tracks } = await response.json() as Achievements;
+      expect(tracks.map(track => track.id)).toEqual(expect.arrayContaining(['tokens', 'streak']));
+      expect(tracks.find(track => track.id === 'conversations')!.value).toBeGreaterThan(0);
+      await expect(readFile(statusFile)).rejects.toThrow();
+    });
+
+    it('answers 400 for any parameter but the time zone', async () => {
+      for (const query of ['?from=1&to=2', '?view=year', '?tz=UTC&key=page-1'])
+        expect((await achievements(query)).status, query).toBe(400);
+      expect((await achievements()).status).toBe(200);
+    });
+
+    it('takes GET alone', async () => {
+      expect((await post('/achievements', {})).status).toBe(404);
     });
   });
 

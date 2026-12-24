@@ -1,4 +1,5 @@
-import type { ActivityStats, Streak } from '@/dashboard/activityData';
+import type { Streak } from '@/core/streaks';
+import type { ActivityStats } from '@/dashboard/activityData';
 import type { HistoryView, LoadedView } from '@/dashboard/history';
 import type { Metric } from '@/dashboard/usageData';
 

@@ -9,12 +9,15 @@ import type { UsageView } from '../../core/usageQueries.ts';
 import type { UsageFilter } from '../../core/usageQuery.ts';
 import type { Mode } from './modes.ts';
 
+import { buildAchievements } from '../../core/achievements.ts';
+import { dayKey } from '../../core/aggregate.ts';
 import { buildConversation } from '../../core/conversation.ts';
 import { buildRanged } from '../../core/ranged.ts';
 import { indexOf } from '../../core/recordIndex.ts';
 import { buildSearch } from '../../core/search.ts';
-import { buildSummary } from '../../core/summary.ts';
+import { buildSummary, prepareSummary } from '../../core/summary.ts';
 import { widgetView } from '../../core/widget.ts';
+import { yearRange } from '../../core/year.ts';
 import { dataDir, Store } from '../store.ts';
 import { afterWrite, copyRecords, differingBuilds, MODES } from './modes.ts';
 
@@ -172,6 +175,10 @@ const filter = costliestFilter();
 /** A view's range as the dashboard asks it: its usage queries and the period they compare with. */
 const viewBuild = (view: UsageView, filtered?: UsageFilter, page?: string) => (rows: UsageRecord[]) => buildRanged({ ...input, records: rows }, range, filtered, { page, previous, view });
 
+/** The current year, which the year in review opens on, and the period Tokens compares it with over the same dates. */
+const year = yearRange(Number(dayKey(input.now, input.timeZone).slice(0, 4)), input);
+const yearBefore = { from: year.from - (year.to - year.from), to: year.from };
+
 /** The project page timed: that of the costliest project, whose own filters are its models and branches. */
 const page = filter.projects?.[0];
 
@@ -206,8 +213,10 @@ const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   [`project ${RANGE_DAYS}d filtered`]: viewBuild('project', { models: filter.models }, page),
   [`projects ${RANGE_DAYS}d`]: viewBuild('projects'),
   [`projects ${RANGE_DAYS}d filtered`]: viewBuild('projects', filter),
-  // The share image's answer, held against Tokens over the same dates.
-  [`share ${RANGE_DAYS}d`]: viewBuild('share'),
+  // The share image and the year in review, each held against Tokens over the same dates. Neither compares periods.
+  [`share ${RANGE_DAYS}d`]: rows => buildRanged({ ...input, records: rows }, range, undefined, { view: 'share' }),
+  'year': rows => buildRanged({ ...input, records: rows }, year, undefined, { view: 'year' }),
+  'tokens year': rows => buildRanged({ ...input, records: rows }, year, undefined, { previous: yearBefore, view: 'tokens' }),
   [`tokens ${RANGE_DAYS}d`]: viewBuild('tokens'),
   [`tokens ${RANGE_DAYS}d filtered`]: viewBuild('tokens', filter),
   [`tools ${RANGE_DAYS}d`]: viewBuild('tools'),
@@ -216,6 +225,11 @@ const builds: Record<string, (records: UsageRecord[]) => unknown> = {
   // As their routes build them, off the kept index.
   'longest conversation': rows => buildConversation(indexOf(rows), longest, input.events ?? [], titles[longest]?.title),
   'search': rows => buildSearch(indexOf(rows), titles),
+  // Its route prepares a summary first, for the days the weekly limit took; held against Tokens over 28 days.
+  'achievements': (rows) => {
+    const prepared = prepareSummary({ ...input, records: rows });
+    return buildAchievements(prepared.index, prepared.blockedDays(), input.timeZone);
+  },
 };
 const timed: Record<string, Record<Mode, { ms: number; result: unknown }>> = {};
 for (const [name, build] of Object.entries(builds)) {

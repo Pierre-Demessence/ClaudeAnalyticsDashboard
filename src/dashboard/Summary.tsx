@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import type { Summary } from '@/dashboard/api';
 import type { PickedFilters, PickedRanges } from '@/dashboard/tabs';
 
-import { streaks } from '@/dashboard/activityData';
+import { streaks } from '@/core/streaks';
 import { listedRows } from '@/dashboard/conversationsData';
 import { formatDayCount, formatInteger, formatTokenCount } from '@/dashboard/format';
 import { rangeContext } from '@/dashboard/history';
