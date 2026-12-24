@@ -177,7 +177,7 @@ behind it, and the kind of user that makes you. **Achievements** gives bronze to
 medals for everything you have done, with the day you reached each and what the next one takes.
 
 **Share**, on Tokens, Year in review and Achievements, makes an image to copy into a chat or download.
-The year has four: the year itself, its top projects, its hours and its numbers.
+The year has five: the year itself, your kind of user, its top projects, its hours and its numbers.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/share-dark.png">

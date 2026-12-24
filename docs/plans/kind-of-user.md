@@ -111,7 +111,7 @@ Boards: page "Kind of user" of the canvas (<https://claude.ai/artifact/Fw9e29Wbg
   `figureOf` in `yearData.ts`.
 - [x] **B104.3** Image: the "Kind of user" image, the Hours image alone, five images in the dialog and
   in the phone's strip (`YearImages.tsx`, `sharedImages.ts`, `SharedImageView.tsx`, `share.css`).
-- [ ] **B104.4** Docs: `README.md` (five images), `CHANGELOG.md`, `AGENTS.md` if a convention changes,
+- [x] **B104.4** Docs: `README.md` (five images), `CHANGELOG.md`, `AGENTS.md` if a convention changes,
   `docs/decisions.md` (kinds ranked by strength, scripts left out of Juggler; "four images" in the
   share image entry), the backlog entry deleted.
 

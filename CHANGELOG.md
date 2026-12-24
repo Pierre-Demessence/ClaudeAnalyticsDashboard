@@ -6,6 +6,15 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Share, on Year in review, makes a fifth image: your kind of user.
+
+### Changed
+
+- Year in review gives everyone a kind of user in its own section, picked by what stands out most, with up to two more traits.
+- The Hours chart of Year in review and its image no longer highlight the hours of your kind of user.
+
 ## [0.7.0]
 
 ### Added

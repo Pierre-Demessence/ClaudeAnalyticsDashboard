@@ -1221,7 +1221,7 @@ unknown.
 
 ## A share image is a set of small ones, with a Hide names switch of its own
 
-Others read a shared image, in a chat that shows it small. So the year in review has four images to
+Others read a shared image, in a chat that shows it small. So the year in review has five images to
 pick from (`sharedImages.ts`), each readable at that size, and achievements have theirs on their own
 page: they count everything since the first call, not one year. The dialog's Hide names switch starts
 as the dashboard's and changes the images alone, so one can show or hide names without touching the
@@ -1235,3 +1235,11 @@ Prompts and Lines added need fields that calls read before the quality scan may 
 show "—" for a period with too many such calls; achievements sum the others instead. The figure is
 then a minimum: a tier it reaches is earned, though maybe earlier than the day shown. Rejected: "—",
 which one lost month would leave there for good, since achievements cover all time.
+
+## A year's kind of user is its strongest trait
+
+Each kind's figure holds from a start and has an end, where the habit is about as strong as it gets
+(`KIND_SCALES`, `core/year.ts`). Its strength is how far it is along that way, so a share, a count and
+hours compare. Juggler counts no conversation a script opened, which are most of some histories.
+Rejected: the first rule that holds, in a fixed order, which hid stronger traits and left some years
+with no kind.
