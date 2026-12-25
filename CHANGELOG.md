@@ -6,6 +6,8 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+## [0.7.1]
+
 ### Added
 
 - Share, on Year in review, makes a fifth image: your kind of user.
@@ -312,7 +314,8 @@ First public version: limit forecasts, budget pacing, subscription vs API
 prices, usage breakdowns, session and week history, plan fit, a Windows taskbar
 widget and a Docker setup.
 
-[Unreleased]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.5...v0.7.0
 [0.6.5]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/Pierre-Demessence/ClaudeAnalyticsDashboard/compare/v0.6.3...v0.6.4
