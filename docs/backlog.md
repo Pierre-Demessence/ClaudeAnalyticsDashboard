@@ -20,7 +20,7 @@ Something that exists and shows a wrong number or fails.
 - B97 East of UTC, a day starts an hour off on the two clock change days of a year (Australia, New Zealand): `startOfDay` (`src/core/aggregate.ts`) takes the zone's offset at UTC midnight, which is after the change, so a range or a day that starts or ends there gains or loses an hour of calls.
 - B100 `[widget]` Offline, the full widget's icon is drawn over the end of the 5-hour row's reset time from about four characters, such as `2h59m` (`widget/widget.svg`, snapshot `offline-dark.png`).
 - B102 With no weekly reset time stored (the endpoint off, the default, and no manual reading), a summary and a history range take seconds longer on a large data dir: `weekValidUntil` (`src/core/weekWindows.ts`) then holds for one millisecond, so `recordWeekStarts` calls `startOfDay` for every record, and each call builds an `Intl.DateTimeFormat`. That walk alone takes 9 s on 218,000 calls, and under 1 ms with one reset time.
-- B103 A ranking's bar by model fills only part of its length when the row's cost is under $1: a row of $0.36 draws 36 % of it (`ModelBar`, `src/dashboard/CostBars.tsx`: `flexGrow` is the cost, and growths that sum to less than 1 leave room free). Grow by each family's share, as `SpendCard` does.
+- B103 A ranking's bar by model fills only part of its length when the row's cost is under $1: a row of $0.36 draws 36 % of it (`ModelBar`, through `SplitBar` in `src/dashboard/CostBars.tsx`: `flexGrow` is the cost, and growths that sum to less than 1 leave room free). Grow by each family's share, as `SpendCard` does.
 
 ## Features
 
@@ -43,7 +43,7 @@ Improvements to something that exists.
 ### History ranges
 
 - B8 Compare two periods side by side.
-- B9 Ranges on the Calibration tab (drift beyond 12 weeks) and on Model ratios.
+- B9 Ranges on the Calibration tab (drift beyond 12 weeks).
 
 ### Forecast
 
@@ -95,5 +95,5 @@ moves to its kind's section once the data it waits for exists.
 
 - B72 The dev server's memory climbed to 3.9 GB over 11 hours while it and the Docker container re-read every transcript at each run. Watch it for a few hours with both running; if it still climbs, find whether the record cache (`src/collector/recordCache.ts`) or kept summaries leak, or whether it is heap Node does not return.
 - B92 A build on new data (a server start, a `SCAN_FORMAT` re-scan) still grows with the whole history, about 37 % of the build per year stored (a history range's, about 46 %): `npm run bench -- --extra-months 24` takes 0.95 s on 2M messages against 0.54 s on 204k, since `createRecordIndex` (`src/core/recordIndex.ts`) prices and parses every record once and a changed older month re-indexes everything. Kept and after-a-write builds grow about 4-7 % a year, a range's kept build about 10 % (noisy). Index per month file (a month's times and costs kept while its file is unchanged) if a start or a re-scan of a long history becomes slow.
-- B98 Retake the README's `overview-*`, `weeks-*`, `plans-*` and `calibration-*` pictures (`docs/screenshots/`): their side menu has no Limits and Usage groups and lists a Costs tab the app does not have.
+- B98 Retake the README's `overview-*`, `weeks-*` and `plans-*` pictures (`docs/screenshots/`): their side menu has no Limits and Usage groups and lists a Costs tab the app does not have.
 - B101 The test "waits for a run that keeps its lock alive past the dead-lock delay" (`src/server/routes.test.ts`) fails now and then in a full `npm test`, with a 500 instead of a 200: it releases the lock on an 800 ms `setTimeout`.

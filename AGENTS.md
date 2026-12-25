@@ -36,7 +36,7 @@ considering work done.
 - `src/core/` — pure logic, no Node or DOM APIs, one file per concern. `buildSummary`
   builds the dashboard's view and `range.ts`/`ranged.ts` a history range's, both through
   `prepareSummary`; `recordIndex.ts` sorts and prices the records once, keeps that index
-  while the records are the same or only extended, and the what-if's savings per record object; `usageQuery.ts` sums a range's calls (measures × a dimension × a grain, under a filter), `usageQueries.ts` names each card's query and the views reading it, `daysCube.ts` sums every stored day, `conversations.ts` every stored conversation, `conversation.ts` one conversation call by call, `insights.ts` what Insights works out beyond the queries, `cacheWrites.ts` why each call wrote to the cache, `year.ts` the year in review, `achievements.ts` the achievement tracks, `streaks.ts` days in a row.
+  while the records are the same or only extended, and the what-if's savings per record object; `usageQuery.ts` sums a range's calls (measures × a dimension × a grain, under a filter), `usageQueries.ts` names each card's query and the views reading it, `daysCube.ts` sums every stored day, `conversations.ts` every stored conversation, `conversation.ts` one conversation call by call, `insights.ts` what Insights works out beyond the queries, `cacheWrites.ts` why each call wrote to the cache, `modelUse.ts` what each model was used for, `year.ts` the year in review, `achievements.ts` the achievement tracks, `streaks.ts` days in a row.
 - `src/collector/` — Node: transcript scan, endpoint client, data-dir store, lock, hook
   installer, `recordCache.ts` (parsed months kept between requests); entry `cli.ts`.
 - `src/server/` — `api.ts`, the Vite plugin serving `/api/*` in dev and preview and
@@ -80,7 +80,7 @@ considering work done.
   history tabs (`HISTORY_TABS`) keep a range per group (Weeks its own, the rest shared), in the hash's query (`?range=<preset>[&back=<n>]`
   or `?from=YYYY-MM-DD&to=YYYY-MM-DD`; none = the group's preset, `DEFAULT_PRESETS`); they read `HistoryView` (`dashboard/history.ts`),
   wrap their content in `RangeFrame` (it renders once the range's data is there), and page long lists with `Pager`/`usePage`.
-  `FILTER_TABS` also keep filters (keys, never names) and unit in that query: build links to them with `tabHref(id, picked, filters)`. A tab's pages (`PAGE_TABS`) add a key to the path, before that query: `#/projects/<project key>` follows the range and filters; `#/conversations/<session id>` takes the unit alone and asks for no range.
+  `FILTER_TABS` also keep filters (keys, never names) and unit in that query: build links to them with `tabHref(id, picked, filters)`; Models has no Model filter or unit and leaves both as picked. A tab's pages (`PAGE_TABS`) add a key to the path, before that query: `#/projects/<project key>` follows the range and filters; `#/conversations/<session id>` takes the unit alone and asks for no range.
 - Two shells, by width (`usePhone`, 768 px): the side menu (landing Overview), or `PhoneShell` (landing
   Summary) with its bar of Summary, Conversations and Browse, and `Sheet` bottom sheets. A table wider than a phone goes in `TableScroll`.
 - Theme: `data-theme` on `<html>`. Dark variables exist twice in `styles.css`

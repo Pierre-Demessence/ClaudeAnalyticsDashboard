@@ -6,6 +6,15 @@ Noteworthy changes for users. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Models, in the Usage menu and the phone's Browse, shows each model's prompts, subagents, tokens, API cost and versions.
+- The By model card of Tokens has an All models link to it.
+
+### Changed
+
+- Model ratios moved from Calibration to Models, where they follow the dates, project and branch you pick.
+
 ## [0.7.1]
 
 ### Added

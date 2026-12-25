@@ -103,9 +103,9 @@ else works without readings.
 
 ## Tour
 
-Thirteen views, in a side menu with two groups. **Limits** holds Overview, Weeks, 5-hour
-sessions, Plans and Calibration; **Usage** holds Tokens, Activity, Projects, Conversations, Tools, Insights,
-Year in review and Achievements.
+Fourteen views, in a side menu with two groups. **Limits** holds Overview, Weeks, 5-hour
+sessions, Plans and Calibration; **Usage** holds Tokens, Activity, Projects, Models, Conversations,
+Tools, Insights, Year in review and Achievements.
 **Overview**, pictured at the top, shows both limits with their projection at reset, the
 room left a day, and this week's cost and top projects.
 
@@ -147,7 +147,7 @@ room left a day, and this week's cost and top projects.
       <b>Calibration</b>: your limit readings, how well the forecasts fit them, and your plan history.
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/calibration-dark.png">
-        <img alt="Calibration view: the weekly limit per $100 of usage over time, the fit of the forecasts, and the model ratios" src="docs/screenshots/calibration-light.png">
+        <img alt="Calibration view: the weekly limit per $100 of usage over time, the fit of the forecasts, and the limit readings" src="docs/screenshots/calibration-light.png">
       </picture>
     </td>
     <td width="50%">
@@ -161,12 +161,13 @@ room left a day, and this week's cost and top projects.
 </table>
 
 The other usage views: **Projects** (every project, with its tokens, cost, cache hit and a CSV
-download), **Conversations** (every conversation, with search, sorting and how their sizes
-spread), **Tools** (how often each tool fails and why, which kinds of shell command fail, how
-many calls your prompts take, the lines changed, what each skill and slash command used and where
-the output goes) and **Insights** (what to change, such as long pauses or large tool results,
-with what each one cost you, then your cache hit, what stays in your context and what was far
-above your usual).
+download), **Models** (each model's share of your prompts, subagents, tokens and API cost, version
+by version, and how much of your limit an hour on one uses against another), **Conversations**
+(every conversation, with search, sorting and how their sizes spread), **Tools** (how often each
+tool fails and why, which kinds of shell command fail, how many calls your prompts take, the lines
+changed, what each skill and slash command used and where the output goes) and **Insights** (what to
+change, such as long pauses or large tool results, with what each one cost you, then your cache hit,
+what stays in your context and what was far above your usual).
 
 Pick a project to see its daily usage, branches and largest conversations. Pick a conversation to
 see its calls for the main agent and each type of subagent, with its compactions, tools and skills,
@@ -184,11 +185,13 @@ The year has five: the year itself, your kind of user, its top projects, its hou
   <img alt="A shared image of the last 4 weeks: its tokens, conversations and active days, a bar per day by model, and the current streak" src="docs/screenshots/share-light.png" width="600">
 </picture>
 
-The usage views and Weeks show the dates picked in the title row; the usage views share one
-range, and Weeks keeps its own. Tokens, Activity, Projects, Conversations, Tools and Insights can
-be filtered by project, model and branch, and switched from tokens to API dollars. Your plan,
-Settings, Hide names and the theme are in the menu at the foot of the side menu. On a narrow window the dashboard opens on Summary, with a bottom bar of Summary, Conversations and Browse; Browse lists every other view with its current value
-and searches your projects and conversations.
+The usage views and Weeks show the dates picked in the title row; the usage views share one range,
+and Weeks keeps its own. Tokens, Activity, Projects, Conversations, Tools and Insights can be
+filtered by project, model and branch, and switched from tokens to API dollars; Models filters by
+project and branch. Your plan, Settings, Hide names and the theme are in the menu at the foot of the
+side menu. On a narrow window the dashboard opens on Summary, with a bottom bar of Summary,
+Conversations and Browse; Browse lists every other view with its current value and searches your
+projects and conversations.
 
 ## Taskbar widget (Windows)
 

@@ -97,7 +97,7 @@ the phone only, `MoC` for the desktop only.
   types, with component tests for one family, no subagent, unknown prompts and a model picked elsewhere.
 - [x] **B105.3** Moves: Model ratios from Calibration with its new texts, `Summary.modelRatios` removed,
   "All models" on Tokens.
-- [ ] **B105.4** Docs: `README.md` (fourteen views, a line on Models, the Calibration picture and its
+- [x] **B105.4** Docs: `README.md` (fourteen views, a line on Models, the Calibration picture and its
   text), `CHANGELOG.md`, `AGENTS.md` (`modelUse.ts`, the view that takes no model filter), B9 cut to the
   Calibration tab. Then the pictures of AC13.
 
