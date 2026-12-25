@@ -33,6 +33,8 @@ export interface HistoryView {
   history?: History;
   /** The range's data has not arrived yet: `history`, when present, is the previous one. */
   loading: boolean;
+  /** Models is open: it sets every model side by side, in both units, so it has no Model filter and no unit switch. */
+  modelsPage?: boolean;
   onChoose: (choice: RangeChoice) => void;
   /** Replaces the filters and the unit; the range stays. */
   onFilter?: (filters: PickedFilters) => void;
@@ -155,6 +157,7 @@ export function useHistoryView(summary: Summary | undefined, anonymous: boolean,
 
   const group = rangeGroupOf(tab);
   const projectPage = tab === 'projects' && page !== undefined;
+  const modelsPage = tab === 'models';
   const choice = group && hasRange(tab) && (page === undefined || projectPage) ? picked[group] ?? defaultChoice(tab) : undefined;
   const ctx = useMemo(() => summary && rangeContext(summary), [summary]);
   const range = useMemo(() => (choice && ctx ? resolveRange(choice, ctx) : undefined), [choice, ctx]);
@@ -165,8 +168,10 @@ export function useHistoryView(summary: Summary | undefined, anonymous: boolean,
   if (projectPage)
     view = 'project';
   const previous = view && choice && ctx ? previousRange(choice, ctx) : undefined;
-  // The unit asks nothing of the server: an answer holds both the tokens and the cost.
-  const { unit: _unit, ...filter } = filters;
+  // The unit asks nothing of the server: an answer holds both the tokens and the cost. A model picked elsewhere is
+  // left out of Models' request, and stays picked.
+  const { unit: _unit, ...asked } = filters;
+  const filter = modelsPage ? { ...asked, models: undefined } : asked;
   const { error, history, loading } = useRangeData(range, anonymous, reloadKey, { filter: hasFilters(tab) ? filter : undefined, page: projectPage ? page : undefined, previous, view });
 
   const [seen] = useState(() => new Map<string, SeenName>());
@@ -177,5 +182,5 @@ export function useHistoryView(summary: Summary | undefined, anonymous: boolean,
 
   if (!summary || !ctx)
     return undefined;
-  return { choice, ctx, error, filters, history, loading, onChoose, onFilter, picked, projectPage, range, seen: anonymous ? undefined : seen };
+  return { choice, ctx, error, filters, history, loading, modelsPage, onChoose, onFilter, picked, projectPage, range, seen: anonymous ? undefined : seen };
 }

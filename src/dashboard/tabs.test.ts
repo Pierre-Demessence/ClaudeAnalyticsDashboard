@@ -6,21 +6,21 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defaultChoice, FILTER_TABS, filtersFromHash, hasFilters, hasRange, HISTORY_TABS, pageFromHash, rangeFromHash, rangeGroupOf, TAB_GROUPS, tabFromHash, tabHref, TABS, useFilterChoice, usePageKey, useRangeChoice, useView, viewFromHash, yearFromHash, yearHref } from '@/dashboard/tabs';
 
 describe('tabs', () => {
-  it('lists the thirteen tabs in the menu\'s order, in its two groups', () => {
-    expect(TABS.map(t => t.id)).toEqual(['overview', 'weeks', 'sessions', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights', 'year', 'achievements']);
+  it('lists the fourteen tabs in the menu\'s order, in its two groups', () => {
+    expect(TABS.map(t => t.id)).toEqual(['overview', 'weeks', 'sessions', 'plans', 'calibration', 'tokens', 'activity', 'projects', 'models', 'conversations', 'tools', 'insights', 'year', 'achievements']);
     expect(TAB_GROUPS.map(g => [g.label, TABS.filter(t => t.group === g.id).map(t => t.label)])).toEqual([
       ['Limits', ['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration']],
-      ['Usage', ['Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights', 'Year in review', 'Achievements']],
+      ['Usage', ['Tokens', 'Activity', 'Projects', 'Models', 'Conversations', 'Tools', 'Insights', 'Year in review', 'Achievements']],
     ]);
   });
 
-  it('reads a range on Weeks and the six usage tabs only, not on 5-hour sessions', () => {
-    expect(HISTORY_TABS).toEqual(['weeks', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']);
+  it('reads a range on Weeks and the seven usage tabs only, not on 5-hour sessions', () => {
+    expect(HISTORY_TABS).toEqual(['weeks', 'tokens', 'activity', 'projects', 'models', 'conversations', 'tools', 'insights']);
     expect(TABS.filter(t => hasRange(t.id)).map(t => t.id)).toEqual([...HISTORY_TABS]);
   });
 
   it('groups the usage tabs and gives Weeks its own range', () => {
-    expect(HISTORY_TABS.map(id => rangeGroupOf(id))).toEqual(['weeks', 'usage', 'usage', 'usage', 'usage', 'usage', 'usage']);
+    expect(HISTORY_TABS.map(id => rangeGroupOf(id))).toEqual(['weeks', 'usage', 'usage', 'usage', 'usage', 'usage', 'usage', 'usage']);
     expect(rangeGroupOf('overview')).toBeUndefined();
     expect(rangeGroupOf('sessions')).toBeUndefined();
     expect(rangeGroupOf('plans')).toBeUndefined();
@@ -30,7 +30,7 @@ describe('tabs', () => {
     const usage = { back: 0, kind: 'preset', preset: '4weeks' };
     expect(HISTORY_TABS.map(id => defaultChoice(id))).toEqual([
       { back: 0, kind: 'preset', preset: '3months' },
-      ...Array.from({ length: 6 }).fill(usage),
+      ...Array.from({ length: 7 }).fill(usage),
     ]);
   });
 });
@@ -130,10 +130,10 @@ describe('filters in the hash', () => {
   const filters = { branches: ['b1'], models: ['claude-opus-5-5', 'claude-haiku-5-5'], projects: ['p1', 'p2'], unit: 'usd' } as const;
   const query = 'project=p1&project=p2&branch=b1&model=claude-opus-5-5&model=claude-haiku-5-5&unit=usd';
 
-  it('are carried by the links to Tokens, Activity, Projects, Conversations, Tools and Insights only, after the range', () => {
+  it('are carried by the links to Tokens, Activity, Projects, Models, Conversations, Tools and Insights only, after the range', () => {
     const picked = { usage: { back: 0, kind: 'preset', preset: 'week' } } as const;
     expect(TABS.filter(t => hasFilters(t.id)).map(t => t.id)).toEqual([...FILTER_TABS]);
-    expect(FILTER_TABS).toEqual(['tokens', 'activity', 'projects', 'conversations', 'tools', 'insights']);
+    expect(FILTER_TABS).toEqual(['tokens', 'activity', 'projects', 'models', 'conversations', 'tools', 'insights']);
     expect(tabHref('tokens', picked, filters)).toBe(`#/tokens?range=week&${query}`);
     expect(tabHref('activity', undefined, filters)).toBe(`#/activity?${query}`);
     expect(tabHref('projects', picked, filters)).toBe(`#/projects?range=week&${query}`);

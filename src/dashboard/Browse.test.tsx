@@ -96,7 +96,7 @@ describe('browse', () => {
     expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Limits', 'Usage']);
     expect(groups.map(group => within(group).getAllByRole('link').map(link => link.getAttribute('href')))).toEqual([
       ['#/overview', '#/weeks', '#/sessions', '#/plans', '#/calibration'],
-      ['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights', '#/year', '#/achievements'],
+      ['#/tokens', '#/activity', '#/projects', '#/models', '#/tools', '#/insights', '#/year', '#/achievements'],
     ]);
     expect(within(groups[0]!).getAllByRole('link').map(link => link.querySelector('svg')).every(Boolean)).toBe(true);
   });
@@ -175,6 +175,16 @@ describe('browse', () => {
     cleanup();
     renderBrowse({ ...data, usage: { ...data.usage, projects: 0 } });
     expect(valueOf('Projects')).toBeUndefined();
+  });
+
+  it('says on Models the family with the most tokens of the last 4 weeks and its share', () => {
+    const data = summary();
+    const row = (key: string, output: number) => ({ key, output });
+    renderBrowse({ ...data, usage: { ...data.usage, models: [row('claude-opus-5-5', 20), row('claude-sonnet-5-5', 50), row('claude-sonnet-5-6', 23), row('claude-haiku-5-5', 7)] } });
+    expect(valueOf('Models')).toBe('Sonnet 73%');
+    cleanup();
+    renderBrowse({ ...data, usage: { ...data.usage, models: [] } });
+    expect(valueOf('Models')).toBeUndefined();
   });
 
   describe('search', () => {
@@ -409,6 +419,6 @@ describe('browse', () => {
 
   it('has the values as data, for the views that have one', () => {
     const data = withWeeks(withPlanFit(summary()), 1, 4);
-    expect(Object.keys(browseValues(data, NOW)).sort()).toEqual(['activity', 'overview', 'plans', 'projects', 'sessions', 'tokens', 'weeks', 'year']);
+    expect(Object.keys(browseValues(data, NOW)).sort()).toEqual(['activity', 'models', 'overview', 'plans', 'projects', 'sessions', 'tokens', 'weeks', 'year']);
   });
 });

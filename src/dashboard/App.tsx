@@ -19,6 +19,7 @@ import { FilterRow } from '@/dashboard/Filters';
 import { useHistoryView } from '@/dashboard/history';
 import { Insights } from '@/dashboard/Insights';
 import { NEW_FEED_LIST } from '@/dashboard/insightsData';
+import { ModelsView } from '@/dashboard/ModelsView';
 import { Overview } from '@/dashboard/Overview';
 import { PhoneShell } from '@/dashboard/PhoneShell';
 import { Plans } from '@/dashboard/Plans';
@@ -202,6 +203,7 @@ export function App() {
               {tab === 'projects' && (projectKey === undefined
                 ? <Projects list={projectList} onList={setProjectList} phone={phone} view={view} />
                 : <ProjectPage key={projectKey} pageKey={projectKey} phone={phone} view={view} />)}
+              {tab === 'models' && <ModelsView phone={phone} view={view} />}
               {tab === 'conversations' && (pageKey === undefined
                 ? <Conversations list={conversationList} onList={setConversationList} phone={phone} view={view} />
                 : <ConversationPage key={pageKey} phone={phone} state={conversation} view={view} />)}

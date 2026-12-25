@@ -8,11 +8,11 @@ import { PLAN_LABELS } from '@/core/plans';
 import { streaks } from '@/core/streaks';
 import { openingYear } from '@/core/year';
 import { highestTier } from '@/dashboard/achievementsData';
-import { formatInteger, formatReadingPercent, formatTokenCount } from '@/dashboard/format';
+import { formatInteger, formatPercent, formatReadingPercent, formatTokenCount } from '@/dashboard/format';
 import { plural } from '@/dashboard/insightsData';
 import { sessionStatus, statusNumber, weeklyStatus } from '@/dashboard/limitStatusData';
 import { canCompare, FIT_LABEL } from '@/dashboard/plansData';
-import { lacksPrompts } from '@/dashboard/tokensData';
+import { lacksPrompts, modelRanking } from '@/dashboard/tokensData';
 import { failedShare, formatFailureShare } from '@/dashboard/toolsData';
 import { tokensOf } from '@/dashboard/usageData';
 import { statusLabel } from '@/dashboard/verdict';
@@ -57,10 +57,14 @@ export function browseValues(summary: Summary, now: number, achievements?: Achie
   if (summary.calibration)
     values.calibration = { text: `Fit ±${formatReadingPercent(summary.calibration.rmse)}` };
 
-  // All five over every call, as Tokens, Projects, Tools and Insights on "Last 4 weeks" and Activity read them without
-  // a filter.
+  // All six over every call, as Tokens, Projects, Models, Tools and Insights on "Last 4 weeks" and Activity read them
+  // without a filter.
   if (summary.usage.projects)
     values.projects = { text: formatInteger(summary.usage.projects) };
+  // The family with the most tokens, and its share.
+  const [family] = modelRanking(summary.usage.models);
+  if (family)
+    values.models = { text: `${family.series.label} ${formatPercent(family.share)}` };
   const [fourWeeks] = summary.usage.fourWeeks;
   if (fourWeeks) {
     values.tokens = { text: `${formatTokenCount(tokensOf(fourWeeks))} in 4 weeks` };

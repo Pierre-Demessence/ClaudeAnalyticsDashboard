@@ -201,6 +201,8 @@ export interface SummaryUsage {
   days: string[];
   /** The sum of the "Last 4 weeks" preset: one row, none without a call. */
   fourWeeks: UsageQueryRow[];
+  /** The same sum per model id: what Browse's Models row reads. */
+  models: UsageQueryRow[];
   /** The first tip of the week in progress, as Insights has it on "This week"; absent without one. */
   lever?: Tip;
   /** The period the week's changes compare with; absent while nothing of the week has elapsed. */
@@ -215,6 +217,11 @@ export interface SummaryUsage {
   tips: number;
   /** The answers of `SUMMARY_QUERIES` over `range`. */
   week: UsageAnswers;
+}
+
+/** The rows' measures added up, for measures that are plain sums over calls. */
+function sumRows(rows: readonly UsageQueryRow[], measures: readonly Measure[]): UsageQueryRow {
+  return Object.fromEntries(measures.map(measure => [measure, rows.reduce((total, row) => total + (row[measure] ?? 0), 0)]));
 }
 
 /**
@@ -243,10 +250,13 @@ export function summaryUsage(index: RecordIndex, now: number, ctx: QueryContext,
   const previous = previousRange(thisWeek, at);
   const fourWeeks = resolveRange({ ...thisWeek, preset: '4weeks' }, at);
   const [lever] = buildTips(index, range, events, ctx);
+  // One pass serves both of Browse's sums: the widget builds the summary too.
+  const models = runQuery(index, fourWeeks, { by: 'model', measures: BROWSE_MEASURES }, undefined, ctx);
   return {
     days: callDays(index, ctx.timeZone),
-    fourWeeks: runQuery(index, fourWeeks, { measures: BROWSE_MEASURES }, undefined, ctx),
+    fourWeeks: models.length > 0 ? [sumRows(models, BROWSE_MEASURES)] : [],
     ...lever && { lever },
+    models,
     previous,
     projects: runQuery(index, fourWeeks, { by: 'project', measures: [] }, undefined, ctx).length,
     range,

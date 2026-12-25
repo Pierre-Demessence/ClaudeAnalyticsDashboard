@@ -68,6 +68,17 @@ describe('what a filter holds', () => {
   });
 });
 
+describe('the filters of Models', () => {
+  it('are those but Model, one picked on another tab neither counted nor cleared', () => {
+    expect(filterKinds(false, true).map(({ kind }) => kind)).toEqual(['projects', 'branches']);
+    const filters = { branches: ['b'], models: ['m'], projects: ['p'], unit: 'usd' as const };
+    expect(pickedCount(filters, false, true)).toBe(2);
+    const onFilter = vi.fn();
+    clearFilters({ filters, modelsPage: true, onFilter });
+    expect(onFilter).toHaveBeenCalledWith({ models: ['m'], unit: 'usd' });
+  });
+});
+
 describe('the filters of a project page', () => {
   it('are those but Project, a branch without the project it would repeat', () => {
     expect(filterKinds(true).map(({ kind }) => kind)).toEqual(['models', 'branches']);

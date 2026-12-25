@@ -108,9 +108,9 @@ describe('app', () => {
     expect(screen.queryByRole('heading', { name: 'Tokens per day' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Overview');
     const links = within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('link');
-    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration', 'Tokens', 'Activity', 'Projects', 'Conversations', 'Tools', 'Insights', 'Year in review', 'Achievements']);
+    expect(links.map(link => link.textContent)).toEqual(['Overview', 'Weeks', '5-hour sessions', 'Plans', 'Calibration', 'Tokens', 'Activity', 'Projects', 'Models', 'Conversations', 'Tools', 'Insights', 'Year in review', 'Achievements']);
     expect(within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('heading').map(h => h.textContent)).toEqual(['Limits', 'Usage']);
-    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', ...Array.from({ length: 12 }).fill(null)]);
+    expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', ...Array.from({ length: 13 }).fill(null)]);
     expect(document.querySelector('.brand')!.textContent).toBe(brand.name);
     expect(document.querySelector('.status-bar')).toBeNull();
     // 95 % after 4 days: the trend fallback crosses the cap before reset.
@@ -276,6 +276,22 @@ describe('app', () => {
     fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Projects' }));
     expect(await screen.findByRole('columnheader', { name: 'Last active' })).toBeTruthy();
     expect(location.hash).toBe('#/projects?range=12months');
+  });
+
+  it('shows Models without a Model filter or unit, a model and unit picked elsewhere left as they were', async () => {
+    location.hash = '#/tokens?model=claude-opus-5-5&unit=usd';
+    const fetch = serve();
+    render(<App />);
+    await screen.findByRole('region', { name: 'Period totals' });
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Models' }));
+    expect(await screen.findByRole('heading', { name: 'Versions' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Models');
+    expect(screen.getAllByRole('combobox').map(box => box.getAttribute('aria-label'))).toEqual(['Project All', 'Branch All']);
+    expect(screen.queryByRole('group', { name: 'Unit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
+    const [asked] = rangeAsks(fetch, 'models');
+    expect(asked!.has('model')).toBe(false);
+    expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Tokens' }).getAttribute('href')).toBe('#/tokens?model=claude-opus-5-5&unit=usd');
   });
 
   it('heads a project\'s page in the phone\'s header, with the range and the filters under it', async () => {
@@ -697,7 +713,7 @@ describe('app', () => {
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Browse');
       expect(screen.getByRole('heading', { name: 'Usage' })).toBeTruthy();
       expect(within(screen.getByRole('navigation', { name: 'Limits' })).getByRole('link', { name: /^Overview/ }).textContent).toMatch(/95% · cap likely/);
-      expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['#/tokens', '#/activity', '#/projects', '#/tools', '#/insights', '#/year', '#/achievements']);
+      expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['#/tokens', '#/activity', '#/projects', '#/models', '#/tools', '#/insights', '#/year', '#/achievements']);
       expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Browse' }).getAttribute('aria-current')).toBe('page');
     });
 
@@ -730,7 +746,7 @@ describe('app', () => {
         dispatchEvent(new HashChangeEvent('hashchange'));
       });
       expect(within(screen.getByRole('navigation', { name: 'Usage' })).getAllByRole('link').map(link => link.getAttribute('href')))
-        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects?project=p1&unit=usd', '#/tools?project=p1&unit=usd', '#/insights?project=p1&unit=usd', '#/year', '#/achievements']);
+        .toEqual(['#/tokens?project=p1&unit=usd', '#/activity?project=p1&unit=usd', '#/projects?project=p1&unit=usd', '#/models?project=p1&unit=usd', '#/tools?project=p1&unit=usd', '#/insights?project=p1&unit=usd', '#/year', '#/achievements']);
     });
 
     it('shows Overview on a desktop for #/browse', async () => {

@@ -168,10 +168,10 @@ function FilterMenu(props: PickerProps) {
 export function FilterRow({ view }: { view: HistoryView }) {
   return (
     <div className="filter-row">
-      {filterKinds(view.projectPage).map(filter => <FilterMenu key={filter.kind} view={view} {...filter} />)}
-      {pickedCount(view.filters, view.projectPage) > 0 && <button className="filter-link" onClick={() => clearFilters(view)} type="button">Clear all</button>}
+      {filterKinds(view.projectPage, view.modelsPage).map(filter => <FilterMenu key={filter.kind} view={view} {...filter} />)}
+      {pickedCount(view.filters, view.projectPage, view.modelsPage) > 0 && <button className="filter-link" onClick={() => clearFilters(view)} type="button">Clear all</button>}
       <span className="filter-spacer" />
-      <UnitToggle view={view} />
+      {!view.modelsPage && <UnitToggle view={view} />}
     </div>
   );
 }
@@ -210,9 +210,9 @@ interface FilterSheetProps {
 
 /** The phone's Filters sheet: a row per filter, each opening its list. */
 export function FilterSheet({ kind, onClose, onKind, open, stayOpenIn, view }: FilterSheetProps) {
-  const kinds = filterKinds(view?.projectPage);
+  const kinds = filterKinds(view?.projectPage, view?.modelsPage);
   const shown = kinds.find(filter => filter.kind === kind);
-  const set = shown ? view?.filters?.[shown.kind]?.length : pickedCount(view?.filters, view?.projectPage);
+  const set = shown ? view?.filters?.[shown.kind]?.length : pickedCount(view?.filters, view?.projectPage, view?.modelsPage);
   return (
     <Sheet
       heading={{

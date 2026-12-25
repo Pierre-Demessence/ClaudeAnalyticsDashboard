@@ -15,6 +15,7 @@ export const TABS = [
   { id: 'tokens', group: 'usage', label: 'Tokens' },
   { id: 'activity', group: 'usage', label: 'Activity' },
   { id: 'projects', group: 'usage', label: 'Projects' },
+  { id: 'models', group: 'usage', label: 'Models' },
   { id: 'conversations', group: 'usage', label: 'Conversations' },
   { id: 'tools', group: 'usage', label: 'Tools' },
   { id: 'insights', group: 'usage', label: 'Insights' },
@@ -39,7 +40,7 @@ export const TAB_GROUPS = [
 ] as const;
 
 /** The tabs that read a history range; their links and hashes carry it. */
-export const HISTORY_TABS = ['weeks', 'tokens', 'activity', 'projects', 'conversations', 'tools', 'insights'] as const;
+export const HISTORY_TABS = ['weeks', 'tokens', 'activity', 'projects', 'models', 'conversations', 'tools', 'insights'] as const;
 
 export type HistoryTabId = (typeof HISTORY_TABS)[number];
 
@@ -53,6 +54,7 @@ const GROUPS: Record<HistoryTabId, RangeGroup> = {
   activity: 'usage',
   conversations: 'usage',
   insights: 'usage',
+  models: 'usage',
   projects: 'usage',
   tokens: 'usage',
   tools: 'usage',
@@ -74,7 +76,7 @@ export const rangeGroupOf = (id: ViewId): RangeGroup | undefined => (hasRange(id
 export const defaultChoice = (id: HistoryTabId): RangeChoice => ({ back: 0, kind: 'preset', preset: DEFAULT_PRESETS[GROUPS[id]] });
 
 /** The history tabs the filters and the unit apply to; their links and hashes carry both. */
-export const FILTER_TABS = ['tokens', 'activity', 'projects', 'conversations', 'tools', 'insights'] as const satisfies readonly HistoryTabId[];
+export const FILTER_TABS = ['tokens', 'activity', 'projects', 'models', 'conversations', 'tools', 'insights'] as const satisfies readonly HistoryTabId[];
 
 /** The filters and the unit picked, one set for every filter tab. */
 export interface PickedFilters extends UsageFilter {

@@ -80,6 +80,7 @@ describe('useHistoryView', () => {
       activity: usage,
       conversations: usage,
       insights: usage,
+      models: usage,
       projects: usage,
       tokens: usage,
       tools: usage,
@@ -175,6 +176,26 @@ describe('useHistoryView', () => {
     expect(result.current!.history).toBe(tokens);
     expect(result.current!.loading).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks Models for no model, and keeps the one picked elsewhere without dimming its answer when it changes', async () => {
+    location.hash = '#/models?project=p1&model=claude-opus-5-5&unit=usd';
+    const fetch = serve();
+    const { result } = renderHook(() => useHistoryView(summary, false, 'models'));
+    await waitFor(() => expect(result.current!.loading).toBe(false));
+    const params = new URL(fetch.mock.calls[0]![0], 'http://localhost').searchParams;
+    expect(params.get('view')).toBe('models');
+    expect(params.get('project')).toBe('p1');
+    expect(params.has('model')).toBe(false);
+    expect(result.current).toMatchObject({ filters: { models: ['claude-opus-5-5'], projects: ['p1'], unit: 'usd' }, modelsPage: true });
+
+    act(() => {
+      location.hash = '#/models?project=p1&model=claude-haiku-5-5&unit=usd';
+      dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(result.current!.filters!.models).toEqual(['claude-haiku-5-5']);
+    expect(result.current!.loading).toBe(false);
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   const asked = (fetch: ReturnType<typeof serve>, call: number) => new URL(fetch.mock.calls[call]![0], 'http://localhost').searchParams;

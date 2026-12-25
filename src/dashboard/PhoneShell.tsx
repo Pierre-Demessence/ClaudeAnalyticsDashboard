@@ -148,8 +148,8 @@ function PhoneRange({ onFilters, onOpen, view }: { onFilters?: () => void; onOpe
       </button>
       {onFilters && (
         <>
-          <FiltersButton count={pickedCount(view.filters, view.projectPage)} onOpen={onFilters} />
-          <UnitToggle view={view} />
+          <FiltersButton count={pickedCount(view.filters, view.projectPage, view.modelsPage)} onOpen={onFilters} />
+          {!view.modelsPage && <UnitToggle view={view} />}
         </>
       )}
       <RangeStep view={view} />

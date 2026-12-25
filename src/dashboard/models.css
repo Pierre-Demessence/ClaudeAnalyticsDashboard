@@ -1,0 +1,367 @@
+/* The Models page: a card per family, the versions and the subagent types; on a phone, tables in their place. */
+.model-grid {
+  container-type: inline-size;
+}
+
+.model-cards {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* A quarter of a 1280 px window beside a scroll bar holds "Subagents launched" and its figures with less room around them. */
+@container (width < 1000px) {
+  .model-cards .model-card {
+    padding-inline: 12px;
+  }
+
+  .model-cards .model-figures div {
+    column-gap: 6px;
+  }
+}
+
+/* Under this width a quarter no longer holds them on one line. */
+@container (width < 970px) {
+  .model-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The other cards' titles are as tall as one beside an info tip. */
+.model-versions h2,
+.model-types h2,
+.models-phone h2 {
+  line-height: 24px;
+}
+
+.model-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  margin-bottom: 16px;
+}
+
+.model-card h2 .swatch,
+.model-name .swatch {
+  width: 10px;
+  height: 10px;
+}
+
+/* The main agent at the left, the subagents at the right; the larger of the two stands out. */
+.model-sides {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.model-sides p {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.model-sides p:last-child {
+  align-items: flex-end;
+}
+
+.model-side-share {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.model-sides p[data-lead] .model-side-share {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.model-side-name {
+  font-size: 12px;
+}
+
+.agent-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.agent-bar span {
+  flex-basis: 0;
+  min-width: 2px;
+  background: var(--family);
+}
+
+.agent-bar .agent-bar-sub {
+  background: color-mix(in srgb, var(--family) 35%, var(--surface-2));
+}
+
+.model-figures {
+  margin: 14px 0 0;
+  font-size: 13px;
+}
+
+.model-figures div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(2.5em, auto);
+  align-items: baseline;
+  column-gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--grid);
+}
+
+.model-figures dt,
+.model-figures dd {
+  margin: 0;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.model-figures .model-share {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.model-versions {
+  overflow-x: auto;
+}
+
+.model-table {
+  margin-top: 0;
+  font-size: 14px;
+}
+
+/* `.table` as well, to outweigh its own padding. */
+.table.model-table th,
+.table.model-table td {
+  padding-block: 10px;
+}
+
+.table.model-table thead th {
+  padding-block: 0 6px;
+}
+
+.model-table thead th:first-child {
+  width: 20%;
+}
+
+.model-table thead th.model-used {
+  width: 18%;
+}
+
+.model-table tbody th,
+.model-table td {
+  font-weight: 500;
+}
+
+.model-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.model-table .model-used {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.model-table td.model-used {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.model-table td[data-none] {
+  color: var(--text-tertiary);
+}
+
+.model-table td[data-largest] {
+  font-weight: 700;
+}
+
+.model-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.model-dates {
+  display: block;
+  padding-left: 18px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* The names, the bars and the counts each on one column across the rows. */
+.model-types {
+  display: flex;
+  flex-direction: column;
+}
+
+.type-rows {
+  display: grid;
+  grid-template-columns: minmax(72px, 140px) minmax(40px, 1fr) minmax(36px, auto);
+  column-gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.type-rows li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 32px;
+}
+
+.type-rows .more .type-name {
+  color: var(--text-secondary);
+}
+
+.type-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.type-track {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+.type-track .model-bar {
+  height: 100%;
+}
+
+.type-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* The legend keeps to the foot of a card stretched to its neighbour's height. */
+.model-types .legend {
+  margin: auto 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.model-types .legend .swatch {
+  width: 10px;
+  height: 10px;
+}
+
+.models-phone {
+  display: grid;
+  gap: 14px;
+}
+
+/* Fixed columns: five of them fit a phone with no room between the cells and their sides. */
+.models-phone .model-table {
+  table-layout: fixed;
+  font-size: 13.5px;
+}
+
+.models-phone .table.model-table th,
+.models-phone .table.model-table td {
+  padding: 9px 0;
+}
+
+.models-phone .table.model-table thead th {
+  padding: 0 0 6px;
+  letter-spacing: 0;
+}
+
+.models-phone .model-table thead th:first-child {
+  width: 30%;
+}
+
+.models-phone .model-table thead th:nth-child(2) {
+  width: 17.5%;
+}
+
+.models-phone .model-table thead th:nth-child(3) {
+  width: 23%;
+}
+
+.models-phone .model-table thead th:nth-child(4) {
+  width: 15.5%;
+}
+
+/* A long model id, or days of two years (`daysUsed` breaks only those), take a second line rather than the next column. */
+.models-phone .model-name,
+.models-phone .model-dates {
+  white-space: normal;
+}
+
+.models-phone .model-name {
+  overflow-wrap: anywhere;
+}
+
+.models-phone .type-rows {
+  grid-template-columns: minmax(72px, 126px) minmax(40px, 1fr) minmax(36px, auto);
+  margin-bottom: 8px;
+}
+
+.agent-table {
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-table th,
+.agent-table td {
+  height: 30px;
+  padding: 0;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.agent-table thead th {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.agent-name-column {
+  width: 82px;
+}
+
+.agent-share-column {
+  width: 44px;
+}
+
+.agent-table td {
+  font-weight: 500;
+}
+
+.agent-table td:last-child {
+  text-align: right;
+}
+
+/* Wider than its column, which is as wide as a share: it runs over the bar's end instead of past the card. */
+.agent-table thead th:last-child {
+  direction: rtl;
+  text-align: left;
+}
+
+.agent-table .agent-bar {
+  height: 12px;
+}

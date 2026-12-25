@@ -81,7 +81,7 @@ the phone only, `MoC` for the desktop only.
 - **View**: `models` joins `FILTER_VIEWS` and `PROJECT_FILTER_VIEWS`, without the model options. The
   request leaves the model filter out, and `filterKinds` drops Model for this tab. A model filter alone
   never leads to "No usage matches these filters."
-- **Dashboard**: `Models.tsx`, `modelsData.ts`, `models.css`, icon `Bot`. The cards use their own even
+- **Dashboard**: `ModelsView.tsx` (`Models.tsx` would collide with `models.ts` on Windows), `modelsData.ts`, `models.css`, icon `Bot`. The cards use their own even
   grid, since `CardGrid` has no quarter span. Main agent in the family's color, subagents in a soft tone
   of it, in both themes; every bar has its figures in text beside it.
 - **Info tip of the ratios**: "An hour on the row's model, its subagents included, uses as much of your
@@ -93,7 +93,7 @@ the phone only, `MoC` for the desktop only.
 
 - [x] **B105.1** Core and API: `modelUse.ts`, `ranged.models`, `view=models`, with tests for AC5, AC8 and
   AC9, a turn on two models, a type on two families, a filter, and a range that cuts a prompt.
-- [ ] **B105.2** Page: the tab, icon, filters, Browse value, desktop cards, phone table, Versions and
+- [x] **B105.2** Page: the tab, icon, filters, Browse value, desktop cards, phone table, Versions and
   types, with component tests for one family, no subagent, unknown prompts and a model picked elsewhere.
 - [ ] **B105.3** Moves: Model ratios from Calibration with its new texts, `Summary.modelRatios` removed,
   "All models" on Tokens.

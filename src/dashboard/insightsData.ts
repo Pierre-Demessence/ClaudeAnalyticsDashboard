@@ -18,6 +18,9 @@ import { amountOf, bucketStarts, cacheHitOf, labelledStarts } from '@/dashboard/
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${formatInteger(count)} ${count === 1 ? one : many}`;
 
+/** A subagent type as the views name it, an unrecorded one included. */
+export const agentName = (type: string) => (type === UNKNOWN_AGENT ? 'Unknown' : type);
+
 /** A tip's two lines: what was found, then what to do about it. */
 export function tipText(tip: Tip): { advice: string; title: string } {
   switch (tip.kind) {
@@ -329,7 +332,7 @@ export function spendOf(rows: readonly UsageQueryRow[], metric: Metric): Spend {
 
   const levels = ranked(effort, level => EFFORTS[level] ?? level);
   const all = levels.reduce((sum, level) => sum + level.value, 0);
-  const byType = ranked(types, type => (type === UNKNOWN_AGENT ? 'Unknown' : type));
+  const byType = ranked(types, agentName);
   const rest = byType.slice(TYPES_SHOWN);
   // No agent type holds a space, so the id is no row's.
   const grouped = rest.length === 0

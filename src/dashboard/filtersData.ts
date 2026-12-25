@@ -50,8 +50,8 @@ export function rememberNames(seen: Map<string, SeenName>, usage: UsageAnswers):
   }
 }
 
-/** The filters of a view: a project page is one project, so it has no Project filter. */
-export const filterKinds = (projectPage = false) => (projectPage ? FILTER_KINDS.filter(({ kind }) => kind !== 'projects') : FILTER_KINDS);
+/** The filters of a view: a project page is one project, so it has no Project filter, and Models no Model filter. */
+export const filterKinds = (projectPage = false, modelsPage = false) => FILTER_KINDS.filter(({ kind }) => !(projectPage && kind === 'projects') && !(modelsPage && kind === 'models'));
 
 /**
  * A filter's options: the range's values by tokens, then the picked values it lacks, named from `seen`. A call without
@@ -103,11 +103,14 @@ export function pickedText(options: readonly FilterOption[] | undefined, picked:
   return picked.length > 1 ? { name, more: `+${picked.length - 1}` } : { name };
 }
 
-/** Drops every filter the view shows; the unit stays, and on a project page the Project filter it carries. */
-export function clearFilters({ filters, onFilter, projectPage }: Pick<HistoryView, 'filters' | 'onFilter' | 'projectPage'>) {
+/** Drops every filter the view shows; the unit stays, as do the filters it carries without showing them. */
+export function clearFilters({ filters, modelsPage, onFilter, projectPage }: Pick<HistoryView, 'filters' | 'modelsPage' | 'onFilter' | 'projectPage'>) {
   const unit = filters?.unit;
-  onFilter?.(projectPage ? { projects: filters?.projects, unit } : { unit });
+  if (modelsPage)
+    onFilter?.({ models: filters?.models, unit });
+  else
+    onFilter?.(projectPage ? { projects: filters?.projects, unit } : { unit });
 }
 
 /** How many values are picked, over all the filters a view shows. */
-export const pickedCount = (filters: PickedFilters | undefined, projectPage = false) => filterKinds(projectPage).reduce((count, { kind }) => count + (filters?.[kind]?.length ?? 0), 0);
+export const pickedCount = (filters: PickedFilters | undefined, projectPage = false, modelsPage = false) => filterKinds(projectPage, modelsPage).reduce((count, { kind }) => count + (filters?.[kind]?.length ?? 0), 0);

@@ -242,6 +242,14 @@ describe('summaryUsage', () => {
     expect(days).toEqual(['2026-09-01', '2026-09-29', '2026-10-02', '2026-10-06', '2026-10-08']);
   });
 
+  it('sums the last 4 weeks per model too, for Browse', () => {
+    const index = createRecordIndex([call('2026-09-01T09:00:00Z', 'a'), call('2026-10-06T09:00:00Z', 'b'), { ...call('2026-10-07T09:00:00Z', 'c'), model: 'claude-sonnet-5-6' }]);
+    const { fourWeeks, models } = summaryUsage(index, now, ctx);
+    expect(models.map(row => [row.key, row.calls, row.input])).toEqual([['claude-opus-5-5', 1, 2], ['claude-sonnet-5-6', 1, 2]]);
+    expect(fourWeeks).toMatchObject([{ calls: 2, input: 4 }]);
+    expect(summaryUsage(createRecordIndex([]), now, ctx).models).toEqual([]);
+  });
+
   it('lists a day in the time zone of the dashboard', () => {
     const late = createRecordIndex([call('2026-10-05T23:30:00Z', 'a'), call('2026-10-06T21:00:00Z', 'a'), call('2026-10-06T22:30:00Z', 'a')]);
     expect(summaryUsage(late, now, { ...ctx, timeZone: 'Europe/Paris' }).days).toEqual(['2026-10-06', '2026-10-07']);
