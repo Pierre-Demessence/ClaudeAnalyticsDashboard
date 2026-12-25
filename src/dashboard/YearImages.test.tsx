@@ -33,10 +33,10 @@ describe('image of the hours', () => {
   const data: HoursImageData = { dates: '2026', hours, title: 'Hours' };
   const bars = (container: HTMLElement) => [...container.querySelectorAll('rect[fill="--series-1"]')];
 
-  it('is the hours alone, none drawn solid', () => {
+  it('is the hours alone, every one drawn solid', () => {
     const { container } = render(<HoursImage {...image} data={data} />);
     expect(number(bars(container)[23]!, 'height')).toBe(410);
-    expect(bars(container).every(bar => number(bar, 'fill-opacity') < 1)).toBe(true);
+    expect(bars(container).every(bar => !bar.hasAttribute('fill-opacity'))).toBe(true);
   });
 
   it('draws no bar for a year whose hours are all empty', () => {

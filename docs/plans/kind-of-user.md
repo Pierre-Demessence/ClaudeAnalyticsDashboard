@@ -53,7 +53,8 @@ Measured on two real histories of about three months, whole and cut into two-wee
   pictures, light and dark, desktop and phone.
 - **AC7** Each kind's drawing is the one of `KdKinds.dc.html`, from the figures of the year shown. A
   label that would not fit under its part of a strip is left out.
-- **AC8** The Hours section and the Hours image hold their chart alone, no hour drawn solid.
+- **AC8** The Hours section and the Hours image hold their chart alone, every hour in the solid
+  series color: none is singled out.
 - **AC9** The share dialog offers five images: Year, Kind of user, Projects, Hours, Numbers. The new
   one follows `KdImage.dc.html` (option `proof`) in every case it draws: three kinds, All-rounder with
   two, one kind alone, and All-rounder alone, which is the name and its line. It says "of the tokens"

@@ -144,7 +144,7 @@ export function HoursImage({ data: { dates, hours, title }, ...image }: ImagePro
       {hours.map((value, hour) => {
         const tall = value / most * HOURS_HEIGHT;
         // eslint-disable-next-line react/no-array-index-key -- an hour is its place
-        return <rect fill={color('--series-1')} fillOpacity={SOFT} height={tall} key={hour} width={step - HOURS_GAP} x={LEFT + hour * step} y={HOURS_BASE - tall} />;
+        return <rect fill={color('--series-1')} height={tall} key={hour} width={step - HOURS_GAP} x={LEFT + hour * step} y={HOURS_BASE - tall} />;
       })}
       <rect fill={color('--text-tertiary')} height={1} width={INNER} x={LEFT} y={HOURS_BASE} />
       {['00:00', '06:00', '12:00', '18:00'].map((label, i) => (

@@ -274,7 +274,7 @@
 
 .year-hours span {
   flex: 1 1 0;
-  background: color-mix(in srgb, var(--series-1) 42%, var(--surface-0));
+  background: var(--series-1);
 }
 
 .year-hour-axis {
