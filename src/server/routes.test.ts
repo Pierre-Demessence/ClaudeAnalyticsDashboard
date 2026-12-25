@@ -331,6 +331,22 @@ describe('api routes', () => {
       await expect(readFile(statusFile)).rejects.toThrow();
     });
 
+    it('adds the models section to its view alone, under the filter, without running the collector', async () => {
+      const now = Date.now();
+      const statusFile = join(process.env.CCA_DATA_DIR!, 'status.json');
+      await rm(statusFile, { force: true });
+      interface View { models?: { models: { calls: number; model: string }[] }; usage: Record<string, unknown> }
+      const viewOf = async (extra: string) => await (await range(now - day, now + day, extra)).json() as View;
+      const open = await viewOf('&view=models');
+      expect(open.models!.models).toMatchObject([{ calls: 1, model: 'claude-opus-5-5' }]);
+      expect(open.usage).toHaveProperty('projectOptions');
+      expect(open.usage).not.toHaveProperty('modelOptions');
+      expect((await viewOf('&view=models&project=nothing')).models!.models).toEqual([]);
+      expect(await viewOf('&view=tokens')).not.toHaveProperty('models');
+      expect(await viewOf('')).not.toHaveProperty('models');
+      await expect(readFile(statusFile)).rejects.toThrow();
+    });
+
     it('answers a project page over the page\'s project, without a name for an unknown key', async () => {
       const now = Date.now();
       // An older call with input, so the usual cache hit has a value: 3 of its 4 input tokens read from the cache.

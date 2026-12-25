@@ -91,7 +91,7 @@ the phone only, `MoC` for the desktop only.
 
 ## Checklist
 
-- [ ] **B105.1** Core and API: `modelUse.ts`, `ranged.models`, `view=models`, with tests for AC5, AC8 and
+- [x] **B105.1** Core and API: `modelUse.ts`, `ranged.models`, `view=models`, with tests for AC5, AC8 and
   AC9, a turn on two models, a type on two families, a filter, and a range that cuts a prompt.
 - [ ] **B105.2** Page: the tab, icon, filters, Browse value, desktop cards, phone table, Versions and
   types, with component tests for one family, no subagent, unknown prompts and a model picked elsewhere.

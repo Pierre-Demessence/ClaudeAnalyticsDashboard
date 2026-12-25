@@ -8,6 +8,7 @@ import { buildActivity } from './activity.ts';
 import { aggregate, dayKey, startOfDay } from './aggregate.ts';
 import { buildBreakdown, projectOf } from './breakdown.ts';
 import { DAY_MS, WEEK_MS } from './calibration.ts';
+import { modelRatios } from './modelRatio.ts';
 import { addDays, resolveRange } from './range.ts';
 import { buildRanged } from './ranged.ts';
 import { buildSessions } from './sessions.ts';
@@ -218,6 +219,36 @@ describe('buildRanged tools', () => {
     expect(other.tools!.output.untracked.tokens).toBe(0);
     expect(other.breakdown).toEqual(open.breakdown);
     expect(other.activity).toEqual(open.activity);
+  });
+});
+
+describe('buildRanged models', () => {
+  const range = resolveRange({ back: 0, kind: 'preset', preset: '4weeks' }, { firstMessage: undefined, now: NOW, resets: [], timeZone: 'UTC' });
+  /** An hour of calls every 10 minutes on each of the last 5 days, per model: enough use for a ratio. */
+  const records = [1, 2, 3, 4, 5].flatMap(day => ['claude-opus-5-5', 'claude-sonnet-5-5'].flatMap((model, m) =>
+    Array.from({ length: 7 }, (_, i) => rec(NOW - day * DAY_MS + (m * 120 + i * 10) * 60_000 - 5 * 3_600_000, { key: `${day}-${model}-${i}`, model, sessionId: `${day}-${model}` }))));
+  const used: SummaryInput = { ...input, records };
+  const open = buildRanged(used, range, undefined, { view: 'models' });
+
+  it('adds the section for its view alone, with the Project and Branch options and no Model ones', () => {
+    expect(open.models!.models.map(model => model.calls)).toEqual([35, 35]);
+    expect(Object.keys(open.usage)).toEqual(expect.arrayContaining(['branchOptions', 'projectOptions']));
+    expect(Object.keys(open.usage)).toHaveLength(2);
+    expect(buildRanged(used, range, undefined, TOKENS).models).toBeUndefined();
+    expect(buildRanged(used, range).models).toBeUndefined();
+  });
+
+  it('gives over the last 4 weeks the ratios the summary gives over that span', () => {
+    expect(open.models!.ratios).toHaveLength(1);
+    expect(open.models!.ratios).toEqual(modelRatios(records, range.from, range.to, 'UTC'));
+    expect(open.models!.ratios).toEqual(buildSummary(used).modelRatios);
+  });
+
+  it('narrows the section to the filter and leaves every other section as it is', () => {
+    const none = buildRanged(used, range, { branches: ['nothing'] }, { view: 'models' });
+    expect(none.models).toEqual({ models: [], ratios: [], types: [] });
+    expect(none.breakdown).toEqual(open.breakdown);
+    expect(none.activity).toEqual(open.activity);
   });
 });
 

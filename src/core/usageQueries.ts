@@ -14,8 +14,11 @@ import { buildTips } from './insights.ts';
 import { addDays, DAILY_RANGE_MAX_DAYS, previousRange, rangeDays, resolveRange } from './range.ts';
 import { matchingCalls, runQuery } from './usageQuery.ts';
 
-/** The views with filters. */
-const FILTER_VIEWS = ['activity', 'conversations', 'insights', 'project', 'projects', 'tokens', 'tools'] as const;
+/** The views with a Model filter. */
+const MODEL_FILTER_VIEWS = ['activity', 'conversations', 'insights', 'project', 'projects', 'tokens', 'tools'] as const;
+
+/** The views with filters. Models has no Model filter: it sets the models side by side. */
+const FILTER_VIEWS = [...MODEL_FILTER_VIEWS, 'models'] as const;
 
 /** The views that read usage queries; `/api/range` answers one at a time. `share` is the share image's, `year` the year in review's. */
 export const USAGE_VIEWS = [...FILTER_VIEWS, 'share', 'year'] as const;
@@ -54,7 +57,7 @@ const TOOL_TILES = ['calls', 'interrupted', 'linesAdded', 'linesRemoved', 'toolC
 /** What Browse says over the last 4 weeks: the tokens and the share of the tool results that failed, with its coverage. */
 const BROWSE_MEASURES = [...TOKENS, 'calls', 'toolErrors', 'toolResults', 'uncovered'] as const satisfies readonly Measure[];
 /** The views with a Project filter: a project page is one project, so it has none. */
-const PROJECT_FILTER_VIEWS = ['activity', 'conversations', 'insights', 'projects', 'tokens', 'tools'] as const;
+const PROJECT_FILTER_VIEWS = ['activity', 'conversations', 'insights', 'models', 'projects', 'tokens', 'tools'] as const;
 const TOKENS_VIEW = ['tokens'] as const;
 const INSIGHTS_VIEW = ['insights'] as const;
 const TOOLS_VIEW = ['tools'] as const;
@@ -122,7 +125,7 @@ export const USAGE_QUERIES = {
   bySkill: { query: { by: 'skill', measures: [...TOKENS, 'cost', 'prompts'] }, views: TOOLS_VIEW },
   /** The values the filters offer. */
   branchOptions: { query: { by: 'branch', measures: TOKENS }, unfiltered: true, views: FILTER_VIEWS },
-  modelOptions: { query: { by: 'model', measures: TOKENS }, unfiltered: true, views: FILTER_VIEWS },
+  modelOptions: { query: { by: 'model', measures: TOKENS }, unfiltered: true, views: MODEL_FILTER_VIEWS },
   projectOptions: { query: { by: 'project', measures: TOKENS }, unfiltered: true, views: PROJECT_FILTER_VIEWS },
 } satisfies Record<string, NamedQuery>;
 
