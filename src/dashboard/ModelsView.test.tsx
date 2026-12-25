@@ -70,7 +70,7 @@ describe('models page', () => {
 
   it('gives each family a card with its main and subagent calls and its four shares', () => {
     renderModels(mixed);
-    expect(headings()).toEqual(['Opus', 'Sonnet', 'Haiku', 'Versions', 'Subagents launched, by type']);
+    expect(headings()).toEqual(['Opus', 'Sonnet', 'Haiku', 'Versions', 'Subagents launched, by type', 'Model ratios']);
     expect(sides('Opus')).toEqual(['75%Main agent (lead)', '25%Subagents']);
     expect(sides('Haiku')).toEqual(['0%Main agent', '100%Subagents (lead)']);
     expect(figures('Opus')).toEqual(['Your prompts | 2 | 67%', 'Subagents launched | 1 | 25%', 'Tokens | 4.00m | 44%', expect.stringMatching(/^API cost \| \$\d+ \| \d+%$/)]);
@@ -105,7 +105,7 @@ describe('models page', () => {
 
   it('gives one family half the row', () => {
     renderModels([rec(HOUR_MS, { promptId: 'p1' })]);
-    expect(headings()).toEqual(['Opus', 'Versions']);
+    expect(headings()).toEqual(['Opus', 'Versions', 'Model ratios']);
     expect(columns()).toBe('2');
     expect(figures('Opus')[0]).toBe('Your prompts | 1 | 100%');
   });
@@ -126,13 +126,13 @@ describe('models page', () => {
 
   it('shows the same with a model picked on another tab', () => {
     renderModels(mixed, { filters: { models: [SONNET], unit: 'usd' } });
-    expect(headings()).toEqual(['Opus', 'Sonnet', 'Haiku', 'Versions', 'Subagents launched, by type']);
+    expect(headings()).toEqual(['Opus', 'Sonnet', 'Haiku', 'Versions', 'Subagents launched, by type', 'Model ratios']);
     expect(figures('Opus')[2]).toBe('Tokens | 4.00m | 44%');
   });
 
   it('puts the families in one table on a phone, with the main agent and subagents under it', () => {
     renderModels(mixed, { phone: true });
-    expect(headings()).toEqual(['What each model does', 'Versions', 'Subagents launched, by type']);
+    expect(headings()).toEqual(['What each model does', 'Versions', 'Subagents launched, by type', 'Model ratios']);
     expect(document.querySelector('.model-cards')).toBeNull();
     const [shares, agents] = within(card('What each model does')).getAllByRole('table');
     expect(within(shares!).getAllByRole('columnheader').map(head => head.textContent)).toEqual(['Model', 'Prompts', 'Subagents', 'Tokens', 'API $']);
@@ -142,6 +142,24 @@ describe('models page', () => {
     const versions = within(card('Versions')).getByRole('table');
     expect(rows(versions)[0]!.slice(0, 2)).toEqual(['Opus 5.515 – 19 Oct', '67%']);
     expect(within(versions).queryByRole('columnheader', { name: 'Used' })).toBeNull();
+  });
+
+  /** An hour of calls every 10 minutes per model, on each of the last three days: enough use for a ratio. */
+  const worked = [1, 2, 3].flatMap(day => ['claude-opus-5-5', SONNET].flatMap((model, m) =>
+    Array.from({ length: 13 }, (_, i) => rec(day * DAY_MS + (m * 3 + 1) * HOUR_MS - i * 600_000, { model, sessionId: `${day}-${model}` }))));
+
+  it.each([false, true])('ends with the model ratios of the calls shown, on a phone: %s', (phone) => {
+    renderModels(worked, { phone });
+    expect(headings().at(-1)).toBe('Model ratios');
+    const ratios = within(card('Model ratios')).getByRole('table');
+    expect(within(ratios).getByRole('rowheader', { name: 'Opus' })).toBeTruthy();
+    expect(within(ratios).getByRole('columnheader', { name: 'Sonnet' })).toBeTruthy();
+  });
+
+  it('says what the model ratios need while there is too little use', () => {
+    renderModels(mixed);
+    expect(within(card('Model ratios')).getByText(/at least 2 hours of active use each/)).toBeTruthy();
+    expect(within(card('Model ratios')).queryByRole('table')).toBeNull();
   });
 
   it('shows an empty state for a period without usage', () => {

@@ -272,6 +272,12 @@ describe('tokens tab', () => {
       renderTokens([rec(5 * DAY_MS), rec(100 * DAY_MS)], { back: 0, kind: 'preset', preset: '12months' });
       expect(rankLines('By model')).toEqual([['Opus', formatTokenCount(2_000_000), '100%']]);
     });
+
+    it('links to Models on the range picked and under the filters', () => {
+      const { view } = viewOver(inputOf(records), WEEK, undefined, 'tokens');
+      render(<Tokens view={{ ...view, filters: { branches: ['b1'], unit: 'usd' }, picked: { usage: WEEK } }} />, { wrapper: TipProvider });
+      expect(within(card('By model')).getByRole('link', { name: 'All models' }).getAttribute('href')).toBe('#/models?range=week&branch=b1&unit=usd');
+    });
   });
 
   describe('value for the price', () => {

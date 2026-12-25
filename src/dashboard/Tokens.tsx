@@ -56,7 +56,7 @@ export function Tokens({ view }: { view: HistoryView }) {
               <Cell span={4}>
                 <div className="token-side">
                   {/* The chart's rows are keyed by model: summed over the range, they are the ranking. */}
-                  <ModelRankCard metric={metric} rows={usage.chartByDay ?? usage.chartByWeek ?? []} />
+                  <ModelRankCard filters={loaded.filters} metric={metric} picked={loaded.picked} rows={usage.chartByDay ?? usage.chartByWeek ?? []} />
                   {/* The plan's cost covers all of the usage: a part of it has no worth to set against it. */}
                   {pickedCount(loaded.filters) === 0 && <ValueCard view={loaded} />}
                 </div>

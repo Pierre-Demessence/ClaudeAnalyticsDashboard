@@ -95,7 +95,7 @@ the phone only, `MoC` for the desktop only.
   AC9, a turn on two models, a type on two families, a filter, and a range that cuts a prompt.
 - [x] **B105.2** Page: the tab, icon, filters, Browse value, desktop cards, phone table, Versions and
   types, with component tests for one family, no subagent, unknown prompts and a model picked elsewhere.
-- [ ] **B105.3** Moves: Model ratios from Calibration with its new texts, `Summary.modelRatios` removed,
+- [x] **B105.3** Moves: Model ratios from Calibration with its new texts, `Summary.modelRatios` removed,
   "All models" on Tokens.
 - [ ] **B105.4** Docs: `README.md` (fourteen views, a line on Models, the Calibration picture and its
   text), `CHANGELOG.md`, `AGENTS.md` (`modelUse.ts`, the view that takes no model filter), B9 cut to the

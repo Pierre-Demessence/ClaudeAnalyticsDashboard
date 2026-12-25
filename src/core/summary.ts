@@ -1,10 +1,8 @@
 import type { FamilyActiveLeft } from './activePace.ts';
-import type { FamilyPace } from './activeTime.ts';
 import type { BlockedDay } from './blockedDays.ts';
 import type { Calibration } from './calibration.ts';
 import type { ForecastInput, WindowForecast } from './forecast.ts';
 import type { Limits } from './limits.ts';
-import type { ModelRatio } from './modelRatio.ts';
 import type { MultiplierCheck } from './multipliers.ts';
 import type { CostBetween, Offer } from './offers.ts';
 import type { WeekPacing } from './pacing.ts';
@@ -26,7 +24,6 @@ import { calibrationPoints, DAY_MS, fitRatio, FIVE_HOURS_MS, fiveHourCalibration
 import { dedupeHits, hitScope } from './events.ts';
 import { forecastWindow } from './forecast.ts';
 import { buildLimits } from './limits.ts';
-import { modelRatios } from './modelRatio.ts';
 import { buildMultipliers } from './multipliers.ts';
 import { limitCost, limitWeight, offerAt } from './offers.ts';
 import { weekPacing } from './pacing.ts';
@@ -159,8 +156,6 @@ export interface DashboardSummary {
   limitThreshold: number;
   /** Limit drift and the readings table. */
   limits: Limits;
-  /** How many hours of a lighter model equal an hour of a heavier one, in the user's usage of the last 4 weeks. */
-  modelRatios: ModelRatio[];
   /** Measured against advertised multipliers between neighbouring plans. */
   multipliers: MultiplierCheck[];
   /** Ultra without any 5-hour reading in the last week: verified accounts have no 5-hour limit. */
@@ -220,8 +215,6 @@ export interface PreparedSummary {
   limitThreshold: number;
   /** Ultra without any 5-hour reading in the last week: verified accounts have no such limit. */
   noFiveHourLimit: boolean;
-  /** $ per active hour of each model family, over the typical days. */
-  paceByFamily: FamilyPace[];
   plan: Plan;
   /** The start of the weekly window of every record. */
   recordWeekStarts: Set<number>;
@@ -505,7 +498,6 @@ export function prepareSummary(input: SummaryInput): PreparedSummary {
     limitCostBetween,
     limitThreshold,
     noFiveHourLimit,
-    paceByFamily,
     plan,
     recordWeekStarts: recordWeekStarts(index, resets, timeZone),
     resets,
@@ -526,7 +518,7 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
   const { now, offers, planHistory, records, timeZone } = input;
   const nowIso = new Date(now).toISOString();
   const prepared = prepareSummary(input);
-  const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, index, limitThreshold, noFiveHourLimit, paceByFamily, plan, recordWeekStarts, resets, sessionWindowsFrom, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
+  const { calibration, costBetween, current, first, fiveHourCalibration, fiveHourSession, index, limitThreshold, noFiveHourLimit, plan, recordWeekStarts, resets, sessionWindowsFrom, snapshots, subscriptionStart, weekHits, weekLimitThreshold, weeks, weekStartOf } = prepared;
   const latest = snapshots.at(-1);
 
   const detected = latest && planFromSubscription(latest.subscriptionType, latest.rateLimitTier);
@@ -577,7 +569,6 @@ export function buildSummary(input: SummaryInput): DashboardSummary {
     generatedAt: nowIso,
     limits: buildLimits(limitsInput),
     limitThreshold,
-    modelRatios: modelRatios(index.between(now - TYPICAL_DAYS * DAY_MS, now), now - TYPICAL_DAYS * DAY_MS, now, timeZone, paceByFamily),
     multipliers: buildMultipliers(limitsInput),
     noFiveHourLimit,
     offer: offer && { multiplier: offer.multiplier, to: new Date(offer.to).toISOString() },

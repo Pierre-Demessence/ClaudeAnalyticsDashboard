@@ -8,7 +8,7 @@ import { SERIES } from '@/dashboard/models';
 import { TableScroll } from '@/dashboard/TableScroll';
 import { InfoTip } from '@/dashboard/Tip';
 import { useTip } from '@/dashboard/useTip';
-import '@/dashboard/calibration.css';
+import '@/dashboard/models.css';
 
 const seriesOf = (family: Family) => SERIES.find(s => s.family === family)!;
 
@@ -99,9 +99,8 @@ export function ModelRatiosCard({ ratios }: { ratios: readonly ModelRatio[] }) {
     <section className="card">
       <div className="card-head">
         <h2>Model ratios</h2>
-        <span className="card-subtitle">last 4 weeks, active use</span>
         <InfoTip label="About model ratios">
-          An hour on the row's model uses as much of your limit as this many hours on the column's, with the work you give each.
+          An hour on the row's model, its subagents included, uses as much of your limit as this many hours on the column's.
           {'\n'}
           The range shows how sure that is.
         </InfoTip>

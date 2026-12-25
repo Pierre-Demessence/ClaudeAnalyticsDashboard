@@ -238,10 +238,12 @@ describe('buildRanged models', () => {
     expect(buildRanged(used, range).models).toBeUndefined();
   });
 
-  it('gives over the last 4 weeks the ratios the summary gives over that span', () => {
+  it('gives the hours of one model that equal an hour of another, `modelRatios` of the last 4 weeks', () => {
     expect(open.models!.ratios).toHaveLength(1);
+    expect(open.models!.ratios[0]).toMatchObject({ from: 'opus', to: 'sonnet' });
+    // The same tokens in the same time: an hour weighs what the two prices say, $20 against $10 per 1M output.
+    expect(open.models!.ratios[0]!.hours).toBeCloseTo(2);
     expect(open.models!.ratios).toEqual(modelRatios(records, range.from, range.to, 'UTC'));
-    expect(open.models!.ratios).toEqual(buildSummary(used).modelRatios);
   });
 
   it('narrows the section to the filter and leaves every other section as it is', () => {

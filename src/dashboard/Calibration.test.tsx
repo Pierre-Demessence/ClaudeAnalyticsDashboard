@@ -67,11 +67,9 @@ describe('calibration tab', () => {
   // Testing Library only cleans up automatically with Vitest globals, which this project does not use.
   afterEach(cleanup);
 
-  it('shows the model ratios between the fit and the readings', () => {
+  it('leaves the model ratios to the Models tab', () => {
     renderTab();
-    const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
-    expect(headings.indexOf('Model ratios')).toBeGreaterThan(headings.indexOf('Calibration'));
-    expect(headings.indexOf('Model ratios')).toBeLessThan(headings.indexOf('Readings'));
+    expect(screen.queryByRole('heading', { name: 'Model ratios' })).toBeNull();
   });
 
   describe('empty states', () => {

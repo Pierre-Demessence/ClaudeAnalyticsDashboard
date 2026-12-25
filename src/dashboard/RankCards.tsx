@@ -76,13 +76,22 @@ function RankLines({ href, metric, rows }: { href?: (row: RankRow) => string; me
   });
 }
 
-/** The period's usage by model family, from rows keyed by model. */
-export function ModelRankCard({ metric = 'tokens', rows }: { metric?: Metric; rows: readonly UsageQueryRow[] }) {
+/** The period's usage by model family, from rows keyed by model, with the way to the Models page under the same `picked` range and `filters`. */
+export function ModelRankCard({ filters, metric = 'tokens', picked, rows }: { filters?: PickedFilters; metric?: Metric; picked?: PickedRanges; rows: readonly UsageQueryRow[] }) {
   const families = modelRanking(rows, metric);
   const format = formatAmount(metric);
   const largest = families[0]?.total ?? 0;
   return (
-    <RankCard className="rank-models" title="By model">
+    <RankCard
+      className="rank-models"
+      head={(
+        <a className="summary-link" href={tabHref('models', picked, filters)}>
+          All models
+          <ChevronRight aria-hidden="true" size={14} />
+        </a>
+      )}
+      title="By model"
+    >
       {families.map(({ series, share, total }) => (
         <li className="rank-row" key={series.family}>
           <span className="rank-name">

@@ -10,6 +10,7 @@ import { percentOf } from '@/dashboard/costSplit';
 import { clearFilters } from '@/dashboard/filtersData';
 import { formatInteger, formatTokenCount, formatUsdShort } from '@/dashboard/format';
 import { Legend, Swatch } from '@/dashboard/Legend';
+import { ModelRatiosCard } from '@/dashboard/ModelRatios';
 import { SERIES } from '@/dashboard/models';
 import { daysUsed, modelRows, SHARE_COLUMNS, typeRows } from '@/dashboard/modelsData';
 import { RangeFrame } from '@/dashboard/RangePicker';
@@ -192,6 +193,7 @@ function ModelsContent({ phone, use, view }: { phone: boolean; use: ModelUse; vi
         </section>
         {versionsCard}
         {types.length > 0 && <TypesCard rows={types} />}
+        <ModelRatiosCard ratios={use.ratios} />
       </div>
     );
   }
@@ -211,11 +213,12 @@ function ModelsContent({ phone, use, view }: { phone: boolean; use: ModelUse; vi
           </Cell>
         )}
       </CardGrid>
+      <ModelRatiosCard ratios={use.ratios} />
     </>
   );
 }
 
-/** What each model is used for over the range: your prompts, the subagents, the tokens and the cost. */
+/** What each model is used for over the range (your prompts, the subagents, the tokens, the cost) and what an hour on it weighs. */
 export function ModelsView({ phone, view }: { phone: boolean; view: HistoryView }) {
   return (
     <RangeFrame view={view}>

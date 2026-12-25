@@ -54,11 +54,11 @@ describe('modelRatiosCard', () => {
     expect(cellsOf('Opus').slice(0, 3)).toEqual(['0.8 h range 0.8–0.8', '× 2.0', '× 0.40']);
   });
 
-  it('states behind its info icon that the ratios describe your usage, not the models', () => {
+  it('has no subtitle, and says behind its info icon what a ratio means, subagents included', () => {
     render(<ModelRatiosCard ratios={[opusSonnet]} />, { wrapper: TipProvider });
-    expect(screen.queryByText(/the work you give each/i)).toBeNull();
+    expect(screen.queryByText(/subagents|4 weeks|active use/i)).toBeNull();
     fireEvent.focus(screen.getByRole('button', { name: 'About model ratios' }));
-    expect(screen.getByRole('tooltip').textContent).toMatch(/the work you give each/i);
+    expect(screen.getByRole('tooltip').textContent).toMatch(/its subagents included, uses as much of your limit/);
   });
 
   it('marks a rough ratio and explains it on demand', () => {
