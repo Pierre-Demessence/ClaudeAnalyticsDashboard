@@ -294,6 +294,21 @@ describe('app', () => {
     expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Tokens' }).getAttribute('href')).toBe('#/tokens?model=claude-opus-5-5&unit=usd');
   });
 
+  it('shows no Model filter, count of it or unit on Models on a phone either', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    location.hash = '#/models?model=claude-opus-5-5&unit=usd';
+    serve();
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'What each model does' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Unit' })).toBeNull();
+    const filters = screen.getByRole('button', { name: /^Filters/ });
+    expect(`${filters.getAttribute('aria-label')}${filters.textContent}`).not.toMatch(/\d/);
+    fireEvent.click(filters);
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByRole('button', { name: /^Project/ })).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: /^Model/ })).toBeNull();
+  });
+
   it('heads a project\'s page in the phone\'s header, with the range and the filters under it', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
     location.hash = '#/projects';

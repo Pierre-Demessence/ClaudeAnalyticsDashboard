@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ModelUsage } from '@/core/modelUse';
 
-import { daysUsed, modelRows, typeRows } from '@/dashboard/modelsData';
+import { daysUsed, modelRows, shareText, typeRows } from '@/dashboard/modelsData';
 
 const DAY = Date.parse('2026-12-02T12:00:00Z');
 
@@ -13,8 +13,8 @@ function usage(model: string, extra: Partial<ModelUsage> = {}): ModelUsage {
 describe('modelRows', () => {
   const models = [
     usage('claude-fable-5-2'),
-    usage('claude-haiku-4-5', { firstCall: DAY + 1000, tokens: 50 }),
-    usage('claude-haiku-4-5-20251001', { lastCall: DAY + 5000, tokens: 50 }),
+    usage('claude-haiku-4-5', { firstCall: DAY + 1000, subagentCalls: 3, tokens: 50 }),
+    usage('claude-haiku-4-5-20251001', { lastCall: DAY + 5000, subagentCalls: 4, tokens: 50 }),
     usage('claude-sonnet-5-5', { prompts: 5, tokens: 600 }),
     usage('claude-sonnet-10-1', { tokens: 100 }),
     usage('claude-opus-5-5', { prompts: 2 }),
@@ -24,7 +24,7 @@ describe('modelRows', () => {
 
   it('lists the families in their fixed order, their versions summed', () => {
     expect(families.map(row => row.name)).toEqual(['Opus', 'Sonnet', 'Haiku', 'Fable', 'Other']);
-    expect(families[2]).toMatchObject({ calls: 20, subagents: 2, tokens: 100 });
+    expect(families[2]).toMatchObject({ calls: 20, cost: 2, prompts: 2, subagentCalls: 7, subagents: 2, tokens: 100 });
   });
 
   it('lists the versions in the families\' order, the newest first, a dated id with its version', () => {
@@ -47,6 +47,8 @@ describe('modelRows', () => {
     expect(unknown.promptsKnown).toBe(false);
     expect(unknown.families[0]!.shares).not.toHaveProperty('prompts');
     expect(unknown.versions[0]!.shares).toHaveProperty('tokens', 1);
+    // Whichever model they ran on.
+    expect(modelRows([usage('claude-opus-5-5'), usage('claude-sonnet-5-5', { uncovered: 5 })]).promptsKnown).toBe(false);
   });
 
   it('has no share of a column with nothing in it', () => {
@@ -56,25 +58,29 @@ describe('modelRows', () => {
   });
 });
 
+describe('shareText', () => {
+  it('never rounds a part to nothing or to the whole', () => {
+    expect([0, 0.003, 0.01, 0.5, 0.994, 0.997, 1].map(shareText)).toEqual(['0%', '<1%', '1%', '50%', '99%', '>99%', '100%']);
+    expect(shareText(undefined)).toBe('—');
+  });
+});
+
 describe('daysUsed', () => {
   const written = (first: string, last: string) => daysUsed(Date.parse(`${first}T12:00:00Z`), Date.parse(`${last}T12:00:00Z`), 'UTC');
-  const days = (first: string, last: string) => written(first, last).replaceAll('\u00A0', ' ');
 
   it('writes the month once within a month, and the years only when they differ', () => {
-    expect(days('2026-12-02', '2026-12-20')).toBe('2 – 20 Dec');
-    expect(days('2026-12-21', '2026-12-21')).toBe('21 Dec');
-    expect(days('2026-11-28', '2026-12-03')).toBe('28 Nov – 3 Dec');
-    expect(days('2025-12-28', '2026-01-03')).toBe('28 Dec 2025 – 3 Jan 2026');
+    expect(written('2026-12-02', '2026-12-20')).toBe('2 – 20 Dec');
+    expect(written('2026-12-21', '2026-12-21')).toBe('21 Dec');
+    expect(written('2026-11-28', '2026-12-03')).toBe('28 Nov – 3 Dec');
   });
 
-  it('can break a line between two years alone', () => {
-    expect(written('2026-11-28', '2026-12-03').split(' ')).toHaveLength(1);
-    expect(written('2025-12-28', '2026-01-03').split(' ')).toHaveLength(2);
+  it('writes two years on two lines, too long for one', () => {
+    expect(written('2025-12-28', '2026-01-03')).toBe('28 Dec 2025 –\n3 Jan 2026');
   });
 
   it('takes the local day', () => {
     const late = Date.parse('2026-12-02T23:30:00Z');
-    expect(daysUsed(late, late, 'Europe/Paris')).toBe('3\u00A0Dec');
+    expect(daysUsed(late, late, 'Europe/Paris')).toBe('3 Dec');
   });
 });
 

@@ -7,6 +7,7 @@ import type { UsageFilter } from './usageQuery.ts';
 import { DAY_MS } from './calibration.ts';
 import { modelRatios } from './modelRatio.ts';
 import { buildModelUse } from './modelUse.ts';
+import { messageCost } from './pricing.ts';
 import { QUALITY_FORMAT } from './quality.ts';
 import { createRecordIndex } from './recordIndex.ts';
 import { projectKey, UNKNOWN_AGENT } from './usageQuery.ts';
@@ -32,17 +33,20 @@ const modelsOf = (records: UsageRecord[], filter?: UsageFilter, range = RANGE) =
 
 describe('buildModelUse', () => {
   it('sums each model\'s calls, tokens, cost and first and last call', () => {
-    const models = modelsOf([
+    const records = [
       rec(0, { cacheRead: 5, cacheWrite1h: 3, cacheWrite5m: 2, output: 40 }),
       agent(5, 'a1'),
       rec(9, { format: undefined }),
       rec(12, { model: SONNET }),
-    ]);
+    ];
+    const models = modelsOf(records);
     expect(Object.keys(models)).toHaveLength(2);
     expect(models[OPUS]).toMatchObject({ calls: 3, firstCall: START, lastCall: START + 9 * MINUTE_MS, subagentCalls: 1, tokens: 3050, uncovered: 1 });
     expect(models[SONNET]).toMatchObject({ calls: 1, subagentCalls: 0, tokens: 1000, uncovered: 0 });
-    // $20 a MTok of output and $4 of input on Opus 5.5, the cache at its own rates.
-    expect(models[OPUS]!.cost).toBeGreaterThan(models[SONNET]!.cost);
+    const costs = (model: string) => records.filter(record => record.model === model).reduce((sum, record) => sum + messageCost(record).cost, 0);
+    expect(models[OPUS]!.cost).toBeCloseTo(costs(OPUS), 10);
+    expect(models[SONNET]!.cost).toBeCloseTo(costs(SONNET), 10);
+    expect(costs(OPUS)).toBeGreaterThan(costs(SONNET));
   });
 
   it('counts a turn on two models for the model of its first call alone', () => {

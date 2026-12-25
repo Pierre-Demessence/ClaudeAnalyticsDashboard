@@ -7,6 +7,7 @@ import { formatDay, formatFullDay } from '@/dashboard/format';
 import { agentName, plural } from '@/dashboard/insightsData';
 import { modelLabel, SERIES } from '@/dashboard/models';
 import { lacksPrompts } from '@/dashboard/tokensData';
+import { formatPart } from '@/dashboard/toolsData';
 
 /** What the models are set side by side on. */
 export const SHARE_COLUMNS = ['prompts', 'subagents', 'tokens', 'cost'] as const;
@@ -73,6 +74,13 @@ function withShares(sums: readonly Sum[], columns: readonly ShareColumn[]): Mode
   return rows.map(row => ({ ...row, largest: new Set(columns.filter(column => (row.shares[column] ?? 0) > 0 && row.shares[column] === top.get(column))) }));
 }
 
+/** A share as the page writes it: a dash for one that says nothing, and ">99%" rather than a whole beside a "<1%". */
+export function shareText(share: number | undefined): string {
+  if (share === undefined)
+    return '—';
+  return share >= 0.995 && share < 1 ? '>99%' : formatPart(share);
+}
+
 const familyRank = (row: Sum) => SERIES.indexOf(row.series);
 
 /**
@@ -93,21 +101,18 @@ export function modelRows(models: readonly ModelUsage[]): { families: ModelRow[]
   return { families: withShares(families, columns), promptsKnown, versions: withShares(versions, columns) };
 }
 
-/** Keeps a text on one line. */
-const unbroken = (text: string) => text.replaceAll(' ', '\u00A0');
-
 /**
- * The first and last local day of a span of calls: "2 – 20 Dec", "28 Nov – 3 Dec", with the years when they differ.
- * Only those, too long for a phone's name column, can break, after their dash.
+ * The first and last local day of a span of calls: "2 – 20 Dec", "28 Nov – 3 Dec", with the years when they differ,
+ * then on two lines: they are too long for one.
  */
 export function daysUsed(first: number, last: number, timeZone: string): string {
   const from = dayKey(first, timeZone);
   const to = dayKey(last, timeZone);
   if (from === to)
-    return unbroken(formatDay(from));
+    return formatDay(from);
   if (from.slice(0, 4) !== to.slice(0, 4))
-    return `${unbroken(`${formatFullDay(from)} –`)} ${unbroken(formatFullDay(to))}`;
-  return unbroken(`${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : formatDay(from)} – ${formatDay(to)}`);
+    return `${formatFullDay(from)} –\n${formatFullDay(to)}`;
+  return `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : formatDay(from)} – ${formatDay(to)}`;
 }
 
 export interface TypeRow {

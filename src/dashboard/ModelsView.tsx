@@ -8,27 +8,39 @@ import { CardGrid, Cell } from '@/dashboard/CardGrid';
 import { SplitBar } from '@/dashboard/CostBars';
 import { percentOf } from '@/dashboard/costSplit';
 import { clearFilters } from '@/dashboard/filtersData';
-import { formatInteger, formatTokenCount, formatUsdShort } from '@/dashboard/format';
+import { formatInteger, formatTokenCount, formatUsdAmount } from '@/dashboard/format';
+import { plural } from '@/dashboard/insightsData';
 import { Legend, Swatch } from '@/dashboard/Legend';
 import { ModelRatiosCard } from '@/dashboard/ModelRatios';
 import { SERIES } from '@/dashboard/models';
-import { daysUsed, modelRows, SHARE_COLUMNS, typeRows } from '@/dashboard/modelsData';
+import { daysUsed, modelRows, SHARE_COLUMNS, shareText, typeRows } from '@/dashboard/modelsData';
 import { RangeFrame } from '@/dashboard/RangePicker';
-import { formatPart } from '@/dashboard/toolsData';
 import { UsageEmpty } from '@/dashboard/UsageEmpty';
 import { useTip } from '@/dashboard/useTip';
 import '@/dashboard/models.css';
 
-/** A share as the page writes it, a dash for one that says nothing. */
-const shareText = (share: number | undefined) => (share === undefined ? '—' : formatPart(share));
-
 const familyColor = (row: ModelRow) => ({ '--family': row.series.color }) as CSSProperties;
 
-/** A family's calls, the main agent's in its color and the subagents' in a soft tone of it; the figures stand beside it. */
+/**
+ * A family's calls, the main agent's in its color and the subagents' in a soft tone of it. The shares stand beside it;
+ * its readout says what they count.
+ */
 function AgentBar({ row }: { row: ModelRow }) {
+  const tip = useTip();
   const main = row.calls - row.subagentCalls;
+  const sides = [['Main agent', plural(main, 'call')], ['Subagents', plural(row.subagentCalls, 'call')]] as const;
+  const readout = (
+    <ul>
+      {sides.map(([label, calls]) => (
+        <li key={label}>
+          {label}
+          <span>{calls}</span>
+        </li>
+      ))}
+    </ul>
+  );
   return (
-    <span aria-hidden="true" className="agent-bar" style={familyColor(row)}>
+    <span className="agent-bar" role="img" aria-label={sides.map(side => side.join(' ')).join(', ')} style={familyColor(row)} {...tip(readout)}>
       {main > 0 && <span style={{ flexGrow: main }} />}
       {row.subagentCalls > 0 && <span className="agent-bar-sub" style={{ flexGrow: row.subagentCalls }} />}
     </span>
@@ -42,7 +54,7 @@ function FamilyCard({ promptsKnown, row }: { promptsKnown: boolean; row: ModelRo
     ['Your prompts', promptsKnown ? formatInteger(row.prompts) : undefined, row.shares.prompts],
     ['Subagents launched', formatInteger(row.subagents), row.shares.subagents],
     ['Tokens', formatTokenCount(row.tokens), row.shares.tokens],
-    ['API cost', formatUsdShort(row.cost), row.shares.cost],
+    ['API cost', formatUsdAmount(row.cost), row.shares.cost],
   ] as const;
   return (
     <section className="card model-card">
@@ -53,7 +65,7 @@ function FamilyCard({ promptsKnown, row }: { promptsKnown: boolean; row: ModelRo
       <div className="model-sides">
         {sides.map(([label, share]) => (
           <p data-lead={share >= 0.5 ? '' : undefined} key={label}>
-            <span className="model-side-share">{formatPart(share)}</span>
+            <span className="model-side-share">{shareText(share)}</span>
             <span className="model-side-name">{label}</span>
           </p>
         ))}
@@ -138,9 +150,9 @@ function AgentTable({ rows }: { rows: readonly ModelRow[] }) {
                   {row.name}
                 </span>
               </th>
-              <td>{formatPart(1 - sub)}</td>
+              <td>{shareText(1 - sub)}</td>
               <td><AgentBar row={row} /></td>
-              <td>{formatPart(sub)}</td>
+              <td>{shareText(sub)}</td>
             </tr>
           );
         })}
@@ -205,14 +217,16 @@ function ModelsContent({ phone, use, view }: { phone: boolean; use: ModelUse; vi
           {families.map(row => <FamilyCard key={row.id} promptsKnown={promptsKnown} row={row} />)}
         </div>
       </div>
-      <CardGrid dense>
-        <Cell span={types.length > 0 ? 7 : 12}>{versionsCard}</Cell>
-        {types.length > 0 && (
-          <Cell span={5}>
-            <TypesCard rows={types} />
-          </Cell>
-        )}
-      </CardGrid>
+      <div className="model-grid">
+        <CardGrid>
+          <Cell span={types.length > 0 ? 7 : 12}>{versionsCard}</Cell>
+          {types.length > 0 && (
+            <Cell span={5}>
+              <TypesCard rows={types} />
+            </Cell>
+          )}
+        </CardGrid>
+      </div>
       <ModelRatiosCard ratios={use.ratios} />
     </>
   );

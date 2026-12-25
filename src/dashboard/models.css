@@ -20,10 +20,30 @@
   }
 }
 
-/* Under this width a quarter no longer holds them on one line. */
+/* Under this width a quarter no longer holds them on one line, nor seven twelfths the versions with their days. */
 @container (width < 970px) {
   .model-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .model-grid .card-cell {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Beside the side menu, the narrowest desktops hold the versions with less room between the columns. */
+@container (width < 600px) {
+  .model-grid .model-table {
+    font-size: 13px;
+  }
+
+  .model-grid .table.model-table th,
+  .model-grid .table.model-table td {
+    padding-inline: 4px;
+  }
+
+  .model-grid .table.model-table thead th {
+    letter-spacing: 0;
   }
 }
 
@@ -165,7 +185,12 @@
 
 .model-table .model-used {
   text-align: left;
-  white-space: nowrap;
+}
+
+/* The only line break is the one `daysUsed` writes: days a little wider than a phone's name column run into the free room of the next. */
+.model-table td.model-used,
+.model-dates {
+  white-space: pre;
 }
 
 .model-table td.model-used {
@@ -194,7 +219,6 @@
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 400;
-  white-space: nowrap;
 }
 
 /* The names, the bars and the counts each on one column across the rows. */
@@ -282,7 +306,7 @@
 }
 
 .models-phone .model-table thead th:first-child {
-  width: 30%;
+  width: 31%;
 }
 
 .models-phone .model-table thead th:nth-child(2) {
@@ -297,14 +321,25 @@
   width: 15.5%;
 }
 
-/* A long model id, or days of two years (`daysUsed` breaks only those), take a second line rather than the next column. */
-.models-phone .model-name,
-.models-phone .model-dates {
+/* A long model id takes a second line rather than the next column. */
+.models-phone .model-name {
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 
-.models-phone .model-name {
-  overflow-wrap: anywhere;
+.models-phone .model-dates {
+  letter-spacing: -0.01em;
+}
+
+/* On the narrowest phones the heads would touch each other, and the days the first share. */
+@media (max-width: 379px) {
+  .models-phone .table.model-table thead th {
+    font-size: 10px;
+  }
+
+  .models-phone .model-dates {
+    font-size: 11px;
+  }
 }
 
 .models-phone .type-rows {

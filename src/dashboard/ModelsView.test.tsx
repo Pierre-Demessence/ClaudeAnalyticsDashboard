@@ -73,7 +73,7 @@ describe('models page', () => {
     expect(headings()).toEqual(['Opus', 'Sonnet', 'Haiku', 'Versions', 'Subagents launched, by type', 'Model ratios']);
     expect(sides('Opus')).toEqual(['75%Main agent (lead)', '25%Subagents']);
     expect(sides('Haiku')).toEqual(['0%Main agent', '100%Subagents (lead)']);
-    expect(figures('Opus')).toEqual(['Your prompts | 2 | 67%', 'Subagents launched | 1 | 25%', 'Tokens | 4.00m | 44%', expect.stringMatching(/^API cost \| \$\d+ \| \d+%$/)]);
+    expect(figures('Opus')).toEqual(['Your prompts | 2 | 67%', 'Subagents launched | 1 | 25%', 'Tokens | 4.00m | 44%', expect.stringMatching(/^API cost \| \$\d+\.\d\d \| \d+%$/)]);
     expect(figures('Haiku')[0]).toBe('Your prompts | 0 | 0%');
     expect(columns()).toBe('3');
   });
@@ -101,6 +101,21 @@ describe('models page', () => {
   it('gives a share above 0 and under 1 % as "<1%"', () => {
     renderModels([rec(HOUR_MS, { output: 1_000_000_000 }), rec(2 * HOUR_MS, { model: HAIKU, output: 1000 })]);
     expect(figures('Haiku')[2]).toBe('Tokens | 1.00k | <1%');
+  });
+
+  it('gives a side just under the whole as ">99%", beside the "<1%" of the other', () => {
+    const calls = Array.from({ length: 299 }, (_, i) => rec(HOUR_MS + i * 1000, { output: 1 }));
+    renderModels([...calls, agent(DAY_MS, 'a1', { output: 1 })]);
+    expect(sides('Opus')).toEqual(['>99%Main agent (lead)', '<1%Subagents']);
+    // $20 a MTok of output on Opus 5.5: not "$0".
+    expect(figures('Opus')[3]).toBe('API cost | $0.01 | 100%');
+  });
+
+  it('says how many calls each side of the bar is', () => {
+    renderModels(mixed);
+    expect(within(card('Opus')).getByRole('img').getAttribute('aria-label')).toBe('Main agent 3 calls, Subagents 1 call');
+    fireEvent.focus(within(card('Opus')).getByRole('img'));
+    expect(screen.getByRole('tooltip').textContent).toBe('Main agent3 callsSubagents1 call');
   });
 
   it('gives one family half the row', () => {

@@ -136,7 +136,7 @@ export function anonymizeSummary(summary: Summary): Summary {
     ...summary,
     // Node file errors quote absolute paths (user name, project folders).
     status: { ...summary.status, lastError: undefined },
-    // Its queries take no `by`: the recent conversations and the week's biggest lever alone carry names.
+    // Its queries name no project, branch or conversation: the recent ones and the week's biggest lever alone do.
     usage: { ...summary.usage, ...lever && { lever: masks.tip(lever) }, recent: recent.map(masks.listed) },
     weekHistory: masks.weekHistory(summary.weekHistory),
   };

@@ -114,9 +114,19 @@
 }
 
 /* A short window shows every entry without scrolling. */
-@media (height < 730px) {
+@media (height < 775px) {
   .side-nav a {
     padding-block: 6px;
+  }
+}
+
+@media (height < 745px) {
+  .side-group {
+    gap: 1px;
+  }
+
+  .side-nav a {
+    padding-block: 5px;
   }
 }
 

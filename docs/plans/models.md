@@ -5,8 +5,6 @@
 A Models page in Usage says what each model is used for: your prompts, the subagents it runs, its
 tokens and its cost, its versions, and how much of your limit an hour on one costs against another.
 
-Started at: e0d132c
-
 ## Request
 
 > 2% of Haiku but it's based on tokens amount. [...] maybe in term of "Amount launched" or "Time used
